@@ -12,6 +12,8 @@ WhatsApp, Slack, asistente, agentes) sin tocar cada uno.
 from __future__ import annotations
 
 import logging
+from app.services.traduccion.idiomas import detectar
+from sqlalchemy import event
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +25,6 @@ def antes_de_guardar(session, flush_context, instances) -> None:
     nuevos = [o for o in session.new if type(o).__name__ in _CAMPOS and getattr(o, "language", None) is None]
     if not nuevos:
         return
-    from app.services.traduccion.idiomas import detectar
     minimas: dict = {}
     for o in nuevos:
         if type(o).__name__ == "ChannelMessage" and getattr(o, "author_type", None) == "system":
@@ -44,7 +45,7 @@ def antes_de_guardar(session, flush_context, instances) -> None:
 
 
 def registrar() -> None:
-    from sqlalchemy import event
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session
     if not event.contains(Session, "before_flush", antes_de_guardar):
         event.listen(Session, "before_flush", antes_de_guardar)

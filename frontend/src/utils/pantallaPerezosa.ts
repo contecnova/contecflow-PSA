@@ -8,6 +8,7 @@
  */
 import { Children, isValidElement, lazy } from 'react'
 import type { ComponentType, LazyExoticComponent, ReactNode } from 'react'
+import { registrarFallo } from './registrarFallo'
 
 // Como `React.lazy`: admite pantallas con cualquier forma de props, y con `unknown` no casaría ninguna.
 // PENDIENTE 94: el `any` queda en este solo alias (antes, un bloque desactivado para tres declaraciones).
@@ -25,7 +26,8 @@ export function pantallaPerezosa<T extends CualquierPantalla>(cargar: Cargador<T
     return promesa
   }
   const componente = lazy(una) as PantallaPerezosa<T>
-  componente.precargar = () => { una().catch(() => undefined) }
+  // La precarga es accesoria: si falla, React.lazy lo reintenta al abrir la pantalla (y ahí sí se ve el error).
+  componente.precargar = () => { una().catch(registrarFallo('precarga de pantalla')) }
   return componente
 }
 

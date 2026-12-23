@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
+import yaml
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -41,12 +42,11 @@ TIPOS_DE_FECHA = ("fecha", "fecha_hora")
 
 @lru_cache(maxsize=1)
 def _patrones() -> dict[str, re.Pattern]:
-    import yaml
     por_tipo: dict[str, list[str]] = {t: [] for t in TIPOS}
     for fichero in sorted(DIR_PATRONES.glob("*.yaml")):
         try:
             datos = yaml.safe_load(fichero.read_text(encoding="utf-8")) or {}
-        except Exception:  # noqa: BLE001  un fichero roto no apaga la verificación
+        except Exception:  # un fichero roto no apaga la verificación
             logger.warning("analitica: patrones de verificación no legibles en %s", fichero, exc_info=True)
             continue
         for tipo, lista in (datos.get("patrones") or {}).items():
@@ -72,17 +72,19 @@ def _arbol(sql: Optional[str]):
     try:
         import sqlglot
         return sqlglot.parse_one(sql, read="postgres")
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("_arbol: excepcion ignorada", exc_info=True)
         return None
 
 
 def _columnas_en(nodo) -> set[str]:
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     return {c.name.lower() for c in nodo.find_all(exp.Column)} if nodo is not None else set()
 
 
 def _sql_filtra_por(arbol, columnas: set[str]) -> bool:
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     if arbol is None:
         return False
@@ -90,6 +92,7 @@ def _sql_filtra_por(arbol, columnas: set[str]) -> bool:
 
 
 def _sql_agrupa_por_fecha(arbol, columnas: set[str]) -> bool:
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     if arbol is None:
         return False
@@ -204,6 +207,7 @@ def _ranking(caso: _Caso) -> Optional[dict]:
     if caso.es_metrica:
         ok = bool(caso.consulta.get("order_by")) or bool(caso.dims)
     else:
+        # import tardío: sqlglot no se carga al arrancar
         from sqlglot import exp
         ok = _sql_tiene(caso.arbol, exp.Order) and _sql_tiene(caso.arbol, exp.Limit)
     return _c("ranking", "ok" if ok else "fallo")
@@ -224,6 +228,7 @@ def _solo_en_sql(caso: _Caso) -> list[dict]:
         if caso.es_metrica:
             salida.append(_c(nombre, "sin_evaluar"))
             continue
+        # import tardío: sqlglot no se carga al arrancar
         from sqlglot import exp
         tipos = {"porcentaje": (exp.Div,), "media": (exp.Avg, exp.Div), "distintos": (exp.Distinct,)}[nombre]
         salida.append(_c(nombre, "ok" if _sql_tiene(caso.arbol, *tipos) else "atencion"))

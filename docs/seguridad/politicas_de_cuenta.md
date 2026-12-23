@@ -494,8 +494,10 @@ confianza. No se aplica a superadmins ni a cuentas creadas dentro del plazo.
   - encadenar filas antiguas sin `seq` (`encadenar_existentes`).
 
   La purga de una empresa tras su cuarentena (`baja_de_empresa_service.purgar`) es el único
-  borrado. Para ello abre un permiso en `audit_log_purge_permits` dentro de la misma transacción
-  y lo cierra al terminar.
+  borrado. En PostgreSQL lo hace la función del dueño `purgar_auditoria_de_empresa` (`SECURITY DEFINER`,
+  migración 383, PENDIENTE 107): exige la cuarentena vencida y ningún bloqueo legal, abre el permiso en
+  `audit_log_purge_permits`, borra y lo cierra dentro de la misma llamada. El rol de la aplicación ya no tiene
+  DELETE/TRUNCATE sobre `audit_logs` ni puede escribir en `audit_log_purge_permits` (multitenant §10).
 - **Retención** (`bloqueo_legal.TIPOS`):
   - `password_history` (desde el alta);
   - `trusted_devices` (revocados o caducados);

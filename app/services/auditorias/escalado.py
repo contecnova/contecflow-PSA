@@ -65,7 +65,8 @@ ENTIDAD = {"auditoria_vencida": "auditoria", "accion_vencida": "accion", "nc_may
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(d: Optional[datetime]) -> Optional[datetime]:

@@ -22,12 +22,17 @@ _log = logging.getLogger(__name__)
 from app.services.ai_modules._base import (
     log_action, map_reduce_analysis,
 )
+import re
+from app.schemas.tasks import TaskCreate
+from app.services.formato_regional import instruccion_de_idioma_para
+from app.services.reuniones.consultas import visibles
+from app.services.task_service import create_task_record, project_for_user
+from app.services.textos_de_salida import texto
 
 def list_meetings(db: Session, project_id=None, user=None):
     # 19-11-2026: acotado a lo visible (asistente de reuniones); antes cualquiera
     # con sesión veía todas las reuniones de su empresa.
     if user is not None:
-        from app.services.reuniones.consultas import visibles
         q = visibles(db, user).options(joinedload(AIMeeting.actions))
     else:
         q = db.query(AIMeeting).options(joinedload(AIMeeting.actions))
@@ -58,7 +63,6 @@ def _json_del_modelo(texto: str) -> Optional[dict]:
     «Error procesando con IA». El análisis estaba bien; lo que fallaba era el
     lector.
     """
-    import re
 
     encontrado = re.search(r"\{.*\}", texto, re.DOTALL)
     if not encontrado:
@@ -109,8 +113,8 @@ def _guardar_analisis(db: Session, meeting, data: dict, current_user) -> None:
 
 def _crear_reunion(db: Session, payload, current_user) -> AIMeeting:
     """Crea la reunión en estado `processing`, con la transcripción recortada."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, user_id=current_user.id, org_id=getattr(current_user, "organization_id", None))
     completa = payload.transcript or ""
     meeting = AIMeeting(
@@ -173,7 +177,6 @@ def _hay_participantes_fuera_de_la_ia(db: Session, payload, current_user) -> boo
     nombres = {str(x).strip().lower() for x in (payload.participants or []) if str(x).strip()}
     if not nombres:
         return False
-    from app.models.user import User
     fuera = {(n or "").strip().lower() for (n,) in db.query(User.full_name).filter(
         User.organization_id == org, User.id.in_(rt.ids_excluidos(db, org, rt.IA)))} | set(ex.correos)
     if nombres & fuera:
@@ -187,7 +190,6 @@ def process_meeting(db: Session, payload, current_user) -> dict:
     t0 = time.time()
     meeting = _crear_reunion(db, payload, current_user)
     # 18-11-2026: el informe en el idioma del usuario (antes, el del prompt).
-    from app.services.formato_regional import instruccion_de_idioma_para
     sistema = _SISTEMA_DE_REUNION + " " + instruccion_de_idioma_para(db, user_id=getattr(current_user, "id", None))
 
     try:
@@ -248,10 +250,6 @@ def create_tasks_from_meeting(db: Session, meeting_id: str, payload: dict, curre
     tarea pasa por `task_service.create_task_record` (pertenencia, tipo,
     asignación y numeración del dominio).
     """
-    from app.services.reuniones.consultas import visibles
-    from app.services.task_service import project_for_user
-    from app.schemas.tasks import TaskCreate
-    from app.services.task_service import create_task_record
 
     meeting = visibles(db, current_user).options(joinedload(AIMeeting.actions)).filter(
         AIMeeting.id == meeting_id
@@ -277,7 +275,6 @@ def create_tasks_from_meeting(db: Session, meeting_id: str, payload: dict, curre
 
 def get_meeting(db: Session, meeting_id: str, user=None) -> dict:
     if user is not None:   # 19-11-2026: acotado a lo visible
-        from app.services.reuniones.consultas import visibles
         m = visibles(db, user).filter(AIMeeting.id == meeting_id).first()
     else:
         m = db.query(AIMeeting).options(joinedload(AIMeeting.actions)).filter(

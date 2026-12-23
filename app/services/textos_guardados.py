@@ -26,6 +26,8 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any, Optional
+from app.services.textos_de_salida import TEXTOS, texto
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -47,14 +49,12 @@ def por_clave(clave: str, **params: Any) -> tuple[str, Optional[str]]:
 def _pintar_dato(valor: Any, idioma: Optional[str]) -> Any:
     if not _es_diferido(valor):
         return valor
-    from app.services.textos_de_salida import texto
     datos = {k: _pintar_dato(v, idioma) for k, v in (valor.get("params") or {}).items()}
     return texto(valor["clave"], idioma, **datos)
 
 
 def en_idioma(clave: str, idioma: Optional[str], **params: Any) -> str:
     """El texto de `clave` en `idioma`, con los datos diferidos pintados."""
-    from app.services.textos_de_salida import texto
     return texto(clave, idioma, **{k: _pintar_dato(v, idioma) for k, v in params.items()})
 
 
@@ -63,7 +63,6 @@ def pintar(clave: Optional[str], params: Optional[str], respaldo: Optional[str],
     """El texto guardado por clave en `idioma`; si no se puede, `respaldo` (el texto guardado)."""
     if not clave:
         return respaldo
-    from app.services.textos_de_salida import TEXTOS
     if clave not in TEXTOS:
         return respaldo
     if isinstance(params, dict):
@@ -106,6 +105,7 @@ def idioma_del_lector(db) -> Optional[str]:
         return None
     if _CLAVE_IDIOMA_LECTOR in info:
         return info[_CLAVE_IDIOMA_LECTOR]
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     usuario = info.get("current_user")
     try:
@@ -121,7 +121,6 @@ def idioma_del_lector(db) -> Optional[str]:
 def pintar_campo(obj, campo: str, *, clave: Optional[str] = None, params: Optional[str] = None,
                  idioma: Optional[str] = None) -> Optional[str]:
     """`obj.<campo>` pintado desde `obj.<campo>_key`/`_params` (o `clave`/`params`) en el idioma del lector."""
-    from sqlalchemy.orm import object_session
     respaldo = getattr(obj, campo, None)
     k = getattr(obj, clave or f"{campo}_key", None)
     if not k:

@@ -16,10 +16,18 @@ import logging
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.services.textos_de_salida import texto
+from app.db.session import sin_filtro_de_tenant
+from app.models.ai_providers import AIProvider
+from app.models.billing_reports import ApprovalWorkflow
+from app.models.clients import Client
+from app.models.enterprise import SSOConfig
+from app.models.mfa import Organization
+from app.models.service_desk.catalog import SLAPolicy
+from app.models.user import User
+from app.models.white_label import OrgBranding
 
 
 def _contar(db: Session, modelo, org: str, *filtros) -> int:
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         return db.query(func.count(modelo.id)).filter(modelo.organization_id == org, *filtros).scalar() or 0
 
@@ -30,14 +38,7 @@ def _punto(id_: str, hecho: bool, medido, enlace, necesario: bool = True) -> dic
 
 def lista(db: Session, org: str) -> dict:
     from app.core.config import settings
-    from app.models.ai_providers import AIProvider
-    from app.models.billing_reports import ApprovalWorkflow
-    from app.models.clients import Client
-    from app.models.enterprise import SSOConfig
-    from app.models.mfa import Organization
-    from app.models.service_desk.catalog import SLAPolicy
-    from app.models.user import User
-    from app.models.white_label import OrgBranding
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float, get_runtime_str
 
     proveedores = _contar(db, AIProvider, org, AIProvider.is_active.is_(True))

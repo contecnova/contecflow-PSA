@@ -4,7 +4,7 @@
  */
 import { useId, useState } from 'react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
-import { extractErr } from '../../utils/helpers'
+import { extractErr, fmtFijo } from '../../utils/helpers'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
@@ -170,11 +170,11 @@ export function ApproverLoadTab() {
               columns={[
                 { key: 'user_name', label: t('approvals.aprobador'), render: (_v, row) => <span className="u-600"><EnlaceAFicha tipo="persona" id={row.user_id} nombre={row.user_name} /></span> },
                 { key: 'pending_count', label: t('approvals.pending') },
-                { key: 'avg_response_hours', label: t('approvals.tiempo_respuesta'), render: (_v, row) => (row.avg_response_hours != null ? row.avg_response_hours.toFixed(1) : '—') },
-                { key: 'rejection_rate_pct', label: t('approvals.tasa_rechazo'), render: (_v, row) => (row.rejection_rate_pct != null ? row.rejection_rate_pct.toFixed(0) + '%' : '—') },
+                { key: 'avg_response_hours', label: t('approvals.tiempo_respuesta'), render: (_v, row) => (row.avg_response_hours != null ? fmtFijo(row.avg_response_hours, 1) : '—') },
+                { key: 'rejection_rate_pct', label: t('approvals.tasa_rechazo'), render: (_v, row) => (row.rejection_rate_pct != null ? fmtFijo(row.rejection_rate_pct, 0) + '%' : '—') },
                 { key: 'load_score', label: t('approvals.score_carga'), render: (_v, row) => (
                   <span className={`apv-score ${row.load_score > 7 ? 'apv-nivel--alto' : row.load_score > 4 ? 'apv-nivel--medio' : 'apv-nivel--bajo'}`}>
-                    {row.load_score?.toFixed(1) || '—'}
+                    {fmtFijo(row.load_score, 1) || '—'}
                   </span>
                 ) },
                 { key: 'overloaded', label: '', render: (_v, row) => (

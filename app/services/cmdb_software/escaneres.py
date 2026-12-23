@@ -23,6 +23,7 @@ from typing import Optional, Protocol
 
 from app.services.cmdb_software.formatos import _componente
 from app.services.cmdb_software.identificadores import parsear_purl
+from app.services.cmdb_software.identificadores import clave_de_paquete
 
 _SEV = {"CRITICAL": "critical", "HIGH": "high", "MEDIUM": "medium", "MODERATE": "medium", "LOW": "low",
         "NEGLIGIBLE": "low", "UNKNOWN": "unknown", "INFO": "none", "NONE": "none"}
@@ -38,7 +39,6 @@ _TRIVY_TIPO = {"debian": "deb", "ubuntu": "deb", "alpine": "apk", "redhat": "rpm
 
 def _afecta_exacta(purl: Optional[str], tipo: str, nombre: str, version: Optional[str],
                    arreglo: Optional[str]) -> dict:
-    from app.services.cmdb_software.identificadores import clave_de_paquete
     p = parsear_purl(purl) if purl else None
     clave = p.clave() if p else clave_de_paquete(tipo, None, nombre)
     return {"package_key": clave, "ecosystem": p.type if p else tipo, "versions": [version] if version else [],
@@ -155,6 +155,7 @@ class InventarioJson:
         contenido = config.get("contenido")
         if contenido is None and config.get("url"):
             # SSRF: URL de la conexión (empresa); con token no se siguen redirecciones.
+            # import tardío: los tests sustituyen `peticion`
             from app.core.outbound_url import peticion
             r = peticion("GET", config["url"], field="url", timeout=float(config.get("timeout") or 20),
                          headers={"Authorization": f"Bearer {config['token']}"} if config.get("token") else None,
@@ -172,6 +173,7 @@ class ConectorRemoto:
         self.nombre = tipo
 
     def escanear(self, config: dict) -> list[dict]:
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.cmdb_software.escaneos import recoger
         return recoger(self.nombre, config)
 

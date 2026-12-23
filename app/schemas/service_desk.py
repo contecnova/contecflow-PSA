@@ -12,6 +12,9 @@ from app.core.config import settings
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero
 from app.schemas._fechas import MomentoOpcional
+from app.models.service_desk import StatusPageComponentStatus
+from app.services.sla_service import parse_dias_laborables
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 # ── Ticket ────────────────────────────────────────────────────────────────────
@@ -250,7 +253,6 @@ class SLAPolicyIn(BaseModel):
     @field_validator("business_days")
     @classmethod
     def _dias_validos(cls, v: str) -> str:
-        from app.services.sla_service import parse_dias_laborables
         return ",".join(str(d) for d in sorted(parse_dias_laborables(v)))
 
     @field_validator("timezone")
@@ -258,7 +260,6 @@ class SLAPolicyIn(BaseModel):
     def _zona_valida(cls, v: Optional[str]) -> Optional[str]:
         if not v:
             return None
-        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo(v)
         except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
@@ -362,7 +363,6 @@ class StatusComponentIn(BaseModel):
     @classmethod
     def _estado_valido(cls, v: str) -> str:
         # Un estado mal escrito llegaba al enum de la columna y daba un 500.
-        from app.models.service_desk import StatusPageComponentStatus
         StatusPageComponentStatus(v)
         return v
 

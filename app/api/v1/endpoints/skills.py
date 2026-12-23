@@ -17,7 +17,8 @@ router = APIRouter()
 
 # 01-12-2026 (cierre del 12d): eran dos diccionarios en castellano fijo; el rótulo sale del catálogo
 # (`etiqueta.habilidad_*`) en el idioma de la petición al leerlo.
-from app.services.rotulos import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos
+from app.services.textos_guardados import pintar
 
 LEVEL_LABELS = Rotulos("etiqueta.habilidad_nivel", ("basic", "intermediate", "advanced", "expert"))
 CAT_LABELS = Rotulos("etiqueta.habilidad_categoria",
@@ -30,7 +31,7 @@ CAT_LABELS = Rotulos("etiqueta.habilidad_categoria",
 def get_catalog(
     category: Optional[str] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -42,7 +43,7 @@ def get_catalog(
         "description": s.description,
         "user_count": personas.get(s.id, 0),
     } for s in skills]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/catalog", summary="Crear skill")
@@ -99,7 +100,7 @@ def get_skills_by_user(
 def get_user_skills(
     user_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -118,7 +119,7 @@ def get_user_skills(
         "cert_expiry": str(us.cert_expiry) if us.cert_expiry else None,
         "notes": us.notes,
     } for us in skills]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/users/{user_id}", summary="Añadir skill a usuario")
@@ -212,13 +213,12 @@ def get_skill_history(
     user_id: str,
     skill_id: Optional[str] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):
     # Migracion 256: el historial de niveles vive en la auditoria comun encadenada (misma forma).
     from app.services import historiales as H
-    from app.services.textos_guardados import pintar
     entries = skill_service.get_skill_history(db, user_id, skill_id)
     competencias = skill_service.competencias_por_id(db, (e.skill_id for e in entries))
     personas = H.usuarios(db, (e.recorded_by for e in entries))
@@ -236,7 +236,7 @@ def get_skill_history(
         }
         for e in entries
     ]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/users/{user_id}/history", summary="Registrar evaluación manual de skill",

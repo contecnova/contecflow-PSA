@@ -42,6 +42,16 @@ from app.services import settings_service as _ss
 from app.services.service_desk import correo
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services.service_desk.plantillas_aviso import ETIQUETAS, IDIOMAS, POR_DEFECTO
+from app.core.events import EventType, emit_event
+from app.db.session import sin_filtro_de_tenant
+from app.models.service_desk import OnCallEntry, OnCallSchedule
+from app.services.avisos_del_portal import avisar_al_cliente
+from app.services.entrada_service import organizacion_desactivada
+from app.services.formato_regional import formatear_fecha, zona_horaria
+from app.services.service_desk.fulfillment_service import al_terminar_una_tarea
+from app.services.sla_service import aware
+from app.services.textos_de_salida import texto
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +93,7 @@ class Destinatario:
 
 # ── Contexto de organizacion ──────────────────────────────────────────────────
 
-from app.services.service_desk.ticket_events import como_organizacion as _como_organizacion  # noqa: E402
+from app.services.service_desk.ticket_events import como_organizacion as _como_organizacion
 
 
 # ── Idioma, plantillas y textos ──────────────────────────────────────────────
@@ -108,7 +118,6 @@ def plantilla(db: Session, code: str, idioma: str, org_id: Optional[str]) -> Opt
     la organizacion sin idioma, global en su idioma, global sin idioma. Si la
     que gana esta inactiva, el aviso esta apagado.
     """
-    from app.db.session import sin_filtro_de_tenant
 
     with sin_filtro_de_tenant(db):
         filas = db.query(EmailTemplate).filter(EmailTemplate.code == code).all()
@@ -165,8 +174,6 @@ def _fecha(dt: Optional[datetime], org_id: Optional[str], db: Session, idioma: O
     """
     if dt is None:
         return "—"
-    from app.services.formato_regional import formatear_fecha, zona_horaria
-    from app.services.sla_service import aware
     return formatear_fecha(aware(dt), idioma, con_hora=True, zona=zona_horaria(db, org_id))
 
 
@@ -218,7 +225,6 @@ def _accion_en(data: dict, idioma) -> str:
     """La accion de un escalado: por su clave en el idioma de quien la recibe
     (avisos de los playbooks de serie, 19-11-2026) o el texto guardado."""
     if data.get("action_clave"):
-        from app.services.textos_de_salida import texto
         return texto(data["action_clave"], idioma)
     return data.get("action") or ""
 
@@ -283,7 +289,7 @@ def _usuarios(db: Session, ids) -> list[User]:
     ids = [i for i in ids if i]
     if not ids:
         return []
-    return db.query(User).filter(User.id.in_(ids), User.is_active == True).all()  # noqa: E712
+    return db.query(User).filter(User.id.in_(ids), User.is_active == True).all()
 
 
 def _miembros_del_grupo(db: Session, group_id: Optional[str], solo_responsables: bool = False) -> list[User]:
@@ -291,7 +297,7 @@ def _miembros_del_grupo(db: Session, group_id: Optional[str], solo_responsables:
         return []
     q = db.query(AgentGroupMember.user_id).filter(AgentGroupMember.group_id == group_id)
     if solo_responsables:
-        q = q.filter(AgentGroupMember.is_lead == True)  # noqa: E712
+        q = q.filter(AgentGroupMember.is_lead == True)
     return _usuarios(db, [r[0] for r in q.all()])
 
 
@@ -313,14 +319,13 @@ def _de_guardia(db: Session, ticket: Ticket, org: Optional[str]) -> list[User]:
     Auditoria 2026-11: las guardias se podian definir y nadie las consultaba;
     un P1 de madrugada no avisaba a quien estaba de guardia.
     """
-    from app.models.service_desk import OnCallEntry, OnCallSchedule
 
     prioridades = {p.strip() for p in (_ss.get_runtime_str(db, "SD_ONCALL_PRIORITIES", org) or "").split(",")}
     if not ticket.assigned_group_id or getattr(ticket.priority, "value", ticket.priority) not in prioridades:
         return []
     ahora = datetime.now(timezone.utc)
     ids = [r[0] for r in db.query(OnCallEntry.user_id).join(OnCallSchedule).filter(
-        OnCallSchedule.group_id == ticket.assigned_group_id, OnCallSchedule.is_active == True,  # noqa: E712
+        OnCallSchedule.group_id == ticket.assigned_group_id, OnCallSchedule.is_active == True,
         OnCallEntry.start_dt <= ahora, OnCallEntry.end_dt > ahora,
     ).all()]
     return _usuarios(db, ids)
@@ -466,7 +471,6 @@ def destinatarios(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> l
 # ── Entrega ──────────────────────────────────────────────────────────────────
 
 def _emitir_webhook(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> None:
-    from app.core.events import EventType, emit_event
 
     tipo = {
         "created": EventType.TICKET_CREATED,
@@ -486,6 +490,7 @@ def _emitir_webhook(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) ->
 
 
 def _avisar(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> dict:
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
 
     org = ev.organization_id
@@ -513,7 +518,6 @@ def _avisar(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> dict:
         elif dest.client_user_id:
             # Campana del portal (16-11-2026): el cliente ve el aviso tambien en
             # el portal, con el mismo texto (ya en su idioma) que el correo.
-            from app.services.avisos_del_portal import avisar_al_cliente
             if avisar_al_cliente(
                 db, organization_id=org, client_user_id=dest.client_user_id,
                 titulo=asunto, cuerpo=_texto_plano(cuerpo)[:1000],
@@ -532,6 +536,7 @@ def _avisar(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> dict:
     # puede deshacer si otra cosa del evento falla y se reintenta. Auditoria
     # 2026-11-22 (4.3): el SMS de guardia salia dentro del bucle, antes de los
     # avisos de los demas destinatarios.
+    # import tardío: los tests sustituyen `send_sms`
     from app.services.service_desk.sms_service import send_sms
     for dest, asunto in pendientes_de_sms:
         send_sms(dest.telefono, f"{asunto[:120]} {_enlace(ticket, dest)}", db=db, org_id=org)
@@ -551,7 +556,6 @@ def _avisar(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> dict:
 def procesar_evento(db: Session, ev: TicketEvent) -> dict:
     """Avisa y emite el webhook de un evento. No confirma la transaccion."""
     data = json.loads(ev.data or "{}")
-    from app.services.entrada_service import organizacion_desactivada
     if organizacion_desactivada(db, ev.organization_id):
         # Segunda auditoría 2026-11 (#10): sin avisos, webhooks ni flujos para
         # una organización desactivada; el evento se da por tratado.
@@ -566,11 +570,11 @@ def procesar_evento(db: Session, ev: TicketEvent) -> dict:
         # avisos iban primero: si un flujo fallaba, el evento se reintentaba y
         # los correos y SMS salian otra vez en cada intento.
         _emitir_webhook(db, ev, ticket, data)
+        # import tardío: los tests sustituyen `lanzar_flujos_del_evento`
         from app.services.service_desk.workflow_triggers import lanzar_flujos_del_evento
         flujos = lanzar_flujos_del_evento(db, ev, ticket, data)
         peticion_resuelta = None
         if ev.kind == "status_changed" and data.get("new") in ESTADOS_DE_TICKET_CERRADOS:
-            from app.services.service_desk.fulfillment_service import al_terminar_una_tarea
             peticion_resuelta = al_terminar_una_tarea(db, ticket)
         cuenta = _avisar(db, ev, ticket, data)
         cuenta["flujos"] = flujos
@@ -647,7 +651,6 @@ def purgar_procesados(db: Session) -> int:
     en la auditoria comun encadenada desde que se registro (y lo anterior a la 242 se copio alli).
     Los no entregados (pendientes o agotados con su error a la vista) no se tocan.
     """
-    from datetime import timedelta
     dias = _ss.get_runtime_int(db, "SD_EVENT_KEEP_DAYS")
     if not dias or dias <= 0:
         return 0

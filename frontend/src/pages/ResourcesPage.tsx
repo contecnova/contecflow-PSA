@@ -24,7 +24,7 @@ import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, BatteryWarning, Check, ClipboardList, Clock, Gauge, Grid3x3, HardHat, Pencil, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Target, UserCheck, UserX, Users, Wallet, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { extractErr } from '../utils/helpers'
+import { extractErr, fmtFijo } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
 import DateInput from '../components/ui/DateInput'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -66,8 +66,8 @@ function BurnoutRiskCard({ member }: { member: BurnoutMember }) {
         </div>
         <div className="res-bo-stats">
           {[
-            { label: t('resources_page.carga_actual'), value: `${member.current_load_pct?.toFixed(0)}%`, tone: tonoDe('carga', member.current_load_pct ?? 0) === 'danger' ? 'danger' : 'text' },
-            { label: t('resources_page.media_4sem'),   value: `${member.avg_load_4w?.toFixed(0)}%`,      tone: (member.avg_load_4w ?? 0) > 90 ? 'warning' : 'text' },
+            { label: t('resources_page.carga_actual'), value: `${fmtFijo(member.current_load_pct, 0)}%`, tone: tonoDe('carga', member.current_load_pct ?? 0) === 'danger' ? 'danger' : 'text' },
+            { label: t('resources_page.media_4sem'),   value: `${fmtFijo(member.avg_load_4w, 0)}%`,      tone: (member.avg_load_4w ?? 0) > 90 ? 'warning' : 'text' },
             { label: t('resources_page.racha_semanas'), value: member.overload_weeks_streak,             tone: (member.overload_weeks_streak ?? 0) >= 3 ? 'danger' : 'text' },
           ].map(s => (
             <div key={s.label} className={`res-bo-stat res-tone--${s.tone}`}>
@@ -85,7 +85,7 @@ function BurnoutRiskCard({ member }: { member: BurnoutMember }) {
               // El color sale de la carga real: con el valor ya topado a 100 nunca salía rojo.
               const tone = tonoDe('carga', carga)
               return (
-                <div key={i} title={t('resources_page.semana_menos', { n: i, pct: w.load_pct?.toFixed(0) ?? 0 })}
+                <div key={i} title={t('resources_page.semana_menos', { n: i, pct: fmtFijo(w.load_pct ?? 0, 0) })}
                   className={`res-spark__bar res-tone--${tone}`}
                   style={{ ...varCss('--h', `${Math.max(8, h * 0.28)}px`), ...varCss('--op', 0.7 + i * 0.04) }} />
               )
@@ -206,8 +206,8 @@ function ResourceCard({ resource, onEdit, showRates, canEdit }: { resource: Reso
       </div>
       <div className="res-metrics">
         {[
-          { label: t('resources_page.carga'),      value: `${load.toFixed(0)}%`,                           tone: tono },
-          { label: t('resources_page.horas_sem'),  value: `${resource.hours_this_week?.toFixed(1) ?? 0}h`, tone: 'text' },
+          { label: t('resources_page.carga'),      value: `${fmtFijo(load, 0)}%`,                           tone: tono },
+          { label: t('resources_page.horas_sem'),  value: `${fmtFijo(resource.hours_this_week ?? 0, 1)}h`, tone: 'text' },
           { label: t('resources_page.proyectos'),  value: resource.active_projects ?? 0,                  tone: 'text' },
         ].map(m => (
           <div key={m.label} className={`res-metric res-tone--${m.tone}`}>
@@ -219,7 +219,7 @@ function ResourceCard({ resource, onEdit, showRates, canEdit }: { resource: Reso
       <div>
         <div className="res-util__head">
           <span>{t('resources.utilization')}</span>
-          <span className={`res-util__value res-tone--${tono}`}>{load.toFixed(0)}%</span>
+          <span className={`res-util__value res-tone--${tono}`}>{fmtFijo(load, 0)}%</span>
         </div>
         <LoadBar value={load} label={undefined} />
       </div>
@@ -488,7 +488,7 @@ export default function ResourcesPage() {
   const departments = [...new Set<string>(loadData.map(r => r.user?.department).filter((v): v is string => Boolean(v)))]
   const overloaded  = loadData.filter(r => estaEn(r, 'sobrecargado')).length
   const available   = loadData.filter(r => estaEn(r, 'disponible')).length
-  const avgLoad     = loadData.length ? (loadData.reduce((s, r) => s + (r.current_load_pct ?? 0), 0) / loadData.length).toFixed(0) : 0
+  const avgLoad     = loadData.length ? Math.round(loadData.reduce((s, r) => s + (r.current_load_pct ?? 0), 0) / loadData.length) : 0
   const conTarifas  = puede('costes.ver')
 
   const TABS = [
@@ -510,7 +510,7 @@ export default function ResourcesPage() {
         <KpiCard icon={<Users />} label={t('resources_page.kpi_total')} value={loadData.length} onClick={() => filtrarPor('')} />
         <KpiCard icon={<UserCheck />} label={t('resources_page.kpi_disponibles')} value={available} accent={estado === 'disponible'} onClick={() => filtrarPor('disponible')} />
         <KpiCard icon={<UserX />} label={t('resources_page.kpi_sobrecargados')} value={overloaded} danger={overloaded > 0} accent={estado === 'sobrecargado'} onClick={() => filtrarPor('sobrecargado')} />
-        <KpiCard icon={<Gauge />} label={t('resources_page.kpi_carga_media')} value={`${avgLoad}%`} warning={tonoDe('carga', Number(avgLoad)) !== 'success'} />
+        <KpiCard icon={<Gauge />} label={t('resources_page.kpi_carga_media')} value={`${fmtFijo(avgLoad, 0)}%`} warning={tonoDe('carga', Number(avgLoad)) !== 'success'} />
       </div>
 
       <Tabs items={TABS} active={resTab} onChange={setResTab} ariaLabel={t('resources.title')} />

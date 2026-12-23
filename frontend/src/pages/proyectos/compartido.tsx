@@ -13,8 +13,9 @@ export const PROJ_COLS = [
   { id: 'type',     label: 'proyectos_ui.col_tipo',     width: '1fr',   sortKey: 'project_type' },
   { id: 'pm',       label: 'proyectos_ui.col_pm',     width: '1fr',   sortKey: 'pm_name' },
   { id: 'status',   label: 'proyectos_ui.col_estado',     width: '140px', sortKey: 'status' },
-  { id: 'budget',   label: 'proyectos_ui.col_presupuesto',  width: '100px', sortKey: 'budget_used_pct' },
-  { id: 'progress', label: 'proyectos_ui.col_progreso',     width: '80px',  sortKey: 'progress_pct' },
+  // PENDIENTE 138: consumo y avance no se ordenan (el servidor los calcula por página; ordenar lo cargado mentía).
+  { id: 'budget',   label: 'proyectos_ui.col_presupuesto',  width: '100px', sortKey: undefined },
+  { id: 'progress', label: 'proyectos_ui.col_progreso',     width: '80px',  sortKey: undefined },
   { id: 'risk',     label: 'proyectos_ui.col_riesgo',     width: '80px',  sortKey: 'risk_level' },
 ]
 
@@ -131,6 +132,21 @@ export const RISK_LEVELS = [
   { value: 'high', label: 'proyectos_ui.riesgo_high' },
   { value: 'critical', label: 'proyectos_ui.riesgo_critical' },
 ]
+
+/**
+ * PENDIENTE 109 (22-12-2026): estados en que el proyecto ya no avanza. En ellos no se pinta el riesgo y no cuentan
+ * en las cifras «En riesgo» ni «>90 % presupuesto» (antes un proyecto cerrado salía «Riesgo crítico» y sumaba).
+ */
+const ESTADOS_TERMINADOS: ReadonlySet<string> = new Set(['completed', 'closed', 'cancelled', 'archived'])
+export const estaTerminado = (estado: string | null | undefined): boolean => !!estado && ESTADOS_TERMINADOS.has(estado)
+
+/** Texto del riesgo en la tarjeta: «Riesgo bajo», no «BAJA» suelto (que se leía como «dado de baja»). */
+export const ETIQUETA_DE_RIESGO: Record<string, string> = {
+  low: 'proyectos_ui.riesgo_tarjeta_low',
+  medium: 'proyectos_ui.riesgo_tarjeta_medium',
+  high: 'proyectos_ui.riesgo_tarjeta_high',
+  critical: 'proyectos_ui.riesgo_tarjeta_critical',
+}
 
 export function makeProjectFormSchema(t: Traductor) {
   return z.object({

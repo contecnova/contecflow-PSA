@@ -27,6 +27,13 @@ from app.models.user import User
 from app.schemas.conocimiento import PreguntaIn, ReindexarIn, ValoracionIn
 from app.services.conocimiento import buscar as _buscar, eventos as _eventos, indice as _indice
 from app.services.conocimiento import preguntar as _preguntar, salud as _salud
+from app.core.constantes import MAX_SUGERENCIAS, MAX_TAMANO_DE_PAGINA
+from app.core.codigos_de_error import error
+from app.core.segundo_plano import EN_COLA
+from app.services.conocimiento.fuentes import documento
+from app.services.documentos.comun import empresa_de
+from app.services.documentos.permisos import exigir_documento
+from app.services.documents_service import get_document_or_404
 
 router = APIRouter(prefix="/conocimiento", tags=["Documentos (índice y preguntas)"])
 
@@ -36,8 +43,6 @@ _eventos.registrar()
 
 
 def _org(db, user):
-    from app.core.codigos_de_error import error
-    from app.services.documentos.comun import empresa_de
     org = empresa_de(db, user)
     if not org:
         raise error(409, "empresa_requerida", tabla="conocimiento_fragmentos")
@@ -45,7 +50,7 @@ def _org(db, user):
 
 
 @router.get("/buscar", summary="Buscar en los documentos que puedo leer (híbrida, con cita)")
-def buscar(q: str = Query(..., min_length=1, max_length=1000), limite: int = Query(None, ge=1, le=50),
+def buscar(q: str = Query(..., min_length=1, max_length=1000), limite: int = Query(None, ge=1, le=MAX_SUGERENCIAS),
            carpeta_id: str = Query(None, max_length=36), documento_id: list[str] = Query(None),
            db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", action="read")
@@ -64,7 +69,7 @@ def preguntar(payload: PreguntaIn, db: Session = Depends(get_db),
 
 
 @router.get("/preguntas", summary="Mis preguntas a los documentos")
-def mis_preguntas(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100),
+def mis_preguntas(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
                   db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("conocimiento.preguntar"))):
     return APIResponse.ok(data=_preguntar.mis_preguntas(db, current_user, pagina=page, tam=page_size))
 
@@ -76,8 +81,6 @@ def valorar(pregunta_id: str, payload: ValoracionIn, db: Session = Depends(get_d
 
 
 def _documento_con_nivel(db, user, doc_id: str, nivel: str):
-    from app.services.documents_service import get_document_or_404
-    from app.services.documentos.permisos import exigir_documento
     doc = get_document_or_404(db, doc_id, user)
     exigir_documento(db, user, doc, nivel)
     return doc
@@ -88,7 +91,6 @@ def estado_de_documento(doc_id: str, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", doc_id, action="read")
     doc = _documento_con_nivel(db, current_user, doc_id, "viewer")
-    from app.services.conocimiento.fuentes import documento
     return APIResponse.ok(data={"documento_id": doc.id, "estado_indice": doc.estado_indice,
                                 "detalle": _indice.estado_de(db, doc.organization_id, documento.FUENTE, doc.id)})
 
@@ -98,7 +100,6 @@ def reindexar_documento(doc_id: str, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _documento_con_nivel(db, current_user, doc_id, "editor")
-    from app.core.segundo_plano import EN_COLA
     r = _indice.pedir_reindexar_documento(db, current_user, doc)
     return APIResponse.ok(data={"documento_id": doc.id, "estado": "en_cola" if r is EN_COLA else r})
 
@@ -111,7 +112,6 @@ def estado(db: Session = Depends(get_db), current_user: User = Depends(requiere_
 @router.post("/reindexar", summary="Reindexar toda la empresa (en cola, por lotes)")
 def reindexar(payload: ReindexarIn = None, db: Session = Depends(get_db),
               current_user: User = Depends(requiere_capacidad("documentos.administrar"))):
-    from app.core.segundo_plano import EN_COLA
     if payload is not None and payload.documento_id:
         return reindexar_documento(payload.documento_id, db, current_user)
     r = _indice.pedir_reindexar_empresa(db, current_user, _org(db, current_user),

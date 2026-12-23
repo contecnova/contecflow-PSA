@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -37,6 +37,16 @@ from app.core.codigos_de_error import ErrorConCodigo, error
 from app.models.grabacion_con_clientes import PortalCallRecordingConsent, PortalCallServerRecording
 from app.services.portal_conversation_service import ajustes as _ajustes
 from app.services.portal_conversation_service import egress
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.models.documents import Document
+from app.models.mfa import Organization
+from app.services.documentos import adjuntos
+from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+from app.services.reuniones import transcripcion as stt
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.textos_de_salida import texto_para
+from app.services.webhooks_entrantes import procesar_de_proveedor
 
 log = logging.getLogger(__name__)
 
@@ -51,11 +61,14 @@ MB = 1024 * 1024
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _auditar(db: Session, fila: PortalCallServerRecording, accion: str, *, usuario=None,
              datos: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     meta = {"channel": fila.channel, "call_id": fila.call_id, "conversation_id": fila.conversation_id,
             "round": fila.round, "server_recording_id": fila.id, **(datos or {})}
@@ -81,6 +94,7 @@ def iniciar(db: Session, llamada, filas: list) -> Optional[PortalCallServerRecor
     aj = _ajustes.leer(db, llamada.organization_id)
     if not aj.grabacion_en_servidor:
         return None
+    # import tardío: ciclo con app.services.portal_conversation_service.grabacion
     from app.services.portal_conversation_service.grabacion import _exigir_clientes_sin_limitacion
     _exigir_clientes_sin_limitacion(db, llamada)
     ronda = filas[0].round
@@ -129,8 +143,6 @@ def parar(db: Session, llamada, ronda: int, *, motivo: str, usuario=None) -> Non
 # ── Aviso firmado de LiveKit ─────────────────────────────────────────────────
 
 def _empresa(db: Session, org: str) -> str:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.mfa import Organization
     with sin_filtro_de_tenant(db):
         o = db.get(Organization, org)
     if o is None or not o.is_active:
@@ -140,8 +152,6 @@ def _empresa(db: Session, org: str) -> str:
 
 def procesar_aviso(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
     """Aviso de LiveKit para la empresa de la ruta: se verifica con SUS credenciales y se aplica en su contexto."""
-    from app.services.service_desk.ticket_events import como_organizacion
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     org = _empresa(db, org)
     with como_organizacion(db, org):
         try:
@@ -186,7 +196,6 @@ def aplicar(db: Session, org: str, datos: dict) -> dict:
 # ── Guardar en el gestor documental de la empresa ────────────────────────────
 
 def _titulo(db: Session, fila: PortalCallServerRecording, clave: str) -> str:
-    from app.services.textos_de_salida import texto_para
     fecha = (fila.started_at or fila.created_at or _ahora()).strftime("%Y-%m-%d %H:%M")
     return texto_para(db, f"documentos.grabacion_portal.{clave}", org_id=fila.organization_id, fecha=fecha,
                       ronda=fila.round)
@@ -194,7 +203,7 @@ def _titulo(db: Session, fila: PortalCallServerRecording, clave: str) -> str:
 
 def _documento(db: Session, fila: PortalCallServerRecording, *, rol: str, titulo: str, nombre: str, mime: str,
                contenido: bytes, aj, extra: Optional[dict] = None):
-    from app.services.documentos import adjuntos
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     huella = hashlib.sha256(contenido).hexdigest()
     doc = adjuntos.crear(db, MODULO, org=fila.organization_id, titulo=titulo, creado_por=fila.requested_by_user_id,
@@ -230,7 +239,7 @@ def guardar(db: Session, fila: PortalCallServerRecording, fichero: dict) -> None
     borrado = True
     try:
         cliente.borrar(clave)
-    except Exception:  # noqa: BLE001 - el intermedio caduca por su ciclo de vida; queda anotado
+    except Exception:  # el intermedio caduca por su ciclo de vida; queda anotado
         borrado = False
         log.warning("grabación en el servidor: no se borró el intermedio de %s", fila.id, exc_info=True)
     _auditar(db, fila, "server_recording_stored", datos={"document_id": doc.id, "bytes": tamano, "sha256": huella,
@@ -247,7 +256,7 @@ def _encolar_transcripcion(db: Session, fila: PortalCallServerRecording) -> None
     try:
         from app.core.segundo_plano import encolar
         encolar(transcribir_en_fondo, fila.id, _organizacion=fila.organization_id, _sesion=db)
-    except Exception:  # noqa: BLE001 - lo recoge la pasada `documentos-transcribir`
+    except Exception:  # lo recoge la pasada `documentos-transcribir`
         log.warning("grabación en el servidor: no se pudo encolar la transcripción %s", fila.id, exc_info=True)
 
 
@@ -268,10 +277,8 @@ def _idioma(db: Session, fila: PortalCallServerRecording) -> Optional[str]:
 
 def transcribir(db: Session, org: str, fila_id: str) -> dict:
     """Transcribe el audio guardado. Solo avanza desde `pending`/`no_stt` (idempotente). Confirma."""
-    from app.services.documentos import adjuntos
-    from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+    # import tardío: los tests sustituyen `clasificacion_efectiva`
     from app.services.documentos.servicio import clasificacion_efectiva
-    from app.services.reuniones import transcripcion as stt
     M = PortalCallServerRecording
     fila = db.query(M).filter(M.id == fila_id, M.organization_id == org).first()
     if fila is None or fila.transcript_status not in ("pending", "no_stt") or not fila.recording_document_id:
@@ -295,7 +302,7 @@ def transcribir(db: Session, org: str, fila_id: str) -> dict:
                                                                "local_only": solo_local})
         db.commit()
         return {"estado": "no_stt"}
-    except Exception as exc:  # noqa: BLE001 - proveedor caído o audio roto: se reintenta hasta el tope
+    except Exception as exc:  # proveedor caído o audio roto: se reintenta hasta el tope
         db.rollback()
         fila = db.get(M, fila_id)
         fila.transcript_attempts = (fila.transcript_attempts or 0) + 1
@@ -322,6 +329,7 @@ def transcribir(db: Session, org: str, fila_id: str) -> dict:
 
 def transcribir_pendientes(db: Session, org: str) -> dict:
     """Pasada `documentos-transcribir`: las pendientes y las que no tenían STT permitido, por lotes."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     M = PortalCallServerRecording
     lote = get_runtime_int(db, "CONOCIMIENTO_LOTE_TRANSCRIPCION", org) or 5
@@ -331,7 +339,7 @@ def transcribir_pendientes(db: Session, org: str) -> dict:
     for i in ids:
         try:
             r = transcribir(db, org, i)
-        except Exception:  # noqa: BLE001 - una rota no frena al resto
+        except Exception:  # una rota no frena al resto
             db.rollback()
             log.warning("grabación en el servidor: transcripción %s rota", i, exc_info=True)
             r = {"estado": "error"}
@@ -366,7 +374,6 @@ def estado(db: Session, llamada, ronda: int) -> Optional[dict]:
 
 def descargar(db: Session, usuario, llamada, fila_id: str, que: str) -> tuple[bytes, str, str]:
     """Audio o transcripción de una ronda (marca de agua del gestor si toca). Auditado."""
-    from app.services.documentos import adjuntos
     M = PortalCallServerRecording
     fila = db.query(M).filter(M.id == fila_id, M.organization_id == llamada.organization_id,
                               M.channel == llamada.canal, M.call_id == llamada.id).first()
@@ -396,17 +403,14 @@ def _de_clientes(db: Session, client_ids: list[str], org: str) -> list[PortalCal
 
 
 def _documentos(db: Session, filas: list[PortalCallServerRecording], org: str) -> list:
-    from app.services.documentos import adjuntos
     ids = [i for f in filas for i in (f.recording_document_id, f.transcript_document_id) if i]
     if not ids:
         return []
-    from app.models.documents import Document
     return adjuntos.consulta(db, MODULO, org=org).filter(Document.id.in_(ids)).all()
 
 
 def copia_rgpd(db: Session, client_ids: list[str], org: str) -> list[dict]:
     """Por grabación: sus datos, el audio (nombre, tamaño y huella) y el texto de la transcripción."""
-    from app.services.documentos import adjuntos
     if not client_ids:
         return []
     salida = []
@@ -425,8 +429,6 @@ def copia_rgpd(db: Session, client_ids: list[str], org: str) -> list[dict]:
 
 
 def exigir_sin_bloqueo_legal(db: Session, client_ids: list[str], org: str) -> None:
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from app.models.documents import Document
     bloqueos = bloqueos_activos(db, org)
     if not client_ids or not bloqueos:
         return
@@ -438,7 +440,6 @@ def exigir_sin_bloqueo_legal(db: Session, client_ids: list[str], org: str) -> No
 
 def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
     """Borra audio, transcripción y la fila de las rondas que consintieron. No confirma."""
-    from app.services.documentos import adjuntos
     if not client_ids:
         return {"server_recordings": 0, "server_documents": 0}
     exigir_sin_bloqueo_legal(db, client_ids, org)
@@ -455,9 +456,6 @@ def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
 
 def vencidas(db: Session, org: str, aj, bloqueos: list) -> dict:
     """Audio vencido (`dias_grabaciones` desde que acabó) y transcripción (`dias_transcripciones`), sin bloqueo."""
-    from app.db.bloqueo_legal import _condicion_bloqueada
-    from app.models.documents import Document
-    from app.services.documentos import adjuntos
     M = PortalCallServerRecording
     ahora = _ahora()
     informe = {"server_audio": 0, "server_transcripts": 0}

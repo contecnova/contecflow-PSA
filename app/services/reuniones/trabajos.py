@@ -13,6 +13,16 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
+from app.core.config import settings
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.ai_chat import AIMeeting
+from app.models.cab import CalendarEvent
+from app.models.reuniones import AIMeetingAudio, AIMeetingUserPrefs
+from app.models.user import User, UserRole
+from app.services.reuniones import almacen, config
+from app.services.reuniones.conectores import meet, teams
+from app.services.reuniones.eventos import evento
+from app.services.reuniones.servicio import guardar_importada, invitar_bot
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +31,9 @@ _URL = re.compile(r"https://[^\s\"'<>]*(?:teams\.microsoft\.com|teams\.live\.com
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _instante(valor):
@@ -35,8 +47,6 @@ def _instante(valor):
 
 
 def _personas(db: Session, campo: str):
-    from app.models.reuniones import AIMeetingUserPrefs
-    from app.models.user import User
     return (db.query(User).join(AIMeetingUserPrefs, AIMeetingUserPrefs.user_id == User.id)
             .filter(getattr(AIMeetingUserPrefs, campo).is_(True), User.is_active.is_(True)).all())
 
@@ -44,30 +54,27 @@ def _personas(db: Session, campo: str):
 def _importar_terminadas(db: Session, org: str, conector, ajuste_persona: str, clave: str, nombre: str,
                          hecho: dict) -> None:
     """Las reuniones terminadas (últimas 6 h) de cada persona que lo pidió, importadas con el conector."""
-    from app.services.reuniones.servicio import guardar_importada
     for persona in _personas(db, ajuste_persona):
         try:
             for imp in conector.terminadas_de(db, org, persona.email, horas=6):
                 guardar_importada(db, org, imp, persona)
                 hecho[clave] += 1
-        except Exception:  # noqa: BLE001
+        except Exception:
             hecho["errores"] += 1
             logger.warning("reuniones: sondeo de %s de %s", nombre, persona.id, exc_info=True)
 
 
 def _renovar_suscripcion_de_graph(db: Session, org: str, cfg: dict, hecho: dict) -> None:
-    from app.services.reuniones.conectores import teams
     caduca = _instante(cfg["teams"].get("subscription_expires_at"))
     try:
-        if caduca is None or caduca < _ahora() + timedelta(minutes=20):
+        if caduca is None or caduca < _ahora() + timedelta(minutes=settings.REUNIONES_RENOVAR_SUSCRIPCION_MIN):
             teams.suscribir(db, org)
-    except Exception:  # noqa: BLE001
+    except Exception:
         hecho["errores"] += 1
         logger.warning("reuniones: no se pudo renovar la suscripción de Graph (%s)", org, exc_info=True)
 
 
 def sondeo(db: Session, org: str) -> dict:
-    from app.services.reuniones import config
     cfg = config.leer(db, org)
     hecho = {"teams": 0, "meet": 0, "bots": 0, "errores": 0}
 
@@ -75,11 +82,9 @@ def sondeo(db: Session, org: str) -> dict:
         if cfg["teams"]["mode"] == "subscription":
             _renovar_suscripcion_de_graph(db, org, cfg, hecho)
         else:
-            from app.services.reuniones.conectores import teams
             _importar_terminadas(db, org, teams, "collect_teams", "teams", "Teams", hecho)
 
     if cfg["meet"]["enabled"]:
-        from app.services.reuniones.conectores import meet
         _importar_terminadas(db, org, meet, "collect_meet", "meet", "Meet", hecho)
 
     if cfg["bots"]["enabled"] and cfg["bots"].get("contract_reference"):
@@ -89,11 +94,6 @@ def sondeo(db: Session, org: str) -> dict:
 
 
 def _bots_de_calendario(db: Session, org: str, hecho: dict) -> int:
-    from app.models.ai_chat import AIMeeting
-    from app.models.cab import CalendarEvent
-    from app.services.reuniones.servicio import invitar_bot
-    from app.models.reuniones import AIMeetingUserPrefs
-    from app.models.user import User, UserRole
     n = 0
     ahora = _ahora()
     # 19-11-2026: el bot entra por defecto en las reuniones del calendario de TODA
@@ -109,7 +109,7 @@ def _bots_de_calendario(db: Session, org: str, hecho: dict) -> int:
             continue
         eventos = db.query(CalendarEvent).filter(CalendarEvent.user_id == persona.id,
                                                  CalendarEvent.start_dt >= ahora,
-                                                 CalendarEvent.start_dt <= ahora + timedelta(hours=1)).all()
+                                                 CalendarEvent.start_dt <= ahora + timedelta(hours=settings.REUNIONES_AVISO_PREVIO_HORAS)).all()
         for ev in eventos:
             m = _URL.search(f"{ev.location or ''} {ev.description or ''}")
             if not m:
@@ -121,15 +121,13 @@ def _bots_de_calendario(db: Session, org: str, hecho: dict) -> int:
                                           "join_at": ev.start_dt.isoformat(), "project_id": ev.project_id},
                             calendar_event_id=ev.id)
                 n += 1
-            except Exception:  # noqa: BLE001
+            except Exception:
                 hecho["errores"] += 1
                 logger.warning("reuniones: bot de calendario para %s", ev.id, exc_info=True)
     return n
 
 
 def _purgar_audio(db: Session, org: str, ahora, bloqueada) -> int:
-    from app.models.reuniones import AIMeetingAudio
-    from app.services.reuniones import almacen
     audio = 0
     for trozo in db.query(AIMeetingAudio).filter(AIMeetingAudio.organization_id == org,
                                                  AIMeetingAudio.expires_at < ahora).all():
@@ -142,8 +140,6 @@ def _purgar_audio(db: Session, org: str, ahora, bloqueada) -> int:
 
 
 def _purgar_transcripciones(db: Session, org: str, ahora, bloqueada) -> int:
-    from app.models.ai_chat import AIMeeting
-    from app.services.reuniones.eventos import evento
     transcripciones = 0
     for m in db.query(AIMeeting).filter(AIMeeting.organization_id == org, AIMeeting.transcript_expires_at < ahora,
                                         AIMeeting.transcript_purged_at.is_(None)).all():
@@ -160,7 +156,6 @@ def _purgar_transcripciones(db: Session, org: str, ahora, bloqueada) -> int:
 
 
 def retencion(db: Session, org: str) -> dict:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     ahora = _ahora()
     bloqueos = bloqueos_activos(db, org)
     retenidas: set = set()
@@ -177,6 +172,7 @@ def retencion(db: Session, org: str) -> dict:
     transcripciones = _purgar_transcripciones(db, org, ahora, _bloqueada)
     informe = {"audio_chunks": audio, "transcripts": transcripciones, "held": len(retenidas)}
     if audio or transcripciones:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         entrada = audit_log(db, None, "RETENTION_PURGE", "ai_meeting", None, "meeting retention",
                             metadata={"organization_id": org, **informe})

@@ -25,6 +25,7 @@ from app.db.session import publicar_empresa, sesion_de_sistema
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.models.user import User, UserRole
 from app.services import public_forms_service
 from app.services.widget_de_formulario import TEXTOS
@@ -36,6 +37,10 @@ from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoLargo, largo_de_columna
 from pydantic import Field
+from app.core.network import extract_client_ip
+from app.services.etiquetas_legibles import etiqueta, etiquetas
+from app.services.formularios.traduccion import traducir_definicion
+from app.services.service_desk.pagina_de_estado_publica import idioma_de
 
 router = APIRouter(prefix="/forms", tags=["Public Forms"])
 log = logging.getLogger(__name__)
@@ -110,8 +115,8 @@ def list_forms(db: Session = Depends(get_db), current_user: User = Depends(get_c
 @router.post("/traducir", summary="Propuesta de traducción de los campos adicionales (no guarda)")
 def traducir_campos(payload: TraducirCamposIn, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("portal.formularios"))):
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
-    from app.services.formularios.traduccion import traducir_definicion
     org = db.info.get("organization_id") or current_user.organization_id
     return APIResponse.ok(data=traducir_definicion(
         db, current_user, payload.formulario, origen=(payload.origen or idioma(db, org_id=org) or IDIOMA_DE_RESPALDO),
@@ -208,7 +213,6 @@ def list_submissions(form_id: str, response: Response, pagina: Paginacion = Depe
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     subs = public_forms_service.list_submissions(db, form_id, pagina)
     # Sin ids a la vista (30-11-2026): el ticket o la tarea creada, por su número/código y título.
-    from app.services.etiquetas_legibles import etiquetas
     rotulos = etiquetas(db, form.organization_id, form.form_type,
                         [s.created_entity_id for s in getattr(subs, "items", None) or []])
     extra = public_forms_service.extra_fields_de(db, getattr(subs, "items", None) or [])
@@ -236,7 +240,6 @@ def _abierto(response: Response) -> None:
 
 
 def _idioma(db: Session, form) -> str:
-    from app.services.service_desk.pagina_de_estado_publica import idioma_de
     idioma = idioma_de(db, getattr(form, "organization_id", None))
     return idioma if idioma in TEXTOS else IDIOMA_DE_RESPALDO
 
@@ -266,7 +269,7 @@ def get_public_form(token: str, response: Response, db: Session = Depends(sesion
 
 
 @router.post("/public/{token}/submit", summary="Enviar formulario público", status_code=201)
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_FORMULARIO_PUBLICO)
 def submit_public_form(
     token: str,
     payload: SubmitFormIn,
@@ -285,7 +288,6 @@ def submit_public_form(
     priority = payload.priority or form.default_priority
     category = payload.category or form.default_category
     # La IP real tras un proxy de confianza, no la del proxy (revisión 2026-11).
-    from app.core.network import extract_client_ip
     ip = extract_client_ip(request)
 
     sub, created_entity_id = public_forms_service.submit_form(
@@ -303,7 +305,6 @@ def submit_public_form(
 
     destinatarios = json.loads(form.notify_emails or "[]") if isinstance(form.notify_emails, str) else (form.notify_emails or [])
     # Sin ids a la vista (30-11-2026): el correo cita el número del ticket o el código de la tarea, no su id.
-    from app.services.etiquetas_legibles import etiqueta
     referencia = etiqueta(db, form.organization_id, form.form_type, created_entity_id)
     if destinatarios:
         tareas.add_task(public_forms_service.avisar_por_correo, form.name, destinatarios, payload.subject,

@@ -23,10 +23,13 @@ logger = logging.getLogger(__name__)
 
 def cliente(conf: dict[str, Any]):
     """`InstancesClient` con la cuenta de servicio de la conexión (cifrada) o, si se permite, la del servidor."""
-    from google.cloud import compute_v1
+    # import tardío: google.cloud no se carga al arrancar
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cmdb.discovery import _exigir_credenciales_explicitas
+    from google.cloud import compute_v1  # import tardío: ídem
+    # import tardío: google.oauth2 no se carga al arrancar
     from google.oauth2 import service_account
 
-    from app.services.cmdb.discovery import _exigir_credenciales_explicitas
     opciones = {"api_endpoint": conf["api_endpoint"]} if conf.get("api_endpoint") else None
     cuenta = conf.get("service_account_json")
     if cuenta:
@@ -44,6 +47,7 @@ def cliente(conf: dict[str, Any]):
 
 def reintentos():
     """503 y 429 con retroceso exponencial; tope total = reintentos × espera máxima (ajustes comunes)."""
+    # import tardío: google.api_core no se carga al arrancar
     from google.api_core import exceptions, retry
 
     from app.core.config import settings

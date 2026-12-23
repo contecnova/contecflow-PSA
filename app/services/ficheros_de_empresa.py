@@ -32,6 +32,7 @@ from typing import Optional
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
+from app.db.base import Base
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +94,6 @@ class FicherosDeEmpresa:
 # ── Recoger (antes de borrar las filas) ──────────────────────────────────────────────────────────────────────────
 
 def _tabla(decl: ColumnaDeFichero):
-    from app.db.base import Base
     return Base.metadata.tables[decl.tabla]
 
 
@@ -138,11 +138,13 @@ def recoger(db: Session, org: str) -> FicherosDeEmpresa:
 
 
 def _almacen_del_chat():
+    # import tardío: los tests sustituyen `storage`
     from app.services.collaboration._storage import storage
     return storage
 
 
 def _almacen_de_reuniones():
+    # import tardío: `almacen` es aquí el nombre de parámetro de varias funciones
     from app.services.reuniones import almacen
     return almacen
 
@@ -166,7 +168,7 @@ def _borrar_clave(almacen: str, lista: list, clave: str, org: str) -> bool:
     for destino in lista:
         try:
             getattr(destino, metodo)(clave, **extra)
-        except Exception:  # noqa: BLE001 - un fichero que falla no para la baja; queda contado y registrado
+        except Exception:  # un fichero que falla no para la baja; queda contado y registrado
             logger.error("baja de empresa %s: no se pudo borrar %s (almacén %s)", org, clave, almacen, exc_info=True)
             ok = False
     return ok
@@ -180,7 +182,7 @@ def _barrer(res: dict, almacen: str, lista: list, prefijo: str, org: str) -> Non
             continue
         try:
             res["en_carpetas"] += int(getattr(destino, metodo)(prefijo) or 0)
-        except Exception:  # noqa: BLE001 - como `_borrar_clave`
+        except Exception:  # como `_borrar_clave`
             logger.error("baja de empresa %s: no se pudo barrer %s (almacén %s)", org, prefijo, almacen,
                          exc_info=True)
             res["carpetas_fallidas"] += 1
@@ -213,7 +215,7 @@ def borrar(org: str, recogido: FicherosDeEmpresa, lista_por_almacen: dict) -> di
     try:
         from app.services.almacen_por_empresa import olvidar
         olvidar(org)
-    except Exception:  # noqa: BLE001 - solo es la caché de su configuración
+    except Exception:  # solo es la caché de su configuración
         logger.debug("baja de empresa %s: no se pudo olvidar la configuración del almacén", org, exc_info=True)
     return res
 

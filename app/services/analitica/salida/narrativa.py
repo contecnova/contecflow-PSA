@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Optional
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.analitica.motor.ejecutar import filas_json
+from app.services.analitica.pregunta import ia, prompts
 
 _PLANTILLAS = {
     "es": {"vacio": "No hay datos para esta pregunta con los filtros aplicados. Prueba a ampliar el periodo o los filtros.",
@@ -85,10 +87,8 @@ def redactar(db, usuario, org: str, idioma: str, ajustes, *, pregunta: str, como
              filas: list, truncado: bool, verificacion: list, respaldo: str, periodo: str = "",
              totales: Optional[dict] = None, unidades: Optional[dict] = None):
     """(texto, uso): el del modelo si se puede; si no, `respaldo` (determinista) y uso vacío."""
-    from app.services.analitica.pregunta import ia, prompts
     if ajustes.filas_a_la_ia <= 0 or not filas:
         return respaldo, ia.Uso()
-    from app.services.analitica.motor.ejecutar import filas_json
     muestra = filas_json(filas[:ajustes.filas_a_la_ia])
     try:
         texto, uso = ia.llamar(db, usuario, org, prompts.sistema_respuesta(idioma),

@@ -17,6 +17,8 @@ from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoLargo
 from app.schemas._fechas import FechaOpcional
+from app.core.constantes import MAX_LISTA_LARGA
+from app.core.async_db import run_db
 
 router = APIRouter(tags=["Invoices"])
 
@@ -52,7 +54,7 @@ def list_invoices(
     project_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("facturacion.gestionar")),  # revisión 2026-11: un empleado listaba todas las facturas
@@ -141,7 +143,7 @@ def rectificar_factura(invoice_id: str, payload: RectificacionIn, db: Session = 
 
 # ── Cobros (PENDIENTE 74, docs/FACTURACION_COBROS.md) ───────────────────────
 
-@router.get("/{invoice_id}/cobros", summary="Cobros de una factura con lo cobrado y el saldo")
+@router.get("/{invoice_id}/cobros", response_model=APIResponse[dict], summary="Cobros de una factura con lo cobrado y el saldo")
 def listar_cobros(invoice_id: str, db: Session = Depends(get_db),
                   _rol: User = Depends(requiere_capacidad("facturacion.gestionar"))):
     return APIResponse.ok(data=cobros_service.listar_cobros(db, invoice_id))
@@ -170,7 +172,6 @@ def quitar_cobro(invoice_id: str, cobro_id: str, db: Session = Depends(get_db),
 @router.post("/stripe/webhook", summary="Webhook de Stripe (cobro de facturas)")
 async def stripe_webhook(request: Request, db: Session = Depends(sesion_de_sistema("stripe: firma Stripe-Signature"))):
     # Sin usuario: lo autentica la firma `Stripe-Signature` (payments_service).
-    from app.core.async_db import run_db
     from app.services import payments_service
     cuerpo = await request.body()
     return await run_db(payments_service.handle_stripe_webhook, cuerpo, request.headers.get("stripe-signature"), db)
@@ -221,6 +222,7 @@ def download_invoice_pdf(
         raise error_http(404, "no_encontrado", detail="Factura no encontrada", que="factura")
 
     from app.services import invoice_pdf as _invoice_pdf
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import PALETA_DE_FACTURA, marca_de_organizacion
 
     # La marca del tenant, no la de la plataforma: decision de producto del

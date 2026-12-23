@@ -14,6 +14,7 @@ from __future__ import annotations
 import abc
 from dataclasses import dataclass
 from typing import Optional
+import logging
 
 
 class STTError(Exception):
@@ -66,7 +67,6 @@ def cuerpo_de_transcripcion(proveedor: str, resp, etiqueta: str = "") -> dict:
     puede devolver HTML. Antes el 200 con `error` se tomaba por «audio sin habla» y una respuesta que no era JSON
     escapaba como `ValueError`, sin pasar al proveedor de reserva. El cuerpo remoto va solo al log, no al mensaje.
     """
-    import logging
 
     quien = etiqueta or proveedor
     if resp.status_code != 200:

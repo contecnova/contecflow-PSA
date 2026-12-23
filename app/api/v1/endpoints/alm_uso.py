@@ -21,6 +21,7 @@ from app.services import alm_uso
 from app.services.alm_uso import (
     ajuste, conexiones, cumplimiento, mapeos, no_controlado, recuperacion, sincronizacion,
 )
+from app.core.constantes import MAX_LISTA_LARGA
 
 router = APIRouter()
 
@@ -81,7 +82,7 @@ def sincronizar(conexion_id: str, db: Session = Depends(get_db), u=Depends(requi
 
 
 @router.get("/sincronizaciones", summary="Registro de sincronizaciones (con errores y avisos)")
-def sincronizaciones(conexion_id: Optional[str] = None, limite: int = Query(50, ge=1, le=500),
+def sincronizaciones(conexion_id: Optional[str] = None, limite: int = Query(50, ge=1, le=MAX_LISTA_LARGA),
                      db: Session = Depends(get_db), u=Depends(requiere_capacidad("alm.conexiones"))):
     return APIResponse.ok(data=conexiones.historial(db, _org(u), conexion_id, limite))
 

@@ -16,6 +16,13 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.cmdb_software import SoftwareConfig
+from app.core.codigos_de_error import error
+from app.services.integration_credentials_service import (
+    CONEXION_CMDB_SOFTWARE,
+    guardar_secreto_de_conexion,
+    secreto_de_conexion,
+    tiene_secreto_de_conexion,
+)
 
 URLS_POR_DEFECTO = {
     "osv_url": "https://api.osv.dev",
@@ -74,12 +81,10 @@ def secreto(db: Session, org: Optional[str], campo: str) -> Optional[str]:
     c = fila(db, org)
     if c is None:
         return None
-    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, secreto_de_conexion
     return secreto_de_conexion(db, CONEXION_CMDB_SOFTWARE, c.id, campo)
 
 
 def _tiene(db: Session, c, campo: str) -> bool:
-    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, tiene_secreto_de_conexion
     return tiene_secreto_de_conexion(db, CONEXION_CMDB_SOFTWARE, c.id, campo)
 
 
@@ -92,7 +97,6 @@ def sla_dias(conf: dict, severidad: str, kev: bool = False) -> int:
 
 def _poner_enteros(c: SoftwareConfig, datos: dict) -> None:
     """Enteros dentro de su rango (422 si no son número o se salen)."""
-    from app.core.codigos_de_error import error
     for campo, (minimo, maximo) in _ENTEROS.items():
         if campo not in datos or datos[campo] is None:
             continue
@@ -107,7 +111,6 @@ def _poner_enteros(c: SoftwareConfig, datos: dict) -> None:
 
 def _poner_textos(c: SoftwareConfig, datos: dict) -> None:
     """Textos (vacío → nulo); las URL solo http(s)."""
-    from app.core.codigos_de_error import error
     for campo in _TEXTOS:
         if campo not in datos:
             continue
@@ -119,7 +122,6 @@ def _poner_textos(c: SoftwareConfig, datos: dict) -> None:
 
 def _guardar_secretos(db: Session, c: SoftwareConfig, datos: dict, usuario) -> list[str]:
     """Guarda en el almacén de credenciales los secretos que llegan (vacío: no cambia). Devuelve cuáles."""
-    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, guardar_secreto_de_conexion
     cambiados = []
     for s in SECRETOS:
         v = datos.get(s)
@@ -135,7 +137,7 @@ def _guardar_secretos(db: Session, c: SoftwareConfig, datos: dict, usuario) -> l
 
 def guardar(db: Session, org: Optional[str], datos: dict, usuario=None) -> dict:
     """Valida y guarda; audita sin secretos. No confirma (lo hace el endpoint)."""
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = leer(db, org)
     c = fila(db, org, crear=True)

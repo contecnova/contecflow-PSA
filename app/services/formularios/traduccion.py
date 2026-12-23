@@ -27,6 +27,10 @@ from app.core.codigos_de_error import error
 from app.models.formularios import FrmPlantilla, FrmVersion
 from app.services.auditorias.comun import auditar, propio
 from app.services.formularios import esquema
+import copy
+import hashlib
+import json
+from app.services.certificaciones import traduccion as catalogo
 
 #: Canal del servicio de traducción (los formularios se editan como contenido del editor).
 CANAL = "editor"
@@ -77,7 +81,6 @@ def _escribir(datos: dict, plantilla: FrmPlantilla, hueco: tuple, textos: dict) 
 def _traducir_por_catalogo(datos: dict, p: FrmPlantilla, huecos: list, idioma: str, sobrescribir: bool,
                            cuenta: dict) -> list[tuple]:
     """Rellena desde el catálogo local lo que falta en `idioma`; devuelve los huecos que quedan pendientes."""
-    from app.services.certificaciones import traduccion as catalogo
     pendientes: list[tuple] = []
     for h in huecos:
         textos = dict(_leer(datos, p, h) or {})
@@ -97,6 +100,7 @@ def _traducir_por_catalogo(datos: dict, p: FrmPlantilla, huecos: list, idioma: s
 def _traducir_por_servicio(db: Session, usuario, v: FrmVersion, datos: dict, p: FrmPlantilla, pendientes: list,
                            idioma: str, cuenta: dict, informe: dict) -> list[tuple]:
     """Pide al servicio de traducción de la empresa los pendientes; devuelve los que siguen sin traducir."""
+    # import tardío: los tests sustituyen `traducir`
     from app.services.traduccion.servicio import TRADUCIDO, traducir as traducir_servicio
     fuentes = [(_leer(datos, p, h) or {})[ORIGEN] for h in pendientes]
     resultados = traducir_servicio(db, v.organization_id, fuentes, idioma, canal=CANAL, origen=ORIGEN,
@@ -178,11 +182,8 @@ def traducir_definicion(db: Session, usuario, datos: dict, *, origen: str, desti
     de gasto y registro de uso; si está apagado, nada sale). Queda en la auditoría encadenada con la huella del
     contenido, nunca el texto. Devuelve `{definicion, informe}`.
     """
-    import copy
-    import hashlib
-    import json
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.certificaciones import traduccion as catalogo
     if not isinstance(datos, dict) or not isinstance(datos.get("secciones"), list):
         raise error(422, "frm_contenido_no_valido", motivo="contenido", donde="")
     origen = (origen or ORIGEN)[:5]
@@ -208,6 +209,7 @@ def traducir_definicion(db: Session, usuario, datos: dict, *, origen: str, desti
             else:
                 pendientes.append((obj, campo))
         if pendientes and usar_servicio:
+            # import tardío: los tests sustituyen `traducir`
             from app.services.traduccion.servicio import TRADUCIDO, traducir as traducir_servicio
             fuentes = [obj[campo][origen] for obj, campo in pendientes]
             resultados = traducir_servicio(db, org, fuentes, idioma, canal=CANAL, origen=origen,

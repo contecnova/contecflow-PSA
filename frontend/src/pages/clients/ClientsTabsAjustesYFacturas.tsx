@@ -13,7 +13,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import type { FacturaDeCliente } from '../../services/api/tipos-alm'
 import { alpha } from '../../constants/theme'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
-import { IDIOMA_POR_DEFECTO, PORTAL_LANGUAGES } from '../../i18n/portalTranslations'
+import { IDIOMA_POR_DEFECTO, PORTAL_LANGUAGES } from '../../i18n/portalIdiomas'
 import { MODULES, type PortalConfig, type PortalConfigPayload, SLA_COLOR } from './ClientsTabsComun'
 
 export function PortalSettingsTab({ cid }: { cid: string }) {

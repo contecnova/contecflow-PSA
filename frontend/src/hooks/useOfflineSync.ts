@@ -16,6 +16,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { pendingCount as contarPendientes } from '../services/offlineQueue'
 import { useOnlineStatus } from './useOnlineStatus'
+import { registrarFallo } from '../utils/registrarFallo'
+
+/** PENDIENTE 153: evento cuando la subida de auditorías sin conexión falla (lo oye `AuthProvider` y avisa). */
+export const EVENTO_AUDITORIAS_SIN_SUBIR = 'offline:auditorias-sin-subir'
 
 // PENDIENTE 72: las auditorías sin conexión (y Dexie) se cargan tras pintar, no en el JS del arranque.
 const almacen = () => import('../lib/auditorias/almacenSinConexion')
@@ -27,12 +31,13 @@ export default function useOfflineSync(intervaloMs = 3000) {
   const [pendingAudits, setPendingAudits] = useState(0)
 
   const refresh = useCallback(() => {
+    // Se sondea cada pocos segundos: el fallo (sin IndexedDB, almacén bloqueado) se registra una vez.
     contarPendientes()
       .then(n => setPendingCount(Number(n) || 0))
-      .catch(() => {})
+      .catch(registrarFallo('sin conexión: contar imputaciones pendientes', { unaVez: true }))
     resumenDeCola()
       .then(r => setPendingAudits(r.pendientes + r.conflictos + r.errores))
-      .catch(() => {})
+      .catch(registrarFallo('sin conexión: contar auditorías pendientes', { unaVez: true }))
   }, [])
 
   useEffect(() => {
@@ -46,10 +51,17 @@ export default function useOfflineSync(intervaloMs = 3000) {
     if (!isOnline) return
     void resumenDeCola().then(r => {
       if (r.pendientes + r.conflictos > 0) {
+        // PENDIENTE 153: antes un fallo aquí se tragaba y la persona creía subidas unas auditorías que seguían en su
+        // navegador. Ahora queda en la consola, se avisa (evento → aviso de `AuthProvider`) y el contador se refresca.
         void Promise.all([import('../lib/auditorias/sincronizar'), import('../services/api/auditoriasSinConexion')])
-          .then(([s, c]) => s.sincronizarAuditorias(c.clienteDeSincronizacion)).then(refresh).catch(() => {})
+          .then(([s, c]) => s.sincronizarAuditorias(c.clienteDeSincronizacion))
+          .catch((e: unknown) => {
+            registrarFallo('sin conexión: subir auditorías')(e)
+            window.dispatchEvent(new CustomEvent(EVENTO_AUDITORIAS_SIN_SUBIR, { detail: { count: r.pendientes + r.conflictos } }))
+          })
+          .finally(refresh)
       }
-    }).catch(() => {})
+    }).catch(registrarFallo('sin conexión: leer la cola de auditorías'))
   }, [isOnline, refresh])
 
   return { isOnline, pendingCount, pendingAudits, refresh }

@@ -59,13 +59,13 @@ def _push_ws_notification(user_id: str, payload: dict) -> None:
         try:
             from app.services.service_desk.canales_en_vivo import _empujar
             _empujar([user_id], payload)
-        except Exception as exc:  # noqa: BLE001 — el aviso es un extra; el navegador tiene su respaldo
+        except Exception as exc:  # el aviso es un extra; el navegador tiene su respaldo
             logger.debug(f"WS local push failed (non-critical): {exc}")
         return
     try:
         from app.services.ws_manager import canal_de_usuario
         _redis().publish(canal_de_usuario(user_id), json.dumps(payload))
-    except Exception as exc:
+    except Exception as exc:  # motivo: push en vivo opcional: la notificacion ya esta guardada
         logger.debug(f"WS Redis push failed (non-critical): {exc}")
 
 
@@ -245,3 +245,6 @@ def notify_role(
         notify_user(db, u.id, ntype, title, body, resource, resource_id, action_url, aviso=aviso)
     return len(users)
 
+
+# PENDIENTE 139: el oyente de los contadores de la barra superior (`app/services/contadores_en_vivo.py`) lo cargan
+# `app/main.py` y `app/worker.py`; importarlo desde aquí cerraría un ciclo (él usa `_empujar_al_confirmar`).

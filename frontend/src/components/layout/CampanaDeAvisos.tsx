@@ -20,7 +20,7 @@ import type { Alerta } from '../../services/api/tipos-documentos'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { queryKeys } from '../../constants/queryKeys'
-import { AVISOS_REFRESCO_MIN_MS, NOTIFICATIONS_POLL_MS, POLL_DEFAULT_MS, STALE_LIVE_MS, STALE_SHORT_MS } from '../../constants/timings'
+import { AVISOS_REFRESCO_MIN_MS, NOTIFICATIONS_POLL_MS, POLL_CONTADORES_RESPALDO_MS, STALE_LIVE_MS, STALE_SHORT_MS } from '../../constants/timings'
 import useAvisosEnVivo, { type DetalleDelMensaje, type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
 import { useMarcoAbierto } from '../../lib/marcoDiferido'
 import { agrupar } from '../../utils/agrupar'
@@ -74,7 +74,8 @@ export function useContadorDeAvisos(pedido: boolean, sondear: boolean) {
     queryFn: () => avisosApi.alertas().catch((): Alerta[] => []),
     enabled: activo && veAlertas,
     staleTime: STALE_SHORT_MS,
-    refetchInterval: POLL_DEFAULT_MS,
+    // PENDIENTE 139: con el socket abierto las alertas llegan por él (`contadores`); si no, el sondeo lento de respaldo.
+    refetchInterval: sondear ? POLL_CONTADORES_RESPALDO_MS : false,
   })
   const listaDeAlertas = veAlertas ? (alertas.data ?? []) : []
   const alertasSinLeer = listaDeAlertas.filter(a => !a.is_read).length

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models.ai_chat import (AIAnswerFeedback, AIClientChatMessage, AIClientChatSession, AIConversation,
                                 AIMessage)
+from app.services.service_desk.kb_calidad import registrar_hueco
 
 
 def _guardar(db: Session, *, org, canal: str, mensaje_id: str, pregunta: Optional[str], util: bool,
@@ -26,7 +27,6 @@ def _guardar(db: Session, *, org, canal: str, mensaje_id: str, pregunta: Optiona
     fila.question, fila.helpful = (pregunta or "")[:4000] or None, bool(util)
     fila.comment = (comentario or "").strip()[:2000] or None
     if not util and pregunta:
-        from app.services.service_desk.kb_calidad import registrar_hueco
         registrar_hueco(db, pregunta, f"{canal}_feedback")
     db.commit()
     return fila

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 from app.services.textos_de_salida import texto as _texto
+from app.services.ai_chat.tool_execution.documentos import abrir_serie, cerrar_serie
 
 
 def run_tool_use_loop(
@@ -59,7 +60,6 @@ def run_tool_use_loop(
     steps_done: list[dict] = []
     step_num = 0
     # F5 del gestor documental: las citas de documentos de toda la ejecución, en una sola serie.
-    from app.services.ai_chat.tool_execution.documentos import abrir_serie, cerrar_serie
     abrir_serie(db)
     try:
         return _bucle(execute_tool, messages, steps_done, step_num, system, tools, db, current_user, model, api_key,

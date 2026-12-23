@@ -174,7 +174,7 @@ def reindexar(url: str | None = None) -> dict:
                 t0 = time.perf_counter()
                 try:
                     conexion.execute(text(f'REINDEX INDEX CONCURRENTLY "{c["indice"]}"'))
-                except Exception as exc:  # noqa: BLE001 - uno que falla no impide los demás
+                except Exception as exc:  # uno que falla no impide los demás
                     fallos.append({"indice": c["indice"], "error": type(exc).__name__})
                     logger.warning("Reindexado de %s fallido: %s", c["indice"], exc)
                     continue

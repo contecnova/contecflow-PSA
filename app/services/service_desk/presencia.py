@@ -22,6 +22,9 @@ import time
 from typing import Optional
 
 from app.core.config import settings
+from app.core.errores import ErrorDeDominio
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
+from app.services.ws_manager import _get_redis, manager
 
 MODOS = ("view", "edit", "leave")
 _memoria: dict[str, dict[str, dict]] = {}
@@ -32,6 +35,7 @@ def _clave(ticket_id: str) -> str:
 
 
 def ttl_de_presencia(db, org_id) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     valor = get_runtime_int(db, "SD_PRESENCE_TTL_SECONDS", org_id)
     return int(valor) if valor and valor > 0 else int(settings.SD_PRESENCE_TTL_SECONDS)
@@ -39,8 +43,6 @@ def ttl_de_presencia(db, org_id) -> int:
 
 def puede_ver(db, usuario, ticket_id: str) -> bool:
     """El usuario ve el ticket con la regla de siempre (empresa y visibilidad)."""
-    from app.core.errores import ErrorDeDominio
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     try:
         get_scoped_ticket_or_404(db, usuario, ticket_id)
         return True
@@ -57,7 +59,6 @@ async def anotar(ticket_id: str, user_id: str, nombre: str, modo: str, ttl: int)
     """Apunta (o borra con `leave`) la presencia y devuelve quien sigue en el ticket."""
     ahora = time.time()
     if settings.REDIS_URL:
-        from app.services.ws_manager import _get_redis
         r = await _get_redis()
         clave = _clave(ticket_id)
         if modo == "leave":
@@ -83,7 +84,6 @@ async def anotar(ticket_id: str, user_id: str, nombre: str, modo: str, ttl: int)
 
 async def avisar(ticket_id: str, viewers: list[dict], tambien_a: Optional[str] = None, ttl: int = 0) -> None:
     """Empuja la lista a cada persona del ticket (y a quien se acaba de ir)."""
-    from app.services.ws_manager import manager
     mensaje = {"type": "ticket_presence", "ticket_id": ticket_id, "ttl": ttl,
                "viewers": [{"user_id": v["user_id"], "name": v.get("name"), "mode": v.get("mode")} for v in viewers]}
     destinos = {v["user_id"] for v in viewers}

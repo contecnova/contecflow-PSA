@@ -23,6 +23,15 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.core.capacidades import CAPACIDADES
+from app.models.billing_reports import ApprovalGroup
+from app.models.clients import Client
+from app.models.demanda import DemandStepState
+from app.models.enterprise import SubcontractorWorker
+from app.models.project import Project
+from app.models.settings import Department
+from app.models.user import User
+from app.services.approval_engine._base import _is_authorized, exigir_que_no_sea_suyo
 
 
 @dataclass
@@ -73,12 +82,10 @@ def puede_gestionar(actor: Actor) -> bool:
         return False
     if getattr(actor.user, "is_superadmin", False):
         return True
-    from app.core.capacidades import CAPACIDADES
     return actor.rol in CAPACIDADES["demanda.gestionar"].roles
 
 
 def miembros_de_grupo(db: Session, grupo_id: Optional[str]) -> list[str]:
-    from app.models.billing_reports import ApprovalGroup
     if not grupo_id:
         return []
     g = db.query(ApprovalGroup).filter(ApprovalGroup.id == grupo_id).first()
@@ -110,15 +117,12 @@ def usuarios_dinamicos(db: Session, req, asignado: dict) -> list[str]:
     """Ids de usuario de un responsable dinámico: el PM del proyecto, el gestor de la
     cuenta del cliente, el responsable de quien pide, el jefe de su departamento o
     las personas del proveedor indicado."""
-    from app.models.user import User
     tipo = asignado.get("type")
     uid = None
     if tipo == "project_manager" and req.project_id:
-        from app.models.project import Project
         fila = db.query(Project.pm_id).filter(Project.id == req.project_id).first()
         uid = fila[0] if fila else None
     elif tipo == "client_manager" and req.client_id:
-        from app.models.clients import Client
         fila = db.query(Client.account_manager_id).filter(Client.id == req.client_id).first()
         uid = fila[0] if fila else None
     elif tipo in ("requester_manager", "department_head") and req.requester_user_id:
@@ -126,12 +130,10 @@ def usuarios_dinamicos(db: Session, req, asignado: dict) -> list[str]:
         if quien is not None and tipo == "requester_manager":
             uid = quien.manager_id
         elif quien is not None and quien.department:
-            from app.models.settings import Department
             d = db.query(Department).filter(Department.name == quien.department,
                                             Department.organization_id == req.organization_id).first()
             uid = d.manager_id if d else None
     elif tipo == "supplier" and asignado.get("value"):
-        from app.models.enterprise import SubcontractorWorker
         return [u for (u,) in db.query(SubcontractorWorker.user_id).filter(
             SubcontractorWorker.subcontractor_id == asignado["value"], SubcontractorWorker.user_id.isnot(None)).all()]
     return [uid] if uid else []
@@ -165,13 +167,11 @@ def es_responsable(db: Session, actor: Actor, req, paso: dict, fase: Optional[di
     if tipo == "approval_workflow":
         # Lo decide la bandeja; si no se pudo abrir solicitud, quien gestiona la demanda.
         return puede_gestionar(actor)
-    from app.services.approval_engine._base import _is_authorized
     return bool(_is_authorized(_paso_del_motor(asignado), actor.user, req.requester_user_id or "", db))
 
 
 def usuarios_responsables(db: Session, org_id: Optional[str], paso: dict, req=None) -> list[str]:
     """Ids de usuarios internos responsables del paso (para avisos y «pendientes para mí»)."""
-    from app.models.user import User
     asignado = paso.get("assignee") or {}
     tipo, valor = asignado.get("type"), asignado.get("value")
     if tipo in DINAMICOS:
@@ -196,20 +196,19 @@ def exigir_segregacion(db: Session, actor: Actor, req, fase: dict) -> None:
         return
     seg = fase.get("segregation") or {}
     if seg.get("not_requester", True) and req.requester_user_id:
-        from app.services.approval_engine._base import exigir_que_no_sea_suyo
         exigir_que_no_sea_suyo(db, req.requester_user_id, actor.user, "demand_request", req.id)
     previas = seg.get("not_actor_of_phases") or []
     if not previas:
         return
-    from app.models.demanda import DemandStepState
     for st in db.query(DemandStepState).filter(DemandStepState.request_id == req.id,
                                                DemandStepState.phase_key.in_(previas)).all():
         votos = []
         try:
             votos = json.loads(st.votes or "[]")
-        except (TypeError, ValueError):
+        except (TypeError, ValueError):  # motivo: valor no valido: se ignora
             pass
         if st.decided_by == actor.id or any(v.get("user_id") == actor.id for v in votos):
+            # import tardío: los tests sustituyen `audit_log`
             from app.services.audit import audit_log
             audit_log(db, actor.user, "SOD_BLOCKED", "demand_request", req.id, req.code,
                       metadata={"phase": fase.get("key"), "previous_phase": st.phase_key})

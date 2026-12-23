@@ -28,7 +28,7 @@ Uso:
         c.post(url, json=...)
 
 `tests/test_ssrf_validador_unico.py` prohíbe `httpx.get/post/Client/...` fuera
-de la lista de ficheros revisados (ver docs/seguridad/salidas_de_red.md).
+de la lista de ficheros revisados (`REVISADOS`, con su motivo; docs/seguridad/entrada_y_salida.md).
 """
 from __future__ import annotations
 
@@ -40,6 +40,11 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from app.core.codigos_de_error import error
+import base64
+import httpx
+import ssl
+from app.core.codigos_de_error import ErrorConCodigo
+from app.core.errores import ErrorDeDominio
 
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 
@@ -94,8 +99,6 @@ def validar_url_o_valueerror(url: str, field: str = "url", *, require_https: boo
     flujos de reservas, automatizaciones): el código y los parámetros se
     conservan, así que la API sigue respondiendo traducible.
     """
-    from app.core.codigos_de_error import ErrorConCodigo
-    from app.core.errores import ErrorDeDominio
 
     try:
         return validate_outbound_url(url, field=field, require_https=require_https)
@@ -255,7 +258,6 @@ SENALES_TLS_NO_CONFIABLE = (
 
 def es_fallo_de_confianza_tls(origen) -> bool:
     """¿El fallo (excepción, con su cadena de causas, o texto de un log) es de certificado no confiable?"""
-    import ssl
     vistos = 0
     actual = origen
     while isinstance(actual, BaseException) and vistos < 10:
@@ -277,7 +279,15 @@ class ConexionBloqueada(RuntimeError):
     No es un `OSError` a propósito: httpcore convierte los `OSError` de la
     conexión en `ConnectError` genérico y el bloqueo se confundiría con un
     destino caído.
+
+    Lleva `codigo` y `params` (`url_red_no_permitida`): `resumen_de_error` lo enseña con el texto del catálogo
+    («… apunta a una red no permitida») en vez del genérico; la IP solo va al registro.
     """
+
+    def __init__(self, mensaje: str, host: str = "") -> None:
+        super().__init__(mensaje)
+        self.codigo = "url_red_no_permitida"
+        self.params = {"campo": host}
 
 
 def comprobar_conexion(host: str, peer_ip: str, puerto: int | None = None) -> None:
@@ -290,7 +300,7 @@ def comprobar_conexion(host: str, peer_ip: str, puerto: int | None = None) -> No
     except ValueError:
         return
     if _es_red_prohibida(ip):
-        raise ConexionBloqueada(f"Conexion saliente bloqueada: {host} resolvio a una red no permitida ({ip})")
+        raise ConexionBloqueada(f"Conexion saliente bloqueada: {host} resolvio a una red no permitida ({ip})", host)
 
 
 class _ConexionHTTP(http.client.HTTPConnection):
@@ -331,7 +341,6 @@ def abrir(req, timeout: float = 15):
 
 def cabecera_basic(usuario: str, clave: str) -> str:
     """Valor de `Authorization` para HTTP Basic (RFC 7617): «Basic base64(usuario:clave)»."""
-    import base64
     return "Basic " + base64.b64encode(f"{usuario}:{clave}".encode()).decode()
 
 
@@ -357,6 +366,7 @@ def _montajes_de_proxy(transporte, kwargs) -> None:
     """
     if "transport" in kwargs or "mounts" in kwargs or not kwargs.get("trust_env", True):
         return
+    # import tardío: httpx._utils no se carga al arrancar
     from httpx._utils import get_environment_proxies
 
     verify = kwargs.get("verify", True)
@@ -368,8 +378,8 @@ def _montajes_de_proxy(transporte, kwargs) -> None:
 
 def cliente_httpx(**kwargs):
     """`httpx.Client` con cada petición, cada redirección y la IP final validadas."""
+    # import tardío: httpcore no se carga al arrancar
     import httpcore
-    import httpx
 
     class _Red(httpcore.SyncBackend):
         # Se comprueba al abrir el socket, antes de mandar un solo byte.
@@ -403,8 +413,9 @@ def cliente_httpx(**kwargs):
 
 def cliente_httpx_async(**kwargs):
     """`httpx.AsyncClient` con las mismas garantías que `cliente_httpx`."""
+    # import tardío: httpcore no se carga al arrancar
     import httpcore
-    import httpx
+    # import tardío: httpcore._backends.auto no se carga al arrancar
     from httpcore._backends.auto import AutoBackend
 
     class _Red(AutoBackend):

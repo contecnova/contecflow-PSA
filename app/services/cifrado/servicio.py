@@ -10,19 +10,26 @@ from __future__ import annotations
 import logging
 import base64
 import hashlib
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.core.config import settings
 from app.services.audit import audit_log
 from app.services.cifrado import proveedores, sobres
+from app.core.encryption import decrypt_value
+from app.db import cadena_auditoria
+from app.models.claves_de_cifrado import ClaveDeCifrado
+from app.models.documents import DocumentVersion
+from app.models.settings import IntegrationCredential
 
 RECURSO = "claves_de_cifrado"
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _enmascarar(referencia: Optional[str]) -> Optional[str]:
@@ -39,7 +46,6 @@ def ver(fila) -> dict:
 
 
 def listar(db, org: str) -> list[dict]:
-    from app.models.claves_de_cifrado import ClaveDeCifrado
     filas = db.query(ClaveDeCifrado).filter(ClaveDeCifrado.organization_id == org) \
         .order_by(ClaveDeCifrado.version.desc()).all()
     return [ver(f) for f in filas]
@@ -54,6 +60,7 @@ def estado(db, org: str) -> dict:
 
 def _ficheros_modo(org: str) -> Optional[str]:
     """El cifrado del servidor que se pide en el destino S3 activo de la empresa (None en disco o sin cifrado)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import LocalFileStorage, file_storage
     activo = file_storage._destinos(None, org)[0]
     return None if isinstance(activo, LocalFileStorage) else (activo.cabeceras_de_cifrado() or {}).get("ServerSideEncryption")
@@ -62,7 +69,6 @@ def _ficheros_modo(org: str) -> Optional[str]:
 def crear(db, user, proveedor: str, referencia: Optional[str]) -> dict:
     """Alta o rotación: nueva versión activa con el KMS indicado. Confirma."""
     org = user.organization_id
-    from app.models.claves_de_cifrado import ClaveDeCifrado
     previa = db.query(ClaveDeCifrado).filter(ClaveDeCifrado.organization_id == org,
                                              ClaveDeCifrado.estado == "activa").first()
     fila = sobres.crear_version(db, org, (proveedor or "").strip(), (referencia or "").strip() or None, user.id)
@@ -77,7 +83,6 @@ def crear(db, user, proveedor: str, referencia: Optional[str]) -> dict:
 
 def comprobar(db, user) -> list[dict]:
     """Desenvuelve cada versión con su KMS y compara la huella. Confirma (deja `comprobada_el`)."""
-    from app.models.claves_de_cifrado import ClaveDeCifrado
     org = user.organization_id
     resultado = []
     for fila in db.query(ClaveDeCifrado).filter(ClaveDeCifrado.organization_id == org) \
@@ -86,7 +91,7 @@ def comprobar(db, user) -> list[dict]:
             sobres.desenvolver(fila)
             ok, motivo = True, None
             fila.comprobada_el = _ahora()
-        except Exception as exc:  # noqa: BLE001 — se informa, no se corta
+        except Exception as exc:  # se informa, no se corta
             logging.getLogger(__name__).warning("cifrado: la clave %s no se puede desenvolver", fila.version, exc_info=True)
             ok, motivo = False, getattr(exc, "code", None) or type(exc).__name__
         resultado.append({"version": fila.version, "proveedor": fila.proveedor, "ok": ok, "motivo": motivo})
@@ -96,7 +101,6 @@ def comprobar(db, user) -> list[dict]:
 
 
 def _secretos_de(db, org: str):
-    from app.models.settings import IntegrationCredential
     return db.query(IntegrationCredential).filter(IntegrationCredential.organization_id == org,
                                                   IntegrationCredential.value_encrypted.isnot(None)).all()
 
@@ -107,7 +111,6 @@ def recifrar(db, user) -> dict:
     activa = sobres.version_activa(org, db)
     if activa is None:
         raise error(409, "kms_sin_clave_activa")
-    from app.core.encryption import decrypt_value
     cambiados, ilegibles = 0, 0
     for fila in _secretos_de(db, org):
         valor = fila.value_encrypted
@@ -129,7 +132,7 @@ def recifrar(db, user) -> dict:
 # ── Informe verificable ───────────────────────────────────────────────────────
 
 def _formato(valor: str) -> str:
-    for prefijo, nombre in ((sobres.PREFIJO_TEXTO, "sobre"), ("v2:", "secret_key"), ("kmsv1:", "kms_global")):
+    for prefijo, nombre in ((sobres.PREFIJO_TEXTO, "sobre"), ("v3:", "llavero"), ("v2:", "secret_key"), ("kmsv1:", "kms_global")):
         if valor.startswith(prefijo):
             return nombre
     return "otro"
@@ -138,12 +141,13 @@ def _formato(valor: str) -> str:
 def _ficheros(db, org: str) -> dict:
     """El destino activo de la empresa (PENDIENTE 52): en disco, muestra de ficheros con la cabecera del sobre; en S3,
     el cifrado del lado del servidor que se pide al escribir (el de la plataforma o el de la empresa)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import LocalFileStorage, file_storage
     activo = file_storage._destinos(None, org)[0]
     if not isinstance(activo, LocalFileStorage):
         return {"almacen": "s3", "cifrado_servidor": (activo.cabeceras_de_cifrado() or {}).get("ServerSideEncryption"),
                 "comprobados": 0, "cifrados": 0}
-    from app.models.documents import DocumentVersion
+    # import tardío: los tests sustituyen `_LOCAL_UPLOAD_ROOT`
     from app.services.s3_service import _LOCAL_UPLOAD_ROOT
     claves = [k for (k,) in db.query(DocumentVersion.file_key).filter(DocumentVersion.organization_id == org,
                                                                        DocumentVersion.file_key.isnot(None))
@@ -167,7 +171,6 @@ def informe(db, user) -> dict:
     Se comprueba sin acceso al sistema con la clave pública que lleva (como la exportación de la cadena):
     `app.db.cadena_auditoria.comprobar_firma(doc)`.
     """
-    from app.db import cadena_auditoria
     org = user.organization_id
     comprobacion = comprobar(db, user)
     secretos: dict[str, int] = {}

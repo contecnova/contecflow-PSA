@@ -16,14 +16,13 @@ Churn prediction:
 from __future__ import annotations
 
 import importlib
-import math
 from typing import Any
 
 from app.core.escalas import nivel_de_abandono
 
 # F4 del motor analítico (29-11-2026): la detección es UNA, la del motor
 # (`app/services/analitica/explicar/anomalias.py`); aquí queda el contrato de siempre.
-from app.services.analitica.explicar import anomalias as _anomalias  # noqa: E402
+from app.services.analitica.explicar import anomalias as _anomalias
 
 _SKLEARN_AVAILABLE = _anomalias.SKLEARN_DISPONIBLE
 
@@ -44,8 +43,6 @@ _CHURN_SCALE: dict[str, float] = {}
 
 # ── Anomaly detection ─────────────────────────────────────────────────────────
 
-def _zscore_anomalies(values: list[float], threshold: float = 2.5) -> list[bool]:
-    return _anomalias.zscore(values, threshold)
 
 
 def detect_anomalies(
@@ -100,14 +97,6 @@ def _rule_based_churn(features: dict[str, float]) -> float:
     if features.get("contract_renewal_days", 90) < 30:
         score += 0.15
     return min(1.0, score)
-
-
-def _sigmoid(x: float) -> float:
-    if x >= 0:
-        z = math.exp(-x)
-        return 1.0 / (1.0 + z)
-    z = math.exp(x)
-    return z / (1.0 + z)
 
 
 def _prepare_churn_model() -> tuple[Any | None, str]:

@@ -45,7 +45,8 @@ def test_ningun_endpoint_lee_el_fichero_sin_tope(ruta):
 
 def test_portal_de_proveedores_usa_el_validador_central():
     fuente = (RAIZ / "v1" / "endpoints" / "proveedores_portal.py").read_text(encoding="utf-8")
-    assert "read_and_validate_upload_sync(file, UploadProfile.DOCUMENT)" in fuente
+    # 121: el antivirus va en `guardar_adjunto` (una vez, ya con el fichero entero), no al leer la subida.
+    assert "read_and_validate_upload_sync(file, UploadProfile.DOCUMENT, antivirus=False)" in fuente
 
 
 @pytest.mark.parametrize("perfil", [UploadProfile.DOCUMENT, UploadProfile.CHANNEL])

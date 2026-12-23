@@ -45,6 +45,11 @@ from app.services.collaboration._integrations import (
 )
 from app.services.collaboration._permissions import _org
 from app.core.codigos_de_error import error
+from app.core.async_db import run_db
+from app.db.contexto_de_tenant import con_empresa
+from app.db.session import sin_filtro_de_tenant
+from app.services.integration_credentials_service import CONEXION_COLABORACION, guardar_secreto_de_conexion
+from sqlalchemy import select
 
 _log = logging.getLogger(__name__)
 
@@ -88,9 +93,7 @@ def _suscripcion_por_endpoint(db: Session, endpoint: str):
     Ahora se usa `sin_filtro_de_tenant`, que es el único mecanismo que respetan
     las tres capas.
     """
-    from sqlalchemy import select
 
-    from app.db.session import sin_filtro_de_tenant
 
     tabla = CollaborationPushSubscription.__table__
     with sin_filtro_de_tenant(db):
@@ -144,7 +147,6 @@ def guardar_suscripcion_push(db: Session, user, payload: dict) -> dict:
         # Es el mismo error de fondo que en `_suscripcion_por_endpoint`: suponer
         # que el aislamiento es una sola capa. Son tres, y la única bandera que
         # respetan las tres es `bypass_tenant_filter`.
-        from app.db.session import sin_filtro_de_tenant
 
         with sin_filtro_de_tenant(db):
             db.query(CollaborationPushSubscription).filter(
@@ -192,7 +194,6 @@ def guardar_suscripcion_push(db: Session, user, payload: dict) -> dict:
         if org_anterior:
             # 01-12-2026: la entrada es de la OTRA empresa; escribir fuera de la empresa de la
             # sesión se declara (la guarda de escrituras entre empresas lo cortaba con un 500).
-            from app.db.contexto_de_tenant import con_empresa
             with con_empresa(db, org_anterior):
                 _audit.write(
                     db, organization_id=org_anterior, actor_user_id=None,
@@ -280,7 +281,6 @@ def guardar_tokens_de_oauth(
         return None
 
     # D-16 resto (migración 253): los tokens van al almacén común de credenciales, con auditoría.
-    from app.services.integration_credentials_service import CONEXION_COLABORACION, guardar_secreto_de_conexion
     for clave in ("access_token", "refresh_token"):
         guardar_secreto_de_conexion(db, proveedor=CONEXION_COLABORACION, conexion_id=fila.id, clave=clave,
                                     valor=token_data.get(clave) or None, organization_id=fila.organization_id)
@@ -305,7 +305,7 @@ def integraciones_de_calendario(db: Session, user) -> list[CollaborationIntegrat
         db.query(CollaborationIntegration)
         .filter(
             CollaborationIntegration.organization_id == _org(user),
-            CollaborationIntegration.is_enabled == True,  # noqa: E712
+            CollaborationIntegration.is_enabled == True,
             CollaborationIntegration.kind.in_(PROVEEDORES_DE_CALENDARIO),
         )
         .all()
@@ -346,7 +346,7 @@ async def eventos_de_calendario(db: Session, user, dias: int) -> dict:
     caducado figuraba como conectada y aportaba cero eventos, sin que ni el
     cliente ni el log dijeran nada.
     """
-    from app.core.async_db import run_db
+    # import tardío: ciclo con app.services.collaboration._integrations_clients
     from app.services.collaboration._integrations_clients import (
         google_calendar_list,
         m365_calendar_list,

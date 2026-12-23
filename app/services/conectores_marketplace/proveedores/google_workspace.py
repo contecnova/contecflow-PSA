@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.core.outbound_url import validate_outbound_url
 from app.services.conectores_marketplace import oauth
 from app.services.conectores_marketplace.base import Campo, Contexto, ErrorDeConector, Registro, fecha, texto
+import jwt
 
 CAMPOS = (Campo("service_account_json", secreto=True, tipo="json"), Campo("admin_email"),
           Campo("customer_id", obligatorio=False, defecto="my_customer"), Campo("calendario", obligatorio=False))
@@ -34,7 +35,6 @@ ALCANCES = (
 
 
 def _token(ctx: Contexto, forzar: bool = False) -> str:
-    import jwt
     if not forzar:
         vigente = oauth.token_vigente(ctx)
         if vigente:
@@ -52,7 +52,7 @@ def _token(ctx: Contexto, forzar: bool = False) -> str:
         asercion = jwt.encode({"iss": cuenta["client_email"], "sub": ctx.obligatorio("admin_email"),
                                "scope": " ".join(ALCANCES), "aud": uri, "iat": ahora, "exp": ahora + 3600},
                               cuenta["private_key"], algorithm="RS256")
-    except Exception as exc:  # noqa: BLE001 - clave privada ilegible
+    except Exception as exc:  # clave privada ilegible
         raise ErrorDeConector("BAD_CREDENTIALS", "No se pudo firmar con la clave de la cuenta de servicio") from exc
     return oauth.renovar(ctx, uri, {"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": asercion})
 

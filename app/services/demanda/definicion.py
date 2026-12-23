@@ -10,6 +10,7 @@ import json
 import re
 from typing import Any, Optional
 from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
+from app.services.flujos_comunes import condiciones as C
 
 FASES_KIND = ("intake", "work", "review", "approval", "gate", "committee")
 MODOS_DE_PASO = ("task", "approval")
@@ -158,7 +159,6 @@ def cumple(condicion: dict, datos: dict) -> bool:
     Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): la forma de la demanda se lee con su
     adaptador (`flujos_comunes.condiciones.desde_demanda`) y se evalúa con el lenguaje común.
     """
-    from app.services.flujos_comunes import condiciones as C
     return C.cumple(C.desde_demanda(condicion), datos or {})
 
 

@@ -5,7 +5,7 @@
  * realmente importan al cliente: salud del proyecto, progreso, presupuesto,
  * calidad (UAT), service desk + SLA, factura­ción y acciones pendientes.
  */
-import { type CSSProperties, useState, useEffect } from 'react'
+import { type CSSProperties, type ReactNode, useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LayoutDashboard, Activity, Clock, CheckCircle2, AlertTriangle, Wallet, Receipt, FileSignature, FlaskConical, Lightbulb, Headphones, TrendingUp, ArrowRight, CalendarDays, Target, Zap, ShieldCheck, TimerReset, ThumbsUp, FolderOpen, Pin } from 'lucide-react'
 import { useIdiomaDelPortal, CLIENT_API, useLang, useClientAuth, rellenar, Badge, type SesionDeCliente } from './portalClientContext'
@@ -33,7 +33,11 @@ const proyectoGuardado = {
   borrar: () => { try { localStorage.removeItem(CLAVE_PROYECTO) } catch { /* accesorio: sin almacenamiento */ } },
 }
 
-export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string) => void }) {
+/**
+ * `bajoLaCabecera` (PENDIENTE 152, 22-12-2026): lo que va justo debajo de la cabecera del inicio, como la guía de
+ * «Primeros pasos». Antes se pintaba encima de la cabecera y el saludo quedaba debajo de la guía.
+ */
+export function PortalDashboard({ onNavigate, bajoLaCabecera }: { onNavigate?: (section: string) => void; bajoLaCabecera?: ReactNode }) {
   const traducir = useLang()
   const t = useLang()
   const idioma = useIdiomaDelPortal()
@@ -145,6 +149,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
           subtitle={tf('pdash_pick_project', { n: dash.projects?.length || 0 })}
           icon={FolderOpen}
         />
+        {bajoLaCabecera && <div className="portal-dashboard-bajo-cabecera">{bajoLaCabecera}</div>}
         <div className="portdash-rejilla-proyectos">
           {(dash.projects || []).map(p => (
             <PortalCard key={p.id} onClick={() => { setSelectedProjectId(p.id); proyectoGuardado.guardar(p.id) }}>
@@ -162,6 +167,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
     return (
       <div>
         <PortalPageHeader title={traducir('portaldashboard.sin_proyecto_asignado')} icon={FolderOpen} />
+        {bajoLaCabecera && <div className="portal-dashboard-bajo-cabecera">{bajoLaCabecera}</div>}
         <PortalEmpty
           icon={FolderOpen}
           title={traducir('portaldashboard.aun_no_tienes_acceso_a_ningun_proyecto')}
@@ -258,6 +264,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
           ) : null
         }
       />
+      {bajoLaCabecera && <div className="portal-dashboard-bajo-cabecera">{bajoLaCabecera}</div>}
 
       {/* Outages */}
       {/* 16-11-2026: con la marca «Traducido automáticamente» si el servidor lo tradujo. */}

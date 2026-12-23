@@ -44,7 +44,10 @@ from app.services.sla_service import aware, calendario_sla, estado_sla, sumar_ho
 logger = logging.getLogger(__name__)
 
 #: Auditoria 2026-11-22 (§6): la del modelo, no una copia.
-from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS as ESTADOS_ABIERTOS  # noqa: E402
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS as ESTADOS_ABIERTOS
+from app.models.alm import ALMAsset, ALMContract
+from app.services.service_desk.escalation_service import run_escalation_rules_engine
+from app.services.service_desk.reglas_sla import horas_de_ola
 _GRAVEDAD = {"ok": 0, "paused": 0, "at_risk": 1, "breached": 2}
 
 
@@ -117,7 +120,6 @@ def evaluar_ola(db: Session, ticket: Ticket, grupo: AgentGroup, cal, ahora: date
     """Pone el vencimiento del OLA y anota el incumplimiento. True si incumple ahora."""
     # OLA por prioridad (mejoras de mercado 16-11-2026): el objetivo de la cola
     # para la prioridad del ticket; sin el, el `ola_hours` de la cola.
-    from app.services.service_desk.reglas_sla import horas_de_ola
     horas = horas_de_ola(db, grupo, ticket.priority)
     if not horas:
         return False
@@ -144,7 +146,7 @@ def _escanear_olas(db: Session, calendarios: "_Calendarios", ahora: datetime) ->
         .filter(
             Ticket.status.in_(ESTADOS_ABIERTOS),
             Ticket.group_assigned_at.isnot(None),
-            Ticket.ola_breached == False,  # noqa: E712
+            Ticket.ola_breached == False,
             # Con OLA de la cola o con algun objetivo por prioridad (sd_ola_targets).
             or_(and_(AgentGroup.ola_hours.isnot(None), AgentGroup.ola_hours > 0),
                 AgentGroup.id.in_(db.query(OLATarget.group_id))),
@@ -168,7 +170,6 @@ def contrato_uc(db: Session, ticket: Ticket):
     enlazado al CI del ticket, solo si es uno: con dos candidatos no se elige
     por el agente. Un contrato aplica si esta activo y tiene plazo.
     """
-    from app.models.alm import ALMAsset, ALMContract
 
     if ticket.uc_contract_id:
         return db.get(ALMContract, ticket.uc_contract_id)
@@ -231,8 +232,8 @@ def _escanear_ucs(db: Session, calendarios: "_Calendarios", ahora: datetime) -> 
     tickets = db.query(Ticket).filter(
         Ticket.status == TicketStatus.pending_third,
         Ticket.uc_started_at.isnot(None),
-        or_(Ticket.uc_breached == False,  # noqa: E712
-            and_(Ticket.uc_response_breached == False,  # noqa: E712
+        or_(Ticket.uc_breached == False,
+            and_(Ticket.uc_response_breached == False,
                  Ticket.uc_vendor_responded_at.is_(None))),
     ).all()
     incumplidos = errores = 0
@@ -247,7 +248,6 @@ def _escanear_ucs(db: Session, calendarios: "_Calendarios", ahora: datetime) -> 
 
 def escanear(db: Session, ahora: Optional[datetime] = None) -> dict:
     """Una pasada sobre los tickets abiertos con vencimiento. Confirma al final."""
-    from app.services.service_desk.escalation_service import run_escalation_rules_engine
 
     ahora = ahora or datetime.now(timezone.utc)
     calendarios = _Calendarios(db)

@@ -22,6 +22,16 @@ from app.core.codigos_de_error import error
 from app.models.fde import ESTADOS_DE_NECESIDAD, URGENCIAS
 from app.services.audit import audit_log
 from app.services.fde import comun
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.client_portal import FeatureRequest as F, FeatureRequestPriority
+from app.models.epics import Epic
+from app.models.fde import NecesidadDeProducto as N, NecesidadPeticion as NP
+from app.models.git_integration import GitPullRequest as PR
+from app.models.project import Project
+from app.models.task import Task
+from app.services.numbering import maximo_numerico, siguiente_codigo
+from app.services.portal_valor.comun import ajustes
+from app.services.portal_valor.votos import contar
 
 
 def _ver_peticion(f, proyecto, cliente: Optional[str]) -> dict:
@@ -35,9 +45,6 @@ def _ver_peticion(f, proyecto, cliente: Optional[str]) -> dict:
 
 def peticiones(db, user, client_id: Optional[str] = None, origen: Optional[str] = None,
                sin_necesidad: bool = False) -> list[dict]:
-    from app.models.client_portal import FeatureRequest as F
-    from app.models.fde import NecesidadPeticion as NP
-    from app.models.project import Project
     org = user.organization_id
     q = db.query(F, Project).join(Project, Project.id == F.project_id).filter(F.organization_id == org)
     if client_id:
@@ -59,9 +66,6 @@ def peticiones(db, user, client_id: Optional[str] = None, origen: Optional[str] 
 
 def crear_peticion(db, user, datos: dict) -> dict:
     """Petición de campo en un proyecto del cliente (el indicado o el primero activo)."""
-    from app.models.client_portal import FeatureRequest as F, FeatureRequestPriority
-    from app.models.project import Project
-    from app.services.numbering import maximo_numerico, siguiente_codigo
     org = user.organization_id
     c = comun.exigir_cuenta(db, user, datos.get("client_id"))
     proyectos = comun.proyectos_del_cliente(db, org, c.id)
@@ -99,7 +103,6 @@ def crear_peticion(db, user, datos: dict) -> dict:
 
 def ingresos_12m(db, org: str) -> tuple[dict, float]:
     """Facturación emitida de los últimos 12 meses por cliente y total (una consulta para todas las necesidades)."""
-    from app.models.billing_reports import Invoice, InvoiceStatus
     desde = comun.hoy() - timedelta(days=365)
     base = db.query(Invoice.client_id, func.coalesce(func.sum(Invoice.total), 0)).filter(
         Invoice.organization_id == org, Invoice.issue_date >= desde,
@@ -121,9 +124,6 @@ def peso(urgencia: str, clientes: set[str], ingresos: tuple[dict, float], votos:
 
 
 def _peticiones_de(db, org: str, ids: list[str]) -> dict:
-    from app.models.client_portal import FeatureRequest as F
-    from app.models.fde import NecesidadPeticion as NP
-    from app.models.project import Project
     salida: dict[str, list] = {i: [] for i in ids}
     if not ids:
         return salida
@@ -131,7 +131,6 @@ def _peticiones_de(db, org: str, ids: list[str]) -> dict:
              .join(Project, Project.id == F.project_id)
              .filter(NP.organization_id == org, NP.necesidad_id.in_(ids)).all())
     clientes = comun.nombres_de_clientes(db, org, (p.client_id for _n, _f, p in filas))
-    from app.services.portal_valor.votos import contar
     votos = contar(db, org, [f.id for _n, f, _p in filas])
     for nid, f, p in filas:
         salida[nid].append({**_ver_peticion(f, p, clientes.get(p.client_id)), "votos": votos.get(f.id, 0)})
@@ -147,13 +146,10 @@ def _ver_necesidad(n, pets: list, epicas: dict, ingresos: tuple[dict, float], pe
 
 
 def _peso_del_voto(db, org: str) -> float:
-    from app.services.portal_valor.comun import ajustes
     return float(ajustes(db, org).PORTAL_VOTOS_PESO or 0)
 
 
 def _epicas(db, org: str, ids) -> dict:
-    from app.models.epics import Epic
-    from app.models.project import Project
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -164,7 +160,6 @@ def _epicas(db, org: str, ids) -> dict:
 
 
 def necesidades(db, user, estado: Optional[str] = None) -> list[dict]:
-    from app.models.fde import NecesidadDeProducto as N
     org = user.organization_id
     q = db.query(N).filter(N.organization_id == org)
     if estado:
@@ -178,7 +173,6 @@ def necesidades(db, user, estado: Optional[str] = None) -> list[dict]:
 
 
 def _necesidad(db, org: str, codigo: str):
-    from app.models.fde import NecesidadDeProducto as N
     n = db.query(N).filter(N.organization_id == org, N.codigo == comun.codigo_dado(codigo)).first()
     if n is None:
         raise error(404, "no_encontrado", que="necesidad")
@@ -186,8 +180,6 @@ def _necesidad(db, org: str, codigo: str):
 
 
 def _vincular(db, org: str, n, codigos: list[str]) -> list[str]:
-    from app.models.client_portal import FeatureRequest as F
-    from app.models.fde import NecesidadPeticion as NP
     codigos = [c for c in dict.fromkeys(codigos or []) if isinstance(c, str)]
     filas = db.query(F).filter(F.organization_id == org, F.code.in_(codigos)).all() if codigos else []
     if len(filas) != len(codigos):
@@ -201,7 +193,6 @@ def _vincular(db, org: str, n, codigos: list[str]) -> list[str]:
 
 def guardar_necesidad(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
     """Crea o cambia una necesidad (título, descripción, urgencia) y le añade peticiones (`peticiones`: códigos)."""
-    from app.models.fde import NecesidadDeProducto as N
     org = user.organization_id
     n = _necesidad(db, org, codigo) if codigo else None
     antes = None if n is None else {"titulo": n.titulo, "urgencia": n.urgencia, "estado": n.estado,
@@ -232,8 +223,6 @@ def ver_necesidad(db, org: str, n) -> dict:
 
 
 def quitar_peticion(db, user, codigo: str, peticion: str) -> dict:
-    from app.models.client_portal import FeatureRequest as F
-    from app.models.fde import NecesidadPeticion as NP
     org = user.organization_id
     n = _necesidad(db, org, codigo)
     f = db.query(F).filter(F.organization_id == org, F.code == peticion).first()
@@ -248,8 +237,6 @@ def quitar_peticion(db, user, codigo: str, peticion: str) -> dict:
 
 def decidir(db, user, codigo: str, datos: dict) -> dict:
     """Cambia el estado. Al aceptar se enlaza a una épica: `epica_id` existente o una nueva en `proyecto`."""
-    from app.models.epics import Epic
-    from app.models.project import Project
     org = user.organization_id
     n = _necesidad(db, org, codigo)
     estado = comun.opcion("estado", datos.get("estado"), ESTADOS_DE_NECESIDAD)
@@ -282,8 +269,6 @@ def decidir(db, user, codigo: str, datos: dict) -> dict:
 # ── Parches por cliente ──────────────────────────────────────────────────────
 
 def parches(db, user, client_id: str) -> dict:
-    from app.models.git_integration import GitPullRequest as PR
-    from app.models.task import Task
     org = user.organization_id
     comun.exigir_cuenta(db, user, client_id)
     ids = [p.id for p in comun.proyectos_del_cliente(db, org, client_id, activos=False)]
@@ -300,8 +285,6 @@ def parches(db, user, client_id: str) -> dict:
 
 
 def marcar_tarea(db, user, codigo: str, solo_para_cliente: bool) -> dict:
-    from app.models.project import Project
-    from app.models.task import Task
     org = user.organization_id
     t = db.query(Task).filter(Task.organization_id == org, Task.code == codigo).first()
     if t is None:
@@ -319,8 +302,6 @@ def marcar_tarea(db, user, codigo: str, solo_para_cliente: bool) -> dict:
 
 
 def marcar_pr(db, user, pr_id: str, solo_para_cliente: bool) -> dict:
-    from app.models.git_integration import GitPullRequest as PR
-    from app.models.project import Project
     org = user.organization_id
     p = db.query(PR).filter(PR.organization_id == org, PR.id == pr_id).first()
     if p is None:

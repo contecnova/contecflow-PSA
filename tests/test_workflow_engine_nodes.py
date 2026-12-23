@@ -200,7 +200,8 @@ def test_si_la_notificacion_falla_el_flujo_toma_la_rama_de_fallo(monkeypatch):
     )
     assert rama == "failure"
     assert payload["delivered"] == 0
-    assert "no responde" in payload["error"]
+    # PENDIENTE 112: sale el texto del catálogo con su código; el de la excepción queda en el registro.
+    assert payload["code"] == "error_interno" and "no responde" not in payload["error"]
 
 
 def test_el_error_de_notificacion_se_recorta(monkeypatch):
@@ -318,7 +319,7 @@ def test_una_llamada_http_caida_toma_la_rama_de_fallo(monkeypatch):
     _con_httpx(monkeypatch, _ClienteFalso(error=RuntimeError("sin red")))
     rama, payload, _ = _execute_node("http_call", {"url": "https://x"}, _run(), None)
     assert rama == "failure"
-    assert "sin red" in payload["error"]
+    assert payload["error"] and "sin red" not in payload["error"]
 
 
 def test_la_respuesta_http_se_recorta(monkeypatch):

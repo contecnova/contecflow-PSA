@@ -21,6 +21,18 @@ from sqlalchemy import select, text
 
 from app.db.buscar_texto import empieza_por
 from app.db.seed_parts.historia import _completitud as C
+from app.models.billing_reports import ApprovalRequest, ApprovalRequestStep, Invoice, InvoiceLine
+from app.models.clients import ClientContact
+from app.models.documents import Document, DocumentVersion, DocumentoEnlace
+from app.models.enterprise import Notification
+from app.models.epics import Epic, EpicTask
+from app.models.financial import ProjectMilestone
+from app.models.imputation import Imputation
+from app.models.pipeline import Contract, Risk
+from app.models.project import Project, ProjectMember
+from app.models.resources import Absence, ChangeRequest
+from app.models.service_desk.tickets import Ticket as SDTicket
+from app.models.task import Task
 
 ORDEN = 970
 SIEMPRE = True
@@ -79,7 +91,6 @@ class _Datos:
     """Proyectos, clientes, personas y recuentos de la empresa demo (se recargan tras cada fase)."""
 
     def __init__(self, db, ctx):
-        from app.models.project import Project
         self.db, self.ctx = db, ctx
         self.proyectos = db.execute(select(Project).where(Project.organization_id == ctx.org_id)).scalars().all()
         conexion = db.connection()
@@ -98,7 +109,6 @@ class _Datos:
 
 # ── Proyectos ────────────────────────────────────────────────────────────────
 def _miembros(db, ctx, d: _Datos) -> dict:
-    from app.models.project import ProjectMember
     filas = []
     for p in d.proyectos:
         faltan = _faltan(d.por_proyecto, "miembros", p.id, OBJETIVO_PROYECTO)
@@ -113,8 +123,6 @@ def _miembros(db, ctx, d: _Datos) -> dict:
 
 
 def _epicas_y_tareas(db, ctx, d: _Datos) -> dict:
-    from app.models.epics import Epic, EpicTask
-    from app.models.task import Task
     epicas, tareas, enlaces = [], [], []
     for p in d.proyectos:
         inicio, fin = _ventana(ctx, p)
@@ -157,8 +165,8 @@ def _tarea(ctx, p, d: _Datos, codigo: str, inicio: date, fin: date) -> dict:
 
 
 def _sprints(db, ctx, d: _Datos) -> dict:
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint, SprintTask
-    from app.models.task import Task
     sprints, enlaces = 0, []
     for p in d.proyectos:
         if str(getattr(p.project_type, "value", p.project_type)) not in C.TIPOS_AGILES:
@@ -187,8 +195,6 @@ def _sprints(db, ctx, d: _Datos) -> dict:
 
 
 def _hitos_y_riesgos(db, ctx, d: _Datos) -> dict:
-    from app.models.financial import ProjectMilestone
-    from app.models.pipeline import Risk
     hitos, riesgos = [], []
     for p in d.proyectos:
         inicio, fin = _ventana(ctx, p)
@@ -211,8 +217,6 @@ def _hitos_y_riesgos(db, ctx, d: _Datos) -> dict:
 
 
 def _imputaciones(db, ctx, d: _Datos) -> dict:
-    from app.models.imputation import Imputation
-    from app.models.task import Task
     filas = []
     for p in d.proyectos:
         n = _faltan(d.por_proyecto, "imputaciones", p.id, OBJETIVO_PROYECTO)
@@ -231,7 +235,6 @@ def _imputaciones(db, ctx, d: _Datos) -> dict:
 
 
 def _cambios_y_aprobaciones(db, ctx, d: _Datos) -> dict:
-    from app.models.resources import ChangeRequest
     cambios, solicitudes = [], []
     for p in d.proyectos:
         n = _faltan(d.por_proyecto, "flujos y aprobaciones", p.id, OBJETIVO_PROYECTO)
@@ -253,7 +256,6 @@ def _cambios_y_aprobaciones(db, ctx, d: _Datos) -> dict:
 
 
 def _aprobaciones(db, ctx, d: _Datos, cambios) -> dict:
-    from app.models.billing_reports import ApprovalRequest, ApprovalRequestStep
     solicitudes, pasos = [], []
     for cr_id, cr, (p, dia, pendiente) in cambios:
         aprobador = p.pm_id or ctx.elegir(d.personas)
@@ -275,7 +277,6 @@ def _aprobaciones(db, ctx, d: _Datos, cambios) -> dict:
 # ── Documentos (de proyectos y de clientes) ───────────────────────────────────
 def _documentos(db, ctx, entidad: str, destinos: list[tuple[str, int]], titulos) -> dict:
     """`destinos`: [(id de la entidad, cuántos faltan)]. Documento + versión 1 + enlace a la ficha."""
-    from app.models.documents import Document, DocumentoEnlace, DocumentVersion
     docs, enlaces = [], []
     for ident, faltan in destinos:
         for titulo in ctx.elegir(titulos, k=faltan):
@@ -302,7 +303,6 @@ def _documentos_de_proyectos(db, ctx, d: _Datos) -> dict:
 # ── Clientes ──────────────────────────────────────────────────────────────────
 def _proyectos_de_clientes(db, ctx, d: _Datos) -> dict:
     """Un cliente sin proyectos recibe uno (el resto se completa en la fase de proyectos)."""
-    from app.models.project import Project
     sin = [(cid, nombre) for cid, nombre in d.clientes if not d.por_cliente["proyectos"].get(str(cid))]
     codigos = _correlativos(db, Project.__table__.c.code, "PRJ-C", len(sin)) if sin else []
     filas = []
@@ -317,7 +317,6 @@ def _proyectos_de_clientes(db, ctx, d: _Datos) -> dict:
 
 
 def _contactos(db, ctx, d: _Datos) -> dict:
-    from app.models.clients import ClientContact
     filas = []
     for cid, _ in d.clientes:
         for i in range(_faltan(d.por_cliente, "contactos", cid, OBJETIVO_CLIENTE)):
@@ -334,8 +333,6 @@ def _proyecto_de(d: _Datos, cid):
 
 
 def _contratos_y_facturas(db, ctx, d: _Datos) -> dict:
-    from app.models.billing_reports import Invoice, InvoiceLine
-    from app.models.pipeline import Contract
     contratos, facturas = [], []
     for cid, nombre in d.clientes:
         p = _proyecto_de(d, cid)
@@ -381,7 +378,6 @@ def _limpiar_privadas(filas: list[dict]) -> list[dict]:
 
 
 def _tickets(db, ctx, d: _Datos) -> dict:
-    from app.models.service_desk.tickets import Ticket as SDTicket
     filas = []
     for cid, nombre in d.clientes:
         p = _proyecto_de(d, cid)
@@ -429,8 +425,6 @@ def _ausencia(ctx, uid, estado: str, dia: date) -> dict:
 
 def _solicitudes_de_ausencia(db, ctx, d: _Datos, pares: list[tuple]) -> dict:
     """`pares`: [(quien pide, quien aprueba, pendiente)] → ausencia + solicitud + paso."""
-    from app.models.resources import Absence
-    from app.models.billing_reports import ApprovalRequest, ApprovalRequestStep
     ausencias, solicitudes = [], []
     for pide, _aprueba, pendiente in pares:
         dia = ctx.hoy + timedelta(days=ctx.rng.randint(7, 40)) if pendiente else ctx.fecha(hasta=ctx.hoy - timedelta(days=30))
@@ -450,7 +444,6 @@ def _solicitudes_de_ausencia(db, ctx, d: _Datos, pares: list[tuple]) -> dict:
 
 
 def _personas(db, ctx, d: _Datos) -> dict:
-    from app.models.enterprise import Notification
     huecos = _huecos_de_personas(db, ctx)
     otros = lambda u: [p for p in d.personas if p != u] or d.personas  # noqa: E731
     pares = [(ctx.elegir(otros(u)), u, True) for u in huecos.get("bandeja de aprobaciones", [])]
@@ -467,8 +460,6 @@ def _personas(db, ctx, d: _Datos) -> dict:
 
 def _trabajo_de_personas(db, ctx, d: _Datos, huecos: dict) -> dict:
     """Sin proyecto o sin imputaciones: miembro de un proyecto en curso e imputaciones en él."""
-    from app.models.imputation import Imputation
-    from app.models.project import ProjectMember
     activos = [p for p in d.proyectos if (p.end_date_planned or ctx.hoy) >= ctx.hoy - timedelta(days=90)] or d.proyectos
     sin_proyecto = set(huecos.get("tareas o proyectos", []))
     sin_horas = set(huecos.get("imputaciones", []))

@@ -30,6 +30,9 @@ from app.models.traduccion import MessageTranslation
 from app.services.traduccion import ajustes
 from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR, normalizar
 from app.services.traduccion.servicio import MISMO_IDIOMA, TRADUCIDO, traducir
+from app.models.service_desk import ChannelConversation, ChannelMessage, TicketComment
+from app.models.user import UserPreference
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
 
 #: Maximo de mensajes por peticion (una pantalla de ticket o de conversacion).
 MAX_POR_PETICION = 200
@@ -48,7 +51,6 @@ class Mensaje:
 
 def idioma_de_usuario(db: Session, usuario) -> str:
     """El idioma del operador: sus preferencias o el de la empresa."""
-    from app.models.user import UserPreference
     pref = db.query(UserPreference.language).filter(UserPreference.user_id == usuario.id).scalar()
     return normalizar(pref) or ajustes.idioma_por_defecto(db, getattr(usuario, "organization_id", None)) \
         or IDIOMAS_DE_OPERADOR[0]
@@ -60,8 +62,6 @@ def canal_del_ticket(ticket) -> str:
 
 
 def _comentario(db: Session, usuario, id_: str) -> Mensaje:
-    from app.models.service_desk import TicketComment
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     c = db.query(TicketComment).filter(TicketComment.id == id_).first()
     if c is None:
         raise ErrorDeDominio(404, "trad_mensaje_no_encontrado")
@@ -70,14 +70,12 @@ def _comentario(db: Session, usuario, id_: str) -> Mensaje:
 
 
 def _ticket(db: Session, usuario, id_: str) -> Mensaje:
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     t = get_scoped_ticket_or_404(db, usuario, id_)
     return Mensaje("ticket", t.id, t.organization_id, {"title": t.title, "description": t.description},
                    t.language, canal_del_ticket(t), t)
 
 
 def _mensaje_de_canal(db: Session, usuario, id_: str) -> Mensaje:
-    from app.models.service_desk import ChannelConversation, ChannelMessage
     m = db.query(ChannelMessage).filter(ChannelMessage.id == id_,
                                         ChannelMessage.organization_id == usuario.organization_id).first()
     conv = db.get(ChannelConversation, m.conversation_id) if m is not None else None
@@ -88,6 +86,7 @@ def _mensaje_de_canal(db: Session, usuario, id_: str) -> Mensaje:
 
 
 def _mensaje_de_chat(db: Session, usuario, id_: str) -> Mensaje:
+    # import tardío: los tests sustituyen `_mensaje_accesible`
     from app.services.collaboration.messages import _mensaje_accesible
     m = _mensaje_accesible(db, usuario, id_)
     return Mensaje("chat_message", m.id, m.organization_id, {"body": m.body or ""}, None, "internal_chat", m)
@@ -144,6 +143,7 @@ def _de_plantilla(m: Mensaje, destino: str, salida: list) -> bool:
     """Un ticket que abrio el sistema, o un comentario que escribio el sistema
     (16-11-2026), se pinta en el idioma de quien mira con su plantilla
     (`textos_del_sistema`), sin proveedor. True si lo ha resuelto."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.traduccion import textos_del_sistema as tds
     codigo = getattr(m.objeto, "system_template", None) if m.tipo in ("ticket", "ticket_comment") else None
     if not codigo:

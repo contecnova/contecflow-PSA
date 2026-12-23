@@ -73,6 +73,7 @@ def test_ningun_motor_conserva_su_evaluador_propio():
         "app/services/service_desk/workflow_engine.py": ("_EXPR_RE", "def _parse_literal", "_OPERADORES = {"),
         "app/services/approval_engine/requests.py": ("_COMPARACIONES_DE_IMPORTE", "_IGUALDADES"),
         "app/services/bpmn_engine.py": ("_COMPARACION = re.compile",),
+        "app/services/bpmn_motor/definicion.py": ("_COMPARACION = re.compile",),
         "app/services/automations_service/catalogo.py": ('if operator == "equals"',),
         "app/services/demanda/definicion.py": ('verdad = actual in (True',),
     }

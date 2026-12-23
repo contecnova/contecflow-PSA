@@ -32,6 +32,7 @@ import hashlib
 import json
 import re
 from typing import Any, Callable, Optional
+from app.services.cmdb_software.versiones import comparar, valida
 
 MASCARA = "***"
 
@@ -369,7 +370,6 @@ def _no_en(actual, texto: str, esperado) -> bool:
 
 
 def _version_minima(actual, texto: str, esperado) -> bool:
-    from app.services.cmdb_software.versiones import comparar, valida
     return valida(str(actual or "")) and comparar(str(actual), str(esperado)) >= 0
 
 

@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { ConsultaDeMetrica, ResumenDeMetrica } from '../../services/api/tipos-analitica'
 import { EmptyState, KpiCard, Table, type ColumnaDeTabla, TablaSimple } from '../../components/ui'
 import { Grid3X3, Table as TableIcon, BarChartBig } from 'lucide-react'
-import { fmtCurrency, localeActivo } from '../../utils/helpers'
+import { fmtCurrency, localeActivo, fmtFijo } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
 import {
   BarChart,
@@ -124,7 +124,7 @@ export function TablaDeMetrica({ data, isCurrency, isPercent }: { data: MetricRo
   const fmt = (v: MetricCell) => {
     if (typeof v !== 'number') return v
     if (isCurrency) return fmtMoneda(v, { decimales: 0 })
-    if (isPercent) return `${v.toFixed(1)}%`
+    if (isPercent) return `${fmtFijo(v, 1)}%`
     return v.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })
   }
   const columnas: ColumnaDeTabla<MetricRow>[] = keys.map(k => ({
@@ -178,7 +178,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
         <div className="u-stack-8">
           {data.map((row, i) => {
             const total = data.reduce((s: number, r) => s + (r.value || 0), 0)
-            const pct = total > 0 ? (((row.value ?? 0) / total) * 100).toFixed(1) : 0
+            const pct = total > 0 ? fmtFijo(((row.value ?? 0) / total) * 100, 1) : 0
             return (
               <div className="rep-fila-datos-leyenda" key={i}>
                 <div className="rep-muestra-leyenda rep-muestra-color-leyenda" style={{ '--rep-muestra-color-leyenda-background': PALETTE[i % PALETTE.length] } as CSSProperties} />
@@ -302,7 +302,7 @@ export function SummaryBar({ summary, meta, prevSummary }: { summary?: ResumenDe
   if (!summary || !summary.total) return null
   const isCurrency = esEjeDeMoneda(meta?.y_label, fmtMoneda)
   const isPercent  = meta?.y_label?.includes('%')
-  const fmt = (v: number) => isCurrency ? fmtMoneda(v, { decimales: 0 }) : isPercent ? `${v.toFixed(1)}%` : v.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })
+  const fmt = (v: number) => isCurrency ? fmtMoneda(v, { decimales: 0 }) : isPercent ? `${fmtFijo(v, 1)}%` : v.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })
 
   const trend = (curr: number, prev: number | undefined) => {
     if (!prev || prev === 0) return undefined

@@ -14,6 +14,14 @@ from app.db.session import is_postgres
 from app.models.mfa import MFAChallenge
 from app.models.user import User
 from app.core.codigos_de_error import error
+from app.core.config import settings
+import bcrypt
+import secrets
+import time
+from app.core.encryption import decrypt_value
+from app.core.security import verify_password
+from app.models.mfa import MFABackupCode, Organization
+from sqlalchemy import func
 
 
 # ── SOC helper ────────────────────────────────────────────────────────────────
@@ -29,7 +37,6 @@ def organizacion_exige_mfa(db, user, org_id: Optional[str] = None) -> bool:
     `org_id`: la empresa en la que se abre la sesion, ya validada por
     `entrada_service` (la del proveedor SSO, la elegida). Si no, la del usuario.
     """
-    from app.models.mfa import Organization
 
     org_id = org_id or getattr(user, "organization_id", None)
     if not org_id:
@@ -54,10 +61,7 @@ def exigir_reautenticacion(db, user, password: Optional[str] = None, code: Optio
     El codigo TOTP sigue la misma regla anti-reutilizacion que el login: un paso
     ya aceptado no vale otra vez.
     """
-    import time
 
-    from app.core.encryption import decrypt_value
-    from app.core.security import verify_password
 
     if password and getattr(user, "hashed_password", None):
         try:
@@ -110,10 +114,7 @@ CODIGOS_DE_RESPALDO = 8
 
 def generar_codigos_de_respaldo(db, user) -> list[str]:
     """Sustituye los codigos del usuario por 8 nuevos; devuelve los claros (solo esta vez)."""
-    import secrets
 
-    import bcrypt
-    from app.models.mfa import MFABackupCode
 
     borrar_codigos_de_respaldo(db, user)
     claros = []
@@ -126,14 +127,11 @@ def generar_codigos_de_respaldo(db, user) -> list[str]:
 
 
 def borrar_codigos_de_respaldo(db, user) -> None:
-    from app.models.mfa import MFABackupCode
     db.query(MFABackupCode).filter(MFABackupCode.user_id == user.id).delete(synchronize_session=False)
 
 
 def consumir_codigo_de_respaldo(db, user, code: str) -> bool:
     """Gasta un codigo de respaldo sin usar del usuario; True si valia. No confirma."""
-    import bcrypt
-    from app.models.mfa import MFABackupCode
 
     codigo = (code or "").strip().upper()
     if not codigo:
@@ -148,8 +146,7 @@ def consumir_codigo_de_respaldo(db, user, code: str) -> bool:
 
 def estado_de_mfa(db, user) -> dict:
     """Lo mismo que mira el login (`auth_core._segundo_factor_o_sesion`)."""
-    from sqlalchemy import func
-    from app.models.mfa import MFABackupCode
+    # import tardío: ciclo con app.services.auth_service.webauthn
     from app.services.auth_service.webauthn import get_active_user_credentials
 
     totp = bool(user.mfa_enabled and user.mfa_secret)
@@ -185,7 +182,7 @@ def issue_mfa_challenge(db: Session, user: User, org: Optional[str] = None) -> s
     db.add(MFAChallenge(
         user_id=user.id,
         token_jti=jti,
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.MFA_DESAFIO_MINUTOS),
     ))
     db.commit()
     return token

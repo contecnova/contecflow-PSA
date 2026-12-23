@@ -13,6 +13,7 @@ from app.services.audit import audit_log
 from sqlalchemy.orm import joinedload
 from typing import TYPE_CHECKING
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.core.resumen_de_error import resumen_de_error
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import ErrorConCodigo
 if TYPE_CHECKING:
@@ -31,6 +32,18 @@ from app.core.outbound_url import es_red_prohibida as _es_red_prohibida
 from app.core.outbound_url import ConexionBloqueada
 from app.core.outbound_url import validar_url_o_valueerror as _validar_url
 from app.services.textos_de_salida import texto
+import httpx
+import json
+import json as _json
+import time
+from app.core.codigos_de_error import error
+from app.models.enterprise import WebhookEvent
+from app.services.integration_credentials_service import (
+    CONEXION_WEBHOOK,
+    borrar_secretos_de_conexion,
+    guardar_secreto_de_conexion,
+)
+from sqlalchemy import or_
 
 _BLOCKED_NETWORKS: list = []      # obsoleto: la política vive en outbound_url
 _BLOCKED_HOSTNAMES: frozenset[str] = frozenset()
@@ -54,7 +67,6 @@ def _validate_webhook_url(url: str) -> None:
 # ── Serializers ───────────────────────────────────────────────────────────────
 
 def serialize_webhook(h) -> dict:
-    import json
     return {
         "id": h.id, "name": h.name, "url": h.url,
         "has_secret": bool(h.secret),
@@ -79,9 +91,6 @@ def test_webhook_delivery(hook, current_user) -> dict:
     The destination URL is validated against SSRF risks before the request
     is made.  Blocked attempts are logged as warnings for audit purposes.
     """
-    import httpx
-    import json
-    import time
 
     # ── SSRF guard — must happen before any network I/O ──────────────────────
     try:
@@ -95,7 +104,7 @@ def test_webhook_delivery(hook, current_user) -> dict:
             hook.url,
             exc,
         )
-        return {"ok": False, "blocked": True, "error": f"URL no permitida: {exc}"}
+        return {"ok": False, "blocked": True, **resumen_de_error(exc)}  # PENDIENTE 112: el guardia lanza ErrorConCodigo
 
     test_payload = {
         "event": "test",
@@ -139,8 +148,7 @@ def _vivo():
     Antes el cortacircuitos ponía `is_active=False` y la lista y la edición
     filtraban `is_active == True`: un webhook suspendido desaparecía y no se
     podía reactivar ni borrar."""
-    from sqlalchemy import or_
-    return or_(Webhook.is_active == True, Webhook.suspended_at.isnot(None))  # noqa: E712
+    return or_(Webhook.is_active == True, Webhook.suspended_at.isnot(None))
 
 
 def list_webhooks(db: Session) -> list:
@@ -170,15 +178,12 @@ def _guardar_secreto(db: Session, hook, secreto, *, actor_id=None) -> None:
     """El secreto de firma, en el almacén común (D-16 resto completo, migración 258). No confirma."""
     if not secreto:
         return
-    from app.services.integration_credentials_service import CONEXION_WEBHOOK, guardar_secreto_de_conexion
     guardar_secreto_de_conexion(db, proveedor=CONEXION_WEBHOOK, conexion_id=hook.id, clave="secret",
                                 valor=str(secreto), organization_id=hook.organization_id, actor_id=actor_id)
 
 
 def _validar_eventos(eventos) -> None:
     """422 `webhook_evento_no_valido` si algún evento no está en `WebhookEvent` (``*`` = todos; PENDIENTE 94 D)."""
-    from app.core.codigos_de_error import error
-    from app.models.enterprise import WebhookEvent
     validos = {e.value for e in WebhookEvent} | {"*"}
     for evento in eventos or []:
         if evento not in validos:
@@ -186,7 +191,6 @@ def _validar_eventos(eventos) -> None:
 
 
 def create_webhook(payload, current_user, db: Session) -> dict:
-    import json as _json
     _validar_eventos(payload.events)
     # SSRF guard at the source: never persist a webhook pointing at an internal
     # or non-HTTPS destination. Raises ValueError → mapped to 400 by the router.
@@ -206,7 +210,6 @@ def create_webhook(payload, current_user, db: Session) -> dict:
 
 
 def update_webhook(hook_id: str, payload, current_user, db: Session) -> dict:
-    import json as _json
     hook = db.query(Webhook).filter(Webhook.id == hook_id, _vivo()).first()
     if not hook:
         raise ValueError("not_found")
@@ -239,7 +242,6 @@ def delete_webhook(hook_id: str, current_user, db: Session) -> dict:
     hook.is_active = False
     hook.suspended_at = None   # borrado, no suspendido
     # D-16 (migración 258): un webhook borrado no vuelve (`_vivo`); su secreto no se guarda más.
-    from app.services.integration_credentials_service import CONEXION_WEBHOOK, borrar_secretos_de_conexion
     borrar_secretos_de_conexion(db, CONEXION_WEBHOOK, hook.id, organization_id=hook.organization_id,
                                 actor_id=getattr(current_user, "id", None))
     db.commit()

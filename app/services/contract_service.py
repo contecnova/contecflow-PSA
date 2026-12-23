@@ -10,6 +10,11 @@ from app.models.user import User
 from app.services.numbering import next_numbered_code
 import logging
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.codigos_de_error import error
+from app.models.imputation import Imputation
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from sqlalchemy import false, func as _f
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +53,6 @@ def scope_contract_query(q, db: Session, current_user: User):
         return q
     if not current_user.organization_id:
         # Auditoría 22-11-2026 (A25): sin empresa, ningún contrato (antes, todos).
-        from sqlalchemy import false
         return q.filter(false())
     return q.join(Project, Project.id == Contract.project_id).filter(
         Project.organization_id == current_user.organization_id
@@ -66,7 +70,6 @@ def check_project_access(db: Session, project_id: str, organization_id: str) -> 
 
 def _exigir_cliente(db: Session, client_id: Optional[str]):
     """El cliente de la ficha (de la empresa de la sesión) o `None` si no se indica."""
-    from app.core.codigos_de_error import error
     if not client_id:
         return None
     cliente = db.query(Client).filter(Client.id == client_id).first()
@@ -80,7 +83,6 @@ SOLO_EN_BORRADOR = ("client_id", "contract_type", "start_date")
 
 
 def _cambiar_lo_del_borrador(db: Session, c: Contract, updates: dict) -> None:
-    from app.core.codigos_de_error import error
     cambios = {k: updates[k] or None for k in SOLO_EN_BORRADOR if k in updates and (updates[k] or None) != getattr(c, k)}
     # Enlazar con su ficha un contrato que solo tenía el nombre del cliente vale en cualquier estado.
     bloqueados = [k for k in cambios if not (k == "client_id" and c.client_id is None)]
@@ -222,7 +224,7 @@ def change_work_order_status(db: Session, wo: WorkOrder, status: str) -> None:
 # ── Label constants + serialization helper ────────────────────────────────────
 
 # 01-12-2026 (cierre del 12d): del catálogo (`etiqueta.contrato_tipo.*`), en el idioma de la petición.
-from app.services.rotulos import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos
 
 CONTRACT_TYPE_LABELS = Rotulos("etiqueta.contrato_tipo", ("fixed_price", "time_material", "retainer", "hourly_bag"))
 
@@ -239,8 +241,6 @@ def horas_usadas(db: Session, contratos) -> dict:
     dos. Cuenta para el que la cubre y empezó más tarde (el vigente más reciente; a igualdad, el creado después). Los
     contratos en borrador o dados de baja no consumen horas.
     """
-    from sqlalchemy import func as _f
-    from app.models.imputation import Imputation
     contratos = list(contratos)
     proyectos = {c.project_id for c in contratos if c.project_id}
     if not proyectos:
@@ -271,8 +271,6 @@ def moneda_del_contrato(c, db=None) -> str:
     """`contracts.currency` (migracion 200) o, si no tiene, la moneda de su empresa."""
     if getattr(c, "currency", None):
         return str(c.currency).upper()
-    from sqlalchemy.orm import object_session
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     return moneda_de_empresa(db or object_session(c), getattr(c, "organization_id", None))
 
 

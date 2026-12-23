@@ -7,6 +7,9 @@ Nunca salen contraseñas, hashes, secretos TOTP ni tokens. La supresión borra
 from __future__ import annotations
 
 import json
+from app.db.session import sin_filtro_de_tenant
+from app.models.seguridad_de_cuentas import AccessReviewItem, PasswordHistory, TrustedDevice
+from app.models.sessions import UserSession
 
 
 def _f(d):
@@ -14,9 +17,6 @@ def _f(d):
 
 
 def copia(db, user) -> dict:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.seguridad_de_cuentas import AccessReviewItem, PasswordHistory, TrustedDevice
-    from app.models.sessions import UserSession
     with sin_filtro_de_tenant(db):
         historial = db.query(PasswordHistory.created_at).filter(PasswordHistory.user_id == user.id).all()
         dispositivos = db.query(TrustedDevice).filter(TrustedDevice.user_id == user.id).all()

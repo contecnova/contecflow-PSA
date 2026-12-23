@@ -25,6 +25,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from typing import Any, Optional
+from app.core.errores import ErrorDeDominio
+from app.models.service_desk import Ticket, TicketPriority, TicketType
+from app.models.task import Task, TaskPriority
+from app.services.numbering import next_numbered_code
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +82,7 @@ def llamar_webhook(url: Optional[str], *, metodo: str = "POST", cabeceras: Optio
     se conecta (DNS rebinding). Nunca lanza: el error va en la respuesta y cada motor decide qué
     rama toma. `ok` = respuesta 2xx.
     """
-    from app.core.errores import ErrorDeDominio
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx, validate_outbound_url
     if not url:
         return RespuestaWebhook(ok=False, error="url_obligatoria", bloqueada=True)
@@ -92,9 +96,12 @@ def llamar_webhook(url: Optional[str], *, metodo: str = "POST", cabeceras: Optio
                                 json=json, content=contenido)
         return RespuestaWebhook(ok=200 <= r.status_code < 300, status=r.status_code, texto=r.text or "",
                                 error=None if 200 <= r.status_code < 300 else f"HTTP {r.status_code}")
-    except Exception as exc:  # noqa: BLE001 — un fallo de red es una rama del flujo, no una excepción
+    except Exception as exc:  # un fallo de red es una rama del flujo, no una excepción
         logger.warning("webhook de flujo fallido (%s)", url, exc_info=True)
-        return RespuestaWebhook(ok=False, error=str(exc)[:500])
+        # PENDIENTE 112: el texto de la excepción (red, DNS, TLS) queda en el registro; al flujo, el del catálogo.
+        from app.core.resumen_de_error import resumen_de_error
+        return RespuestaWebhook(ok=False, error=resumen_de_error(exc, codigo="servicio_externo_fallido",
+                                                                 servicio=url)["error"])
 
 
 # ── Ticket ───────────────────────────────────────────────────────────────────
@@ -107,7 +114,7 @@ def crear_ticket(db, *, org: Optional[str], titulo: str, descripcion: Optional[s
     `tipo` y `prioridad` desconocidos caen en petición de servicio / P3. La descripción, que es
     obligatoria, cae al título. Hace `flush` y devuelve el ticket.
     """
-    from app.models.service_desk import Ticket, TicketPriority, TicketType
+    # import tardío: los tests sustituyen `next_ticket_number`
     from app.services.sla_service import next_ticket_number
     try:
         ttype = TicketType(tipo or TicketType.service_request.value)
@@ -134,8 +141,6 @@ def crear_ticket(db, *, org: Optional[str], titulo: str, descripcion: Optional[s
 def crear_tarea(db, *, org: Optional[str], proyecto_id: str, titulo: str, descripcion: Optional[str] = None,
                 asignado_id: Optional[str] = None, prioridad: Optional[str] = None, vence=None):
     """Una tarea creada por un flujo, con la numeración común de tareas (TSK-00001). `flush`."""
-    from app.models.task import Task, TaskPriority
-    from app.services.numbering import next_numbered_code
     datos = dict(organization_id=org, code=next_numbered_code(db, "task", prefix="TSK", padding=5),
                  project_id=proyecto_id, title=(titulo or "")[:500], description=descripcion,
                  assignee_id=asignado_id)

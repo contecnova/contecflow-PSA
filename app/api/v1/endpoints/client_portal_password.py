@@ -44,13 +44,17 @@ from app.models.client_portal import ClientUser
 from app.models.user import User
 from app.services.seguridad_de_cuentas import restablecimiento as _rest
 from app.services.seguridad_de_cuentas.auditoria import Origen
+from app.core.network import extract_host
+from app.services.client_portal_service import get_active_client_by_id
+from app.services.client_portal_service.usuarios import establecer_contrasena
+from app.services.seguridad_de_cuentas.politica import leer
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 logger = logging.getLogger("contecflow.client_portal")
 
 def _respuesta_generica() -> dict:
     """La misma respuesta exista o no la cuenta (no se revela), en el idioma del portal (30-11-2026)."""
-    from app.services.textos_de_salida import texto
     return {"ok": True, "message": texto("sesion.restablecer_enviado")}
 
 
@@ -82,7 +86,6 @@ class ForzarIn(BaseModel):
 
 
 def _cliente_del_token(db: Session, carga: dict) -> ClientUser:
-    from app.services.client_portal_service import get_active_client_by_id
     cliente = get_active_client_by_id(db, carga.get("sub") or "")
     if not cliente:
         raise error(401, "portal_reset_token_no_valido")
@@ -91,7 +94,7 @@ def _cliente_del_token(db: Session, carga: dict) -> ClientUser:
 
 
 @router.post("/auth/password/forgot", summary="Portal: pedir el enlace para restablecer la contraseña")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def portal_password_forgot(request: Request, payload: OlvidoIn,
                            db: Session = Depends(sesion_de_sistema("portal: recuperar contraseña"))):
     from app.services.auth_service.estado_efimero import password_reset_bucket, register_password_reset_request
@@ -103,7 +106,6 @@ def portal_password_forgot(request: Request, payload: OlvidoIn,
         raise error(429, "portal_recuperacion_demasiadas_solicitudes", segundos=ttl)
 
     # Si la cuenta no existe no se apunta nada (RGPD: minimización).
-    from app.core.network import extract_host
     _rest.pedir_en_el_portal(db, correo, Origen.de(request), codigo=payload.organization_code,
                              host=extract_host(request))
     _rest.igualar_tiempo(inicio)
@@ -111,10 +113,9 @@ def portal_password_forgot(request: Request, payload: OlvidoIn,
 
 
 @router.post("/auth/password/policy", summary="Portal: reglas de la contraseña para la pantalla de restablecimiento")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def portal_password_policy(request: Request, payload: TokenIn,
                            db: Session = Depends(sesion_de_sistema("portal: política para restablecer"))):
-    from app.services.seguridad_de_cuentas.politica import leer
     cliente = _cliente_del_token(db, _rest.leer_token_del_portal(payload.token))
     campos = _rest.campos_de_politica(leer(db, cliente.organization_id))
     # Mismo mínimo que `validar_del_portal`; el portal no guarda historial.
@@ -126,7 +127,7 @@ def portal_password_policy(request: Request, payload: TokenIn,
 
 
 @router.post("/auth/password/reset", summary="Portal: restablecer la contraseña con el enlace")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def portal_password_reset(request: Request, payload: RestablecerIn,
                           db: Session = Depends(sesion_de_sistema("portal: restablecer contraseña"))):
     carga = _rest.leer_token_del_portal(payload.token)
@@ -155,7 +156,6 @@ def portal_set_password(client_id: str, request: Request, payload: EstablecerIn,
     """23-11-2026 (portal_usuarios). La contraseña no vuelve en la respuesta ni va
     a los logs ni a la auditoría (que guarda quién, a quién, si obliga a cambiarla
     y si se envió)."""
-    from app.services.client_portal_service.usuarios import establecer_contrasena
     return APIResponse.ok(data=establecer_contrasena(
         db, current_user, client_id, payload.password, obligar_cambio=payload.must_change_password,
         enviar=payload.send_access, origen=Origen.de(request)))

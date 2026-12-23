@@ -60,6 +60,12 @@ from app.services.service_desk.jira_sync_service import (
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoSecreto, largo_de_columna
 from pydantic import Field
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.async_db import run_db
+from app.core.errores import ErrorDeDominio
+from app.db.session import publicar_empresa
+from app.services.jira_service import organizacion_del_webhook
+from app.services.webhooks_entrantes import procesar_de_proveedor
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/integrations/jira", tags=["Jira Integration"])
@@ -142,7 +148,7 @@ def _serialize_config(c: JiraConfig) -> dict:
 @router.get("/configs", response_model=APIListResponse[dict], summary="Listar configuraciones Jira")
 def list_jira_configs(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.gestionar")),
 ):
@@ -213,7 +219,6 @@ def test_jira_connection(
     current_user: User = Depends(requiere_capacidad("integraciones.gestionar")),
 ):
     """Verify credentials by calling Jira's /myself endpoint (`jira_service.probar_conexion`)."""
-    from app.core.errores import ErrorDeDominio
     from app.services import jira_service
 
     config = configuracion_propia(db, current_user, config_id)
@@ -230,7 +235,7 @@ def test_jira_connection(
 def get_sync_log(
     config_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.gestionar")),
 ):
@@ -296,8 +301,6 @@ async def receive_jira_webhook(
 
     Jira sends: {"webhookEvent": "jira:issue_updated", "issue": {...}}
     """
-    from app.core.async_db import run_db
-    from app.services.jira_service import organizacion_del_webhook
 
     body = await request.body()
     org_id = await run_db(organizacion_del_webhook, db, body,
@@ -306,7 +309,6 @@ async def receive_jira_webhook(
         logger.warning("Jira webhook rejected: invalid/missing authentication token")
         raise error_http(403, "webhook_auth_no_valida", detail="Invalid Jira webhook authentication", servicio="Jira")
     # Auditoría 22-11-2026 (M8): el secreto ya dice la empresa; desde aquí filtra.
-    from app.db.session import publicar_empresa
     await run_db(publicar_empresa, db, org_id)
 
     try:
@@ -324,7 +326,6 @@ async def receive_jira_webhook(
     # ORM work is offloaded to the threadpool to avoid stalling the event loop.
     # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría). Proveedor
     # «jira_tickets» (distinto de la ruta de tareas): Jira manda el mismo id a las dos URL.
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     resultado = await run_db(lambda: procesar_de_proveedor(
         db, proveedor="jira_tickets", organization_id=org_id, evento=payload.get("webhookEvent"),
         id_externo=request.headers.get("X-Atlassian-Webhook-Identifier"), cuerpo=body, cabeceras=request.headers,
@@ -347,6 +348,7 @@ def run_manual_sync(
     # db, ...)` usaba la sesion de la peticion cuando la peticion ya habia
     # terminado (y cerrado esa sesion). Ahora viaja el id y el trabajo abre su
     # propia sesion, con el contexto de la empresa de la configuracion.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
     encolar(run_incremental_sync, config_id=config.id,
             _organizacion=config.organization_id)

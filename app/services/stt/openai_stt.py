@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.services.stt.base import STTError, STTProvider, STTResult, cuerpo_de_transcripcion
 import logging
 from app.services.settings_service import outbound_ai_timeout
+from app.core.reintentos_http import con_reintentos
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class OpenAISTTProvider(STTProvider):
                 from app.services.integration_credentials_service import get_credential
                 ui_model = get_runtime_str(db, "OPENAI_STT_MODEL", org_id)
                 ui_key   = get_credential(db, "ai_providers", "openai_api_key", org_id=org_id)
-            except Exception:
+            except Exception:  # motivo: ajuste opcional: se usa el valor por defecto
                 logger.debug("__init__: fallo best-effort ignorado", exc_info=True)
         self._model = (
             model
@@ -62,7 +63,6 @@ class OpenAISTTProvider(STTProvider):
         if language:
             data["language"] = language
 
-        from app.core.reintentos_http import con_reintentos
         try:
             with httpx.Client(timeout=outbound_ai_timeout(default=60)) as client:
                 # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (reintentos comunes de los conectores).

@@ -49,6 +49,7 @@ from app.services.auditorias.ejecucion import (
 from app.services.auditorias.nucleo import ahora, cargar, fecha_hora, hoy, iso, tipo_de, visible
 from app.services.auditorias.sincronizacion import _meta_de_sincronizacion
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
 
 #: Límites de la política de la copia local (días).
 DIAS_COPIA_MIN, DIAS_COPIA_MAX = 1, 90
@@ -98,7 +99,7 @@ def descargables(db: Session, usuario) -> dict:
                  AudAuditoria.estado.in_(PLANIFICACION + ("en_curso",)))
          .order_by(AudAuditoria.fecha_prevista.is_(None), AudAuditoria.fecha_prevista, AudAuditoria.codigo))
     salida = []
-    for a in q.limit(2000):
+    for a in q.limit(MAX_LISTA_SIN_PAGINAR):
         if a.fecha_prevista is not None and a.fecha_prevista > limite and a.estado != "en_curso":
             continue
         if not _puede_ejecutar(db, usuario, a):

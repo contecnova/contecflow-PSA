@@ -3,7 +3,7 @@
 .swr-ambito > * { min-width: 200px; }
 
 .swr-cabecera { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: var(--space-4); align-items: stretch; }
-@media (width <= 760px) { .swr-cabecera { grid-template-columns: 1fr; } }
+@media (width <= 640px) { .swr-cabecera { grid-template-columns: 1fr; } }
 
 .swr-cifra__valor { font-size: var(--text-56); line-height: 1; font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; }
 .swr-cifra__pie { display: flex; flex-wrap: wrap; gap: var(--space-1-5); align-items: center; font-size: var(--text-xs); color: var(--text-3); }
@@ -16,7 +16,7 @@
 .swr-factores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .swr-factor { display: grid; grid-template-columns: minmax(140px, 1.2fr) 2fr auto; gap: var(--space-3); align-items: center; font-size: var(--text-sm); }
 .swr-factor__datos { font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (width <= 560px) { .swr-factor { grid-template-columns: 1fr; } }
+@media (width <= 640px) { .swr-factor { grid-template-columns: 1fr; } }
 
 .swr-grafico { width: 100%; min-height: 220px; }
 

@@ -17,9 +17,9 @@ import {
 } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import {
-  CLIENT_API, LangContext, useLang, useClientAuth,
+  CLIENT_API, ProveedorDeIdiomaDelPortal, useLang, useClientAuth,
   ClientAuthProvider, LoginScreen, TextosDeInterfazDelPortal, useErrorDelPortal,
-  PersonalizacionesDelPortal,
+  PersonalizacionesDelPortal, CLAVE_PISTA_DEL_PORTAL, pistaDelPortal,
 } from './portal-client/portalClientContext'
 import { CambioDeContrasenaObligatorio } from './portal-client/CambioDeContrasenaObligatorio'
 import { PortalMisDatosRgpd } from './portal-client/PortalMisDatosRgpd'
@@ -50,7 +50,7 @@ import {
   PortalBadge, PortalBanner,
 } from './portal-client/PortalUI'
 import { STALE_DEFAULT_MS, STALE_SHORT_MS, UI_FEEDBACK_LONG_MS } from '../constants/timings'
-import { idiomaInicialDelPortal, idiomasActivosDelPortal } from '../i18n/portalTranslations'
+import { idiomaInicialDelPortal, idiomasActivosDelPortal } from '../i18n/portalIdiomas'
 import { fijarIdiomaDeFormato } from '../utils/helpers'
 
 
@@ -232,8 +232,8 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
         </Pulsable>
       )}
 
-      {section === 'dashboard'  && <PortalInicioGuiado onNavigate={setSection} />}
-      {section === 'dashboard'  && <PortalDashboard onNavigate={setSection} />}
+      {/* PENDIENTE 152: la guía de primeros pasos va debajo de la cabecera del inicio, no encima. */}
+      {section === 'dashboard'  && <PortalDashboard onNavigate={setSection} bajoLaCabecera={<PortalInicioGuiado onNavigate={setSection} />} />}
       {section === 'roadmap'    && <PortalRoadmap />}
       {section === 'uat'        && <PortalUAT />}
       {section === 'requests'   && <PortalFeatureRequests />}
@@ -334,9 +334,8 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
       // 23-11-2026: todo el bloque de localStorage va protegido (puede estar bloqueado).
       try {
         localStorage.setItem('portal_lang', pendingLang)
-        const saved = JSON.parse(localStorage.getItem('client_user') || '{}')
-        saved.language = pendingLang
-        localStorage.setItem('client_user', JSON.stringify(saved))
+        const pista = JSON.parse(localStorage.getItem(CLAVE_PISTA_DEL_PORTAL) || '{}')
+        localStorage.setItem(CLAVE_PISTA_DEL_PORTAL, pistaDelPortal({ ...pista, language: pendingLang }))
       } catch { /* accesorio: sin almacenamiento o dato corrupto; el idioma ya está guardado en la ficha del servidor */ }
       if (changeLang) changeLang(pendingLang)
       setSavedLanguage(true)
@@ -542,7 +541,7 @@ export default function PortalClientePage() {
   fijarIdiomaDeFormato(lang)
   useEffect(() => () => fijarIdiomaDeFormato(null), [])
   return (
-    <LangContext.Provider value={lang}>
+    <ProveedorDeIdiomaDelPortal lang={lang}>
       {/* 16-11-2026: el kit y el aviso global, en el idioma del portal y con las
           personalizaciones del administrador (que necesitan la sesión). */}
       <ClientAuthProvider>
@@ -552,7 +551,7 @@ export default function PortalClientePage() {
           </TextosDeInterfazDelPortal>
         </PersonalizacionesDelPortal>
       </ClientAuthProvider>
-    </LangContext.Provider>
+    </ProveedorDeIdiomaDelPortal>
   )
 }
 

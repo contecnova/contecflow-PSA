@@ -72,7 +72,7 @@ The task appears on the board with its code and Luis gets an alert.
 
 | View | What it is for |
 |---|---|
-| {{tasks.vista_lista}} | Sorting by date, priority or hours |
+| {{tasks.vista_lista}} | Sorting by title, status, priority, person or estimated hours; brings the tasks 50 at a time as you scroll |
 | {{planificador.vista_table}} | Editing directly in the cells |
 | {{planificador.vista_timeline}} | Seeing the tasks as bars between their start and their end |
 | {{planificador.vista_calendar}} | Seeing what is due each day |

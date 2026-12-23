@@ -14,6 +14,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.paginacion import Paginacion, lista_paginada, paginacion
 from app.core.responses import APIListResponse, APIResponse
+from app.schemas.salidas import ClienteSalida, ContactoDeClienteSalida, ProyectoDeClienteSalida
 from app.models.user import User
 from app.services.client_service import (
     get_client_detail as _out_detail,
@@ -24,6 +25,7 @@ from app.services.client_service import (
 import app.services.client_service as _svc
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoId
+from app.services.politica_de_visibilidad import recortar_ficha_de_cliente
 
 router = APIRouter()
 
@@ -46,7 +48,6 @@ def list_clients(
     ignoraban (siempre la lista entera, con ``meta.page_size=50`` aunque fueran
     mil). Ahora paginan de verdad; sin ellos, la lista entera hasta
     ``LIST_MAX_ROWS``. ``limit`` sigue siendo «solo las primeras N»."""
-    from app.services.politica_de_visibilidad import recortar_ficha_de_cliente
     return lista_paginada(response, _svc.list_clients(
         db, cu, q=q, status=status, industry=industry, limit=limit, pagina=pagina, kind=kind,
     ).mapear(lambda f: recortar_ficha_de_cliente(cu, f)))
@@ -59,12 +60,11 @@ def create_client(data: dict = Body(...), db: Session = Depends(get_db), cu: Use
     return APIResponse.ok(data=svc_create_client(data, cu, db))
 
 
-@router.get("/{cid}")
+@router.get("/{cid}", response_model=APIResponse[ClienteSalida])
 def get_client(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user), response: Response = None):
     cu = _
     c = _get_scoped_client_or_404(db, cu, cid)
     # Mínimo privilegio: el externo no ve el email ni el teléfono de las personas del cliente.
-    from app.services.politica_de_visibilidad import recortar_ficha_de_cliente
     return APIResponse.ok(data=recortar_ficha_de_cliente(cu, _out_detail(c, db)))
 
 
@@ -85,7 +85,7 @@ def delete_client(cid: str, db: Session = Depends(get_db), cu: User = Depends(ge
 
 # ── Contactos ─────────────────────────────────────────────────────────────────
 
-@router.get("/{cid}/contacts")
+@router.get("/{cid}/contacts", response_model=APIListResponse[ContactoDeClienteSalida])
 def list_contacts(cid: str, db: Session = Depends(get_db), cu: User = Depends(get_current_user)):
     return APIListResponse.ok(items=_svc.list_contacts(cid, db, cu))
 
@@ -154,7 +154,7 @@ def delete_contact(
 
 # ── Vinculación de licencias ───────────────────────────────────────────────────
 
-@router.get("/{cid}/licenses")
+@router.get("/{cid}/licenses", response_model=APIListResponse[dict])
 def list_client_licenses(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user)):
     return APIListResponse.ok(items=_svc.list_client_licenses(cid, db))
 
@@ -188,7 +188,7 @@ def unlink_license(
 
 # ── Vinculación de contratos ───────────────────────────────────────────────────
 
-@router.get("/{cid}/contracts")
+@router.get("/{cid}/contracts", response_model=APIListResponse[dict])
 def list_client_contracts(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user)):
     return APIListResponse.ok(items=_svc.list_client_contracts(cid, db))
 
@@ -223,7 +223,7 @@ def unlink_contract(
 
 # ── Config portal ─────────────────────────────────────────────────────────────
 
-@router.get("/{cid}/portal-config")
+@router.get("/{cid}/portal-config", response_model=APIResponse[dict])
 def get_portal_config(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user), response: Response = None):
     return APIResponse.ok(data=_svc.get_portal_config(cid, db))
 
@@ -237,7 +237,7 @@ def update_portal_config(cid: str, data: dict = Body(...), db: Session = Depends
 
 # ── Facturas del cliente ──────────────────────────────────────────────────────
 
-@router.get("/{cid}/invoices")
+@router.get("/{cid}/invoices", response_model=APIListResponse[dict])
 def list_client_invoices(
     cid: str,
     pagina: Paginacion = Depends(paginacion),
@@ -250,7 +250,7 @@ def list_client_invoices(
 
 # ── Tickets del cliente ────────────────────────────────────────────────────────
 
-@router.get("/{cid}/tickets")
+@router.get("/{cid}/tickets", response_model=APIListResponse[dict])
 def list_client_tickets(
     cid: str,
     status: Optional[str] = None,
@@ -271,12 +271,12 @@ def list_client_tickets(
 
 # ── Vinculación de proyectos ───────────────────────────────────────────────────
 
-@router.get("/{cid}/projects")
+@router.get("/{cid}/projects", response_model=APIListResponse[ProyectoDeClienteSalida])
 def list_client_projects(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user)):
     return APIListResponse.ok(items=_svc.list_client_projects(cid, db))
 
 
-@router.get("/{cid}/projects/available")
+@router.get("/{cid}/projects/available", response_model=APIListResponse[dict])
 def list_available_projects(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user), response: Response = None):
     try:
         return APIListResponse.ok(items=_svc.list_available_projects(cid, db))
@@ -316,7 +316,7 @@ def unlink_project(
 
 # ── Visión 360: resumen ejecutivo del cliente ─────────────────────────────────
 
-@router.get("/{cid}/360")
+@router.get("/{cid}/360", response_model=APIResponse[dict])
 def client_360(cid: str, db: Session = Depends(get_db), _=Depends(get_current_user), response: Response = None):
     """Vista 360 del cliente: KPIs, actividad reciente, estado de salud."""
     return APIResponse.ok(data=svc_client_360(cid, db))

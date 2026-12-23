@@ -1,0 +1,38 @@
+{
+  "_que_es": "Prueba de carga reproducible (PENDIENTE 104, 22-12-2026). La lee scripts/prueba_de_carga.py. 'lectura': rutas GET con su peso. 'escritura': un comentario en una tarea del propio usuario (ejercita la cadena de auditoría). 'umbrales': lo que tiene que cumplir cada nivel de concurrencia; si no, el script sale con código 1. Los 503 del control de admisión (PENDIENTE 101) cuentan aparte: son rechazo ordenado, no fallo, pero tienen su propio tope.",
+  "entorno_aislado": {
+    "contenedor_postgres": "contecflow-carga-pg",
+    "contenedor_redis": "contecflow-carga-redis",
+    "puerto_postgres": 55591,
+    "puerto_redis": 55592,
+    "imagen_postgres": "pgvector/pgvector:pg16",
+    "imagen_redis": "redis:7-alpine",
+    "parametros_postgres": ["shared_buffers=256MB", "work_mem=16MB", "random_page_cost=1.1", "jit=off",
+                            "max_connections=200"],
+    "empresas": 3,
+    "escala": 1.0,
+    "puerto_api": 8591,
+    "persona": {"usuario": "vol60-1-u0", "empresa": "vol60-empresa-1"}
+  },
+  "lectura": [
+    {"ruta": "/api/v1/auth/me", "peso": 3},
+    {"ruta": "/api/v1/enterprise/notifications/unread-count", "peso": 3},
+    {"ruta": "/api/v1/projects?page_size=50", "peso": 2},
+    {"ruta": "/api/v1/tasks?page=1&page_size=50", "peso": 2},
+    {"ruta": "/api/v1/imputations?page_size=50", "peso": 2},
+    {"ruta": "/api/v1/documents?page_size=50", "peso": 1},
+    {"ruta": "/api/v1/dashboard/kpis", "peso": 1},
+    {"ruta": "/api/v1/clients?page=1&page_size=25", "peso": 1},
+    {"ruta": "/api/v1/users/directory", "peso": 1},
+    {"ruta": "/api/v1/enterprise/audit-log?page_size=50", "peso": 1}
+  ],
+  "escritura": {"proporcion": 0.1, "ruta_tareas": "/api/v1/tasks?page=1&page_size=20", "comentario": "Prueba de carga"},
+  "niveles": [1, 10, 30, 60],
+  "segundos_por_nivel": 40,
+  "umbrales": {
+    "p95_ms": 1500,
+    "p99_ms": 3000,
+    "errores_pct": 0.5,
+    "rechazados_503_pct": 5.0
+  }
+}

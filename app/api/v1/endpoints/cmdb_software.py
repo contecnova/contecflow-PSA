@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.abac_enforce import enforce_abac
 from app.core.codigos_de_error import error
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_LISTA_LARGA, MAX_TAMANO_DE_PAGINA
 from app.core.deps import requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.core.uploads import UploadProfile, max_bytes_for, read_and_validate_upload, read_upload_within_limit
@@ -35,6 +35,15 @@ from app.models.user import User
 from app.services.cmdb_software.transaccion import confirmar as _confirmar
 from app.services.cmdb_software import (ajustes, analisis, avisos, catalogo as cat, correlacion, fuentes, gestion,
                                         importacion)
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
+from app.core.paginacion import avisar_si_tope
+import json
+import json as _json
+from app.core.antivirus import exigir_fichero_limpio
+from app.models.cmdb_software import SoftwareInstanceRelation, SoftwareProduct
+from app.models.service_desk.cmdb import ConfigurationItem
+from app.services.cmdb_software import configuracion as cfg, escaneos, formatos, licencias
+from sqlalchemy import or_
 
 router = APIRouter()
 
@@ -51,9 +60,11 @@ async def _leer(fichero: UploadFile) -> bytes:
 
 async def _leer_paquete(fichero: UploadFile) -> bytes:
     """Lectura con tope para los ficheros de componentes, que admiten un zip
-    (lo abre el servicio con sus propios límites): sin validación de tipo."""
+    (lo abre el servicio con sus propios límites): sin validación de tipo, pero con antivirus (PENDIENTE 121;
+    clamd mira también dentro de los zip)."""
     contenido = await read_upload_within_limit(fichero, max_bytes_for(UploadProfile.DATA_IMPORT))
     importacion.comprobar_fichero(contenido)
+    await run_db(exigir_fichero_limpio, contenido, fichero.filename or "")
     return contenido
 
 
@@ -71,7 +82,6 @@ def _d(payload: Datos) -> dict:
 
 @router.get("/meta", summary="Valores permitidos (categorías, orígenes, entornos, relaciones...)")
 def meta(current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.services.cmdb_software import configuracion as cfg, formatos, licencias
     return APIResponse.ok(data={
         "categories": cat.CATEGORIAS, "origins": cat.ORIGENES, "criticalities": cat.CRITICIDADES,
         "lifecycles": cat.CICLOS, "distributions": cat.DISTRIBUCIONES, "environments": cat.ENTORNOS,
@@ -94,7 +104,7 @@ def dashboard(db: Session = Depends(get_db), current_user: User = Depends(requie
 @router.get("/products", summary="Catálogo de software")
 def list_products(q: Optional[str] = None, category: Optional[str] = None, origin: Optional[str] = None,
                   lifecycle: Optional[str] = None, include_retired: bool = False, apps_only: bool = False,
-                  page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500),
+                  page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA),
                   db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     r = analisis.listar_productos(db, _org(current_user), q, category, origin, lifecycle, include_retired, apps_only,
                                   page, page_size)
@@ -147,6 +157,7 @@ def import_lifecycle(product_id: str, payload: list[dict] = Body(...), db: Sessi
     org = _org(current_user)
     p = cat.producto(db, org, product_id)
     n = fuentes.aplicar_ciclos(db, org, p, payload, fuente="import")
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "IMPORT", "sw_lifecycle", p.id, p.name, metadata={"cycles": n})
     _confirmar(db)
@@ -292,8 +303,6 @@ async def import_components(version_id: str, file: Optional[UploadFile] = File(N
 def list_instances(product_id: Optional[str] = None, ci_id: Optional[str] = None, environment: Optional[str] = None,
                    include_retired: bool = False, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.models.cmdb_software import SoftwareProduct
-    from app.models.service_desk.cmdb import ConfigurationItem
     org = _org(current_user)
     q = cat._q(db, SoftwareInstance, org)
     if not include_retired:
@@ -304,7 +313,7 @@ def list_instances(product_id: Optional[str] = None, ci_id: Optional[str] = None
         q = q.filter(SoftwareInstance.ci_id == ci_id)
     if environment:
         q = q.filter(SoftwareInstance.environment == environment)
-    filas = q.limit(2000).all()
+    filas = avisar_si_tope(q.limit(MAX_LISTA_SIN_PAGINAR).all(), MAX_LISTA_SIN_PAGINAR, "cmdb_software.filas")
     prods = {p.id: p for p in cat._q(db, SoftwareProduct, org).filter(
         SoftwareProduct.id.in_({i.product_id for i in filas} or {""}))}
     cis = {c.id: c for c in cat._q(db, ConfigurationItem, org).filter(
@@ -324,8 +333,6 @@ def create_instance(payload: Datos, db: Session = Depends(get_db), current_user:
 
 @router.get("/instances/{instance_id}", summary="Instancia con relaciones e historial de configuración")
 def get_instance(instance_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.models.cmdb_software import SoftwareInstanceRelation
-    from sqlalchemy import or_
     org = _org(current_user)
     i = cat.instancia(db, org, instance_id)
     producto, ci = cat.producto_y_ci_de(db, i)
@@ -357,7 +364,7 @@ def delete_instance(instance_id: str, db: Session = Depends(get_db), current_use
 
 
 @router.get("/instances/{instance_id}/config-history", summary="Historial de configuración (enmascarado)")
-def config_history(instance_id: str, limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
+def config_history(instance_id: str, limit: int = Query(50, ge=1, le=MAX_LISTA_LARGA), db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     org = _org(current_user)
     return APIListResponse.ok(items=cat.historial_de_configuracion(db, org, cat.instancia(db, org, instance_id), limit))
@@ -501,7 +508,7 @@ def list_findings(status: Optional[str] = "live", severity: Optional[str] = None
                   ci_id: Optional[str] = None, kev: Optional[bool] = None, out_of_sla: Optional[bool] = None,
                   q: Optional[str] = None, environment: Optional[str] = None, possible: Optional[bool] = None,
                   page: int = Query(1, ge=1),
-                  page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
+                  page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA), db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     r = gestion.listar(db, _org(current_user), status, severity, product_id, ci_id, kev, out_of_sla, q, environment,
                        page, page_size, possible)
@@ -580,7 +587,6 @@ def revoke_exception(exception_id: str, db: Session = Depends(get_db), current_u
 # ── Avisos y sincronización ──────────────────────────────────────────────────
 
 def _serializar_aviso(v: Vulnerability) -> dict:
-    import json
     return {"id": v.id, "vuln_id": v.vuln_id, "aliases": json.loads(v.aliases) if v.aliases else [],
             "source": v.source, "title": v.title, "severity": v.severity, "cvss_score": v.cvss_score,
             "cvss_vector": v.cvss_vector, "epss_score": v.epss_score, "epss_percentile": v.epss_percentile,
@@ -590,9 +596,8 @@ def _serializar_aviso(v: Vulnerability) -> dict:
 
 @router.get("/vulnerabilities", summary="Avisos conocidos")
 def list_vulnerabilities(q: Optional[str] = None, severity: Optional[str] = None, kev: Optional[bool] = None,
-                         page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500),
+                         page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA),
                          db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from sqlalchemy import or_
     consulta = cat._q(db, Vulnerability, _org(current_user))
     if q:
         patron = f"%{q.strip()}%"
@@ -611,7 +616,6 @@ def list_vulnerabilities(q: Optional[str] = None, severity: Optional[str] = None
 @router.get("/vulnerabilities/{vulnerability_id}", summary="Aviso con a qué afecta y su impacto en la empresa")
 def get_vulnerability(vulnerability_id: str, db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    import json
     org = _org(current_user)
     v = cat._uno(db, Vulnerability, org, vulnerability_id, "sw_vulnerabilidad_no_encontrada")
     afectas = [{"package_key": a.package_key, "cpe_vendor": a.cpe_vendor, "cpe_product": a.cpe_product,
@@ -632,6 +636,7 @@ def create_vulnerability(payload: Datos, db: Session = Depends(get_db),
     if not (d.get("vuln_id") or "").strip():
         raise error(422, "sw_valor_no_valido", campo="vuln_id", valor="")
     r = avisos.guardar_avisos(db, org, [{**d, "source": "manual"}], "manual")
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "CREATE", "sw_vulnerability", None, d["vuln_id"], metadata=r)
     res = correlacion.reevaluar(db, org, current_user)
@@ -670,7 +675,7 @@ def sync(payload: Optional[Datos] = None, db: Session = Depends(get_db),
 
 
 @router.get("/sync/runs", summary="Últimas sincronizaciones e importaciones de avisos")
-def sync_runs(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
+def sync_runs(limit: int = Query(50, ge=1, le=MAX_LISTA_LARGA), db: Session = Depends(get_db),
               current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     filas = (cat._q(db, VulnerabilitySyncRun, _org(current_user)).order_by(VulnerabilitySyncRun.started_at.desc())
              .limit(limit).all())
@@ -708,20 +713,17 @@ def test_source(source: str, db: Session = Depends(get_db), current_user: User =
 
 @router.get("/scanners", summary="Conexiones de escaneo (sin secretos)")
 def list_scanners(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.services.cmdb_software import escaneos
     return APIListResponse.ok(items=escaneos.listar(db, _org(current_user)))
 
 
 @router.get("/scanners/fields", summary="Campos de configuración de cada tipo de conexión")
 def scanner_fields(current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.services.cmdb_software import escaneos
     return APIResponse.ok(data={t: [{"key": k.rstrip("*"), "secret": k.endswith("*")} for k in campos]
                                 for t, campos in escaneos.CAMPOS.items()})
 
 
 @router.post("/scanners", summary="Alta de conexión de escaneo (credenciales cifradas)", status_code=201)
 def create_scanner(payload: dict = Body(...), db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.administrar"))):
-    from app.services.cmdb_software import escaneos
     c = escaneos.guardar(db, _org(current_user), payload, current_user)
     _confirmar(db)
     return APIResponse.ok(data=escaneos.serializar(c))
@@ -730,7 +732,6 @@ def create_scanner(payload: dict = Body(...), db: Session = Depends(get_db), cur
 @router.patch("/scanners/{scanner_id}", summary="Cambiar conexión de escaneo (secreto vacío = no cambia)")
 def update_scanner(scanner_id: str, payload: dict = Body(...), db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("software.administrar"))):
-    from app.services.cmdb_software import escaneos
     org = _org(current_user)
     c = escaneos.guardar(db, org, payload, current_user, escaneos.conexion(db, org, scanner_id))
     _confirmar(db)
@@ -739,7 +740,6 @@ def update_scanner(scanner_id: str, payload: dict = Body(...), db: Session = Dep
 
 @router.delete("/scanners/{scanner_id}", summary="Borrar conexión de escaneo")
 def delete_scanner(scanner_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.administrar"))):
-    from app.services.cmdb_software import escaneos
     enforce_abac(db, current_user, "software_scanner", scanner_id, action="delete")
     org = _org(current_user)
     escaneos.borrar(db, escaneos.conexion(db, org, scanner_id), current_user)
@@ -749,14 +749,12 @@ def delete_scanner(scanner_id: str, db: Session = Depends(get_db), current_user:
 
 @router.post("/scanners/{scanner_id}/test", summary="Probar la conexión con el primer equipo")
 def test_scanner(scanner_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.administrar"))):
-    from app.services.cmdb_software import escaneos
     return APIResponse.ok(data=escaneos.probar(db, escaneos.conexion(db, _org(current_user), scanner_id)))
 
 
 @router.post("/scanners/{scanner_id}/run", summary="Escanear ahora (todos los equipos o los indicados)")
 def run_scanner(scanner_id: str, payload: Optional[Datos] = None, db: Session = Depends(get_db),
                 current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.services.cmdb_software import escaneos
     org = _org(current_user)
     c = escaneos.conexion(db, org, scanner_id)
     hosts = (_d(payload) if payload else {}).get("hosts")
@@ -768,8 +766,6 @@ def run_scanner(scanner_id: str, payload: Optional[Datos] = None, db: Session = 
 @router.get("/scanners/{scanner_id}/runs", summary="Ejecuciones de una conexión de escaneo")
 def scanner_runs(scanner_id: str, limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA), db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    import json as _json
-    from app.services.cmdb_software import escaneos
     c = escaneos.conexion(db, _org(current_user), scanner_id)
     filas = escaneos.ultimas_ejecuciones(db, c, limit)
 
@@ -788,7 +784,9 @@ def scanner_runs(scanner_id: str, limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_
 
 @router.get("/export/findings.csv", summary="Exportar hallazgos (CSV)")
 def export_findings(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     texto = analisis.exportar_hallazgos_csv(db, _org(current_user), idioma_de_salida(
         db, user_id=current_user.id, org_id=getattr(current_user, "organization_id", None)))
@@ -800,7 +798,9 @@ def export_findings(db: Session = Depends(get_db), current_user: User = Depends(
 
 @router.get("/export/inventory.csv", summary="Exportar inventario de software desplegado (CSV)")
 def export_inventory(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     texto = analisis.exportar_inventario_csv(db, _org(current_user), idioma_de_salida(
         db, user_id=current_user.id, org_id=getattr(current_user, "organization_id", None)))

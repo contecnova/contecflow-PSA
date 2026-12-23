@@ -39,6 +39,11 @@ from app.core.asignacion import es_asignable
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+from app.core.permisos_de_proyecto import vetados_y_concedidos
+from app.services.margen_de_proyectos import costes_en_bloque
+from app.services.numbering import next_numbered_code
+from app.services.organizations_service import exigir_cupo
+from app.services.resumen_de_imputaciones import empresa_de_la_sesion, totales_de_proyectos
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +65,6 @@ class ProjectService(ServiceBase):
         ya usan cartera, demanda, pipeline y plantillas. Ahora la misma
         secuencia por empresa, bloqueada con FOR UPDATE sobre su fila.
         """
-        from app.services.numbering import next_numbered_code
         return next_numbered_code(self.db, "project", prefix=_numeracion.PREFIJO_PROYECTO, padding=4)
 
     # ── Batch enrichment ───────────────────────────────────────────────────────
@@ -72,7 +76,6 @@ class ProjectService(ServiceBase):
 
         # PENDIENTE 79 (13-12-2026): con resumen al día, los meses cerrados salen del resumen mensual y solo lo de
         # la frontera en adelante se suma en vivo (antes, toda la historia de los 200 proyectos en cada página).
-        from app.services.resumen_de_imputaciones import empresa_de_la_sesion, totales_de_proyectos
         org_resumen = empresa_de_la_sesion(self.db)
         if org_resumen is not None:
             imp_rows = totales_de_proyectos(self.db, project_ids, org_resumen)
@@ -147,6 +150,8 @@ class ProjectService(ServiceBase):
         Calcula indicadores EVM completos para un proyecto:
         BAC, PV, EV, AC, CPI, SPI, CV, SV, EAC, ETC, VAC, TCPI.
         """
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+        from app.services.evm_service import evm_de_proyecto
         proj = self.db.query(Project).filter(Project.id == project_id).first()
         if not proj:
             return None  # caller raises 404
@@ -154,7 +159,6 @@ class ProjectService(ServiceBase):
         # Rev. 173: el cálculo es uno solo (app/services/evm_service.py): PV de la
         # línea base vigente y EV por el avance real de cada tarea. Aquí solo se
         # añaden los campos de la ficha.
-        from app.services.evm_service import evm_de_proyecto
         return self._ficha_evm(proj, evm_de_proyecto(self.db, proj))
 
     def _ficha_evm(self, proj: Project, d: dict) -> dict:
@@ -193,8 +197,9 @@ class ProjectService(ServiceBase):
         Revisión 2026-11: tenía su propia copia sin los respaldos de AC y de
         fechas, y la lista y la ficha daban valores distintos del mismo proyecto.
         """
-        from app.services.evm_service import evm_de_proyecto, precargar
-        from app.services.margen_de_proyectos import costes_en_bloque
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+        from app.services.evm_service import evm_de_proyecto
+        from app.services.evm_service import precargar  # import tardío: ídem
         activos = self.db.query(Project).filter(
             Project.status.in_([ProjectStatus.active, ProjectStatus.on_hold])
         ).all()
@@ -239,6 +244,7 @@ def estado_de_indice(valor: Optional[float], db: Session, menor_es_mejor: bool =
         if valor <= 0:
             return "green"
         valor = 1 / valor
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     org = org_id or db.info.get("organization_id")  # el ajuste es por empresa
     verde = get_runtime_float(db, "EVM_INDEX_GREEN_MIN", org)
@@ -316,7 +322,6 @@ def scope_projects_query(q, db: Session, current_user):
         q = q.filter(Project.organization_id == current_user.organization_id)
 
     # Auditoria 2026-11: los permisos por proyecto se aplican (`permisos_de_proyecto`).
-    from app.core.permisos_de_proyecto import vetados_y_concedidos
     vetados, concedidos = vetados_y_concedidos(db, current_user)
 
     if current_user.role == UserRole.pm:
@@ -362,14 +367,14 @@ def list_milestones_payload(
             df = date.fromisoformat(date_from)
             q = q.filter(ProjectMilestone.due_date >= df)
         # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except ValueError:
+        except ValueError:  # motivo: valor no valido: se ignora
             pass
     if date_to:
         try:
             dt = date.fromisoformat(date_to)
             q = q.filter(ProjectMilestone.due_date <= dt)
         # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except ValueError:
+        except ValueError:  # motivo: valor no valido: se ignora
             pass
     if status:
         q = q.filter(ProjectMilestone.billing_status == status)
@@ -449,7 +454,6 @@ def create_project_record(db: Session, payload, current_user):
     if not project_data.get("organization_id") and current_user.organization_id:
         project_data["organization_id"] = current_user.organization_id
     # Revision multitenant 2026-11: el limite de proyectos del plan.
-    from app.services.organizations_service import exigir_cupo
     exigir_cupo(db, project_data.get("organization_id"), "projects")
     if code_propio:
         _exigir_codigo_libre(db, code_propio, project_data.get("organization_id"))
@@ -508,6 +512,7 @@ def cancel_project_record(db: Session, project_id: str) -> dict:
         raise ErrorConCodigo("proyecto_ya_cancelado", detail="El proyecto ya esta cancelado")
     project.status = ProjectStatus.cancelled
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.PROJECT_STATUS_CHANGED,
          {"name": project.name, "status": "cancelled", "project_id": project_id},
@@ -531,7 +536,7 @@ def add_project_phase_record(db: Session, project_id: str, payload):
 def update_project_phase_record(db: Session, actor, project_id: str, phase_id: str, data: dict) -> ProjectPhase:
     """Corrige una fase (PENDIENTE 88), con el antes y el después en la auditoría."""
     phase = db.query(ProjectPhase).filter(
-        ProjectPhase.id == phase_id, ProjectPhase.project_id == project_id, ProjectPhase.is_active == True,  # noqa: E712
+        ProjectPhase.id == phase_id, ProjectPhase.project_id == project_id, ProjectPhase.is_active == True,
     ).first()
     if not phase:
         raise error(404, "no_encontrado", detail="Fase no encontrada", que="fase")
@@ -540,6 +545,7 @@ def update_project_phase_record(db: Session, actor, project_id: str, phase_id: s
 
 
 def _aplicar_y_auditar(db: Session, actor, fila, data: dict, recurso: str, nombre: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = {k: _legible(getattr(fila, k)) for k in data}
     for k, v in data.items():
@@ -629,6 +635,7 @@ def add_member_record(db: Session, project_id: str, data: dict):
     db.add(m)
     db.commit()
     db.refresh(m)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.PROJECT_MEMBER_ADDED,
          {"project_id": project_id, "user_id": data["user_id"], "role": data.get("role")},
@@ -665,6 +672,7 @@ def save_new_project(db: Session, payload, current_user):
     project = create_project_record(db, payload, current_user)
     db.commit()
     db.refresh(project)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.PROJECT_CREATED,
          {"name": project.name, "status": str(project.status), "project_id": project.id},
@@ -681,10 +689,12 @@ def update_and_save_project(db: Session, project, data: dict):
     if (getattr(project.status, "value", project.status) in _CERRADO
             and old_status.rsplit(".", 1)[-1] not in _CERRADO):
         # Migración 206 (docs/PIR.md): el cierre programa la PIR del proyecto si es obligatoria.
+        # import tardío: ciclo con app.services.pir.programacion
         from app.services.pir.programacion import al_cerrar_proyecto
         al_cerrar_proyecto(db, project)
     db.commit()
     db.refresh(project)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     new_status = str(project.status)
     etype = EventType.PROJECT_STATUS_CHANGED if new_status != old_status else EventType.PROJECT_UPDATED
@@ -707,6 +717,7 @@ def remove_member_record(db: Session, m) -> None:
     user_id = m.user_id
     m.is_active = False
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.PROJECT_MEMBER_REMOVED,
          {"project_id": project_id, "user_id": user_id},
@@ -728,7 +739,7 @@ def proyectos_para_exportar(db: Session, current_user):
     """
     return (
         scope_projects_query(db.query(Project), db, current_user)
-        .filter(Project.is_active == True)  # noqa: E712
+        .filter(Project.is_active == True)
         .order_by(Project.code)
         .all()
     )

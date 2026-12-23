@@ -21,6 +21,10 @@ from app.models.certificaciones import (
     CertPrograma,
 )
 from app.services.certificaciones.comun import ahora, avisar, config, dump, hoy, iso, json_de
+from app.core.config import settings
+from app.models.task import Task
+from app.services.certificaciones import evidencias as ev_svc
+from app.services.certificaciones.nis2 import plazos
 
 _URL = "/certificaciones"
 
@@ -53,7 +57,6 @@ def _avisar_certificados(db: Session, org: str, cfg, hoy_, momento, n: dict) -> 
 def _evidencias_de_tareas_cerradas(db: Session, org: str, hoy_) -> int:
     """Evidencia de las tareas enlazadas que ya se cerraron. Devuelve cuántas se crean."""
     creadas = 0
-    from app.models.task import Task
     for enlace in db.query(CertControlTarea).filter(CertControlTarea.organization_id == org).all():
         t = db.get(Task, enlace.task_id)
         if t is None or getattr(t.status, "value", t.status) != "done":
@@ -70,7 +73,6 @@ def _evidencias_de_tareas_cerradas(db: Session, org: str, hoy_) -> int:
 
 
 def revisar_vencimientos(db: Session, org: str) -> dict:
-    from app.services.certificaciones import evidencias as ev_svc
     cfg = config(db, org)
     hoy_ = hoy()
     momento = ahora()
@@ -103,7 +105,6 @@ def revisar_vencimientos(db: Session, org: str) -> dict:
 
 
 def relojes_nis2(db: Session, org: str) -> dict:
-    from app.services.certificaciones.nis2 import plazos
     cfg = config(db, org)
     momento = ahora()
     enviados = 0
@@ -116,7 +117,7 @@ def relojes_nis2(db: Session, org: str) -> dict:
         for clave, plazo in plazos(inc, cfg).items():
             if getattr(inc, campos[clave]) is not None:
                 continue
-            for tipo, cuando in (("proximo", plazo - timedelta(hours=6)), ("vencido", plazo)):
+            for tipo, cuando in (("proximo", plazo - timedelta(hours=settings.CERT_INCIDENTE_AVISO_PREVIO_HORAS)), ("vencido", plazo)):
                 marca = f"{clave}_{tipo}"
                 if momento >= cuando and marca not in avisos:
                     for u in {inc.responsable_id, inc.creado_por} - {None}:

@@ -147,6 +147,7 @@ def _exigir_unico(db: Session, org_id: str, termino: str, excepto: Optional[str]
 
 
 def crear(db: Session, actor, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org_id = actor.organization_id
     if not org_id:
@@ -168,6 +169,7 @@ def crear(db: Session, actor, datos: dict) -> dict:
 
 
 def actualizar(db: Session, actor, termino_id: str, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     f = _de_la_empresa(db, actor.organization_id, termino_id)
     antes = serializar(f)
@@ -192,6 +194,7 @@ def actualizar(db: Session, actor, termino_id: str, datos: dict) -> dict:
 
 
 def borrar(db: Session, actor, termino_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     f = _de_la_empresa(db, actor.organization_id, termino_id)
     audit_log(db, actor, "DELETE", "translation_glossary", f.id, f.term, old_values=serializar(f))

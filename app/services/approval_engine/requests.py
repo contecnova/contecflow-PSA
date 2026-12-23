@@ -16,6 +16,10 @@ from app.core.errores import ErrorDeDominio
 from app.services.approval_engine._base import _apply_entity_final_decision, _is_authorized, _notify_requester_approved, _record_sod_violation, log_financial_approval_event, logger, notify_approver, scope_request_query
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
+from app.models.billing_reports import ApprovalGroup, ApprovalRequestStep
+from app.schemas.approvals import parse_auto_approval_rules
+from app.services.flujos_comunes import condiciones as C
+from app.services.politicas.motor import condicion_de_rama, ejecutar_avisos
 
 def create_approval_request(payload, db: Session, current_user: User, confirmar: bool = True,
                             politicas: Optional[dict] = None, de_confianza: bool = False) -> dict:
@@ -91,6 +95,7 @@ def create_approval_request(payload, db: Session, current_user: User, confirmar:
     )
     _abrir_primera_etapa(db, req, wf, politicas, current_user)
     _confirmar_o_volcar(db, req, confirmar)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.APPROVAL_REQUESTED,
          {"entity_type": req.entity_type, "entity_id": req.entity_id,
@@ -107,6 +112,7 @@ def _contextos(db: Session, payload, org_id, de_confianza: bool) -> tuple[dict, 
     contexto_cliente = payload.context if isinstance(getattr(payload, "context", None), dict) else {}
     if de_confianza:
         return dict(contexto_cliente), contexto_cliente or None
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine.fuentes import contexto_de_entidad
     servidor = contexto_de_entidad(db, payload.entity_type, payload.entity_id, org_id)
     if servidor is None:
@@ -121,6 +127,7 @@ def _flujo_de_la_solicitud(db: Session, payload, current_user: User, ctx_reglas:
     wf_id = payload.workflow_id
     if wf_id:
         return _flujo_pedido(db, payload, wf_id, getattr(current_user, "organization_id", None), de_confianza), wf_id
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import elegir_flujo
     contexto = dict(ctx_reglas)
     contexto.setdefault("category", getattr(payload, "category", None))
@@ -190,10 +197,10 @@ def _crear_auto_aprobada(db: Session, payload, current_user: User, wf_id, contex
 
 def _abrir_primera_etapa(db: Session, req, wf, politicas: Optional[dict], current_user: User) -> None:
     """Pasos de las políticas, sus avisos y la primera etapa con algo que decidir."""
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import pasos as _pasos
     if politicas:
         _pasos.anadir_por_politicas(db, req, politicas)
-        from app.services.politicas.motor import ejecutar_avisos
         ejecutar_avisos(db, politicas, req.requested_by, "approval_request", req.id,
                         req.entity_summary or req.entity_id, req.organization_id)
     todos = _pasos.pasos_de(db, req, wf)
@@ -236,6 +243,7 @@ def _load_request_and_workflow_for_decision(
     if not wf and req.workflow_id:
         raise error(404, "no_encontrado", detail="Flujo no encontrado", que="flujo")
 
+    # import tardío: ciclo con app.services.approval_engine.pasos
     from app.services.approval_engine.pasos import pasos_de
     steps = pasos_de(db, req, wf)
     step = next((s for s in steps if s.step_order == req.current_step), None)
@@ -341,6 +349,7 @@ def _apply_approved_decision(
     (una etapa de un solo paso es el caso de siempre); después `avanzar`
     lleva a la siguiente etapa con algo que decidir, informando por el camino.
     """
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import pasos as _pasos
     if not _pasos.etapa_completa(req, _pasos.etapa(steps, req.current_step)):
         db.commit()
@@ -361,6 +370,7 @@ def _apply_approved_decision(
     return False
 
 def _emit_decision_event(req, decision: str, note: Optional[str], current_user: User, db: Session) -> None:
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     event_type = (
         EventType.APPROVAL_APPROVED if req.final_decision == "approved"
@@ -389,9 +399,11 @@ def decide_approval_request(
     """
     req, wf, steps, step = _load_request_and_workflow_for_decision(request_id, db, current_user)
     # Rev. 165: en una etapa en paralelo, la rama que decide este usuario.
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import pasos as _pasos
     step = _pasos.rama_para(req, _pasos.etapa(steps, req.current_step), current_user, db) or step
     _validate_decision_authorization(req, step, decision, attachment_url, current_user, db)
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import fuentes
     fuentes.comprobar_antes(req, decision, db, current_user)
     _record_decision_row(req, decision, note, delegate_to, attachment_url, current_user, db, step_ref=step.id)
@@ -414,7 +426,6 @@ def _precarga_de_la_bandeja(db: Session, pending: list, pasos: list) -> dict:
     """PENDIENTE 78 (13-12-2026): el responsable de cada solicitante y los grupos
     aprobadores de los pasos, leídos una vez para toda la bandeja (antes, una
     consulta por solicitud y paso: 1.154 para 365 solicitudes)."""
-    from app.models.billing_reports import ApprovalGroup
     ids_de_grupo = {s.approver_group_id for s in pasos if getattr(s, "approver_group_id", None)}
     grupos = ({g.id: g for g in db.query(ApprovalGroup).filter(ApprovalGroup.id.in_(ids_de_grupo)).all()}
               if ids_de_grupo else {})
@@ -449,13 +460,14 @@ def get_pending_for_user(db: Session, current_user: User, entity_type: Optional[
     }
 
     # Rev. 165: los pasos que el motor de políticas añadió, en UNA consulta.
-    from app.models.billing_reports import ApprovalRequestStep
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import pasos as _pasos
     propios: dict = {}
     for s in db.query(ApprovalRequestStep).filter(
             ApprovalRequestStep.request_id.in_([r.id for r in pending])).all():
         propios.setdefault(s.request_id, []).append(s)
 
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import PRECARGA
     pasos_todos = [s for wf in workflows.values() for s in wf.steps] + [s for l in propios.values() for s in l]
     db.info[PRECARGA] = _precarga_de_la_bandeja(db, pending, pasos_todos)
@@ -515,6 +527,7 @@ def cancel_approval_request(db: Session, request_id: str, current_user: User):
         step_order=req.current_step,
     )
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.APPROVAL_REJECTED,
          {"entity_type": req.entity_type, "entity_id": req.entity_id,
@@ -558,7 +571,6 @@ def _condiciones_cumplidas(
     ilegible —ver la nota de cabecera—. Una condicion que falla manda sobre
     una que no se pudo evaluar (logica de tres valores del lenguaje comun).
     """
-    from app.services.flujos_comunes import condiciones as C
     resultado, traza = C.evaluar(C.desde_aprobacion(conds, disparo=False), ctx or {})
     if resultado is None:
         logger.debug("%s: no se pudo evaluar con ctx=%r (%s)", donde, ctx,
@@ -586,7 +598,6 @@ def _check_auto_approval(wf, payload) -> Optional[str]:
     # Audit #61: validate via Pydantic with BC fallback. Historic rows that
     # don't match the schema are returned as raw dicts so the engine keeps
     # working while the data is migrated.
-    from app.schemas.approvals import parse_auto_approval_rules
     rules = parse_auto_approval_rules(wf.auto_approval_rules)
     if not rules:
         return None
@@ -642,12 +653,11 @@ def _step_condition_met(step, req) -> bool:
         return True
     if isinstance(cond, dict) and "arbol" in cond:
         # Rev. 165: rama del diseñador gráfico, con el catálogo del dominio.
-        from app.services.politicas.motor import condicion_de_rama
         return condicion_de_rama(cond, req)
     ctx = {}
     try:
         ctx = json.loads(getattr(req, "contexto", None) or req.entity_summary or "{}")
-    except Exception:
+    except Exception:  # motivo: resumen no JSON: se muestra tal cual
         logger.debug(
             "Approval request entity_summary not JSON for req=%s",
             getattr(req, "id", None), exc_info=True,

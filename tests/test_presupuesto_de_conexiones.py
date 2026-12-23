@@ -40,14 +40,17 @@ def _por_proceso(prefijo: str) -> int:
 def test_api_worker_y_beat_caben_en_max_connections():
     api = _defecto("API_WORKERS") * _por_proceso("API")
     worker = (_defecto("WORKER_CONCURRENCY") + 1) * _por_proceso("WORKER")   # hijos + el proceso padre
+    # PENDIENTE 117: el worker de documentos y tareas largas, con el pool del worker.
+    pesadas = (_defecto("WORKER_PESADAS_CONCURRENCY") + 1) * _por_proceso("WORKER")
     beat = _por_proceso("BEAT")
     maximo = _defecto("POSTGRES_MAX_CONNECTIONS")
-    total = api + worker + beat + FUERA_DE_LA_APP
-    assert total <= maximo, f"api {api} + worker {worker} + beat {beat} + {FUERA_DE_LA_APP} = {total} > {maximo}"
+    total = api + worker + pesadas + beat + FUERA_DE_LA_APP
+    assert total <= maximo, (f"api {api} + worker {worker} + pesadas {pesadas} + beat {beat} + {FUERA_DE_LA_APP}"
+                             f" = {total} > {maximo}")
 
 
 def test_cada_servicio_usa_su_pool_y_se_presenta_con_su_nombre():
-    for servicio, prefijo in (("api", "API"), ("worker", "WORKER"), ("beat", "BEAT")):
+    for servicio, prefijo in (("api", "API"), ("worker", "WORKER"), ("worker-pesadas", "WORKER"), ("beat", "BEAT")):
         bloque = _servicio(servicio)
         assert f"DB_APPLICATION_NAME: contecflow-{servicio}" in bloque, servicio
         for v in ("DB_POOL_SIZE", "DB_MAX_OVERFLOW", "ANALITICA_POOL_SIZE", "ANALITICA_MAX_OVERFLOW"):

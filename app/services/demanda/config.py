@@ -17,6 +17,11 @@ from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.models.demanda import DemandRequestType
 from app.models.project import Project
 from app.services.formato_regional import idioma_en_curso
+from app.core.capacidades import ETIQUETAS_DE_ROL, ROLES
+from app.models.billing_reports import ApprovalGroup, ApprovalWorkflow
+from app.models.demanda import DemandFlow
+from app.models.user import User
+from app.services.demanda import biblioteca
 
 
 def _org(usuario) -> Optional[str]:
@@ -44,7 +49,6 @@ def tipo_dict(t, idioma: Optional[str] = None, flujos: Optional[dict] = None) ->
 
 def tipos(db: Session, usuario, idioma: Optional[str] = None, solo_activos: bool = False) -> list[dict]:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.models.demanda import DemandFlow, DemandRequestType
     q = db.query(DemandRequestType).filter(DemandRequestType.organization_id == _org(usuario))
     if solo_activos:
         q = q.filter(DemandRequestType.is_active.is_(True))
@@ -54,7 +58,6 @@ def tipos(db: Session, usuario, idioma: Optional[str] = None, solo_activos: bool
 
 def _tipo_a_guardar(db: Session, org, datos: dict, tipo_id: Optional[str]):
     """(tipo, foto previa para la auditoría): el existente de la empresa o uno nuevo con su clave."""
-    from app.models.demanda import DemandRequestType
     if tipo_id:
         t = db.query(DemandRequestType).filter(DemandRequestType.id == tipo_id,
                                                DemandRequestType.organization_id == org).first()
@@ -68,7 +71,6 @@ def _tipo_a_guardar(db: Session, org, datos: dict, tipo_id: Optional[str]):
 
 def _poner_clave(db: Session, org, t, datos: dict) -> None:
     """La clave nueva, si cambia y no la usa otro tipo de la empresa."""
-    from app.models.demanda import DemandRequestType
     if "key" not in datos or datos["key"] == t.key:
         return
     if db.query(DemandRequestType.id).filter(DemandRequestType.organization_id == org,
@@ -89,7 +91,7 @@ def _poner_nombre(t, datos: dict) -> None:
 
 
 def guardar_tipo(db: Session, usuario, datos: dict, tipo_id: Optional[str] = None) -> dict:
-    from app.models.demanda import DemandFlow
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _org(usuario)
     t, previo = _tipo_a_guardar(db, org, datos, tipo_id)
@@ -125,13 +127,11 @@ def flujo_dict(f, con_definicion: bool = False) -> dict:
 
 
 def flujos(db: Session, usuario) -> list[dict]:
-    from app.models.demanda import DemandFlow
     return [flujo_dict(f) for f in db.query(DemandFlow).filter(DemandFlow.organization_id == _org(usuario))
             .order_by(DemandFlow.name).all()]
 
 
 def flujo(db: Session, usuario, flujo_id: str):
-    from app.models.demanda import DemandFlow
     f = db.query(DemandFlow).filter(DemandFlow.id == flujo_id, DemandFlow.organization_id == _org(usuario)).first()
     if f is None:
         raise error(404, "dem_flujo_no_encontrado")
@@ -139,7 +139,7 @@ def flujo(db: Session, usuario, flujo_id: str):
 
 
 def guardar_flujo(db: Session, usuario, datos: dict, flujo_id: Optional[str] = None) -> dict:
-    from app.models.demanda import DemandFlow
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if "definition" in datos:
         errores = D.validar(datos["definition"])
@@ -176,15 +176,11 @@ def guardar_flujo(db: Session, usuario, datos: dict, flujo_id: Optional[str] = N
 
 def catalogo(db: Session, usuario, idioma: Optional[str] = None) -> dict:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.core.capacidades import ETIQUETAS_DE_ROL, ROLES
-    from app.models.billing_reports import ApprovalGroup, ApprovalWorkflow
-    from app.models.user import User
     org = _org(usuario)
     grupos = db.query(ApprovalGroup).filter(ApprovalGroup.organization_id == org).order_by(ApprovalGroup.name).all()
     flujos_ = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.organization_id == org,
                                                 ApprovalWorkflow.is_active.is_(True)).order_by(ApprovalWorkflow.name)
     usuarios = db.query(User).filter(User.organization_id == org, User.is_active.is_(True)).order_by(User.full_name)
-    from app.services.demanda import biblioteca
     return {
         "assignee_types": list(D.TIPOS_DE_ASIGNADO), "decisions": list(D.DECISIONES),
         "phase_kinds": list(D.FASES_KIND), "field_types": list(D.TIPOS_DE_CAMPO),

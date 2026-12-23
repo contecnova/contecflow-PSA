@@ -33,6 +33,18 @@ from types import SimpleNamespace
 from typing import Any, Optional
 
 from app.core.codigos_de_error import ErrorConCodigo, error
+from app.core.paginacion import paginar_y_exponer
+from app.models.billing_reports import AutomationWorkflow, WorkflowExecution as E, WorkflowStep
+from app.models.bpmn_process import (
+    BPMFlujoOrigen as V,
+    BPMNInstance,
+    BPMNInstance as I,
+    BPMNInstanceStep as S,
+    BPMNProcess,
+)
+from app.models.workflow_designer import WorkflowRunStatus as RS, WorkflowRunStepStatus as PS
+from app.services.etiquetas_legibles import etiqueta
+from app.services.flujos_comunes import aprobaciones as A
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +59,9 @@ _MAX_NODOS_SEGUIDOS = 50
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _utc(d: Optional[datetime]) -> Optional[datetime]:
@@ -77,13 +91,14 @@ def _contexto(variables: dict) -> dict:
 
 def usa_bpmn(db, org: Optional[str], motor: str) -> bool:
     """¿Arranca en BPMN una ejecución nueva de este motor (M4/M5) en esta empresa?"""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.flujos_comunes import retirada
     if retirada.retirado(db, motor):
         return True
     try:
         from app.services.settings_service import get_runtime_bool
         return bool(get_runtime_bool(db, AJUSTE, org, default=True))
-    except Exception:  # noqa: BLE001 — sin ajuste legible, lo de serie (encendido)
+    except Exception:  # sin ajuste legible, lo de serie (encendido
         logger.debug("ajuste %s ilegible; se usa el motor BPMN", AJUSTE, exc_info=True)
         return True
 
@@ -91,7 +106,6 @@ def usa_bpmn(db, org: Optional[str], motor: str) -> bool:
 # ── Proceso al día ───────────────────────────────────────────────────────────
 
 def _vinculo(db, org: str, tipo: str, origen_id: str):
-    from app.models.bpmn_process import BPMFlujoOrigen as V
     return (db.query(V).filter(V.organization_id == org, V.tipo == tipo, V.origen_id == str(origen_id))
             .populate_existing().first())
 
@@ -99,6 +113,7 @@ def _vinculo(db, org: str, tipo: str, origen_id: str):
 def _sincronizar_aparte(org: str, tipo: str, origen_id: str) -> None:
     """Sincroniza en una sesión aparte (no confirma la de quien llama). Lo mejor posible: quien llama
     comprueba después la huella en su propia sesión."""
+    # import tardío: ciclo con app.services.bpm.flujos
     from app.services.bpm.flujos import registro
     try:
         from app.db.contexto_de_tenant import con_empresa
@@ -109,14 +124,15 @@ def _sincronizar_aparte(org: str, tipo: str, origen_id: str) -> None:
                 registro.sincronizar_origen(otra, org, tipo, str(origen_id))
         finally:
             otra.close()
-    except Exception:  # noqa: BLE001 — p. ej. SQLite con la escritura bloqueada por la sesión de quien llama
+    except Exception:  # p. ej. SQLite con la escritura bloqueada por la sesión de quien llama
         logger.info("flujos en BPMN: sincronización aparte de %s %s no posible", tipo, origen_id, exc_info=True)
 
 
 def asegurar_proceso(db, org: str, tipo: str, origen_id: str, *, permitir_confirmar: bool):
     """El proceso BPM del flujo con la traducción ejecutable de la definición de hoy."""
-    from app.models.bpmn_process import BPMNProcess
+    # import tardío: ciclo con app.services.bpm.flujos
     from app.services.bpm.flujos import registro
+    # import tardío: ciclo con app.services.bpm.flujos.adaptadores
     from app.services.bpm.flujos.adaptadores import ADAPTADORES
     defn = ADAPTADORES[tipo].leer(db, org, str(origen_id))
     if defn is None:
@@ -143,7 +159,6 @@ def asegurar_proceso(db, org: str, tipo: str, origen_id: str, *, permitir_confir
 
 def _crear_instancia(db, proc, variables: dict, iniciador_id: Optional[str], *, origen_tipo: str,
                      origen_id: str, objetivo_tipo: Optional[str] = None, objetivo_id: Optional[str] = None):
-    from app.models.bpmn_process import BPMNInstance
     from app.services import bpmn_engine as motor
     v = motor.version_ejecutable(db, proc)
     if 'isExecutable="true"' not in (v.bpmn_xml or ""):
@@ -189,10 +204,10 @@ def m4_arrancar(db, item, now) -> bool:
     ahora» lo cuenta en `errors`, como con la cola vieja. El elemento de la cola queda `done`
     igualmente: los reintentos son del paso, dentro de la instancia.
     """
-    from app.models.billing_reports import AutomationWorkflow
-    from app.services.bookings_service import cola_de_flujos as cola
-    from app.services.flujos_comunes import retirada
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.bookings_service import cola_de_flujos as cola
+    from app.services.flujos_comunes import retirada  # import tardío: ídem
     wf = db.query(AutomationWorkflow).filter(AutomationWorkflow.id == item.workflow_id).first()
     if not wf or getattr(wf.status, "value", wf.status) != "active":
         # Como el viejo: borrado o desactivado después de encolar → se cierra sin ejecutar ni contar error.
@@ -201,7 +216,7 @@ def m4_arrancar(db, item, now) -> bool:
         return False
     try:
         proc = asegurar_proceso(db, item.organization_id, ORIGEN_M4, wf.id, permitir_confirmar=True)
-    except Exception:  # noqa: BLE001 — sin traducción: el viejo, mientras exista
+    except Exception:  # sin traducción: el viejo, mientras exista
         if retirada.retirado(db, "M4"):
             raise
         logger.warning("flujo %s: sin proceso ejecutable; se ejecuta en el motor viejo", wf.id, exc_info=True)
@@ -223,9 +238,10 @@ def m4_arrancar(db, item, now) -> bool:
 
 def ejecutar_paso_m4(db, inst, paso, cfg: dict, variables: dict) -> dict:
     """Acción BPMN `flujo_paso`: un paso M4 con la función de paso del motor viejo."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.bookings_service.cola_de_flujos import resultado_del_paso
     if inst.origen_tipo != ORIGEN_M4:
         raise error(422, "bpm_accion_desconocida", accion="flujo_paso")
-    from app.services.bookings_service.cola_de_flujos import resultado_del_paso
     paso_m4 = SimpleNamespace(id=cfg.get("paso"), name=cfg.get("nombre"), step_type=cfg.get("tipo") or "action")
     resultado = resultado_del_paso(db, paso_m4, cfg.get("config") or {}, _contexto(variables),
                                    SimpleNamespace(workflow_id=inst.origen_id))
@@ -237,7 +253,7 @@ def ejecutar_paso_m4(db, inst, paso, cfg: dict, variables: dict) -> dict:
 
 
 def _nombres_de_pasos_m4(db, wf_id: str) -> dict:
-    from app.models.billing_reports import WorkflowStep
+    # import tardío: ciclo con app.services.flujos_comunes.traduccion
     from app.services.flujos_comunes.traduccion import sid
     return {f"N_{sid(s.id)}": (s.name or getattr(s.step_type, "value", s.step_type))
             for s in db.query(WorkflowStep).filter(WorkflowStep.workflow_id == wf_id)}
@@ -245,7 +261,7 @@ def _nombres_de_pasos_m4(db, wf_id: str) -> dict:
 
 def _m4_como_ejecucion(db, inst, nombres: dict) -> dict:
     """Una instancia BPMN con la forma de `WorkflowExecutionOut` (historial de siempre)."""
-    from app.models.bpmn_process import BPMNInstanceStep as S
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bookings_service.cola_de_flujos import _anotar_metricas_del_flujo
     log: list = []
     hechos = 0
@@ -283,16 +299,14 @@ def _m4_como_ejecucion(db, inst, nombres: dict) -> dict:
 
 def m4_historial(db, wf_id: str, page: int, page_size: int, response=None) -> list[dict]:
     """Historial de un flujo de automatización: instancias BPMN (+ las del motor viejo mientras conviven)."""
-    from app.models.bpmn_process import BPMNInstance as I
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.flujos_comunes import retirada
     q = db.query(I).filter(I.origen_tipo == ORIGEN_M4, I.origen_id == str(wf_id)).order_by(I.started_at.desc())
     nombres = _nombres_de_pasos_m4(db, wf_id)
     if retirada.retirado(db, "M4"):
-        from app.core.paginacion import paginar_y_exponer
         filas = paginar_y_exponer(q, page, page_size, response, "workflow_executions").items
         return [{k: v for k, v in _m4_como_ejecucion(db, i, nombres).items() if not k.startswith("_")}
                 for i in filas]
-    from app.models.billing_reports import WorkflowExecution as E
     page = max(1, int(page or 1))
     page_size = max(1, int(page_size or 50))
     hasta = page * page_size
@@ -345,7 +359,6 @@ def sd_arrancar(db, bp, *, target_entity_type: Optional[str], target_entity_id: 
 
 
 def _pasos_automaticos_seguidos(db, inst) -> int:
-    from app.models.bpmn_process import BPMNInstanceStep as S
     n = 0
     for tipo, espera in (db.query(S.element_type, S.wait_kind).filter(S.instance_id == inst.id)
                          .order_by(S.created_at.desc()).limit(_MAX_NODOS_SEGUIDOS * 3)):
@@ -360,6 +373,7 @@ def ejecutar_nodo_m5(db, inst, paso, cfg: dict, variables: dict) -> dict:
     """Acción BPMN `sd_nodo`: un nodo automático del diseñador con el ejecutor del motor viejo."""
     if inst.origen_tipo != ORIGEN_M5:
         raise error(422, "bpm_accion_desconocida", accion="sd_nodo")
+    # import tardío: ciclo con app.services.flujos_comunes.traduccion
     from app.services.flujos_comunes.traduccion import var_rama
     E = _motor_sd()
     if _pasos_automaticos_seguidos(db, inst) > _MAX_NODOS_SEGUIDOS:
@@ -425,7 +439,6 @@ def rotulos_de_vista(vista: "VistaEjecucionSd", calculado: Optional[dict] = None
         return {"target_entity_label": None, "current_node_type": tipo_nodo}
     if calculado is not None:
         return {"target_entity_label": calculado["rotulo"], "current_node_type": tipo_nodo}
-    from app.services.etiquetas_legibles import etiqueta
     return {"target_entity_label": etiqueta(vista._db, vista.organization_id, vista.target_entity_type,
                                             vista.target_entity_id),
             "current_node_type": tipo_nodo}
@@ -442,6 +455,7 @@ class _Traducciones:
             return None, {}
         if version_id not in self._cache:
             from app.models.workflow_designer import WorkflowBlueprintVersion as V
+            # import tardío: ciclo con app.services.flujos_comunes.traduccion
             from app.services.flujos_comunes.traduccion import traducir_disenador
             v = self.db.query(V).filter(V.id == version_id).first()
             grafo = _json(v.graph_json) if v is not None else {}
@@ -501,8 +515,6 @@ def _paso_de_vista(s, res: dict, nodo: str, tipo: str, activo: bool, inst, grafo
 
 
 def _vista(db, inst, traducciones: Optional[_Traducciones] = None) -> VistaEjecucionSd:
-    from app.models.bpmn_process import BPMNInstanceStep as S
-    from app.models.workflow_designer import WorkflowRunStatus as RS, WorkflowRunStepStatus as PS
     traducciones = traducciones or _Traducciones(db)
     variables = _variables(inst)
     trad, grafo = traducciones.de(variables.get("__bp_version_id"))
@@ -552,7 +564,6 @@ def _vista(db, inst, traducciones: Optional[_Traducciones] = None) -> VistaEjecu
 
 
 def sd_vista(db, run_id: str, org: Optional[str] = None) -> Optional[VistaEjecucionSd]:
-    from app.models.bpmn_process import BPMNInstance as I
     q = db.query(I).filter(I.id == run_id, I.origen_tipo == ORIGEN_M5)
     if org:
         q = q.filter(I.organization_id == org)
@@ -562,7 +573,6 @@ def sd_vista(db, run_id: str, org: Optional[str] = None) -> Optional[VistaEjecuc
 
 def sd_listar(db, org: Optional[str], *, blueprint_id: Optional[str] = None, status: Optional[str] = None,
               limit: int = 50) -> list[VistaEjecucionSd]:
-    from app.models.bpmn_process import BPMNInstance as I
     q = db.query(I).filter(I.origen_tipo == ORIGEN_M5)
     if org:
         q = q.filter(I.organization_id == org)
@@ -590,7 +600,6 @@ def mezclar_por_inicio(a: list, b: list, limit: int) -> list:
 
 
 def sd_hay_viva(db, org: str, blueprint_id: str, objetivo_tipo: str, objetivo_id: str) -> bool:
-    from app.models.bpmn_process import BPMNInstance as I
     return db.query(I.id).filter(
         I.organization_id == org, I.origen_tipo == ORIGEN_M5, I.origen_id == str(blueprint_id),
         I.objetivo_tipo == objetivo_tipo, I.objetivo_id == str(objetivo_id),
@@ -598,7 +607,6 @@ def sd_hay_viva(db, org: str, blueprint_id: str, objetivo_tipo: str, objetivo_id
 
 
 def _instancia(db, vista: VistaEjecucionSd):
-    from app.models.bpmn_process import BPMNInstance as I
     return db.query(I).filter(I.id == vista._instancia_id, I.organization_id == vista.organization_id).first()
 
 
@@ -618,7 +626,6 @@ def _fallar(db, inst, motivo: str, codigo: str = "sin_transicion") -> None:
 
 def sd_reanudar(db, vista: VistaEjecucionSd, *, branch: Optional[str], payload: Optional[dict], user) -> None:
     """`resume` del diseñador sobre la instancia: aprobación (rama elegida) o espera adelantada."""
-    from app.models.bpmn_process import BPMNInstanceStep as S
     from app.services import bpmn_engine as motor
     E = _motor_sd()
     inst = _instancia(db, vista)
@@ -685,13 +692,11 @@ def sd_cancelar(db, vista: VistaEjecucionSd, *, reason: Optional[str], user) -> 
 def antes_de_completar(db, inst, paso, user) -> None:
     """La aprobación de un flujo del diseñador: segregación común (quien lanzó no aprueba)."""
     if inst.origen_tipo == ORIGEN_M5 and paso.wait_kind == "decision":
-        from app.services.flujos_comunes import aprobaciones as A
         A.exigir_segregacion(db, inst.started_by_user_id, user, "sd_workflow_run", inst.id)
 
 
 def _motivo_del_fallo(db, inst) -> Optional[str]:
     """El texto del fallo con las palabras del motor viejo (lo que pintan sus pantallas)."""
-    from app.models.bpmn_process import BPMNInstanceStep as S
     codigo = _json(inst.error_params).get("code")
     pasos = db.query(S).filter(S.instance_id == inst.id).order_by(S.created_at.desc(), S.id.desc()).all()
     if codigo == "ejecutor_fallo":
@@ -715,7 +720,7 @@ def _cfg_de_accion(db, inst, element_id: str) -> str:
     try:
         n = motor._grafo(db, inst).nodos.get(element_id)
         return n.ext.get("actionConfig") or "{}" if n is not None else "{}"
-    except Exception:  # noqa: BLE001 — solo para el texto del motivo
+    except Exception:  # solo para el texto del motivo
         logger.warning("_cfg_de_accion: excepcion ignorada", exc_info=True)
         return "{}"
 
@@ -737,7 +742,6 @@ def al_terminar(db, inst) -> None:
             # En el BPM se lee traducido (`bpm.error_flujo_*`), no como «error de negocio <código>».
             inst.error_code = f"flujo_{codigo}"
     if inst.origen_tipo == ORIGEN_M4:
-        from app.models.billing_reports import AutomationWorkflow
         wf = db.get(AutomationWorkflow, inst.origen_id)
         if wf is not None:
             if inst.status == "completed":

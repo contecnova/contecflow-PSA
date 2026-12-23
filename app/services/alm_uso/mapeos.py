@@ -62,6 +62,7 @@ def productos(db: Session, org: str, solo_sin_licencia: bool = False) -> list[di
 
 
 def guardar(db: Session, usuario, fuente: str, producto: str, license_id: Optional[str], ignorar: bool) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     if license_id and db.query(ALMLicense.id).filter(ALMLicense.id == license_id,

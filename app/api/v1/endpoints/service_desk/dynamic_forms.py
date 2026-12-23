@@ -36,6 +36,7 @@ from app.services.service_desk.dynamic_forms_service import (
     reglas_o_sembrar,
 )
 from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo
+from app.services.traduccion.contenido_del_portal import idioma_del_lector, localizar
 
 class DynamicRulesIn(BaseModel):
     fields: list[dict] = Field(default_factory=list)
@@ -82,7 +83,6 @@ def get_dynamic_forms_public(
     # 16-11-2026: las etiquetas de los campos (texto de operadores) en el idioma
     # del cliente, como avisos y catalogo (canal `portal`, con cache y tope de
     # gasto de su empresa). Las opciones son valores que se guardan: no se tocan.
-    from app.services.traduccion.contenido_del_portal import idioma_del_lector, localizar
     campos = reglas.get("fields") if isinstance(reglas, dict) else None
     if isinstance(campos, list):
         localizar(db, getattr(_client, "organization_id", None), [c for c in campos if isinstance(c, dict)],

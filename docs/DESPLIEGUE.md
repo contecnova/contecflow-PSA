@@ -183,6 +183,7 @@ obligatorio o si se queda en el valor de desarrollo. Las variables marcadas
 |---|---|---|
 | `POSTGRES_SHARED_BUFFERS`, `POSTGRES_EFFECTIVE_CACHE_SIZE`, `POSTGRES_WORK_MEM`, `POSTGRES_MAINTENANCE_WORK_MEM`, `POSTGRES_RANDOM_PAGE_COST`, `POSTGRES_EFFECTIVE_IO_CONCURRENCY`, `POSTGRES_MAX_WAL_SIZE`, `POSTGRES_JIT`, `POSTGRES_LOG_LENTAS_MS`, `POSTGRES_SHM_SIZE`; `CACHE_COMPARTIDA_*`, `RESPUESTA_GZIP_*`, `RESPUESTA_API_CACHE_CONTROL` (13-12-2026, PENDIENTE 78) | No (defecto para un equipo de 16 GB). | Parámetros de PostgreSQL en `docker-compose.yml`: **se aplican al recrear el contenedor** (`setup start\|update` o `docker compose up -d postgres`; los datos siguen en el volumen). En un servidor dedicado, `POSTGRES_SHARED_BUFFERS` ~25 % y `POSTGRES_EFFECTIVE_CACHE_SIZE` ~60-75 % de la RAM. La imagen `web` se reconstruye (estáticos precomprimidos y nueva caché en nginx). Detalle y cifras: [RENDIMIENTO.md](RENDIMIENTO.md). |
 | `API_TIMEOUT_LATIDO_WORKER`, `VIGIA_BUCLE_*`, `VIGIA_GC_UMBRAL_S`, `GC_CONGELAR_TRAS_ARRANQUE` (10-12-2026) | No (defecto correcto). | Latido de los workers de uvicorn (30 s) y vigía del bucle de eventos. Ver [§K](#k-workers-de-la-api-que-mueren-latido-de-uvicorn-y-vigía-del-bucle-10-12-2026-pendiente-67). El nuevo plazo aplica al recrear `api` (`docker compose --profile app up -d api`). |
+| `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `DB_TAREAS_*`, `ADMISION_*`, `API_HILOS`, `API_LIMITE_CONCURRENCIA` (22-12-2026, PENDIENTE 100 y 101) | No (defecto correcto). | Tiempos límite de PostgreSQL por conexión (API 30 s / 5 min, worker 15 min / 1 h; migraciones sin límite) y control de admisión por proceso de la API (503 `servidor_ocupado` con `Retry-After` en vez de 500 por pool agotado). **Con PgBouncer en modo transaction**: los cuatro `DB_*_TIMEOUT_MS` a `0` y `ALTER ROLE <rol_app> SET statement_timeout = '30s'` (y el resto) en la base, porque PgBouncer no admite `options` en el arranque. Aplica al recrear `api`, `worker` y `migrate`. Ver [docs/RENDIMIENTO.md §8](RENDIMIENTO.md). |
 | `INBOUND_EMAIL_SECRET` | **Sí** en staging/producción (vacía o de menos de 24 caracteres → no arranca). Lo mismo vale para `WEBHOOK_SECRET`. | Genérala: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Configura la pasarela de correo (Mailgun, SendGrid o Postmark) para que haga `POST /api/v1/sd/inbound-email` con la cabecera `X-Contecflow-Email-Secret: <valor>`, o `POST /api/v1/sd/multichannel/inbound/email` con `X-Inbound-Secret: <valor>` (o el campo `token` del cuerpo). Los dos usan el mismo secreto. Una organización puede tener su propio secreto con la credencial `webhooks.inbound_email_secret` (Configuración → Integraciones, o `PUT /api/v1/settings/integrations/webhooks/inbound_email_secret`). La organización se reconoce por su `SD_INBOUND_ADDRESS`. Si no hay secreto, la respuesta es 403. |
 | `METRICS_AUTH_TOKEN` | Solo si `METRICS_ENABLED=1`. | Genera un valor aleatorio y ponlo como `bearer_token` en el scrape de Prometheus. Si no hay token y el entorno no es `development`/`test`/`testing`, `/metrics` devuelve 401. Es un ajuste de plataforma: el superadmin también puede cambiarlo en caliente (grupo `observability`), y ese valor tiene prioridad sobre el del entorno. |
 | `STRIPE_WEBHOOK_SECRET` | Solo si se cobra con Stripe. | En Stripe, ve a Developers → Webhooks → *Add endpoint*. Pon la URL `https://<dominio>/api/v1/invoices/stripe/webhook` y elige los eventos `checkout.session.completed` y `checkout.session.async_payment_succeeded` (son los únicos que aplica `payments_service`). Copia el *Signing secret* (`whsec_…`). También se puede guardar como credencial `stripe.webhook_secret`. Sin secreto, el webhook responde 503. Si la firma no cuadra o tiene más de 300 s, responde 400. Para crear los enlaces de pago hace falta `STRIPE_SECRET_KEY`. |
@@ -308,6 +309,19 @@ es ahora `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS`). Lo que hay que configurar fuera:
   de Meta (`*.fbsbx.com`, `*.whatsapp.net`, `*.fbcdn.net`). Para el antivirus
   de los adjuntos, `CLAMAV_ENABLED=true` y clamd accesible (`CLAMAV_HOST`/
   `CLAMAV_PORT` o `CLAMAV_SOCKET`).
+- **Antivirus en todas las subidas (22-12-2026, PENDIENTE 121).** Todas las rutas con fichero (documentos,
+  portal de clientes y de proveedores, gastos y recibos, base de conocimiento, cuaderno, auditorías,
+  importaciones, adjuntos del chat y de los canales) pasan por `app/core/antivirus.py`. Para activarlo:
+  1. `docker compose --profile antivirus up -d clamav` (imagen oficial `clamav/clamav`, perfil propio; la
+     primera vez descarga las firmas, varios minutos, y necesita ~1,5 GB de RAM). O un clamd propio.
+  2. En el `.env`: `CLAMAV_ENABLED=true`, `CLAMAV_HOST=clamav` (app en Docker) o `127.0.0.1` (app en local),
+     `CLAMAV_PORT=3310`; `CLAMAV_TIMEOUT` si los ficheros son grandes.
+  3. `CLAMAV_SI_NO_RESPONDE`: `rechazar` (por defecto: con clamd caído la subida devuelve 503
+     `antivirus_no_disponible`) o `aceptar` (se guarda sin analizar y queda aviso en el log).
+  4. clamd limita lo que analiza (`StreamMaxLength`, 25 MB en la imagen oficial): súbelo en su `clamd.conf` hasta
+     `MAX_FILE_SIZE_MB` o los ficheros mayores siguen `CLAMAV_SI_NO_RESPONDE`.
+  Comprobación: subir la firma de prueba EICAR (un `.txt` con su texto) a Documentos → 422
+  `antivirus_bloqueado` y entrada `UPLOAD_BLOCKED` en Auditoría.
 - **Chat inmediato**: con más de un proceso de API hace falta `REDIS_URL` (los
   avisos del chat van por Redis, como los demás del WebSocket); el proxy tiene
   que dejar pasar WebSocket a `/api/v1/ws/` (ya lo necesitaba).
@@ -377,6 +391,28 @@ de los `PARTICIONES_ANTELACION` años siguientes, y la pasada nocturna de retenc
 `DATABASE_MIGRATIONS_URL`). Comprobar tras migrar:
 `SELECT inhrelid::regclass FROM pg_inherits WHERE inhparent = 'security_events'::regclass ORDER BY 1;` (histórica,
 un año por partición y `_default`). Las copias (`pg_dump`/`pg_restore`) las incluyen sin hacer nada más.
+
+**Particionado de `audit_logs`, `notifications` e `imputations` (PENDIENTE 148, migración 386) — VENTANA DE
+MANTENIMIENTO.** Esta migración **copia** las tres tablas a tablas particionadas por año y **borra la anterior** tras
+comprobar recuento y suma de comprobación (destructiva: `scripts/migrar.py` hace `pg_dump` antes, salvo
+`MIGRATION_BACKUP_MODE=off`). Mientras dura nadie puede escribir en ellas y, como toda acción escribe en
+`audit_logs`, la aplicación no puede guardar nada:
+
+1. Calcular el tiempo: `SELECT relname, n_live_tup, pg_size_pretty(pg_total_relation_size(relid)) FROM
+   pg_stat_user_tables WHERE relname IN ('audit_logs','notifications','imputations');` — medido 15-25 s por millón de
+   filas (PostgreSQL 16 en Docker); contar con hasta 1 minuto por millón. Comprobar que hay libre al menos el tamaño
+   total de las tres (se duplican mientras dura).
+2. Parar `api`, `worker` y `beat` (`docker compose stop api worker beat`), dejar `postgres` arriba.
+3. `setup update` o el servicio `migrate` (`alembic upgrade head`), con el dueño del esquema y **directo a
+   PostgreSQL**, no por PgBouncer (su `statement_timeout` cortaría la copia).
+4. Comprobar: `SELECT inhparent::regclass, count(*) FROM pg_inherits WHERE inhparent IN ('audit_logs'::regclass,
+   'notifications'::regclass, 'imputations'::regclass) GROUP BY 1;` y `SELECT count(*) FROM audit_log_chain_heads;`
+   (una fila por empresa con auditoría). Arrancar de nuevo.
+
+Si se para con «filas encadenadas de audit_logs sin created_at», no ha tocado nada: revisarlas a mano. Con
+`PARTICIONES_CONSERVAR_TABLA_ANTERIOR=1` quedan `<tabla>_antes_386` (borrar a mano tras comprobar: fuera de la
+retención y de la purga). Vuelta atrás: `alembic downgrade 385_resumenes_precalculados` (misma ventana, 33-42 s por
+2,3 millones de filas medido). Detalle: CHANGELOG del 22-12-2026 y docs/RENDIMIENTO.md.
 
 Migraciones con volumen (PENDIENTE 79, piezas 6 y 7): `scripts/migrar.py` (setup y servicio `migrate`) migra con
 `lock_timeout` = `MIGRATION_LOCK_TIMEOUT_MS` (5 s): si una migración no consigue el bloqueo de una tabla porque hay
@@ -725,6 +761,9 @@ cita.
   arrancas el worker a mano sin `-Q`, las tareas de documentos se quedan en Redis: añade la cola o deja vacío
   `CELERY_COLA_DOCUMENTOS`. Sin Redis (planificador integrado) no hay nada que hacer: APScheduler usa un ejecutor propio
   «documentos».
+  **Desde el 22-12-2026 (PENDIENTE 117)** docker-compose separa dos workers: `worker` consume `celery` y
+  `worker-pesadas` consume `documentos,pesadas` (`WORKER_PESADAS_CONCURRENCY`, 2 por defecto). En local
+  (`setup.sh`/`setup.bat`) un solo worker consume las tres. Si arrancas workers a mano, alguno debe consumir `pesadas`.
 - **Imagen del backend** (`deploy/Dockerfile.backend`), argumentos de construcción opcionales:
 
 | Argumento | Defecto | Instala | Para |
@@ -850,6 +889,24 @@ vez de 38 ([informe](auditoria/55_RENDIMIENTO.md)).
 `max_connections` con margen. Con varios servidores, poner **PgBouncer en modo transaction**
 delante de PostgreSQL y apuntar `DATABASE_URL` a él; el `SET LOCAL`/`set_config(..., true)` que
 usan RLS y analítica es de transacción y es compatible con ese modo.
+
+**PgBouncer en el compose (PENDIENTE 118, 22-12-2026).** Servicio `pgbouncer` (perfil `pgbouncer`, imagen
+`edoburu/pgbouncer` 1.26.2 fijada por digest) en modo transaction delante de la API. Para usarlo, en el `.env`:
+`COMPOSE_PROFILES=app,pgbouncer`, `API_DB_DIRECCION=pgbouncer:6432` y `DB_A_TRAVES_DE_PGBOUNCER=1`, y
+`setup start`. El servidor ve como mucho `PGBOUNCER_POOL` (40) conexiones de la API, sean cuantos sean los workers y
+las réplicas; `PGBOUNCER_MAX_CLIENTES` (1000) son las de los clientes. Comprobado el 22-12-2026 con una base
+desechable: autenticación SCRAM, `statement_timeout` 30 s e `idle_in_transaction_session_timeout` 5 min puestos por
+PgBouncer (`connect_query`), `set_config(..., true)` y cerrojos de transacción funcionan, y un cliente que manda
+`options` en el arranque es rechazado (`unsupported startup parameter in options`): por eso con
+`DB_A_TRAVES_DE_PGBOUNCER=1` la API no los manda. El cerrojo de arranque (`solo_uno`, sesión propia) va siempre directo
+por `DATABASE_DIRECT_URL`. Worker, beat y migrate conectan directos (sus tiempos de «tareas» van en `options`).
+En producción con varias réplicas de la API, un PgBouncer compartido (o uno por nodo) con la misma configuración.
+
+**Gunicorn con `--preload` (PENDIENTE 119, 22-12-2026).** `API_SERVIDOR=gunicorn` arranca la API con
+`deploy/gunicorn_conf.py`: el maestro importa la app una vez, congela lo cargado (`gc.freeze`) y los workers nacen con
+fork compartiendo esa memoria; cada worker suelta las conexiones heredadas. Por defecto sigue uvicorn
+(`--workers`, que lanza cada worker con spawn e importa la app entera en cada uno: 804-939 MB por worker medidos en
+la auditoría) hasta medir la diferencia en Linux con la prueba de carga (§9 de RENDIMIENTO).
 
 **Réplica de lectura (PENDIENTE 79, pieza 8; 14-12-2026).** Opcional. Con `DATABASE_READ_URL` el BI, los informes y
 las exportaciones pesadas (lista y medida en [RENDIMIENTO.md](RENDIMIENTO.md#réplica-de-lectura-pendiente-79-pieza-8-14-12-2026))

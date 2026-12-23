@@ -10,8 +10,7 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { dashboardApi, analyticsApi, risksApi } from '../services/api'
-import { useAllProjects } from '../hooks/useProjects'
+import { dashboardApi, analyticsApi, risksApi, projectsApi } from '../services/api'
 import { Button, EmptyState, KpiCard, SelectorDePeriodo, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageShell from '../components/layout/PageShell'
@@ -61,7 +60,8 @@ export default function ProjectsDashboardPage() {
     staleTime: STALE_DEFAULT_MS,
   })
 
-  const { data: allProjects = [] } = useAllProjects()
+  // PENDIENTE 138: total, activos y recuento por estado agregados en el servidor (antes, contando la lista entera).
+  const { data: resumenDeProyectos } = useQuery({ queryKey: ['projects', 'resumen', {}], queryFn: () => projectsApi.resumen() })
 
   const { data: byTypeRaw, isLoading: lt, error: errorTipo } = useQuery<FilaDeMetrica[]>({
     queryKey: ['proj-dash-type', params],
@@ -107,8 +107,8 @@ export default function ProjectsDashboardPage() {
     </PageShell>
   )
 
-  const total = allProjects.length
-  const active = allProjects.filter(p => p.status === 'active').length
+  const total = resumenDeProyectos?.total ?? 0
+  const active = resumenDeProyectos?.activos ?? 0
   // 19-11-2026: el semáforo del presupuesto lo calcula el servidor (`budget_tone`,
   // UMBRAL_PRESUPUESTO_*); antes 100/80 aquí.
   const tonoPresupuesto = (p: SaludDeProyecto) => p.budget_tone ?? tono('presupuesto', p.budget_used_pct || 0)
@@ -133,11 +133,7 @@ export default function ProjectsDashboardPage() {
   const highRisks = risks.filter((r) => r.risk_level === 'high' || r.risk_level === 'critical').length
   const overdue = kpis?.tasks_overdue ?? 0
 
-  const statusCounts = allProjects.reduce<Record<string, number>>((acc, p) => {
-    const estado = p.status ?? 'desconocido'
-    acc[estado] = (acc[estado] || 0) + 1
-    return acc
-  }, {})
+  const statusCounts: Record<string, number> = resumenDeProyectos?.por_estado ?? {}
   const statusRows = Object.entries(statusCounts)
     .sort((a, b) => b[1] - a[1])
     .map(([status, count]) => ({

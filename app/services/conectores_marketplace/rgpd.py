@@ -21,6 +21,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.conectores_marketplace import RegistroDeConector
+from app.core.codigos_de_error import error
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
 
 TIPO = "registros_de_conector"
 
@@ -47,14 +49,12 @@ def copia(db: Session, email: Optional[str], org: Optional[str]) -> dict:
 
 
 def exigir_sin_bloqueo_legal(db: Session, email: Optional[str], org: Optional[str]) -> None:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     filas = registros_de(db, email, org)
     if not filas:
         return
     activos = bloqueos_activos(db, org)
     casos = sorted({b.case_reference for b in (_bloqueo_de(TIPO, f, activos) for f in filas) if b is not None})
     if casos:
-        from app.core.codigos_de_error import error
         raise error(409, "bloqueo_legal_no_suprimible", casos=", ".join(casos),
                     detail="Datos traídos por un conector bajo bloqueo legal: " + ", ".join(casos))
 

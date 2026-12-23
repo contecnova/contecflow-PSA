@@ -46,6 +46,21 @@ from app.models.workflow_designer import (
 )
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.resumen_de_error import resumen_de_error
+import html as _html
+import re
+from app.models.cab import EmailLog
+from app.models.service_desk import AgentGroupMember, Ticket, TicketPriority, TicketStatus, TicketType
+from app.models.user import User
+from app.schemas.service_desk import TicketUpdateIn
+from app.services.entrada_service import organizacion_desactivada
+from app.services.etiquetas_legibles import etiqueta, etiquetas
+from app.services.flujos_comunes import aprobaciones as A, condiciones as C
+from app.services.flujos_comunes.acciones import crear_ticket
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.service_desk.ticket_update_service import apply_ticket_update
+from datetime import datetime as _dt, timezone as _tz
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +88,6 @@ def evaluate_expression(expr: str, context: dict) -> bool:
     campo?». Comparar tipos incompatibles no se cumple: la rama no se toma y el
     flujo sigue por la otra.
     """
-    from app.services.flujos_comunes import condiciones as C
     return C.cumple(C.desde_expresion_sd(expr), context)
 
 
@@ -306,8 +320,6 @@ def resume(
         # D-01 / FLUJOS_EN_BPM P3 (30-11-2026): la segregación de funciones común —quien lanzó la
         # ejecución no la aprueba (403 y la infracción en el registro SoD)—, como en el motor de
         # aprobaciones, BPMN y los dos CAB. Antes el nodo solo miraba el rol.
-        from app.models.user import User
-        from app.services.flujos_comunes import aprobaciones as A
         usuario = db.get(User, user_id)
         if usuario is not None:
             A.exigir_segregacion(db, run.created_by_user_id, usuario, "sd_workflow_run", run.id)
@@ -356,7 +368,6 @@ def _exigir_aprobador(db: Session, config: dict, user_id: Optional[str]) -> None
     rol = (config or {}).get("approver_role")
     if not rol:
         return
-    from app.models.user import User
     usuario = db.get(User, user_id)
     actual = getattr(getattr(usuario, "role", None), "value", getattr(usuario, "role", None))
     if usuario is None or not (getattr(usuario, "is_superadmin", False) or actual in (rol, "admin")):
@@ -387,8 +398,6 @@ def tick_waiting(db: Session) -> int:
         .all()
     )
     n = 0
-    from app.services.entrada_service import organizacion_desactivada
-    from app.services.service_desk.ticket_events import como_organizacion
     for r in rows:
         # Segunda auditoría 2026-11 (#10): organización desactivada → se salta;
         # el run sigue esperando y se despierta si se reactiva.
@@ -421,7 +430,6 @@ def _render_template(text: Optional[str], ctx: dict) -> str:
     """
     if not text:
         return ""
-    import re
 
     def _valor(m):
         partes = m.group(1).split(".")
@@ -507,7 +515,6 @@ def _nodo_fin(n: _Nodo) -> tuple[str, dict, int]:
 def _ticket_objetivo(n: _Nodo):
     if n.run.target_entity_type != "ticket" or not n.run.target_entity_id:
         return None
-    from app.models.service_desk import Ticket
     return n.db.get(Ticket, n.run.target_entity_id)
 
 
@@ -525,9 +532,6 @@ def _nodo_estado(n: _Nodo) -> tuple[str, dict, int]:
         n.run.context_json = n.ctx
         ticket = _ticket_objetivo(n)
         if ticket is not None:
-            from app.models.service_desk import TicketStatus
-            from app.schemas.service_desk import TicketUpdateIn
-            from app.services.service_desk.ticket_update_service import apply_ticket_update
             try:
                 TicketStatus(new_status)
             except ValueError:
@@ -594,7 +598,6 @@ def _destinatarios_del_flujo(n: _Nodo, recipients) -> Optional[list]:
         if clave == "$assignee" and ticket.assigned_to_user_id:
             ids.append(ticket.assigned_to_user_id)
         elif clave == "$group" and ticket.assigned_group_id:
-            from app.models.service_desk import AgentGroupMember
             ids += [r[0] for r in n.db.query(AgentGroupMember.user_id)
                     .filter(AgentGroupMember.group_id == ticket.assigned_group_id).all()]
         elif clave == "$requester" and ticket.requester_user_id:
@@ -608,15 +611,11 @@ def _enviar_correos_del_flujo(n: _Nodo, ids: list, title: str, body: str) -> Non
     Antes la pantalla ofrecia email, Slack y SMS y el motor solo avisaba en la
     campana. Se envia con el SMTP de la organizacion y queda en `email_logs`.
     """
-    import html as _html
-    from datetime import datetime as _dt, timezone as _tz
-    from app.models.cab import EmailLog
-    from app.models.user import User
     from app.services.service_desk import correo
 
     org = n.run.organization_id
     cuerpo = f"<p>{_html.escape(body or '')}</p>"
-    for u in n.db.query(User).filter(User.id.in_([str(i) for i in ids]), User.is_active == True).all():  # noqa: E712
+    for u in n.db.query(User).filter(User.id.in_([str(i) for i in ids]), User.is_active == True).all():
         if not u.email:
             continue
         r = correo.enviar(n.db, org, u.email, title, cuerpo, body or title)
@@ -634,6 +633,7 @@ def _nodo_notificar(n: _Nodo) -> tuple[str, dict, int]:
     `recipients` puede ser el nombre de un rol (`notify_role`) o una lista de
     identificadores de usuario (`notify_user`).
     """
+    # import tardío: los tests sustituyen `notify_role`
     from app.services.notifications import notify_role, notify_user
 
     title = _render_template(
@@ -662,14 +662,14 @@ def _nodo_notificar(n: _Nodo) -> tuple[str, dict, int]:
             if n.config.get("channel") == "email":
                 from app.models.user import User
                 ids = [r[0] for r in n.db.query(User.id).filter(
-                    User.role == recipients, User.is_active == True,  # noqa: E712
+                    User.role == recipients, User.is_active == True,
                     User.organization_id == n.run.organization_id).all()]
         if n.config.get("channel") == "email" and ids:
             _enviar_correos_del_flujo(n, ids, title, body)
     except Exception as exc:
         logger.warning("_nodo_notificar: excepcion ignorada", exc_info=True)
         return "failure", {
-            "channel": n.config.get("channel"), "error": str(exc)[:300], "delivered": 0,
+            "channel": n.config.get("channel"), **resumen_de_error(exc), "delivered": 0,
         }, 0
     return "next", {
         "channel": n.config.get("channel"),
@@ -699,6 +699,7 @@ def _nodo_llamada_http(n: _Nodo) -> tuple[str, dict, int]:
     # run (500 caracteres): era SSRF con lectura (metadatos cloud, red interna).
     # D-01 / FLUJOS_EN_BPM P5: la llamada es la acción común de webhook (guardia
     # central; sin HTTPS obligatorio, como siempre en este nodo).
+    # import tardío: los tests sustituyen `llamar_webhook`
     from app.services.flujos_comunes.acciones import llamar_webhook
     r = llamar_webhook(url, metodo=method, json=body if isinstance(body, (dict, list)) else None,
                        contenido=None if isinstance(body, (dict, list)) else body,
@@ -718,8 +719,6 @@ def _nodo_crear_ticket(n: _Nodo) -> tuple[str, dict, int]:
     Hereda la organizacion del run para el aislamiento de tenant, y el numero se
     pide al generador canonico en vez de calcularlo aqui.
     """
-    from app.models.service_desk import TicketPriority, TicketType
-    from app.services.flujos_comunes.acciones import crear_ticket
 
     title = _render_template(
         n.config.get("title_template") or n.config.get("title") or "Workflow-created ticket",
@@ -760,7 +759,7 @@ def _nodo_crear_ticket(n: _Nodo) -> tuple[str, dict, int]:
         # problema. Un nodo que falla debe dejar el run anotable.
         logger.warning("_nodo_crear_ticket: excepcion ignorada", exc_info=True)
         return "failure", {
-            "queue": n.config.get("queue"), "error": str(exc)[:300], "created": False,
+            "queue": n.config.get("queue"), **resumen_de_error(exc), "created": False,
         }, 0
     return "next", {
         "queue": n.config.get("queue"),
@@ -845,11 +844,10 @@ SIN_CALCULAR = object()
 
 def _rotulos_de_ejecucion(run: WorkflowRun, rotulo: Any = SIN_CALCULAR) -> dict:
     """Sin ids a la vista (30-11-2026): el registro destino por «número · título» y el tipo del nodo actual."""
-    from sqlalchemy.orm import object_session
-    from app.services.etiquetas_legibles import etiqueta
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.flujos_comunes.en_bpmn import rotulos_de_vista
     if getattr(run, "_instancia_id", None):
         # FLUJOS_EN_BPM P4: vista sobre una instancia del motor BPMN (`flujos_comunes.en_bpmn`).
-        from app.services.flujos_comunes.en_bpmn import rotulos_de_vista
         return rotulos_de_vista(run, None if rotulo is SIN_CALCULAR else {"rotulo": rotulo})
     db = object_session(run)
     if db is None:
@@ -867,7 +865,6 @@ def _rotulos_de_ejecucion(run: WorkflowRun, rotulo: Any = SIN_CALCULAR) -> dict:
 
 def serialize_runs(db: Session, runs: list) -> list[dict]:
     """Una lista de ejecuciones con los rótulos de sus destinos en una consulta por tipo (PENDIENTE 89)."""
-    from app.services.etiquetas_legibles import etiquetas
     grupos: dict = {}
     for r in runs:
         grupos.setdefault((r.organization_id, r.target_entity_type), set()).add(r.target_entity_id)

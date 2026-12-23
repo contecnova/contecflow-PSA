@@ -51,6 +51,19 @@ from app.models.service_desk import ChannelConversation, ChannelMessage, Ticket,
 from app.models.service_desk.mercado import ChannelCall, ChannelMessageVersion, ChannelReaction
 from app.services.documentos import adjuntos as _gestor
 from app.services.documentos.adjuntos import AdjuntoDeConversacion, Campo
+from app.core.uploads import read_upload_within_limit_sync
+from app.db.adjuntos_de_modulo import apuntar_fichero
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.documents import Document
+from app.models.user import User
+from app.services.collaboration.files import escanear, nombre_para_clave_de_objeto
+from app.services.collaboration.livekit import issue_access_token, url
+from app.services.portal_conversation_service import grabacion
+from app.services.portal_conversation_service.adjuntos import TIPO_POR_DEFECTO, validar_fichero
+from app.services.portal_conversation_service.interaccion import MAX_LONGITUD_DE_REACCION, _REACCION_NO_VALIDA
+from app.services.portal_conversation_service.llamadas import TIPOS, TTL_DEL_TOKEN, VIVAS
+from sqlalchemy import or_
+from sqlalchemy.orm import object_session
 
 #: D-27 (01-12-2026, migración 257): los adjuntos del chat en vivo son documentos del gestor propiedad de este
 #: módulo (antes `sd_channel_attachments`), con su versión en el almacén del chat y enlaces con la conversación y
@@ -67,7 +80,6 @@ class AdjuntoDelChatEnVivo(AdjuntoDeConversacion):
 
 def _adjuntos_de(db: Session, *, mensajes=None, clientes=None, org=None, vigentes: bool = False) -> list:
     """Adjuntos de esos mensajes o de esos clientes (solo los no retirados con `vigentes`)."""
-    from app.models.documents import Document
     if clientes is not None:
         docs = _gestor.de_clientes(db, MODULO_DE_ADJUNTOS, org, clientes)
     else:
@@ -86,7 +98,9 @@ MENSAJE_ELIMINADO = "[mensaje eliminado]"
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(dt):
@@ -132,6 +146,7 @@ def _abierta(conv: ChannelConversation) -> None:
 
 def _auditar(db: Session, conv: ChannelConversation, accion: str, recurso_id: Optional[str] = None,
              nombre: Optional[str] = None, *, usuario=None, cliente=None, datos: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     meta = {"conversation_id": conv.id, "channel": conv.channel, "ticket_id": conv.ticket_id, **(datos or {})}
     if cliente is not None:
@@ -175,7 +190,6 @@ def _adjunto_salida(a: AdjuntoDelChatEnVivo) -> dict:
 
 def extras(db: Session, mensajes: Iterable[ChannelMessage]) -> dict[str, dict]:
     """Adjuntos, reacciones, cita y nombre del autor de varios mensajes, en pocas consultas."""
-    from app.models.user import User
     lista = list(mensajes)
     ids = [m.id for m in lista]
     if not ids:
@@ -214,8 +228,8 @@ def extras(db: Session, mensajes: Iterable[ChannelMessage]) -> dict[str, dict]:
 
 def _crear_adjunto(db: Session, conv: ChannelConversation, m: ChannelMessage, nombre: str, mime: str, datos: bytes,
                    *, usuario=None, cliente=None) -> AdjuntoDelChatEnVivo:
+    # import tardío: los tests sustituyen `storage`
     from app.services.collaboration._storage import storage
-    from app.services.collaboration.files import escanear, nombre_para_clave_de_objeto
 
     av_status, _av, dlp_status, _dlp, en_cuarentena = escanear(datos)
     seguro = nombre_para_clave_de_objeto(nombre)
@@ -237,6 +251,8 @@ def _crear_adjunto(db: Session, conv: ChannelConversation, m: ChannelMessage, no
 def _al_ticket(db: Session, conv: ChannelConversation, m: ChannelMessage, cuerpo: str, *, usuario=None,
               cliente=None) -> None:
     """El mensaje queda también como comentario público del ticket (si lo hay)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.conversaciones import _reactivar
     if not conv.ticket_id:
         return
     ticket = db.get(Ticket, conv.ticket_id)
@@ -249,16 +265,15 @@ def _al_ticket(db: Session, conv: ChannelConversation, m: ChannelMessage, cuerpo
     db.flush()
     m.ticket_comment_id = comentario.id
     if cliente is not None:
-        from app.services.service_desk.conversaciones import _reactivar
         _reactivar(db, ticket)
 
 
 def subir(db: Session, conv: ChannelConversation, fichero, caption: Optional[str], reply_to: Optional[str], *,
           usuario=None, cliente=None) -> ChannelMessage:
     """Imagen o fichero en el chat en vivo (operador o cliente). Mismas reglas que el chat del portal."""
-    from app.core.uploads import read_upload_within_limit_sync
-    from app.services.portal_conversation_service.adjuntos import validar_fichero
-    from app.services.service_desk import canales_en_vivo, conversaciones
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.conversaciones import _nota_de_adjunto
+    from app.services.service_desk import canales_en_vivo, conversaciones  # import tardío: ídem
 
     _abierta(conv)
     ajustes = _ajustes.leer(db, conv.organization_id)
@@ -278,7 +293,6 @@ def subir(db: Session, conv: ChannelConversation, fichero, caption: Optional[str
     m.reply_to_message_id = cita
     a = _crear_adjunto(db, conv, m, nombre, mime, datos, usuario=usuario, cliente=cliente)
     # En el ticket, el texto y la nota del adjunto (el fichero se baja desde el chat).
-    from app.services.service_desk.conversaciones import _nota_de_adjunto
     nota = _nota_de_adjunto(db, conv.organization_id)(a.name)   # 12d: en el idioma de la empresa
     _al_ticket(db, conv, m, f"{m.body}\n{nota}" if (caption or "").strip() else nota,
                usuario=usuario, cliente=cliente)
@@ -289,7 +303,6 @@ def subir(db: Session, conv: ChannelConversation, fichero, caption: Optional[str
 
 def descargar(db: Session, conv: ChannelConversation, adjunto_id: str, *, usuario=None, cliente=None):
     """(bytes, mime, nombre). Solo por la API: el operador de la empresa o el cliente de la conversación."""
-    from app.services.portal_conversation_service.adjuntos import TIPO_POR_DEFECTO
     a = AdjuntoDelChatEnVivo.o_nada(_gestor.uno(db, MODULO_DE_ADJUNTOS, adjunto_id, conv.organization_id))
     if a is None or a.conversation_id != conv.id or a.deleted_at is not None:
         raise error(404, "portal_adjunto_no_encontrado")
@@ -357,8 +370,6 @@ def editar(db: Session, conv: ChannelConversation, message_id: str, texto: str, 
 def borrar(db: Session, conv: ChannelConversation, message_id: str, *, usuario=None, cliente=None) -> ChannelMessage:
     """Borrado lógico del propio mensaje: «Mensaje eliminado» para todos, con rastro.
     Sus adjuntos se quitan del almacén al confirmar; bajo bloqueo legal, 409."""
-    from app.db.adjuntos_de_modulo import apuntar_fichero
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     from app.services.service_desk import canales_en_vivo
 
     m = _mensaje(db, conv, message_id)
@@ -395,7 +406,6 @@ def borrar(db: Session, conv: ChannelConversation, message_id: str, *, usuario=N
 def reaccionar(db: Session, conv: ChannelConversation, message_id: str, emoji: str, *, usuario=None,
                cliente=None) -> dict:
     """Pone o quita una reacción (la misma regla de emoji que el chat del portal)."""
-    from app.services.portal_conversation_service.interaccion import MAX_LONGITUD_DE_REACCION, _REACCION_NO_VALIDA
     from app.services.service_desk import canales_en_vivo
 
     emoji = (emoji or "").strip()
@@ -451,16 +461,12 @@ def _llamada_salida(c: ChannelCall) -> dict:
 
 def _grabando(c: ChannelCall) -> bool:
     """Se graba ahora con el consentimiento del cliente (migración 214)."""
-    from sqlalchemy.orm import object_session
-    from app.services.portal_conversation_service import grabacion
     db = object_session(c)
     return bool(db is not None and c.status in ("ringing", "active")
                 and grabacion.grabando(db, "en_vivo", c.id, c.organization_id))
 
 
 def _con_token(c: ChannelCall, *, identidad: str, nombre: str, rol: str) -> dict:
-    from app.services.collaboration.livekit import issue_access_token, url
-    from app.services.portal_conversation_service.llamadas import TTL_DEL_TOKEN
     salida = _llamada_salida(c)
     salida.update({"role": rol, "livekit_url": url(), "livekit_room": c.livekit_room,
                    "livekit_token": issue_access_token(room=c.livekit_room, identity=identidad, name=nombre,
@@ -496,8 +502,8 @@ def _avisar_llamada(conv, c: ChannelCall) -> None:
 
 def iniciar_llamada(db: Session, conv: ChannelConversation, kind: str, usuario) -> dict:
     """El OPERADOR llama al cliente. Todo se comprueba antes de crear nada."""
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
-    from app.services.portal_conversation_service.llamadas import TIPOS, VIVAS
     if kind not in TIPOS:
         raise error(422, "portal_llamada_tipo_no_valido", tipo=kind)
     if not tiene(db, usuario, "sd.completo"):
@@ -530,8 +536,8 @@ def iniciar_llamada(db: Session, conv: ChannelConversation, kind: str, usuario) 
 
 
 def unirse(db: Session, conv: ChannelConversation, call_id: str, usuario) -> dict:
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
-    from app.services.portal_conversation_service.llamadas import VIVAS
     if not tiene(db, usuario, "sd.completo"):
         raise error(403, "portal_llamada_sin_acceso")
     c = _llamada(db, conv, call_id)
@@ -563,7 +569,6 @@ def grabar_denegado(db: Session, conv: ChannelConversation, call_id: Optional[st
     devuelve el estado; si no, 409 `portal_grabacion_desactivada` (la empresa no
     lo permite) o `portal_grabacion_sin_consentimiento` (auditado).
     """
-    from app.services.portal_conversation_service import grabacion
     try:
         grabacion.exigir_consentimiento(db, "en_vivo", call_id or "", conv.organization_id)
     except Exception:
@@ -575,7 +580,6 @@ def grabar_denegado(db: Session, conv: ChannelConversation, call_id: Optional[st
 
 
 def aceptar(db: Session, conv: ChannelConversation, call_id: str, cliente) -> dict:
-    from app.services.portal_conversation_service.llamadas import VIVAS
     c = _llamada(db, conv, call_id)
     if c.status not in VIVAS:
         raise error(409, "portal_llamada_terminada")
@@ -601,14 +605,12 @@ def rechazar(db: Session, conv: ChannelConversation, call_id: str, cliente) -> d
 
 
 def colgar(db: Session, conv: ChannelConversation, call_id: str, *, usuario=None, cliente=None) -> dict:
-    from app.services.portal_conversation_service.llamadas import VIVAS
     c = _llamada(db, conv, call_id)
     if c.status not in VIVAS:
         return _llamada_salida(c)
     ahora = _ahora()
     if c.status == "active" and c.answered_at is not None:
         c.duration_seconds = max(0, int((ahora - _aware(c.answered_at)).total_seconds()))
-    from app.services.portal_conversation_service import grabacion
     grabacion.al_terminar_llamada(db, "en_vivo", c.id, c.organization_id)
     c.status, c.ended_at = "ended", ahora
     c.ended_by_user_id = usuario.id if usuario is not None else None
@@ -655,6 +657,7 @@ def ajustes_salida(db: Session, organization_id: Optional[str], usuario=None) ->
     if usuario is None:
         datos["can_call"] = False
     else:
+        # import tardío: los tests sustituyen `tiene`
         from app.core.capacidades import tiene
         datos["can_call"] = bool(datos["calls_enabled"] and tiene(db, usuario, "clientes.llamar")
                                  and tiene(db, usuario, "sd.completo"))
@@ -694,7 +697,6 @@ def copia_rgpd(db: Session, client_ids: Iterable[str], org: str) -> dict:
     adjuntos = _adjuntos_de(db, clientes=ids, org=org)
     reacciones = db.query(ChannelReaction).filter(ChannelReaction.organization_id == org,
                                                   ChannelReaction.client_user_id.in_(ids)).all()
-    from sqlalchemy import or_
     llamadas = db.query(ChannelCall).filter(ChannelCall.organization_id == org, or_(
         ChannelCall.answered_by_client_id.in_(ids), ChannelCall.declined_by_client_id.in_(ids),
         ChannelCall.ended_by_client_id.in_(ids))).all()
@@ -715,7 +717,6 @@ def copia_rgpd(db: Session, client_ids: Iterable[str], org: str) -> dict:
 
 def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: Iterable[str], org: str) -> None:
     """Bajo bloqueo legal de un adjunto suyo, 409 ANTES de tocar nada."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     ids = list(client_ids)
     if not ids:
         return

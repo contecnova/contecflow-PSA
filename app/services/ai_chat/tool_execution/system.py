@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy import or_
 
+from app.core import dinero
 from app.models.alert import Alert
 from app.models.clients import Client
 from app.models.git_integration import GitPullRequest
@@ -10,18 +11,21 @@ from app.models.pipeline import Risk
 from app.models.project import Project
 from app.services.ai_chat.tool_execution.politica import buscar_persona, por_proyecto_visible
 from app.services.textos_de_salida import texto_para
+from app.models.enterprise import Notification
+from app.services.alert_service import get_alerts_query
+from app.services.cab_service import busqueda as _b
+from app.services.project_service import scope_projects_query
+from app.services.textos_guardados import pintar_campo
 
 
 def _get_alerts(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: el alcance de `GET /alerts` (`get_alerts_query`).
-    from app.services.alert_service import get_alerts_query
     q = get_alerts_query(db, False, tool_input.get("severity") or None, user)
     if tool_input.get("project_id"):
         q = por_proyecto_visible(q, Alert.project_id, tool_input, db, user)
     alerts = q.order_by(Alert.created_at.desc()).limit(tool_input.get("limit", 20)).all()
     proj_ids = {a.project_id for a in alerts if a.project_id}
     proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
-    from app.services.textos_guardados import pintar_campo
     return {"alerts": [{
         "id": a.id, "title": pintar_campo(a, "title"), "description": pintar_campo(a, "description"),
         "alert_type": str(a.alert_type), "severity": str(a.severity),
@@ -40,8 +44,6 @@ def _search_all(tool_input, db, user, now, is_financial_role):
     (`cab_service.busqueda.consulta_de_*`).
     """
     from app.services import politica_de_visibilidad as _vis
-    from app.services.cab_service import busqueda as _b
-    from app.services.project_service import scope_projects_query
 
     query = tool_input.get("query", "")
     lim = tool_input.get("limit_per_entity", 5)
@@ -91,7 +93,7 @@ def _search_all(tool_input, db, user, now, is_financial_role):
     invoices = facturas.limit(lim).all() if facturas is not None else []
     if invoices:
         results["invoices"] = [{"id": inv.id, "number": inv.number,
-                                "client": inv.client_name, "total": inv.total,
+                                "client": inv.client_name, "total": dinero.a_float(inv.total),
                                 "status": str(inv.status)} for inv in invoices]
 
     oportunidades = _b.consulta_de_oportunidades(db, user, patron)
@@ -105,7 +107,6 @@ def _search_all(tool_input, db, user, now, is_financial_role):
 
 
 def _send_notification(tool_input, db, user, now, is_financial_role):
-    from app.models.enterprise import Notification
     sent = []
     # Auditoría 22-11-2026 (A7): el enlace lo escribe el modelo (inyección
     # indirecta): solo rutas internas de la aplicación («/…», no «//host»).

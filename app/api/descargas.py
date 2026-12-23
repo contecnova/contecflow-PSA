@@ -6,7 +6,7 @@ cabeceras) sea la misma de antes.
 """
 from __future__ import annotations
 
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.core.descargas import Descarga
 
@@ -17,3 +17,8 @@ def respuesta_de_descarga(descarga: Descarga) -> StreamingResponse:
         media_type=descarga.media_type,
         headers=dict(descarga.cabeceras),
     )
+
+
+def respuesta_entera(descarga: Descarga) -> Response:
+    """Para ficheros pequeños que se sirven de una vez (con `Content-Length`), como el logotipo de la empresa."""
+    return Response(content=descarga.contenido, media_type=descarga.media_type, headers=dict(descarga.cabeceras))

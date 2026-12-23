@@ -24,6 +24,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.settings import AppSetting
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,6 @@ POR_DEFECTO: dict[str, Any] = {
 
 
 def _fila(db: Session, org: Optional[str]):
-    from app.models.settings import AppSetting
     q = db.query(AppSetting).filter(AppSetting.key == CLAVE)
     q = q.filter(AppSetting.organization_id == org) if org else q.filter(AppSetting.organization_id.is_(None))
     return q.first()
@@ -131,7 +131,7 @@ def validar(datos: dict) -> dict:
 
 def guardar(db: Session, org: Optional[str], usuario, datos: dict) -> dict:
     """Guarda (auditado, antes y después). No confirma."""
-    from app.models.settings import AppSetting
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = leer(db, org)
     nuevo = {**antes, **validar(datos)}

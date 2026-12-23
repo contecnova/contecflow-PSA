@@ -26,7 +26,7 @@ def get_timesheet_lines(db: Session, user_id: str, week_start: date) -> list:
             Imputation.date <= week_end,
             # Segunda auditoria 2026-11: las imputaciones borradas (soft-delete)
             # seguian saliendo como lineas del timesheet.
-            Imputation.is_active == True,  # noqa: E712
+            Imputation.is_active == True,
         )
         .order_by(Imputation.date)
         .all()

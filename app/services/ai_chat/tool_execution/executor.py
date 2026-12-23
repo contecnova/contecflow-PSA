@@ -24,6 +24,7 @@ from app.services.ai_chat.tool_execution import (
     tasks,
     tickets,
 )
+from app.core.resumen_de_error import resumen_de_error
 
 _logger = logging.getLogger("v16_core")
 
@@ -70,4 +71,4 @@ def execute_tool(tool_name: str, tool_input: dict, db: Session, user: User) -> d
         return handler(tool_input, db, user, now, is_financial_role)
     except Exception as e:
         _logger.warning("execute_tool: excepcion ignorada", exc_info=True)
-        return {"error": str(e)[:300]}
+        return {**resumen_de_error(e)}

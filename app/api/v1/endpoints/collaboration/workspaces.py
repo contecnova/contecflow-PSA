@@ -23,7 +23,8 @@ from app.services.collaboration._permissions import (
 from app.services.collaboration._search import search_engine
 from app.services.collaboration import workspaces as ws_svc
 from app.core.responses import APIListResponse, APIResponse
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_SUGERENCIAS, MAX_TAMANO_DE_PAGINA
+from app.services.collaboration.messages import get_draft as _get, upsert_draft as _upsert
 
 router = APIRouter()
 
@@ -279,14 +280,12 @@ def update_presence(payload: PresenceIn, current_user: User = Depends(get_curren
 def upsert_draft(conversation_id: str, payload: DraftIn, current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
     _rol: User = Depends(requiere_capacidad("colaboracion.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
 ):
-    from app.services.collaboration.messages import upsert_draft as _upsert
     _upsert(db, current_user, conversation_id, payload.body, payload.metadata_json, payload.parent_message_id)
     return APIResponse.ok(data={"ok": True})
 
 
 @router.get("/conversations/{conversation_id}/draft", summary="Leer mi borrador")
 def get_draft(conversation_id: str, parent_message_id: Optional[str] = None, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    from app.services.collaboration.messages import get_draft as _get
     d = _get(db, current_user, conversation_id, parent_message_id)
     if not d:
         return APIResponse.ok(data={"body": "", "metadata_json": {}})
@@ -364,7 +363,7 @@ def run_saved_search(saved_id: str, current_user: User = Depends(get_current_use
 def mention_suggestions(
     q: str = Query("", max_length=80),
     conversation_id: Optional[str] = None,
-    limit: int = Query(8, le=20),
+    limit: int = Query(8, le=MAX_SUGERENCIAS),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

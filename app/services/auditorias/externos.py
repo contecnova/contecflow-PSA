@@ -53,6 +53,7 @@ from app.services.auditorias.datos import DEFECTOS, config, config_para_guardar
 from app.services.auditorias.ejecucion import PLANIFICACION
 from app.services.auditorias.nucleo import TERMINADOS, ahora, hoy, iso, participa, tipo_de
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION, MAX_LISTA_COMPLETA, MAX_LISTA_SIN_PAGINAR
 
 logger = logging.getLogger("contecflow.auditorias")
 
@@ -299,7 +300,7 @@ def registro(db: Session, usuario, acceso_id: str) -> list[dict]:
     from app.services.audit import metadatos, registros_de_acceso
     from app.services.ip_de_accesos_externos import ips_de
     filas = registros_de_acceso(db, resources=(RECURSO,), resource_id=x.id, actions=("EXTERNAL_READ",),
-                                organization_id=x.organization_id).limit(1000).all()
+                                organization_id=x.organization_id).limit(MAX_LISTA_COMPLETA).all()
     metas = [metadatos(r) for r in filas]
     return [{"recurso": meta.get("recurso"), "detalle": meta.get("detalle"), "ip": ip, "en": iso(r.created_at)}
             for r, meta, ip in zip(filas, metas, ips_de(db, filas, metas), strict=True)]
@@ -434,20 +435,37 @@ def auditorias_del_alcance(db: Session, x: AudAcceso, *, con_anuladas: bool = Fa
         return q.filter(AudAuditoria.id == x.auditoria_id).all()
     if not x.plan_id:
         return []
-    salida = []
-    for a in q.filter(AudAuditoria.plan_id == x.plan_id).order_by(AudAuditoria.fecha_prevista).limit(500):
-        if a.ejecutor_externo == "auditor" and a.externo_objeto_id == x.auditor_id:
-            salida.append(a)
-        elif not a.ejecutor_externo and not a.auditor_usuario_id and not a.bloqueada_por:
-            salida.append(a)
-    return salida
+    return [a for a in q.filter(AudAuditoria.plan_id == x.plan_id).order_by(AudAuditoria.fecha_prevista).limit(500)
+            if _del_plan_para_este_auditor(a, x)]
 
 
 def auditoria_del_alcance(db: Session, x: AudAcceso, auditoria_id: str, *, con_anuladas: bool = False) -> AudAuditoria:
-    for a in auditorias_del_alcance(db, x, con_anuladas=con_anuladas):
-        if a.id == auditoria_id:
-            return a
-    raise error(404, "no_encontrado", que="aud_auditoria")
+    """La auditoría pedida si está en el alcance del acceso (misma regla que `auditorias_del_alcance`); si no, 404.
+
+    PENDIENTE 106 (22-12-2026, rendimiento): una consulta por id (empresa, origen y, si el acceso es de un plan, ese
+    plan) en vez de cargar hasta 500 auditorías del plan en CADA petición del enlace para quedarse con una."""
+    q = db.query(AudAuditoria).filter(AudAuditoria.id == auditoria_id,
+                                      AudAuditoria.organization_id == x.organization_id,
+                                      AudAuditoria.origen == ORIGEN_MODULO)
+    if not con_anuladas:
+        q = q.filter(AudAuditoria.estado != "anulada")
+    a = None
+    if x.auditoria_id:
+        a = q.first() if auditoria_id == x.auditoria_id else None
+    elif x.plan_id:
+        a = q.filter(AudAuditoria.plan_id == x.plan_id).first()
+        if a is not None and not _del_plan_para_este_auditor(a, x):
+            a = None
+    if a is None:
+        raise error(404, "no_encontrado", que="aud_auditoria")
+    return a
+
+
+def _del_plan_para_este_auditor(a: AudAuditoria, x: AudAcceso) -> bool:
+    """De un plan: las ya de este auditor externo o las aún sin nadie (ni externo, ni persona interna, ni bloqueo)."""
+    if a.ejecutor_externo == "auditor" and a.externo_objeto_id == x.auditor_id:
+        return True
+    return not a.ejecutor_externo and not a.auditor_usuario_id and not a.bloqueada_por
 
 
 # ── Lo que ve el externo (sin nada interno) ──────────────────────────────────
@@ -787,7 +805,7 @@ def destinos(db: Session, usuario, destino: str) -> list[dict]:
     else:
         raise error(422, "aud_campo_no_valido", campo="destino")
     salida = []
-    for f in db.query(Modelo).filter(Modelo.organization_id == org).order_by(Modelo.name).limit(2000).all():
+    for f in db.query(Modelo).filter(Modelo.organization_id == org).order_by(Modelo.name).limit(MAX_LISTA_SIN_PAGINAR).all():
         if destino == "proveedor" and ((f.lifecycle_status or "active") == "offboarded" or f.is_active is False):
             continue
         salida.append({"id": f.id, "nombre": f.name, "contactos": len(contactos(db, org, destino, f.id))})
@@ -957,9 +975,9 @@ def copia_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
         return {}
     filtro = _claves_de(prefijos)
     respuestas = db.query(AudRespuesta).filter(AudRespuesta.organization_id == org,
-                                               filtro(AudRespuesta.respondida_por_externo)).limit(5000).all()
+                                               filtro(AudRespuesta.respondida_por_externo)).limit(MAX_EXPORTACION_POR_PETICION).all()
     evid = db.query(AudEvidencia).filter(AudEvidencia.organization_id == org,
-                                         filtro(AudEvidencia.subida_por_externo)).limit(5000).all()
+                                         filtro(AudEvidencia.subida_por_externo)).limit(MAX_EXPORTACION_POR_PETICION).all()
     return {"audit_external_answers": [{"auditoria_id": r.auditoria_id, "pregunta": r.pregunta_clave,
                                         "valor": r.valor, "na": r.na, "comentario": r.comentario,
                                         "respondida_en": iso(r.respondida_en)} for r in respuestas],
@@ -980,7 +998,7 @@ def _copias_de(db: Session, org: str, filtro) -> list[dict]:
              "capturado_desde": iso(c.capturado_desde), "capturado_hasta": iso(c.capturado_hasta),
              "recibida_en": iso(c.recibida_en)}
             for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.organization_id == org,
-                                                          filtro(AudCopiaSinConexion.externo)).limit(5000).all()]
+                                                          filtro(AudCopiaSinConexion.externo)).limit(MAX_EXPORTACION_POR_PETICION).all()]
 
 
 def suprimir_rgpd(db: Session, prefijos: list[str], org: str) -> dict:

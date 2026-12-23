@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.core.abac_enforce import enforce_abac
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
+from app.schemas.salidas import CadenaDeAprobacionSalida
 from app.models.user import User, UserRole, UserStatus
 from app.schemas import (
     PersonaInterna, PersonaVisible, UserCreate, UserUpdate, UserSelfUpdate, UserPublic, UserWithRate, UserLoad
@@ -35,6 +36,9 @@ from app.services.user_service import (
 )
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.api.cookies_de_sesion import current_refresh_jti
+from app.services.seguridad_de_cuentas import cambio_de_correo
 
 router = APIRouter()
 
@@ -46,7 +50,7 @@ def list_users(
     status: Optional[UserStatus] = None,
     search: Optional[str] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=1000),
+    page_size: int = Query(50, ge=1, le=MAX_LISTA_COMPLETA),
     response: Response = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("personas.usar")),
@@ -115,7 +119,7 @@ def get_org_chart(
     return APIResponse.ok(data=get_org_chart_payload(db, current_user))
 
 
-@router.get("/me/approval-chain", summary="Mi cadena de aprobación")
+@router.get("/me/approval-chain", response_model=APIResponse[CadenaDeAprobacionSalida], summary="Mi cadena de aprobación")
 def my_approval_chain(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -130,7 +134,7 @@ def my_approval_chain(
     })
 
 
-@router.get("/me/preferences", summary="Obtener preferencias del usuario actual")
+@router.get("/me/preferences", response_model=APIResponse[dict], summary="Obtener preferencias del usuario actual")
 def get_my_preferences(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -147,7 +151,7 @@ def update_my_preferences(
     return APIResponse.ok(data=update_preferences_record(current_user.id, payload, db))
 
 
-@router.get("/me/notification-preferences", summary="Mis avisos: qué tipos y por qué canal")
+@router.get("/me/notification-preferences", response_model=APIResponse[dict], summary="Mis avisos: qué tipos y por qué canal")
 def get_my_notification_preferences(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     from app.services import preferencias_de_aviso
     return APIResponse.ok(data=preferencias_de_aviso.leer(db, current_user.id))
@@ -184,13 +188,11 @@ def confirmar_mi_correo(payload: ConfirmarCorreoIn, request: Request, db: Sessio
                         current_user: User = Depends(get_current_user)):
     """PENDIENTE 55 [A2]: el correo nuevo se aplica solo con el enlace que llegó a ese buzón y la sesión
     de la misma persona; cierra sus demás sesiones."""
-    from app.api.cookies_de_sesion import current_refresh_jti
-    from app.services.seguridad_de_cuentas import cambio_de_correo
     return APIResponse.ok(data=cambio_de_correo.confirmar(db, current_user, payload.token,
                                                           salvo_jti=current_refresh_jti(request)))
 
 
-@router.get("/{user_id}/approval-chain", summary="Cadena de aprobación de un usuario")
+@router.get("/{user_id}/approval-chain", response_model=APIResponse[CadenaDeAprobacionSalida], summary="Cadena de aprobación de un usuario")
 def user_approval_chain(
     user_id: str,
     db: Session = Depends(get_db),
@@ -310,7 +312,7 @@ def delete_user_permanent(
     return APIResponse.ok(data={"message": texto("usuario.eliminado", nombre=nombre), **resultado})
 
 
-@router.get("/{user_id}/productivity", summary="Estadísticas de productividad de un recurso")
+@router.get("/{user_id}/productivity", response_model=APIResponse[dict], summary="Estadísticas de productividad de un recurso")
 def get_user_productivity(
     user_id: str,
     date_from: Optional[date] = None,

@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, normalizar
 
 #: Canales a los que se puede aplicar la traduccion (`TRANSLATION_CHANNELS`).
 # `portal` (16-11-2026): contenido que escriben los operadores y lee el cliente
@@ -73,7 +75,6 @@ def dias_de_cache(db: Session, org_id: Optional[str]) -> int:
 
 
 def idiomas_de_la_kb(db: Session, org_id: Optional[str]) -> list[str]:
-    from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, normalizar
     crudo = _ss().get_runtime_str(db, "TRANSLATION_KB_LANGUAGES", org_id) or ""
     elegidos = [normalizar(c) for c in crudo.split(",") if c.strip()]
     elegidos = [c for c in elegidos if c in IDIOMAS_DEL_PORTAL]
@@ -82,6 +83,4 @@ def idiomas_de_la_kb(db: Session, org_id: Optional[str]) -> list[str]:
 
 def idioma_por_defecto(db: Session, org_id: Optional[str]) -> str:
     """El idioma de la empresa (`DEFAULT_LANGUAGE`), normalizado; si no hay, el de la instalación (PENDIENTE 64)."""
-    from app.services.formato_regional import IDIOMA_DE_RESPALDO
-    from app.services.traduccion.idiomas import normalizar
     return normalizar(_ss().get_runtime_str(db, "DEFAULT_LANGUAGE", org_id)) or IDIOMA_DE_RESPALDO

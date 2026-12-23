@@ -41,6 +41,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_client, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.network import ip_del_cliente
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db, sesion_de_sistema
@@ -48,6 +49,7 @@ from app.models.client_portal import ClientUser
 from app.models.user import User
 from app.services.portal_conversation_service import grabacion as svc
 from app.services.portal_conversation_service import grabacion_en_servidor as servidor
+from app.core.async_db import run_db
 
 router = APIRouter(prefix="/portal-call-recording", tags=["Portal - Grabación de llamadas"])
 router_webhooks = APIRouter(prefix="/webhooks/livekit-egress", tags=["Portal - Grabación de llamadas"])
@@ -167,9 +169,8 @@ def team_server_transcript(canal: str, call_id: str, rec_id: str, db: Session = 
 
 
 @router_webhooks.post("/{org_id}", summary="Avisos firmados del egress de LiveKit de la empresa")
-@limiter.limit("600/minute")
+@limiter.limit(settings.RATE_LIMIT_WEBHOOK_ENTRANTE)
 async def livekit_egress_webhook(request: Request, org_id: str,
                                  db: Session = Depends(sesion_de_sistema("grabación del portal: firma de LiveKit"))):
-    from app.core.async_db import run_db
     cuerpo = await request.body()
     return await run_db(servidor.procesar_aviso, db, org_id, dict(request.headers), cuerpo)

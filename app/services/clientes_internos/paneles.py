@@ -15,6 +15,11 @@ from app.core import timeutil, umbrales
 from app.services.clientes_internos import costes as C
 from app.services.clientes_internos import unidades as U
 from app.services.clientes_internos.presupuesto import estado, presupuestos_por_unidad
+from app.models.demanda import DemandRequest
+from app.models.portfolio import PortfolioProposal
+from app.models.user import User
+from app.services.clientes_internos.cargos import cuenta_de_ti
+from app.services.settings_service import por_empresa
 
 CERRADAS = ("approved", "rejected", "converted", "cancelled", "withdrawn", "done")
 
@@ -23,8 +28,6 @@ def _peticiones_abiertas(db: Session, unidades: list) -> dict[str, int]:
     """{unidad: propuestas de cartera y peticiones de demanda sin cerrar}."""
     # Baja (auditoría 22-11-2026): sin `try/hasattr` (el flujo de demanda existe
     # desde la migración 195); un error ya no se esconde contando de menos.
-    from app.models.demanda import DemandRequest
-    from app.models.portfolio import PortfolioProposal
     salida = {u.id: 0 for u in unidades}
     for modelo in (PortfolioProposal, DemandRequest):
         for cid, n in db.query(modelo.client_id, func.count(modelo.id)).filter(
@@ -34,13 +37,11 @@ def _peticiones_abiertas(db: Session, unidades: list) -> dict[str, int]:
 
 
 def _responsables(db: Session, unidades: list) -> dict[str, str]:
-    from app.models.user import User
     ids = {u.business_owner_id for u in unidades} - {None}
     return dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
 
 
 def overview(db: Session, usuario, year: Optional[int] = None) -> dict:
-    from app.services.settings_service import por_empresa
     hoy = timeutil.today()
     year = year or hoy.year
     desde, hasta = date(year, 1, 1), min(date(year, 12, 31), hoy)
@@ -67,7 +68,6 @@ def overview(db: Session, usuario, year: Optional[int] = None) -> dict:
                       "requests_open": peticiones[u.id], "warnings": U.avisos(db, u, e)})
     pct = round(100 * total_coste / total_presupuesto, 1) if total_presupuesto else None
     org = getattr(usuario, "organization_id", None)
-    from app.services.clientes_internos.cargos import cuenta_de_ti
     avisos = []
     if any(f["finance_mode"] == "chargeback" for f in filas) and not cuenta_de_ti(db, org):
         avisos.append("interno_sin_cuenta_ti")

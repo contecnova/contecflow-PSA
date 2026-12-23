@@ -46,6 +46,7 @@ def create_risk(db: Session, project_id: str, identified_by: str, **fields) -> R
     db.add(risk)
     db.commit()
     db.refresh(risk)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.RISK_CREATED,
          {"risk_id": risk.id, "code": risk.code, "title": risk.title,
@@ -65,7 +66,7 @@ def get_risk(db: Session, risk_id: str, project_id: str) -> Optional[Risk]:
 def get_risk_by_id(db: Session, risk_id: str) -> Optional[Risk]:
     """Un riesgo sin saber su proyecto (los enlaces `/risks?id=`). La RLS limita la empresa."""
     return (db.query(Risk).options(joinedload(Risk.owner), joinedload(Risk.project))
-            .filter(Risk.id == risk_id, Risk.is_active == True).first())  # noqa: E712
+            .filter(Risk.id == risk_id, Risk.is_active == True).first())
 
 
 def update_risk(db: Session, risk: Risk, updates: dict) -> Risk:
@@ -106,6 +107,7 @@ def update_risk(db: Session, risk: Risk, updates: dict) -> Risk:
     db.commit()
     db.refresh(risk)
     new_status = str(risk.status)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     event_type = EventType.RISK_MITIGATED if new_status in ("mitigating", "monitoring", "closed") else EventType.RISK_UPDATED
     emit(db, event_type,
@@ -120,6 +122,7 @@ def delete_risk(db: Session, risk: Risk) -> None:
     risk.is_active = False
     risk.status = "closed"
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.RISK_CLOSED,
          {"risk_id": risk_id, "code": code, "project_id": project_id},
@@ -130,7 +133,7 @@ def delete_risk(db: Session, risk: Risk) -> None:
 
 # 01-12-2026 (cierre del 12d): eran cuatro diccionarios en castellano fijo; el rótulo sale del catálogo
 # (`etiqueta.riesgo_*`) en el idioma de la petición al leerlo.
-from app.services.rotulos import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos
 
 PROB_LABELS = Rotulos("etiqueta.riesgo_probabilidad", ("very_low", "low", "medium", "high", "very_high"))
 IMPACT_LABELS = Rotulos("etiqueta.riesgo_impacto", ("negligible", "minor", "moderate", "major", "critical"))

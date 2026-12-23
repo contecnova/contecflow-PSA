@@ -50,6 +50,11 @@ from datetime import date
 from typing import Optional
 
 from app.services.politicas.registro import Campo, Dominio, Opcion, Parametro, ResultadoPropio, registrar
+from app.models.advanced_config import Office
+from app.models.ausencias import DocumentoDeAusencia, TipoDeDocumentoDeAusencia
+from app.models.resources import Absence, AbsenceStatus
+from app.models.user import User
+from app.services.ausencias import catalogo, cupos, turnos
 
 _NUMERO_ENTERO = ("gt", "gte", "lt", "lte", "eq", "ne", "between")
 
@@ -165,18 +170,17 @@ REDONDEO = ResultadoPropio(
 
 
 def contexto(db, a) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias import reglas
     return reglas.contexto(db, a)
 
 
 def cargar(db, entidad_id: str):
-    from app.models.resources import Absence
     return db.query(Absence).filter(Absence.id == entidad_id).first()
 
 
 def historicos(db, desde: Optional[date], hasta: Optional[date], limite: int) -> list:
     """Ausencias pedidas alguna vez (no canceladas), las más recientes primero."""
-    from app.models.resources import Absence, AbsenceStatus
     q = db.query(Absence).filter(Absence.status != AbsenceStatus.cancelled)
     if desde:
         q = q.filter(Absence.start_date >= desde)
@@ -195,7 +199,6 @@ def cumple_requisito(db, a, requisito: dict) -> bool:
     if requisito.get("tipo") == "require_attachment":
         if not a.id:
             return False
-        from app.models.ausencias import DocumentoDeAusencia, TipoDeDocumentoDeAusencia
         q = db.query(DocumentoDeAusencia.id).filter(DocumentoDeAusencia.absence_id == a.id,
                                                    DocumentoDeAusencia.estado == "vigente")
         tipos = requisito.get("tipos_de_documento") or []
@@ -207,6 +210,7 @@ def cumple_requisito(db, a, requisito: dict) -> bool:
 
 
 def resolver_propio(db, ctx: dict, resultado: dict) -> tuple:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias import reglas
     if resultado.get("tipo") == "cupo":
         return reglas.resolver_cupo(db, ctx, resultado)
@@ -220,14 +224,10 @@ def resolver_propio(db, ctx: dict, resultado: dict) -> tuple:
 
 
 def tipos_de_documento(db) -> list:
-    from app.services.ausencias import catalogo
     return [Opcion(d.clave, d.nombre) for d in catalogo.documentos(db)]
 
 
 def opciones_dinamicas(db) -> dict:
-    from app.models.advanced_config import Office
-    from app.models.user import User
-    from app.services.ausencias import catalogo, turnos
     tipos = [Opcion(t.clave, t.nombre) for t in catalogo.tipos(db, incluir_inactivos=True)]
     sedes = [Opcion(o.id, o.name) for o in db.query(Office).order_by(Office.name).all()]
     contratos = sorted({c for (c,) in db.query(User.employment_type).filter(User.employment_type.isnot(None)).distinct()
@@ -238,11 +238,11 @@ def opciones_dinamicas(db) -> dict:
 
 
 def al_publicar(db, politica: dict) -> None:
-    from app.services.ausencias import cupos
     cupos.sembrar_politica(db, politica)
 
 
 def ejemplos(db, usuario) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias import ejemplos as ej
     return {"tablas": [], "politicas": [ej.politica_de_ejemplo(ej._idioma(db, usuario))]}   # idioma de la empresa
 

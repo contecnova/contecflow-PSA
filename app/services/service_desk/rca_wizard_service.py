@@ -29,6 +29,8 @@ from sqlalchemy.orm import Session
 
 from app.models.service_desk import Problem, ProblemRcaTemplate
 from app.core.codigos_de_error import error
+import json as _j
+from app.services.textos_de_salida import TEXTOS, texto
 
 logger = logging.getLogger(__name__)
 
@@ -82,13 +84,13 @@ def _save_state(problem: Problem, state: dict[str, Any]) -> None:
 
 def _pintar(valor: str, idioma: str | None) -> str:
     """Texto de un paso: si es una clave de `textos_de_salida`, en `idioma`; si no, tal cual (plantillas propias)."""
-    from app.services.textos_de_salida import TEXTOS, texto
     return texto(valor, idioma) if valor in TEXTOS else valor
 
 
 def _idioma_del_problema(db: Session | None, problem=None) -> str | None:
     if db is None:
         return None
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     org = getattr(problem, "organization_id", None) or db.info.get("organization_id")
     return idioma_de_salida(db, org_id=org)
@@ -146,7 +148,6 @@ def _derive_root_cause_from_state(state: dict[str, Any]) -> str:
         parts = []
         for s in answered:
             parts.append(f"[{s['label']}] {s['answer']}")
-        from app.services.textos_de_salida import texto
         return texto("rca.fishbone.titulo", state.get("idioma")) + "\n" + "\n".join(parts)
 
     if template == "itil_standard":
@@ -198,7 +199,6 @@ def start_wizard(db: Session, problem: Problem, template: str) -> dict[str, Any]
 
     Returns the initial wizard state.
     """
-    import json as _j
 
     # Try DB first (covers both system templates by UUID and custom ones)
     db_tpl = _load_db_template(db, template)
@@ -319,8 +319,8 @@ def ai_assist_step(db: Session, problem: Problem, step_num: int, user_id: str | 
     provider_used = "unknown"
     hint = ""
     # 18-11-2026: la pista se guarda en el problema: idioma de la empresa.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, instruccion_de_idioma
-    from app.services.textos_de_salida import texto
     _idioma = idioma_de_salida(db, org_id=getattr(problem, "organization_id", None))
     _instruccion = instruccion_de_idioma(_idioma)
 
@@ -464,7 +464,6 @@ def list_available_templates(db: Session | None = None, idioma: str | None = Non
     queried first.  Built-in hard-coded templates are used as fallback when
     the DB is unavailable or not yet seeded.
     """
-    import json as _j
 
     if db is not None:
         try:

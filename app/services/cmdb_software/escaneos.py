@@ -47,7 +47,7 @@ import io
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Callable, Optional
 
 from sqlalchemy.orm import Session
@@ -73,7 +73,18 @@ CAMPOS = {
                "name_field", "version_field", "vendor_field", "path_field", "next_path", "max_pages",
                "environment", "create_cis", "timeout"),
 }
-from app.services.cmdb_software.riesgo.terceros import CAMPOS as _CAMPOS_TERCEROS  # noqa: E402
+from app.services.cmdb_software.riesgo.terceros import CAMPOS as _CAMPOS_TERCEROS
+import uuid
+from app.core.outbound_url import mismo_origen
+from app.models.service_desk.cmdb import ConfigurationItem
+from app.services.cmdb_software import catalogo as cat
+from app.services.cmdb_software.configuracion import interpretar
+from app.services.cmdb_software.correlacion import reevaluar
+from app.services.cmdb_software.identificadores import construir_purl
+from app.services.cmdb_software.importacion import aplicar_inventario, buscar_ci
+from app.services.cmdb_software.riesgo.terceros import ejecutar_conexion, probar_conexion
+from app.services.integration_credentials_service import CONEXION_CMDB_DISCOVERY, borrar_secretos_de_conexion
+from sqlalchemy import func, or_
 CAMPOS.update(_CAMPOS_TERCEROS)
 SECRETOS ={k.rstrip("*") for campos in CAMPOS.values() for k in campos if k.endswith("*")}
 
@@ -81,7 +92,9 @@ Ejecutor = Callable[[str], tuple[int, str]]
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 # ── Utilidades de texto ──────────────────────────────────────────────────────
@@ -93,7 +106,7 @@ def _primero(patron: str, texto: str) -> Optional[str]:
 
 # `_ruta` vive en `riesgo/terceros.py` (`ruta_json`), que la usa con el SIEM: así
 # `terceros` no importa `escaneos` de vuelta (ciclo escondido, 23-11-2026).
-from app.services.cmdb_software.riesgo.terceros import ruta_json as _ruta  # noqa: E402
+from app.services.cmdb_software.riesgo.terceros import ruta_json as _ruta
 # ── Linux por SSH ────────────────────────────────────────────────────────────
 
 #: Sondas de versión: clave conocida → (orden, regex de versión, categoría, (orden de config, formato, ruta)).
@@ -212,7 +225,6 @@ def _puertos_por_sonda(escuchando: dict) -> dict[str, list[int]]:
 
 def _leer_config_de_sonda(ejecutar: Ejecutor, d: dict, conf: tuple, sudo: str) -> None:
     """Lee e interpreta el fichero de configuración del producto (con sudo si se pidió)."""
-    from app.services.cmdb_software.configuracion import interpretar
     orden_conf, formato, ruta = conf
     rc2, texto = ejecutar(sudo + orden_conf if sudo and not orden_conf.startswith("cat \"$(") else orden_conf)
     if rc2 == 0 and (texto or "").strip():
@@ -246,7 +258,6 @@ def _instancias_de_paquetes(ejecutar: Ejecutor, sistema: str, opciones: dict) ->
         return []
     tipo = _PURL_DE_PAQUETE[gestor]
     todos = bool(opciones.get("all_packages"))
-    from app.services.cmdb_software.identificadores import construir_purl
     return [{"name": nombre, "version": version, "category": "library", "origin": "open_source",
              "purl": construir_purl(tipo, sistema or None, nombre, version),
              "instance_name": nombre, "key": f"pkg:{tipo}:{nombre}"}
@@ -360,6 +371,7 @@ def recoger_windows(ejecutar: Ejecutor, opciones: Optional[dict] = None) -> dict
 def _http_get(url: str, headers: Optional[dict] = None, timeout: float = 30):
     # SSRF: la URL es de la conexión (empresa); `peticion` valida URL, redirecciones e IP conectada.
     # Con credenciales (cabeceras que no sean Accept) no se siguen redirecciones.
+    # import tardío: los tests sustituyen `peticion`
     from app.core.outbound_url import peticion
     con_credenciales = any(k.lower() != "accept" for k in (headers or {}))
     r = peticion("GET", url, field="url", headers=headers, timeout=timeout, follow_redirects=not con_credenciales)
@@ -382,7 +394,6 @@ def _siguiente_api(conf: dict, datos) -> Optional[str]:
     siguiente = _ruta(datos, conf.get("next_path")) if conf.get("next_path") else None
     if not (isinstance(siguiente, str) and siguiente.startswith(("http://", "https://"))):
         return None
-    from app.core.outbound_url import mismo_origen
     if mismo_origen(conf.get("url"), siguiente):
         return siguiente
     # el `next` de la respuesta no decide a qué host va el token
@@ -445,7 +456,7 @@ def _politica_de_claves_de_equipo(paramiko, cliente, conf: dict) -> None:
                     clave = paramiko.PKey.from_type_string(partes[1], base64.b64decode(partes[2]))
                     for nombre in partes[0].split(","):
                         cliente.get_host_keys().add(nombre, partes[1], clave)
-                except Exception:  # noqa: BLE001 - una línea mala no invalida las demás
+                except Exception:  # una línea mala no invalida las demás
                     logger.debug("_ssh: excepcion ignorada", exc_info=True)
                     continue
         cliente.set_missing_host_key_policy(paramiko.RejectPolicy())
@@ -462,7 +473,7 @@ def _clave_privada(paramiko, conf: dict):
     for tipo in (paramiko.Ed25519Key, paramiko.ECDSAKey, paramiko.RSAKey):
         try:
             return tipo.from_private_key(io.StringIO(conf["private_key"]), password=conf.get("passphrase") or None)
-        except Exception:  # noqa: BLE001 - se prueba el siguiente tipo de clave
+        except Exception:  # se prueba el siguiente tipo de clave
             logger.warning("_ssh: excepcion ignorada", exc_info=True)
             continue
     return None
@@ -547,7 +558,7 @@ def recoger(tipo: str, conf: dict, hosts: Optional[list[str]] = None) -> list[di
             inv["host"] = {**{"hostname": destino.partition(":")[0]}, **{k: v for k, v in inv["host"].items() if v}}
             inv["target"] = destino
             salida.append(inv)
-        except Exception as e:  # noqa: BLE001 - un equipo caído no para el resto
+        except Exception as e:  # un equipo caído no para el resto
             logger.debug("recoger: excepcion ignorada", exc_info=True)
             salida.append({"target": destino, "error": getattr(e, "code", None) or type(e).__name__,
                            "detail": str(e)[:300]})
@@ -555,7 +566,7 @@ def recoger(tipo: str, conf: dict, hosts: Optional[list[str]] = None) -> list[di
             if cerrar:
                 try:
                     cerrar()
-                except Exception:  # noqa: BLE001
+                except Exception:  # motivo: cerrar la conexión del escaneo es limpieza; el resultado ya está leído
                     logger.debug("recoger: excepcion ignorada", exc_info=True)
     return salida
 
@@ -581,6 +592,7 @@ def conexion(db, org, id_) -> CMDBDiscoveryProvider:
 
 
 def serializar(c: CMDBDiscoveryProvider) -> dict:
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import load_config
     conf = load_config(c)
     return {"id": c.id, "name": c.name, "type": c.provider_type, "is_active": c.is_active,
@@ -620,6 +632,7 @@ def _fusionar_config(actual: dict, config: dict, tipo: str) -> tuple[dict, list]
 
 def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryProvider] = None) -> CMDBDiscoveryProvider:
     """Alta o cambio. Los secretos vacíos no cambian; ``'__borrar__'`` los quita. Audita sin secretos."""
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import guardar_config, load_config
     tipo = datos.get("type") or (c.provider_type if c else None)
     if tipo not in TIPOS:
@@ -634,7 +647,6 @@ def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryPro
         raise error(422, "sw_ajuste_fuera_de_rango", campo="scan_interval_minutes", minimo=15, maximo=60 * 24 * 31)
     antes = serializar(c) if c else None
     if c is None:
-        import uuid
         c = CMDBDiscoveryProvider(id=str(uuid.uuid4()), organization_id=org, provider_type=tipo,
                                   created_by=getattr(usuario, "id", None),
                                   next_run_at=_ahora() + timedelta(minutes=intervalo))
@@ -652,7 +664,6 @@ def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryPro
 
 def borrar(db: Session, c: CMDBDiscoveryProvider, usuario) -> None:
     audit_log(db, usuario, "DELETE", "sw_scan_connection", c.id, c.name, old_values=serializar(c))
-    from app.services.integration_credentials_service import CONEXION_CMDB_DISCOVERY, borrar_secretos_de_conexion
     borrar_secretos_de_conexion(db, CONEXION_CMDB_DISCOVERY, c.id, organization_id=c.organization_id,
                                 actor_id=getattr(usuario, "id", None))
     db.delete(c)
@@ -660,9 +671,6 @@ def borrar(db: Session, c: CMDBDiscoveryProvider, usuario) -> None:
 
 
 def _unico_por_nombre_corto(db: Session, org, corto: str):
-    from sqlalchemy import func, or_
-    from app.models.service_desk.cmdb import ConfigurationItem
-    from app.services.cmdb_software import catalogo as cat
     t = (corto or "").strip().lower()
     if not t:
         return None
@@ -674,9 +682,10 @@ def _unico_por_nombre_corto(db: Session, org, corto: str):
 
 
 def _ci_para(db: Session, org, host: dict, c: CMDBDiscoveryProvider, crear: bool):
+    # import tardío: ciclo con app.services.cmdb.models
     from app.services.cmdb.models import reconcile_cis
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import normalize_agent_payload
-    from app.services.cmdb_software.importacion import buscar_ci
     for clave in ("hostname", "fqdn", "ip_address"):
         encontrado = buscar_ci(db, org, host.get(clave))
         if encontrado is None and clave == "hostname" and host.get(clave) and "." in host[clave]:
@@ -696,11 +705,9 @@ def _ci_para(db: Session, org, host: dict, c: CMDBDiscoveryProvider, crear: bool
 def ejecutar(db: Session, c: CMDBDiscoveryProvider, usuario=None, hosts: Optional[list[str]] = None,
              job: Optional[CMDBDiscoveryJob] = None, disparo: str = "manual") -> dict:
     """Escanea, aplica el inventario en cada CI y reevalúa. No confirma (salvo el job, que ya viene creado)."""
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import load_config
-    from app.services.cmdb_software.correlacion import reevaluar
-    from app.services.cmdb_software.importacion import aplicar_inventario
     if c.provider_type in TIPOS_TERCEROS:
-        from app.services.cmdb_software.riesgo.terceros import ejecutar_conexion
         r = ejecutar_conexion(db, c, usuario, disparo)
         audit_log(db, usuario, "SCAN", "sw_scan", c.id, c.name,
                   metadata={"type": c.provider_type, "hosts": r.get("hosts"), "errors": len(r.get("errors") or []),
@@ -715,7 +722,6 @@ def ejecutar(db: Session, c: CMDBDiscoveryProvider, usuario=None, hosts: Optiona
             resumen["errors"].append({"target": inv.get("target"), "error": inv["error"]})
             continue
         host = inv.get("host") or {}
-        from app.services.cmdb_software.importacion import buscar_ci
         buscar_existente = buscar_ci(db, org, host.get("hostname")) or buscar_ci(db, org, host.get("ip_address"))
         ci = _ci_para(db, org, host, c, conf.get("create_cis", True))
         if ci is None:
@@ -751,7 +757,7 @@ def ejecutar_con_registro(db: Session, c: CMDBDiscoveryProvider, usuario=None, h
         job.status = "partial" if r["errors"] else "ok"
         job.cis_created, job.cis_updated = r["cis_created"], r["hosts"]
         job.summary_json = json.dumps(r, default=str)[:20000]
-    except Exception as e:  # noqa: BLE001 - el error queda en la ejecución
+    except Exception as e:  # el error queda en la ejecución
         logger.debug("ejecutar_con_registro: excepcion ignorada", exc_info=True)
         job.status, job.error_message = "error", f"{getattr(e, 'code', None) or type(e).__name__}: {e}"[:2000]
         r = {"error": job.error_message}
@@ -770,9 +776,9 @@ def para_el_descubrimiento(db: Session, c: CMDBDiscoveryProvider) -> dict:
 
 def probar(db: Session, c: CMDBDiscoveryProvider) -> dict:
     """Prueba de conexión con el primer equipo (o la primera página de la API), sin guardar nada."""
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import load_config
     if c.provider_type in TIPOS_TERCEROS:
-        from app.services.cmdb_software.riesgo.terceros import probar_conexion
         return probar_conexion(c)
     conf = load_config(c)
     try:
@@ -788,6 +794,6 @@ def probar(db: Session, c: CMDBDiscoveryProvider) -> dict:
         finally:
             cerrar()
         return {"ok": rc == 0, "host": primero[0], "output": (salida or "").strip()[:200]}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.warning("probar: excepcion ignorada", exc_info=True)
         return {"ok": False, "error": getattr(e, "code", None) or type(e).__name__}

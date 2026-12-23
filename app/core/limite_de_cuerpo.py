@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+from app.core.codigos_de_error import texto
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,6 @@ def _tope_en_bytes() -> int:
 
 
 def _respuesta_413(tope: int) -> tuple[dict, dict]:
-    from app.core.codigos_de_error import texto
 
     mb = tope // (1024 * 1024)
     cuerpo = json.dumps({

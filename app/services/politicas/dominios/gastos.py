@@ -25,6 +25,14 @@ from datetime import date
 from typing import Optional
 
 from app.services.politicas.registro import Campo, Dominio, Opcion, registrar
+from app.models.expenses import Expense, ExpenseStatus
+from app.models.politicas import TablaDeReferencia
+from app.models.project import Project
+from app.models.settings import Holiday
+from app.models.user import User
+from app.services.currency_rates_service import tipo_de_cambio
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from app.services.textos_de_salida import texto
 
 _CATEGORIAS = (("travel", "Viajes"), ("accommodation", "Alojamiento"), ("meals", "Comidas"),
                ("software", "Software"), ("hardware", "Hardware"), ("training", "Formación"),
@@ -78,7 +86,6 @@ NO_RECHAZADO = ("draft", "submitted", "approved", "reimbursed")
 
 
 def _usuario(db, user_id):
-    from app.models.user import User
     return db.query(User).filter(User.id == user_id).first() if user_id else None
 
 
@@ -92,19 +99,14 @@ def _tipo(db, desde: str, hacia: str, fecha: date, cache: dict) -> Optional[floa
         return 1.0
     clave = (desde, hacia, fecha)
     if clave not in cache:
-        from app.services.currency_rates_service import get_rate, get_rate_inverse
-        fila = get_rate(db, desde, hacia, fecha)
-        if fila and fila.rate:
-            cache[clave] = float(fila.rate)
-        else:
-            inv = get_rate_inverse(db, desde, hacia, fecha)
-            cache[clave] = (1.0 / float(inv.rate)) if inv and inv.rate else None
+        # PENDIENTE 129 (22-12-2026): el resolutor único (también cruzado por EUR), como `politicas/condiciones.py`;
+        # antes leía las filas por su cuenta (directo → inverso).
+        cache[clave] = tipo_de_cambio(db, desde, hacia, fecha)
     return cache[clave]
 
 
 def _total(db, e, *filtros) -> Optional[dict]:
     """Este gasto más los de la misma persona que cumplan `filtros`, en la moneda de este."""
-    from app.models.expenses import Expense, ExpenseStatus
     moneda = (e.currency or "").upper() or None
     otros = db.query(Expense.amount, Expense.currency, Expense.expense_date).filter(
         Expense.user_id == e.user_id, Expense.id != e.id, Expense.is_active.is_(True),
@@ -119,7 +121,6 @@ def _total(db, e, *filtros) -> Optional[dict]:
 
 
 def _festivo(db, e, pais: Optional[str]) -> bool:
-    from app.models.settings import Holiday
     if not e.expense_date:
         return False
     for (aplica,) in db.query(Holiday.applies_to).filter(Holiday.date == e.expense_date).all():
@@ -131,14 +132,13 @@ def _festivo(db, e, pais: Optional[str]) -> bool:
 def documentos(db, e) -> list[Optional[str]]:
     """El tipo de cada justificante (None si no lo tiene; el antiguo `receipt_url` cuenta como uno sin tipo)."""
     # D-27 (migración 257): cada justificante es un documento del gestor del módulo `gastos`; su tipo, un metadato.
+    # import tardío: ciclo con app.services.gastos_avanzados
     from app.services.gastos_avanzados import justificantes
     tipos = [j.document_type for j in justificantes(db, e.id)]
     return tipos + ([None] if e.receipt_url else [])
 
 
 def contexto(db, e) -> dict:
-    from app.models.expenses import Expense
-    from app.models.project import Project
     u = _usuario(db, e.user_id)
     rol = _valor(getattr(u, "role", None))
     pais = (e.country or "").upper() or None
@@ -186,13 +186,11 @@ def contexto(db, e) -> dict:
 
 
 def cargar(db, entidad_id: str):
-    from app.models.expenses import Expense
     return db.query(Expense).filter(Expense.id == entidad_id).first()
 
 
 def historicos(db, desde: Optional[date], hasta: Optional[date], limite: int) -> list:
     """Gastos enviados alguna vez (no borradores), los más recientes primero."""
-    from app.models.expenses import Expense, ExpenseStatus
     q = db.query(Expense).filter(Expense.is_active.is_(True), Expense.status != ExpenseStatus.draft)
     if desde:
         q = q.filter(Expense.expense_date >= desde)
@@ -222,8 +220,6 @@ def aplicar_campo(db, e, campo: str, valor) -> None:
 
 def opciones_dinamicas(db) -> dict:
     """Opciones de los campos `enum` que dependen de la empresa: grados y viajes que ya existen."""
-    from app.models.expenses import Expense
-    from app.models.user import User
     grados = sorted({g for (g,) in db.query(User.grade).filter(User.is_active.is_(True)).distinct() if g})
     viajes = sorted({v for (v,) in db.query(Expense.trip).filter(Expense.is_active.is_(True)).distinct() if v})[:500]
     return {"grado": [Opcion(g, g) for g in grados], "viaje": [Opcion(v, v) for v in viajes]}
@@ -234,10 +230,11 @@ def tarifa_por_km(db, e) -> Optional[dict]:
 
     Devuelve {"cantidad", "moneda", "tabla", "fila"} o None si no hay tabla o fila.
     """
-    from app.models.politicas import TablaDeReferencia
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.politicas import catalogo
-    from app.services.politicas.condiciones import Evaluador, Indeterminado
-    from app.services.politicas.motor import cargar_tablas
+    from app.services.politicas.condiciones import Evaluador  # import tardío: ídem
+    from app.services.politicas.condiciones import Indeterminado  # import tardío: ídem
+    from app.services.politicas.motor import cargar_tablas  # import tardío: ídem
     tabla = db.query(TablaDeReferencia).filter(TablaDeReferencia.dominio == "gastos",
                                                TablaDeReferencia.uso == USO_KILOMETRAJE) \
         .order_by(TablaDeReferencia.updated_at.desc()).first()
@@ -290,10 +287,8 @@ def ejemplos(db, usuario) -> dict:
     A quién se informa de los viajes caros sale de los datos: el departamento
     cuyo nombre contiene «financ»/«finanz» si existe; si no, el rol admin.
     """
-    from app.models.user import User
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.settings_service.por_empresa import moneda_de_empresa
-    from app.services.textos_de_salida import texto
     # 01-12-2026 (cierre del 12d): nombres, descripciones y mensajes en el IDIOMA DE LA EMPRESA
     # (`ejemplo.gastos.*`); antes, castellano fijo. Se copian como dato editable.
     idioma = idioma_de_salida(db, org_id=getattr(usuario, "organization_id", None))

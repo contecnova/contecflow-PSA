@@ -36,7 +36,9 @@
   --surface-5:    #253550;   /* borders hover */
 
   /* Texto — jerarquía clara. Ratios contra --surface-1 (#0d1220) verificados WCAG AA.
-     text-1 (15.5:1 AAA), text-2 (8.0:1 AAA), text-3 (5.0:1 AA), text-4 (decorativo, no para texto). */
+     text-1 (15.5:1 AAA), text-2 (8.0:1 AAA), text-3 (5.0:1 AA), text-4 (decorativo, no para texto).
+     PENDIENTE 111: nunca `color: var(--text-4)`; sobre --surface-4 solo --text-2 pasa AA en los 6 temas.
+     Vigilante: __tests__/contrasteDeTemas111.test.ts (calcula los pares de cada tema). */
   --text-1:       #f0f4ff;   /* headings, valores clave */
   --text-2:       #a8b8d4;   /* labels, descripciones (era #8899bb, +brillo para AAA) */
   --text-3:       #7689a8;   /* secundario, hints (era #4a5a78, ahora pasa AA 5:1) */
@@ -1169,13 +1171,13 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   gap: var(--space-3);
 }
 
-@media (width <= 1200px) {
+@media (width <= 1024px) {
   .grid-kpi { grid-template-columns: repeat(3, 1fr); }
 }
 @media (width <= 900px) {
   .grid-kpi { grid-template-columns: repeat(2, 1fr); }
 }
-@media (width <= 600px) {
+@media (width <= 640px) {
   .grid-kpi { grid-template-columns: 1fr 1fr; }
   .page-content { padding: var(--space-4); }
 }
@@ -1459,7 +1461,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
 }
 
 /* ── Responsive: tablet (768-1200px) ──────────────────────────── */
-@media (width <= 1200px) {
+@media (width <= 1024px) {
   .app-topbar { padding: 0 var(--space-4) 0 var(--space-4); }
   .grid-kpi-dashboard { grid-template-columns: repeat(3, 1fr) !important; }
 }
@@ -1550,7 +1552,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
 }
 
 /* ── Responsive: tablet (769-1024px) overlay sidebar ─────────── */
-@media (width >= 769px) and (width <= 1024px) {
+@media (768px < width <= 1024px) {
   /* Collapse sidebar to icon-only mode */
   aside[aria-label="Navegación principal"] {
     width: 52px !important;

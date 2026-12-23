@@ -33,13 +33,16 @@ from __future__ import annotations
 import threading
 import uuid
 from contextlib import contextmanager, nullcontext
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import and_, func, or_, update
 from sqlalchemy.orm import Session
 
 from app.models.ausencias import HuecoDeCupo, ReservaDeCupo
+from app.core.codigos_de_error import error
+from app.models.resources import Absence, AbsenceStatus
+from app.services.horario import tramos as tr
 
 TIPO = "cupo"
 AGRUPACIONES = ("empresa", "equipo", "departamento", "ubicacion", "rol", "turno", "grupo")
@@ -87,7 +90,6 @@ def huecos_de(cupo: dict, ausencia: dict) -> list[tuple]:
     personas con permiso de 9 a 11 y de 15 a 17 no compiten por la misma plaza.
     La franja viaja en el grupo («grupo@HH:MM»): la clave única no cambia.
     """
-    from app.services.horario import tramos as tr
     agrupar = cupo.get("agrupar_por") or "empresa"
     por_turno = bool(cupo.get("por_turno")) or agrupar == "turno"
     tam = int(cupo.get("franja_minutos") or 0)
@@ -153,16 +155,17 @@ def _asegurar(db: Session, org: Optional[str], clave: str, huecos: list[tuple], 
     # código que el sellado, en vez de un IntegrityError de NOT NULL.
     org = org or (getattr(db, "info", None) or {}).get("organization_id")
     if not org:
-        from app.core.codigos_de_error import error
         raise error(500, "fila_sin_empresa", tabla="huecos_de_cupo")
     filas = [{"id": str(uuid.uuid4()), "organization_id": org, "clave": clave, "fecha": f, "turno": t, "grupo": g,
               "capacidad": capacidad, "ocupadas": 0, "version": 0} for f, t, g in huecos]
     if not filas:
         return
     if _dialecto(db) == "postgresql":
+        # import tardío: sqlalchemy.dialects.postgresql no se carga al arrancar
         from sqlalchemy.dialects.postgresql import insert
         db.execute(insert(HuecoDeCupo.__table__).values(filas).on_conflict_do_nothing(constraint="uq_huecos_de_cupo"))
     else:
+        # import tardío: sqlalchemy.dialects.sqlite no se carga al arrancar
         from sqlalchemy.dialects.sqlite import insert
         db.execute(insert(HuecoDeCupo.__table__).values(filas).on_conflict_do_nothing())
 
@@ -197,7 +200,6 @@ def _ocupan(db: Session, ids: list[str], excluir: Optional[str] = None) -> dict:
 # ausencia que ya tiene reserva en esa plaza no se vuelve a contar.
 
 def _estados_que_cuentan(cupo: dict) -> tuple:
-    from app.models.resources import AbsenceStatus
     if (cupo.get("momento") or "solicitud") == "aprobacion":
         return (AbsenceStatus.approved,)
     return (AbsenceStatus.approved, AbsenceStatus.pending)
@@ -205,7 +207,6 @@ def _estados_que_cuentan(cupo: dict) -> tuple:
 
 def _sembrar(db: Session, h: HuecoDeCupo, cupo: dict, excluir: Optional[str], org: Optional[str]) -> int:
     """Reservas `ocupa` para las ausencias existentes que caen en esta plaza. No confirma."""
-    from app.models.resources import Absence
     from app.services import politicas
     ya = {a for (a,) in db.query(ReservaDeCupo.absence_id).filter(ReservaDeCupo.hueco_id == h.id)}
     q = db.query(Absence).filter(Absence.is_active.is_(True), Absence.status.in_(_estados_que_cuentan(cupo)),
@@ -267,7 +268,6 @@ def sembrar_politica(db: Session, politica: dict) -> int:
     """Al publicar una política con cupos: cuenta en ellos las ausencias que ya
     existen (de hoy en adelante). Confirma."""
     from app.core import timeutil
-    from app.models.resources import Absence
     from app.services import politicas
     claves = {r.get("clave") for regla in politica.get("reglas") or [] for r in regla.get("resultados") or []
               if (r or {}).get("tipo") == TIPO and r.get("clave")}
@@ -473,4 +473,6 @@ def reservas_de_varias(db: Session, absence_ids) -> dict[str, list[dict]]:
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()

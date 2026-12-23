@@ -788,3 +788,16 @@ Alcance: claves de API (`nxpm_`, cabecera `X-API-Key` o `Authorization: Bearer`)
   - La lista trae los eventos que de verdad se emiten (entre ellos `task.updated`, `ticket.updated`, los de cartera, riesgo, aprobación y conversación del portal) y ya no `project.closed`, `task.status_changed`, `sprint.started`, `sprint.closed`, `timesheet.submitted` ni `timesheet.approved`.
   - Las dos llamadas dan 422 «El evento «…» no existe: elige uno de la lista» (`webhook_evento_no_valido`); `*` sigue valiendo para todos.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-API-082 · El mercado no ofrece conectores sin código (PENDIENTE 133)
+- **Ruta:** Ajustes → Integraciones → Mercado (y `GET /api/v1/integrations/marketplace`, `GET /api/v1/sd/connectors/marketplace`) · **Rol:** admin · **Tipo:** negativo
+- **Precondición:** sesión admin; base sembrada antes del 22-12-2026 (tiene las filas de HubSpot, Zendesk y ServiceNow).
+- **Pasos:**
+  1. Abrir el mercado de conectores y la lista del Service Desk.
+  2. Por API, instalar `hubspot` (o `zendesk`, `servicenow`).
+  3. Por API, `POST /api/v1/m365/teams/webhooks/incoming`.
+- **Esperado:**
+  - Ni HubSpot, ni Zendesk, ni ServiceNow aparecen en ninguna de las dos listas.
+  - La instalación responde 404 (conector no encontrado).
+  - La ruta del antiguo bot de Teams ya no existe (404); el bot de Teams sigue en `/integrations/teams/commands`.
+- **Resultado:** ☐ OK ☐ KO — notas:

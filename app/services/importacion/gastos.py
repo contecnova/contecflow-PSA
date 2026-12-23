@@ -27,6 +27,16 @@ from app.services.importacion import referencias as ref
 from app.services.importacion.motor import (IDIOMAS_DE_CABECERA, Columna, Fila, aplicar_regla, auditar_alta,
                                             normalizar, resolver)
 from app.services.textos_de_salida import texto
+from app.models.expenses import Expense
+from app.schemas.expenses import ExpenseCreate
+from app.services.expense_service import (
+    acotar_gasto_del_externo,
+    comprobar_proyecto_del_gasto,
+    create_expense_record,
+    next_expense_code,
+)
+from app.services.gastos_avanzados import etiqueta_de_categoria
+from app.services.settings_service import catalogos_de_clave
 
 TIPO = "gastos"
 #: La misma que el alta a mano (`POST /expenses`).
@@ -75,8 +85,6 @@ class Gastos:
     # ── Alta ─────────────────────────────────────────────────────────────────
 
     def crear(self, db: Session, usuario, fila: Fila, memoria: dict) -> dict[str, int]:
-        from app.schemas.expenses import ExpenseCreate
-        from app.services.expense_service import acotar_gasto_del_externo, create_expense_record, next_expense_code
         v = fila.valores
         datos = {"expense_date": v["fecha"], "category": fila.datos["categoria"], "description": v["descripcion"],
                  "amount": v["importe"], "project_id": fila.datos.get("proyecto_id"),
@@ -98,8 +106,6 @@ class Gastos:
 def _categorias(db: Session) -> tuple[dict[str, str], str]:
     """({clave, nombre o nombre traducido normalizado: clave}, nombres para el error) del catálogo de la empresa
     (`expense_categories`: los de fábrica y los propios)."""
-    from app.services.gastos_avanzados import etiqueta_de_categoria
-    from app.services.settings_service import catalogos_de_clave
     indice: dict[str, str] = {}
     nombres: list[str] = []
     for item in catalogos_de_clave.listar(db, "expense_categories"):
@@ -150,7 +156,6 @@ def _comprobar_proyecto(db: Session, usuario, fila: Fila, proyecto, reglas: dict
 
 
 def _reglas_del_proyecto(db: Session, usuario, proyecto, facturable: bool) -> None:
-    from app.services.expense_service import acotar_gasto_del_externo, comprobar_proyecto_del_gasto
     acotar_gasto_del_externo(db, SimpleNamespace(contract_id=None, project_id=proyecto.id), usuario)
     comprobar_proyecto_del_gasto(proyecto, facturable)
 
@@ -164,7 +169,6 @@ def _gastos_existentes(db: Session, usuario, filas: list[Fila]) -> set[tuple]:
     fechas = {f.valores["fecha"] for f in filas if f.valores.get("fecha")}
     if not fechas:
         return set()
-    from app.models.expenses import Expense
     filas_bd = db.query(Expense.expense_date, Expense.amount, Expense.category, Expense.description).filter(
         Expense.user_id == usuario.id, Expense.is_active.is_(True), Expense.expense_date.in_(sorted(fechas))).all()
     return {_clave(*f) for f in filas_bd if f[1] is not None}

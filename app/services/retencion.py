@@ -29,6 +29,12 @@ from app.db.bloqueo_legal import (  # noqa: F401 (API publica de retencion)
     TIPOS, BloqueoLegalActivo, Tipo, _bloqueo_de, _condicion_bloqueada, _sin_filtro,
     bloqueos_activos, comprobar_borrados,
 )
+from app.models.enterprise import AuditLog
+from app.models.governance import LegalHold, RetentionPolicy
+from app.services.cab_service.gdpr import purgar_copias_caducadas
+from app.services.collaboration.compliance import run_retention_de_empresa
+from app.services.etiquetas_legibles import etiquetas
+from sqlalchemy import inspect
 
 
 #: Tabla a la que apunta un campo de bloqueo → tipo de `etiquetas_legibles` (la pantalla elige por nombre y enseña el nombre).
@@ -37,7 +43,6 @@ _TIPO_DE_TABLA = {"users": "user", "clients": "client", "projects": "project", "
 
 
 def _tipo_en(entidad: str, campo: str) -> str | None:
-    from sqlalchemy import inspect
     modelo = TIPOS[entidad].modelo()
     if campo == "id":
         return _TIPO_DE_TABLA.get(modelo.__tablename__)
@@ -57,8 +62,6 @@ def tipo_del_campo(entidad: str, campo: str) -> str | None:
 
 
 def lista_de_bloqueos(db, org) -> list[dict]:
-    from app.services.etiquetas_legibles import etiquetas
-    from app.models.governance import LegalHold
     with _sin_filtro(db):
         filas = db.query(LegalHold).filter(LegalHold.organization_id == org).order_by(LegalHold.created_at.desc()).all()
     tipos = {h.id: tipo_del_campo(h.entity, h.field) for h in filas}
@@ -71,7 +74,7 @@ def lista_de_bloqueos(db, org) -> list[dict]:
 
 
 def crear_bloqueo(db, usuario, datos: dict) -> str:
-    from app.models.governance import LegalHold
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     validar_bloqueo(datos["entity"], datos["field"])
     h = LegalHold(organization_id=usuario.organization_id, created_by=usuario.id, **datos)
@@ -83,7 +86,7 @@ def crear_bloqueo(db, usuario, datos: dict) -> str:
 
 
 def levantar_bloqueo(db, usuario, bloqueo_id: str) -> None:
-    from app.models.governance import LegalHold
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     with _sin_filtro(db):
         h = db.query(LegalHold).filter(LegalHold.id == bloqueo_id,
@@ -120,13 +123,13 @@ def _vencidos(db, org, clave: str, dias: int):
 
 def minimo_de_dias(db, org) -> int:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, "RETENTION_MIN_DAYS", org) or settings.RETENTION_MIN_DAYS)
 
 
 def politicas(db, org) -> list[dict]:
     """Una fila por tipo retenible: la política de la empresa (o ninguna)."""
-    from app.models.governance import RetentionPolicy
     with _sin_filtro(db):
         filas = {p.entity: p for p in db.query(RetentionPolicy).filter(RetentionPolicy.organization_id == org)}
     salida = []
@@ -141,7 +144,7 @@ def politicas(db, org) -> list[dict]:
 
 
 def guardar_politica(db, org, usuario, clave: str, dias: int, activa: bool) -> dict:
-    from app.models.governance import RetentionPolicy
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if clave not in TIPOS:
         raise error(422, "tipo_desconocido", tipo=clave)
@@ -175,7 +178,7 @@ def vista_previa(db, org, clave: str, dias: int) -> dict:
 def aplicar(db, org, usuario=None) -> dict:
     """Borra lo vencido y no bloqueado de cada política activa. Registro a registro
     (para que el ORM aplique sus cascadas); lo que no se puede borrar se cuenta."""
-    from app.models.governance import RetentionPolicy
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     bloqueos = bloqueos_activos(db, org)
     with _sin_filtro(db):
@@ -211,7 +214,6 @@ def aplicar(db, org, usuario=None) -> dict:
 
 def _sellar(db, org) -> None:
     """El trabajo de fondo no tiene sesión de empresa: la entrada de auditoría va a la suya."""
-    from app.models.enterprise import AuditLog
     for obj in db.new:
         if isinstance(obj, AuditLog) and obj.organization_id is None:
             obj.organization_id = org
@@ -228,8 +230,6 @@ def pasada_diaria(db, org) -> dict:
     (A64, `COMPLIANCE_GDPR_EXPORT_TTL_DAYS`) y retención del chat (M77). Un fallo
     del chat no deshace lo anterior: se registra y la pasada sigue.
     """
-    from app.services.cab_service.gdpr import purgar_copias_caducadas
-    from app.services.collaboration.compliance import run_retention_de_empresa
     informe = aplicar(db, org)
     if isinstance(informe, dict):
         informe["copias_rgpd_caducadas"] = purgar_copias_caducadas(db, org)

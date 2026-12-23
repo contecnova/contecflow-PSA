@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 
 from app.services.collaboration._storage import storage
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+from app.services.collaboration.adjuntos import uno as _adjunto_del_chat
 
 logger = logging.getLogger(__name__)
 
@@ -92,11 +94,10 @@ def _office_thumbnail(data: bytes, ext: str) -> bytes | None:
 
 def generate_for_attachment(attachment_id: str) -> None:
     """Background entrypoint."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.services.collaboration.adjuntos import uno as _adjunto_del_chat
 
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "colaboración: miniatura de un adjunto por id")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         # D-27: el adjunto es un documento del gestor del módulo `chat`; la miniatura, su metadato `vista_previa`.

@@ -21,12 +21,14 @@ from sqlalchemy.orm import Session
 
 from app.models.analitica import AnaliticaConversacion, AnaliticaPregunta
 from app.services.analitica.ajustes import cargar
+from app.core.codigos_de_error import error
+from app.db.bloqueo_legal import BloqueoLegalActivo, _bloqueo_de, bloqueos_activos
+from app.models.analitica import AnaliticaRecibo, AnaliticaValoracion
 
 CANALES_DE_CONVERSACION = ("pantalla", "nexus", "mcp", "informe", "api")
 
 
 def _no_encontrada():
-    from app.core.codigos_de_error import error
     return error(404, "analitica_conversacion_no_encontrada")
 
 
@@ -131,8 +133,7 @@ def historial(db: Session, usuario, org: str, page: int = 1, page_size: int = 30
 
 def borrar(db: Session, usuario, org: str, conversacion_id: str) -> None:
     """Borra la conversación con sus preguntas y recibos, salvo bloqueo legal (409)."""
-    from app.db.bloqueo_legal import BloqueoLegalActivo, _bloqueo_de, bloqueos_activos
-    from app.models.analitica import AnaliticaRecibo, AnaliticaValoracion
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     c = obtener(db, usuario, org, conversacion_id)
     bloqueos = bloqueos_activos(db, org)

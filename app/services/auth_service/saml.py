@@ -48,6 +48,12 @@ from typing import Optional
 from xml.sax.saxutils import escape as _escape
 
 from app.core.config import settings
+from app.models.enterprise import SSOConfig
+from app.models.user import User
+from app.services.auth_service.sso import sso_holgura_de_reloj
+from app.services.auth_service.tokens_y_cookies import revocar_sesiones_del_usuario
+from app.services.transaccion import confirmar
+from sqlalchemy import func, or_
 
 
 def _escapar(valor) -> str:
@@ -119,7 +125,9 @@ def metadata_xml() -> str:
 # ── Utilidades ───────────────────────────────────────────────────────────────
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _instante(dt: datetime) -> str:
@@ -157,6 +165,7 @@ def _inflar(valor_b64: str) -> bytes:
 
 def parsear_xml(xml: bytes):
     """lxml sin DTD, sin entidades y sin red (XXE / billion laughs)."""
+    # import tardío: lxml no se carga al arrancar
     from lxml import etree
 
     if len(xml) > MAX_BYTES:
@@ -167,7 +176,7 @@ def parsear_xml(xml: bytes):
     parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False,
                              dtd_validation=False, huge_tree=False, remove_pis=True)
     try:
-        return etree.fromstring(xml, parser)  # noqa: S320 - parser endurecido arriba (sin entidades, DTD ni red) y DTD rechazada antes
+        return etree.fromstring(xml, parser)  # parser endurecido arriba (sin entidades, DTD ni red) y DTD rechazada antes
     except etree.XMLSyntaxError as exc:
         raise ErrorSaml("saml_xml_no_valido", "Respuesta SAML mal formada") from exc
 
@@ -235,6 +244,7 @@ def consumir_peticion(relay_state: str) -> dict:
 
 def _verificar_firma(xml: bytes, raiz, certificado: str):
     """Devuelve la Assertion FIRMADA (de lo que devuelve signxml, no del documento)."""
+    # import tardío: signxml no se carga al arrancar
     from signxml import InvalidInput, InvalidSignature, SignatureConfiguration, XMLVerifier
 
     aserciones = raiz.findall(f"{_SAML}Assertion")
@@ -381,7 +391,6 @@ def validar_respuesta(config, saml_response_b64: str, peticion_id: str,
     asercion = _verificar_firma(xml, raiz, certificado_pem(config.saml_certificate))
     ahora = ahora or _ahora()
     if holgura is None:
-        from app.services.auth_service.sso import sso_holgura_de_reloj
         holgura = sso_holgura_de_reloj()
 
     _comprobar_emisor(config, asercion)
@@ -459,9 +468,13 @@ def _parametro_crudo(query_cruda: str, nombre: str) -> Optional[str]:
 
 def verificar_firma_redirect(query_cruda: str, certificado: str, parametro: str = "SAMLRequest") -> None:
     """Firma del binding HTTP-Redirect: sobre `SAMLRequest=..&RelayState=..&SigAlg=..` tal cual llegaron."""
+    # import tardío: cryptography no se carga al arrancar
     from cryptography import x509
+    # import tardío: cryptography.exceptions no se carga al arrancar
     from cryptography.exceptions import InvalidSignature
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import hashes
+    # import tardío: cryptography.hazmat.primitives.asymmetric no se carga al arrancar
     from cryptography.hazmat.primitives.asymmetric import padding
 
     partes = [_parametro_crudo(query_cruda, n) for n in (parametro, "RelayState", "SigAlg")]
@@ -527,14 +540,10 @@ def cerrar_sesiones_del_idp(db, query_cruda: str, saml_request: str, ip: Optiona
     petición no vale. Prueba global 23-11-2026: vivía en la ruta, que consultaba
     `sso_configs`/`users` y confirmaba la transacción en la capa API.
     """
-    from sqlalchemy import func
-    from app.models.enterprise import SSOConfig
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.auth_service.tokens_y_cookies import revocar_sesiones_del_usuario
-    from app.services.transaccion import confirmar
-    configs = db.query(SSOConfig).filter(SSOConfig.provider == "saml", SSOConfig.is_active == True,  # noqa: E712
-                                         SSOConfig.is_deleted == False).all()  # noqa: E712
+    configs = db.query(SSOConfig).filter(SSOConfig.provider == "saml", SSOConfig.is_active == True,
+                                         SSOConfig.is_deleted == False).all()
     config, name_id, peticion_id = validar_logout_request(configs, query_cruda, saml_request)
     q = db.query(User).filter(func.lower(User.email) == name_id.strip().lower())
     if config.organization_id:
@@ -557,10 +566,8 @@ def url_de_logout_del_usuario(db, usuario) -> Optional[str]:
     su empresa o, si no hay, la global)."""
     if (getattr(usuario, "sso_provider", None) or "") != "saml":
         return None
-    from sqlalchemy import or_
-    from app.models.enterprise import SSOConfig
     config = db.query(SSOConfig).filter(
-        SSOConfig.provider == "saml", SSOConfig.is_active == True, SSOConfig.is_deleted == False,  # noqa: E712
+        SSOConfig.provider == "saml", SSOConfig.is_active == True, SSOConfig.is_deleted == False,
         or_(SSOConfig.organization_id == usuario.organization_id, SSOConfig.organization_id.is_(None)),
     ).order_by(SSOConfig.organization_id.is_(None)).first()
     return construir_logout_request(config, usuario.email or usuario.username) if config else None

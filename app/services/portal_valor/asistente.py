@@ -29,6 +29,21 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.models.service_desk._enums import PRIORIDADES_DE_TICKET
 from app.services.portal_valor import comun
+from app.models.ai_chat import AIMeeting
+from app.models.service_desk import Ticket, TicketType
+from app.services.client_portal_service.peticiones import create_feature_request
+from app.services.portal_valor.aprobaciones import listar_del_cliente
+from app.services.portal_valor.facturas import listar
+from app.services.portal_valor.portada import valor
+from app.services.portal_valor.proyecto import gasto_por_fase
+from app.services.service_desk.asistente_del_portal import (
+    _accion_del_cliente,
+    _proponer,
+    cancelar as cancelar_del_portal,
+)
+from datetime import datetime, timezone
+from pydantic import BaseModel
+from sqlalchemy import or_
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +56,6 @@ def _desde(args: dict):
 
 
 def _incidencias(db, cliente, client_id: str, args: dict) -> dict:
-    from app.models.service_desk import Ticket, TicketType
     q = db.query(Ticket).filter(Ticket.organization_id == cliente.organization_id, Ticket.client_id == client_id,
                                 Ticket.ticket_type == TicketType.incident, Ticket.created_at >= _desde(args))
     if args.get("prioridad"):
@@ -59,13 +73,10 @@ def _incidencias(db, cliente, client_id: str, args: dict) -> dict:
 
 
 def _gasto(db, cliente, client_id: str, args: dict) -> dict:
-    from app.services.portal_valor.proyecto import gasto_por_fase
     return {"proyectos": gasto_por_fase(db, cliente)}
 
 
 def _decisiones(db, cliente, client_id: str, args: dict) -> dict:
-    from sqlalchemy import or_
-    from app.models.ai_chat import AIMeeting
     proyectos = [p.id for p in comun.proyectos_visibles(db, cliente)] or [""]
     filas = (db.query(AIMeeting).filter(AIMeeting.organization_id == cliente.organization_id,
                                         or_(AIMeeting.client_id == client_id, AIMeeting.project_id.in_(proyectos)),
@@ -84,14 +95,12 @@ def _decisiones(db, cliente, client_id: str, args: dict) -> dict:
 
 
 def _aprobaciones(db, cliente, client_id: str, args: dict) -> dict:
-    from app.services.portal_valor.aprobaciones import listar_del_cliente
     filas = listar_del_cliente(db, cliente, args.get("estado"))
     return {"aprobaciones": [{k: a[k] for k in ("codigo", "titulo", "tipo", "estado", "importe", "moneda",
                                                  "fecha_limite", "decidida")} for a in filas[:TOPE_DE_FILAS]]}
 
 
 def _facturas(db, cliente, client_id: str, args: dict) -> dict:
-    from app.services.portal_valor.facturas import listar
     datos = listar(db, cliente)
     return {"resumen": datos["resumen"], "prevision": datos["prevision"][:TOPE_DE_FILAS],
             "facturas": [{k: f[k] for k in ("numero", "total", "moneda", "emitida", "vence", "cobro")}
@@ -99,7 +108,6 @@ def _facturas(db, cliente, client_id: str, args: dict) -> dict:
 
 
 def _valor(db, cliente, client_id: str, args: dict) -> dict:
-    from app.services.portal_valor.portada import valor
     datos = valor(db, cliente, con_pendiente=False, con_dinero=False)   # PENDIENTE 93: solo lo que enseña su tarjeta
     return {"indicadores": datos["indicadores"],
             "resultados": [{k: r[k] for k in ("indicador", "unidad", "estado", "objetivo", "real", "progreso")}
@@ -107,12 +115,15 @@ def _valor(db, cliente, client_id: str, args: dict) -> dict:
 
 
 def _proyectos(db, cliente, client_id: Optional[str], args: dict) -> dict:
+    # import tardío: ciclo con app.services.ai_modules.client_portal
     from app.services.ai_modules.client_portal import get_client_project_data
     return get_client_project_data(cliente, db)
 
 
 def _herramientas() -> dict:
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.politica
     from app.services.ai_chat.tool_execution.politica import POLITICAS_DEL_PORTAL
+    # import tardío: ciclo con app.services.mcp_herramientas
     from app.services.mcp_herramientas import Herramienta
     dias = {"type": "integer", "minimum": 1, "maximum": 3650, "default": 90}
     defs = [
@@ -149,7 +160,9 @@ def disponibles(cliente, con_empresa: bool = True) -> dict:
 
 def ejecutar(db, cliente, nombre: str, args: Optional[dict]) -> dict:
     """Una herramienta: política del portal (falla cerrado), permiso del usuario y argumentos validados."""
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.politica
     from app.services.ai_chat.tool_execution.politica import codigo_de_denegacion_del_portal
+    # import tardío: ciclo con app.services.mcp_herramientas
     from app.services.mcp_herramientas import ArgumentosNoValidos, validar
     h = _herramientas().get(nombre)
     motivo = codigo_de_denegacion_del_portal(db, cliente, nombre)
@@ -187,7 +200,6 @@ def _json(texto: Optional[str]) -> Optional[dict]:
 
 
 def _proponer_peticion(db, cliente, peticion: dict) -> Optional[dict]:
-    from app.services.service_desk.asistente_del_portal import _proponer
     if not getattr(cliente, "can_request_changes", False):
         return None
     titulo = str(peticion.get("titulo") or "").strip()[:255]
@@ -204,10 +216,6 @@ def _proponer_peticion(db, cliente, peticion: dict) -> Optional[dict]:
 
 def confirmar(db, cliente, accion_id: str) -> dict:
     """El cliente confirma la petición propuesta: se crea como desde el portal (`create_feature_request`)."""
-    from datetime import datetime, timezone
-    from pydantic import BaseModel
-    from app.services.client_portal_service.peticiones import create_feature_request
-    from app.services.service_desk.asistente_del_portal import _accion_del_cliente
     fila = _accion_del_cliente(db, cliente, accion_id)
     if fila.action != "feature_request":
         raise error(422, "accion_desconocida")
@@ -228,5 +236,4 @@ def confirmar(db, cliente, accion_id: str) -> dict:
 
 
 def cancelar(db, cliente, accion_id: str) -> dict:
-    from app.services.service_desk.asistente_del_portal import cancelar as cancelar_del_portal
     return cancelar_del_portal(db, cliente, accion_id)

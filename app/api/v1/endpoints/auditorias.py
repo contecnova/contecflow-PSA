@@ -41,31 +41,33 @@ router = APIRouter()
 
 # F3 (docs/AUDITORIAS.md §12): planificación, LPA y escalado. Se monta PRIMERO para que `/programas`,
 # `/planes`, `/calendario`… no los capture `/{auditoria_id}`.
-from app.api.v1.endpoints import auditorias_planificacion as _planificacion  # noqa: E402
+from app.api.v1.endpoints import auditorias_planificacion as _planificacion
 
 router.include_router(_planificacion.router)
 
 # F4 (docs/AUDITORIAS.md §13): trabajo sin conexión (lista para llevar, paquete, copias en conflicto y política de la
 # copia local). También antes de `/{auditoria_id}`.
-from app.api.v1.endpoints import auditorias_sin_conexion as _sin_conexion  # noqa: E402
+from app.api.v1.endpoints import auditorias_sin_conexion as _sin_conexion
 
 router.include_router(_sin_conexion.router)
 
 # F5 (docs/AUDITORIAS.md §14): accesos del auditor externo, autoevaluaciones de proveedores y clientes, evaluación de
 # riesgo del proveedor y las rutas sin sesión del enlace (`/externo/{token}/...`). También antes de `/{auditoria_id}`.
-from app.api.v1.endpoints import auditorias_externos as _externos  # noqa: E402
+from app.api.v1.endpoints import auditorias_externos as _externos
 
 router.include_router(_externos.router)
 
 # PENDIENTE 37 (docs/AUDITORIAS.md §17): ámbitos y su QR, leer un QR y la auditoría in situ desde una autoevaluación.
 # También antes de `/{auditoria_id}`.
-from app.api.v1.endpoints import auditorias_en_campo as _en_campo  # noqa: E402
+from app.api.v1.endpoints import auditorias_en_campo as _en_campo
 
 router.include_router(_en_campo.router)
 
 # F7 (docs/AUDITORIAS.md §16.4): IA opcional por empresa, siempre como propuesta. También antes de `/{auditoria_id}`.
-from app.api.v1.endpoints import auditorias_ia as _ia  # noqa: E402
+from app.api.v1.endpoints import auditorias_ia as _ia
 from app.core.topes_de_texto import TextoNombre
+from app.core.constantes import MAX_LISTA_COMPLETA
+import json
 
 router.include_router(_ia.router)
 
@@ -87,7 +89,6 @@ def _json(texto: Optional[str]):
     """Un campo de formulario con JSON (ubicación, bloque `sin_conexion`); si no es JSON válido, nada."""
     if not texto:
         return None
-    import json
     try:
         return json.loads(texto)
     except ValueError:
@@ -263,7 +264,7 @@ def ver_catalogo(db: Session = Depends(get_db), current_user: User = Depends(req
 def listar(tipo: Optional[str] = Query(None, max_length=60), estado: Optional[str] = Query(None, max_length=15),
            origen: Optional[str] = Query(None, max_length=20), ambito_id: Optional[str] = Query(None, max_length=36),
            semaforo: Optional[str] = Query(None, max_length=10), q: Optional[str] = Query(None, max_length=200),
-           mias: bool = False, limite: int = Query(200, ge=1, le=1000),
+           mias: bool = False, limite: int = Query(200, ge=1, le=MAX_LISTA_COMPLETA),
            programa_cert_id: Optional[str] = Query(None, max_length=36),
            ficha: Optional[str] = Query(None, pattern="^certificacion$"), db: Session = Depends(get_db),
            current_user: User = Depends(requiere_capacidad("auditorias.ver"))):

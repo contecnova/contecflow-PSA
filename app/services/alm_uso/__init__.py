@@ -50,16 +50,19 @@ from __future__ import annotations
 from app.services.alm_uso.estado import (  # noqa: F401
     uso_de_asignacion, uso_de_equipos, uso_de_licencia, uso_de_licencias,
 )
+from app.models.alm import ALMLicense
 
 
 def panel(db, organization_id: str) -> dict:
     """KPIs de la pantalla de uso: estado de las asignaciones, gasto en licencias ociosas y fuentes."""
+    # import tardío: ciclo con app.services.alm_uso
     from app.services.alm_uso import ajuste, conexiones, recuperacion
+    # import tardío: ciclo con app.services.alm_uso._comun
     from app.services.alm_uso._comun import exigir_org, moneda_de_empresa
     org = exigir_org(organization_id)
     licencias = uso_de_licencias(db, org, con_asignaciones=True)
     cuenta = {k: sum(l[k] for l in licencias) for k in ("asignados", "en_uso", "infrautilizadas", "sin_uso", "sin_datos")}
-    from app.models.alm import ALMLicense
+    # import tardío: ciclo con app.services.alm_uso._comun
     from app.services.alm_uso._comun import coste_unitario_anual
     costes = {l.id: coste_unitario_anual(l) for l in db.query(ALMLicense).filter(ALMLicense.organization_id == org)}
     ocioso = sum((costes.get(l["license_id"]) or 0) * l["sin_uso"] for l in licencias)
@@ -85,6 +88,7 @@ def pasada_diaria(db, organization_id: str) -> dict:
     La sincronización de fuentes va aparte, cada hora (`sincronizacion.sincronizar_pendientes`),
     y lee cada fuente cuando vence su intervalo `ALM_USAGE_SYNC_INTERVAL_HOURS`.
     """
+    # import tardío: ciclo con app.services.alm_uso
     from app.services.alm_uso import no_controlado, recuperacion
     candidatos = no_controlado.detectar_gastos(db, organization_id)
     db.commit()

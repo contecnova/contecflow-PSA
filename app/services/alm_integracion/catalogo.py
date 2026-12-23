@@ -42,6 +42,17 @@ from app.models.alm_integracion import TIPOS_DE_ELEMENTO, ALMItemDeCatalogo, ALM
 from app.models.user import User
 from app.services.alm_integracion import _comun as c
 from app.services.alm_integracion import _suministro as s
+from app.core.resumen_de_error import resumen_de_error
+from app.models.service_desk import ServiceCategory, ServiceItem, Ticket
+from app.services.alm_integracion.kits import TIPOS_DE_EQUIPO
+from app.services.politica_de_visibilidad import exigir_proyecto_visible
+from app.services.service_desk.dynamic_ticket_fields_service import (
+    get_ticket_dynamic_fields,
+    get_tickets_dynamic_fields,
+)
+from app.services.settings_service.por_empresa import idioma_de_empresa
+from app.services.textos_de_salida import texto, texto_para
+from app.services.traduccion.textos_del_sistema import aplicar, renderizar
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +77,6 @@ def item_de(db: Session, service_item_id: Optional[str]) -> Optional[ALMItemDeCa
 
 
 def listar_items(db: Session) -> list[dict]:
-    from app.models.service_desk import ServiceItem
     salida = []
     for m in db.query(ALMItemDeCatalogo).all():
         item = db.get(ServiceItem, m.service_item_id)
@@ -83,8 +93,6 @@ def listar_items(db: Session) -> list[dict]:
 
 
 def guardar_item(db: Session, datos: dict, actor) -> dict:
-    from app.models.service_desk import ServiceItem
-    from app.services.alm_integracion.kits import TIPOS_DE_EQUIPO
     item = db.get(ServiceItem, datos.get("service_item_id"))
     c.exigir(item is not None, "almint_item_no_encontrado", 404)
     tipo = datos.get("tipo")
@@ -101,6 +109,7 @@ def guardar_item(db: Session, datos: dict, actor) -> dict:
     m = item_de(db, item.id) or ALMItemDeCatalogo(organization_id=item.organization_id, service_item_id=item.id)
     m.tipo, m.license_id, m.asset_type = tipo, license_id, asset_type
     db.add(m)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", "alm_item_de_catalogo", item.id, item.name,
               new_values={"tipo": tipo, "license_id": license_id, "asset_type": asset_type})
@@ -112,6 +121,7 @@ def borrar_item(db: Session, mapeo_id: str, actor) -> dict:
     m = db.get(ALMItemDeCatalogo, mapeo_id)
     c.exigir(m is not None, "almint_item_no_encontrado", 404)
     db.delete(m)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "DELETE", "alm_item_de_catalogo", mapeo_id)
     db.commit()
@@ -124,7 +134,6 @@ def crear_items(db: Session, category_id: str, nombres: dict, actor) -> list[dic
     como de ALM. Nacen con la aprobación de varios niveles del motor común
     (modo ``engine`` del catálogo; el flujo se elige por condiciones entre los
     de ``catalog_request``)."""
-    from app.models.service_desk import ServiceCategory, ServiceItem
     cat = db.get(ServiceCategory, category_id)
     c.exigir(cat is not None, "almint_categoria_no_encontrada", 404)
     for tipo in TIPOS_DE_ELEMENTO:
@@ -136,6 +145,7 @@ def crear_items(db: Session, category_id: str, nombres: dict, actor) -> list[dic
         db.add(item)
         db.flush()
         db.add(ALMItemDeCatalogo(organization_id=cat.organization_id, service_item_id=item.id, tipo=tipo))
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "CREATE", "alm_item_de_catalogo", category_id, cat.name)
     db.commit()
@@ -155,9 +165,6 @@ def asegurar_items(db: Session, org_id: Optional[str], actor=None) -> bool:
     Devuelve si ha creado algo. Se configura después en Configuración ›
     Service desk › Catálogo y en Integraciones de ALM.
     """
-    from app.models.service_desk import ServiceCategory, ServiceItem
-    from app.services.settings_service.por_empresa import idioma_de_empresa
-    from app.services.textos_de_salida import texto
 
     if not org_id:
         return False
@@ -178,6 +185,7 @@ def asegurar_items(db: Session, org_id: Optional[str], actor=None) -> bool:
         db.add(item)
         db.flush()
         db.add(ALMItemDeCatalogo(organization_id=org_id, service_item_id=item.id, tipo=tipo))
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "CREATE", "alm_item_de_catalogo", cat.id, cat.name,
               new_values={"automatico": True, "tipos": list(TIPOS_DE_ELEMENTO)})
@@ -189,7 +197,6 @@ def asegurar_items(db: Session, org_id: Optional[str], actor=None) -> bool:
 
 def _elegir_item(db: Session, tipo: str, license_id: Optional[str], asset_type: Optional[str]) -> ALMItemDeCatalogo:
     """El ítem más concreto: el de esa licencia o tipo de equipo; si no, el genérico."""
-    from app.models.service_desk import ServiceItem
     candidatos = [m for m in db.query(ALMItemDeCatalogo).filter(ALMItemDeCatalogo.tipo == tipo).all()
                   if (lambda i: i is not None and i.is_active)(db.get(ServiceItem, m.service_item_id))]
     for m in candidatos:
@@ -204,7 +211,6 @@ def _elegir_item(db: Session, tipo: str, license_id: Optional[str], asset_type: 
 def pedir(db: Session, actor, datos: dict) -> dict:
     """«Pedir licencia» o «Pedir equipo» desde Mis equipos y licencias: crea el
     ticket del ítem del catálogo, que sigue su camino (aprobación y cumplimiento)."""
-    from app.services.alm_integracion.kits import TIPOS_DE_EQUIPO
     tipo = datos.get("tipo")
     c.exigir(tipo in TIPOS_DE_ELEMENTO, "almint_tipo_invalido")
     license_id = datos.get("license_id") or None
@@ -226,7 +232,6 @@ def pedir(db: Session, actor, datos: dict) -> dict:
                  "almint_sin_permiso", 403)
     project_id = datos.get("project_id") or None
     if project_id:
-        from app.services.politica_de_visibilidad import exigir_proyecto_visible
         exigir_proyecto_visible(db, actor, project_id)
     mapeo = _elegir_item(db, tipo, license_id, asset_type)
     motivo = (datos.get("motivo") or "").strip()
@@ -234,14 +239,12 @@ def pedir(db: Session, actor, datos: dict) -> dict:
               "alm_beneficiario_id": beneficiario_id, "alm_project_id": project_id,
               "alm_motivo": motivo or None, "alm_hasta": datos.get("hasta") or None}
     # 30-11-2026: título y descripción, de la plantilla del sistema (antes castellano fijo).
-    from app.services.traduccion.textos_del_sistema import renderizar
     titulo, descripcion = renderizar("alm_request", {"item": que, "reason": motivo or None}, None)
     ticket = c.abrir_ticket(
         db, titulo=titulo, descripcion=descripcion,
         solicitante_id=actor.id, org_id=actor.organization_id, service_item_id=mapeo.service_item_id,
         project_id=project_id, campos={k: v for k, v in campos.items() if v is not None},
         enlace=(c.ENLACE_LICENCIA, license_id) if license_id else None)
-    from app.services.traduccion.textos_del_sistema import aplicar
     aplicar(db, ticket, "alm_request", {"item": que, "reason": motivo or None})
     p = registrar(db, ticket, campos)
     db.commit()
@@ -271,7 +274,6 @@ def registrar(db: Session, ticket, campos: Optional[dict] = None) -> Optional[AL
     if mapeo is None:
         return None
     if campos is None:
-        from app.services.service_desk.dynamic_ticket_fields_service import get_ticket_dynamic_fields
         campos = get_ticket_dynamic_fields(db, ticket.id) or {}
     p = ALMPeticion(**_datos_de_peticion(ticket, mapeo, campos))
     db.add(p)
@@ -304,7 +306,6 @@ def resumen(db: Session, p: ALMPeticion) -> str:
 
 def _motivo_de_ticket(db: Session, ticket) -> str:
     """Motivo que queda en la asignación, en el idioma de la empresa (30-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, "alm.motivo.catalogo_ticket", org_id=ticket.organization_id, numero=ticket.number)
 
 
@@ -313,7 +314,6 @@ def cumplir(db: Session, p: ALMPeticion, actor) -> dict:
     c.exigir(p.estado in CUMPLIBLE, "almint_peticion_no_cumplible", 409)
     c.exigir(bool(p.beneficiario_id), "almint_persona_no_encontrada", 404)
     hasta = c.json_o(p.detalle, {}).get("hasta") if p.detalle else None
-    from app.services.textos_de_salida import texto_para
     motivo = (texto_para(db, "alm.motivo.catalogo_con_motivo", org_id=p.organization_id, motivo=p.motivo) if p.motivo
               else texto_para(db, "alm.motivo.catalogo", org_id=p.organization_id))
     if p.tipo == "licencia":
@@ -349,6 +349,7 @@ def reintentar(db: Session, peticion_id: str, actor) -> dict:
     c.exigir(p.estado in ("en_compra", "error"), "almint_peticion_no_cumplible", 409)
     p.estado = "pendiente"
     cumplir(db, p, actor)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", "alm_peticion", p.id, new_values={"estado": p.estado})
     db.commit()
@@ -361,8 +362,6 @@ def _registrar_pendientes(db: Session, user_id: Optional[str]) -> None:
 
     PENDIENTE 89 (17-12-2026): de una vez y sin chocar con otra persona que liste a la vez. Antes iba ticket a ticket:
     con un ítem enlazado a miles de tickets, la primera apertura tardaba minutos y la segunda persona recibía un 409."""
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.dynamic_ticket_fields_service import get_tickets_dynamic_fields
     items = {m.service_item_id: m for m in db.query(ALMItemDeCatalogo).all()}
     if not items:
         return
@@ -403,7 +402,6 @@ def listar_pagina(db: Session, pagina: Paginacion, *, user_id: Optional[str] = N
         q = q.filter(ALMPeticion.estado == estado)
     resultado = paginar(q.order_by(ALMPeticion.created_at.desc(), ALMPeticion.id), pagina, "alm.peticiones")
     filas = resultado.items
-    from app.models.service_desk import Ticket
     en_sesion = (precargar(db, Ticket, (i for p in filas for i in (p.ticket_id, p.compra_ticket_id)), lazyload("*")),
                  precargar(db, ALMLicense, (p.license_id for p in filas)),
                  precargar(db, User, (p.beneficiario_id for p in filas)))
@@ -415,7 +413,6 @@ def listar_pagina(db: Session, pagina: Paginacion, *, user_id: Optional[str] = N
 
 
 def serializar(db: Session, p: ALMPeticion) -> dict:
-    from app.models.service_desk import Ticket
     t = db.get(Ticket, p.ticket_id)
     _al_dia(db, p, t)
     compra = db.get(Ticket, p.compra_ticket_id) if p.compra_ticket_id else None
@@ -444,6 +441,8 @@ def paso_de_catalogo(db: Session, step: dict, ticket, actor) -> dict:
     La licencia sale del paso (``license_id``), de la petición del ticket o de
     sus campos dinámicos; la persona, de la petición o del solicitante.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.smart_catalog_service import _render_context
     tipo = str(step.get("type") or "").lower()
     p = registrar(db, ticket)
     license_id = step.get("license_id") or (p.license_id if p else None)
@@ -468,7 +467,6 @@ def paso_de_catalogo(db: Session, step: dict, ticket, actor) -> dict:
         salida.update(ok=True, alm={"resultado": "liberadas", "n": len(abiertas)})
         c.enlazar_ticket(db, ticket.id, c.ENLACE_LICENCIA, license_id)
     if step.get("url"):
-        from app.services.service_desk.smart_catalog_service import _render_context
         from app.services import bookings_service as externo
         cfg = {**step, "operation": tipo}
         try:
@@ -478,6 +476,6 @@ def paso_de_catalogo(db: Session, step: dict, ticket, actor) -> dict:
             salida["ok"] = bool(salida["ok"] and fuera.get("ok"))
         except Exception as exc:  # el sistema externo no deshace lo hecho en ALM
             logger.warning("paso %s: fallo del sistema externo", tipo, exc_info=True)
-            salida["external"] = {"ok": False, "error": str(exc)}
+            salida["external"] = {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="ALM")}
             salida["ok"] = False
     return salida

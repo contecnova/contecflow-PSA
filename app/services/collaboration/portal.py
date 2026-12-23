@@ -55,6 +55,9 @@ from app.services.collaboration._permissions import is_client_conversation_parti
 from app.services.collaboration.workspaces import MAX_NOTIFICACIONES
 from app.services.traffic_control_service import consume_quota
 from app.core.codigos_de_error import error  # 16-11-2026: errores con codigo (el portal los traduce)
+from app.services.collaboration._search import search_engine
+from app.services.collaboration.messages import send_message as enviar
+from sqlalchemy import func
 
 #: Ventana del tope de mensajes del portal, en segundos.
 VENTANA_DE_CUOTA_SEGUNDOS = 60
@@ -101,6 +104,8 @@ def list_conversations(db: Session, client: ClientUser) -> list[dict]:
     hacía una consulta por conversación para averiguar su título: con veinte
     conversaciones eran veintiuna consultas.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.collaboration.portal_chat import leido_por_el_equipo
     ids = conversaciones_del_cliente(db, client)
     if not ids:
         return []
@@ -130,7 +135,6 @@ def list_conversations(db: Session, client: ClientUser) -> list[dict]:
         .all()
     }
 
-    from app.services.collaboration.portal_chat import leido_por_el_equipo
     leido = leido_por_el_equipo(db, [c.id for c in convs])
     salida = []
     for conv in convs:
@@ -192,7 +196,6 @@ def list_messages(
 
 def send_message(db: Session, client: ClientUser, payload) -> CollaborationMessage:
     """Publica un mensaje del cliente por la vía única de envío."""
-    from app.services.collaboration.messages import send_message as enviar
 
     conversation_id = payload.conversation_id
     if not conversation_id:
@@ -226,6 +229,7 @@ def toggle_reaction(db: Session, client: ClientUser, message_id: str, emoji: str
     24-11-2026: con validación del emoji, auditoría y aviso en vivo
     (`portal_chat.reaccionar`). PENDIENTE 55 [A3]: fuera el código inalcanzable de detrás.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.collaboration import portal_chat
     return portal_chat.reaccionar(db, client, message_id, emoji)
 
@@ -233,6 +237,8 @@ def toggle_reaction(db: Session, client: ClientUser, message_id: str, emoji: str
 def mark_read(
     db: Session, client: ClientUser, conversation_id: str, last_message_id,
 ) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.collaboration import portal_chat
     if not is_client_conversation_participant(db, client, conversation_id):
         raise error(403, "sin_acceso")
 
@@ -256,7 +262,6 @@ def mark_read(
         ))
     db.commit()
     # 24-11-2026: «leído» en vivo para el equipo.
-    from app.services.collaboration import portal_chat
     portal_chat._publicar(conversation_id, "read.updated", None,
                           {"client_user_id": client.id, "last_message_id": last_message_id})
 
@@ -282,7 +287,7 @@ def list_notifications(
         CollaborationNotification.client_user_id == client.id
     )
     if unread_only:
-        q = q.filter(CollaborationNotification.is_read == False)  # noqa: E712
+        q = q.filter(CollaborationNotification.is_read == False)
     filas = (
         q.order_by(CollaborationNotification.created_at.desc())
         .limit(tope)
@@ -307,11 +312,10 @@ def _enlace_del_aviso(n: CollaborationNotification) -> dict:
 
 def count_unread_notifications(db: Session, client: ClientUser) -> int:
     """El número de la campana del portal: un `COUNT` acotado al cliente."""
-    from sqlalchemy import func
 
     return int(db.query(func.count(CollaborationNotification.id)).filter(
         CollaborationNotification.client_user_id == client.id,
-        CollaborationNotification.is_read == False,  # noqa: E712
+        CollaborationNotification.is_read == False,
     ).scalar() or 0)
 
 
@@ -334,7 +338,7 @@ def mark_all_notifications_read(db: Session, client: ClientUser) -> int:
     consultas como notificaciones."""
     n = db.query(CollaborationNotification).filter(
         CollaborationNotification.client_user_id == client.id,
-        CollaborationNotification.is_read == False,  # noqa: E712
+        CollaborationNotification.is_read == False,
     ).update({"is_read": True, "read_at": utcnow()})
     db.commit()
     return int(n)
@@ -346,7 +350,6 @@ def search(db: Session, client: ClientUser, *, query: str, limit: int) -> list[d
     Sin conversaciones no se llama al motor: `conversation_ids=[]` sería una
     búsqueda sin acotar.
     """
-    from app.services.collaboration._search import search_engine
 
     ids = list(conversaciones_del_cliente(db, client))
     if not ids:

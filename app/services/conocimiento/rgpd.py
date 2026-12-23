@@ -19,15 +19,19 @@ from __future__ import annotations
 import logging
 
 from typing import Optional
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.models.conocimiento import ConocimientoFragmento as F, ConocimientoPregunta as P
+from app.models.cuaderno import NotebookPage
+from app.models.documents import Document
+from app.services.conocimiento import indice
+from app.services.conocimiento.medios import suprimir_rgpd
 
 #: Fuentes cuyo contenido es de la persona (no de la empresa): se borran con ella. F4 las activa.
 FUENTES_PERSONALES = ("cuaderno",)
 
 
 def copia(db, user_id: str, org: Optional[str] = None) -> dict:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.conocimiento import ConocimientoFragmento as F, ConocimientoPregunta as P
-    from app.models.documents import Document
     with sin_filtro_de_tenant(db):
         q = db.query(P).filter(P.user_id == user_id)
         if org:
@@ -59,15 +63,12 @@ def _transcripciones(db, user_id: str) -> list:
         from app.services.conocimiento.medios import copia_rgpd
         with sin_filtro_de_tenant(db):
             return copia_rgpd(db, user_id)
-    except Exception:  # noqa: BLE001  base sin la migración 228
+    except Exception:  # base sin la migración 228
         logging.getLogger(__name__).debug("_transcripciones: excepcion ignorada", exc_info=True)
         return []
 
 
 def suprimir(db, user) -> dict:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.conocimiento import ConocimientoPregunta as P
     informe = {"preguntas": 0, "held": 0, "fragmentos_personales": 0}
     bloqueos: dict = {}
     with sin_filtro_de_tenant(db):
@@ -82,16 +83,12 @@ def suprimir(db, user) -> dict:
                 informe["preguntas"] += 1
         informe["fragmentos_personales"] = _suprimir_fuentes_personales(db, user)
         # F5: quién pidió una transcripción queda anonimizado (la transcripción sigue a su documento).
-        from app.services.conocimiento.medios import suprimir_rgpd
         informe["transcripciones_anonimizadas"] = suprimir_rgpd(db, user.id)
     return informe
 
 
 def _suprimir_fuentes_personales(db, user) -> int:
     """Fragmentos del cuaderno de la persona (o huérfanos de páginas ya borradas). Sin confirmar."""
-    from app.models.conocimiento import ConocimientoFragmento as F
-    from app.models.cuaderno import NotebookPage
-    from app.services.conocimiento import indice
     n = 0
     for org, fuente, fuente_id in (db.query(F.organization_id, F.fuente, F.fuente_id)
                                    .filter(F.fuente.in_(FUENTES_PERSONALES)).distinct().all()):

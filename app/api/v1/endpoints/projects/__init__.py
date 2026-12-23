@@ -1,4 +1,3 @@
-from app.db.buscar_texto import contiene
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -39,11 +38,22 @@ from app.services.project_service import (
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.archivo import Archivo, filtrar as filtrar_archivo
+from app.core.paginacion import Paginacion, paginacion, lista_paginada, paginar
+from app.services import proyectos_listado as listado
 from app.services import politica_de_visibilidad
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
+from app.services.dashboard_service import con_cache_del_panel
 
 router = APIRouter()
+
+
+def _proyectos_filtrados(db: Session, current_user: User, status, project_type, pm_id, search, archivo):
+    """Proyectos visibles con los filtros de la lista: la misma consulta para la lista, su resumen y las opciones."""
+    q = scope_projects_query(get_projects_base_query(db), db, current_user)
+    # PENDIENTE 79 (pieza 4): sin `archivo`, lo terminado hace más de N años sale de la lista (salvo búsqueda).
+    q = filtrar_archivo(q, Project, archivo, acotada=bool(search))
+    return listado.filtrar(q, status=status, project_type=project_type, pm_id=pm_id, search=search)
 
 
 @router.get("", response_model=APIListResponse[ProjectSummary], summary="Listar proyectos")
@@ -53,31 +63,21 @@ def list_projects(
     pm_id: Optional[str] = None,
     search: Optional[str] = None,
     archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
+    # PENDIENTE 138: orden y cifra de cabecera en el servidor (antes el navegador ordenaba y filtraba lo cargado).
+    sort: Optional[str] = Query(None, pattern=listado.PATRON_DE_ORDEN,
+                                description="Clave de orden; con «-» delante, descendente"),
+    cifra: Optional[str] = Query(None, pattern="^(riesgo|presupuesto)$",
+                                 description="Solo los en riesgo o los sobre presupuesto (cifras de la cabecera)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    q = get_projects_base_query(db)
-    q = scope_projects_query(q, db, current_user)
-    # PENDIENTE 79 (pieza 4): sin `archivo`, lo terminado hace más de N años sale de la lista (salvo búsqueda).
-    q = filtrar_archivo(q, Project, archivo, acotada=bool(search))
-
-    if status:
-        q = q.filter(Project.status == status)
-    if project_type:
-        q = q.filter(Project.project_type == project_type)
-    if pm_id:
-        q = q.filter(Project.pm_id == pm_id)
-    if search:
-        q = q.filter(
-            (contiene(Project.name, search)) |
-            (contiene(Project.code, search)) |
-            (contiene(Project.client_name, search))
-        )
-
-    total = q.count()
+    q = _proyectos_filtrados(db, current_user, status, project_type, pm_id, search, archivo)
+    q = listado.filtrar_cifra(db, q, cifra)
+    total = q.order_by(None).count()
+    q = listado.ordenar(q, sort)
     projects = q.offset((page - 1) * page_size).limit(page_size).all()
 
     # Batch-enrich all projects in a fixed number of queries instead of N×6
@@ -108,6 +108,39 @@ def list_projects(
         response.headers["X-Page"] = str(page)
         response.headers["X-Page-Size"] = str(page_size)
     return APIListResponse.ok(items=result, total=total, page=page, page_size=page_size)
+
+
+@router.get("/summary", response_model=APIResponse[dict], summary="Cifras de la cabecera de la lista de proyectos")
+def resumen_de_proyectos(
+    status: Optional[ProjectStatus] = None,
+    project_type: Optional[str] = None,
+    pm_id: Optional[str] = None,
+    search: Optional[str] = None,
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """PENDIENTE 138: total, activos, en riesgo, sobre presupuesto y recuento por estado de TODOS los proyectos con
+    esos filtros, agregado en SQL. Antes salían de las filas cargadas en el navegador (todas las páginas)."""
+    q = _proyectos_filtrados(db, current_user, status, project_type, pm_id, search, archivo)
+    return APIResponse.ok(data=listado.resumen(db, q))
+
+
+@router.get("/opciones", response_model=APIListResponse[dict], summary="Proyectos para selectores (lista ligera)")
+def opciones_de_proyectos(
+    response: Response,
+    status: Optional[ProjectStatus] = None,
+    project_type: Optional[str] = None,
+    search: Optional[str] = None,
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79)"),
+    pagina: Paginacion = Depends(paginacion),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """PENDIENTE 138: código, nombre, estado y columnas propias de cada proyecto visible, sin coste, avance ni equipo
+    (dos consultas). Sustituye al recorrido de todas las páginas de `/projects` en los selectores."""
+    q = listado.ordenar(_proyectos_filtrados(db, current_user, status, project_type, None, search, archivo), "code")
+    return lista_paginada(response, paginar(q, pagina, origen="proyectos.opciones").mapear(listado.opcion))
 
 
 @router.get("/milestones", response_model=APIListResponse[dict], summary="Milestones cross-proyecto con filtro de fecha")
@@ -217,7 +250,7 @@ def update_phase(
         db, current_user, project_id, phase_id, payload.model_dump(exclude_unset=True)))
 
 
-@router.get("/{project_id}/team", summary="Equipo activo del proyecto")
+@router.get("/{project_id}/team", response_model=APIListResponse[dict], summary="Equipo activo del proyecto")
 def get_project_team(
     project_id: str,
     db: Session = Depends(get_db),
@@ -230,7 +263,7 @@ def get_project_team(
 
 
 # ── Miembros del equipo del proyecto ─────────────────────────────────────────
-@router.get("/{project_id}/members", summary="Listar miembros del equipo")
+@router.get("/{project_id}/members", response_model=APIListResponse[dict], summary="Listar miembros del equipo")
 def list_members(project_id: str, db: Session = Depends(get_db),
                  current_user: User = Depends(get_current_user)):
     politica_de_visibilidad.exigir_proyecto_visible(db, current_user, project_id)
@@ -265,7 +298,7 @@ def remove_member(project_id: str, member_id: str, db: Session = Depends(get_db)
 
 
 # ── EVM ───────────────────────────────────────────────────────────────────────
-@router.get("/{project_id}/evm", summary="Earned Value Management — métricas CPI/SPI/EAC/VAC/TCPI")
+@router.get("/{project_id}/evm", response_model=APIResponse[dict], summary="Earned Value Management — métricas CPI/SPI/EAC/VAC/TCPI")
 def get_evm(project_id: str, db: Session = Depends(get_db),
             current_user: User = Depends(get_current_user)):
     result = calculate_evm(project_id, db)
@@ -274,10 +307,9 @@ def get_evm(project_id: str, db: Session = Depends(get_db),
     return APIResponse.ok(data=result)
 
 
-@router.get("/evm/portfolio", summary="EVM de toda la cartera activa")
+@router.get("/evm/portfolio", response_model=APIListResponse[dict], summary="EVM de toda la cartera activa")
 def get_evm_portfolio(db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("proyectos.dirigir"))):
-    from app.services.dashboard_service import con_cache_del_panel
     return APIListResponse.ok(items=con_cache_del_panel(
         "panel.valor_ganado", db, current_user.organization_id, lambda: calculate_evm_portfolio(db)))
 

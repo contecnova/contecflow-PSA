@@ -16,6 +16,7 @@ from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 
 from app.api.v1.ruta_rgpd import RutaConRgpd
+from collections import defaultdict
 router = APIRouter(route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 _get_weeks = capacity_service.get_weeks
@@ -347,7 +348,6 @@ def get_resource_leveling(
     Devuelve `conflicts` —quién, qué semana y cuántas horas de más— y
     `suggestions` —de qué semana a cuál y cuántas horas—. **No cambia nada**.
     """
-    from collections import defaultdict
 
     usuarios = {
         u.id: u for u in capacity_service.get_active_users(db, current_user.organization_id)

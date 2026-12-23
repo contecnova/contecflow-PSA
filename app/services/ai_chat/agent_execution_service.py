@@ -6,6 +6,11 @@ import logging
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.ai_chat import AIAgentExecution
+from app.core.codigos_de_error import error
+from app.models.ai_chat import AIAgentStep
+from app.models.user import User
+from app.services.ai_chat.tool_execution_service import execute_tool
+from datetime import datetime, timezone
 
 _logger = logging.getLogger("v16_core")
 
@@ -16,7 +21,6 @@ def create_agent_execution(db: Session, user_id: str, instruction: str):
     Baja (auditoría 22-11-2026): con la empresa de la persona (antes sin
     `organization_id`: la ejecución quedaba fuera del filtro y de la retención).
     """
-    from app.models.user import User
     org = (db.info or {}).get("organization_id") or db.query(User.organization_id).filter(
         User.id == user_id).scalar()
     execution = AIAgentExecution(
@@ -124,9 +128,7 @@ def decidir_paso(db: Session, usuario, exec_id: str, step_id: str, aprobar: bool
     la herramienta y los argumentos guardados, con sus permisos, sin volver a
     preguntar al modelo. Queda auditado.
     """
-    from datetime import datetime, timezone
-    from app.core.codigos_de_error import error
-    from app.models.ai_chat import AIAgentStep
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     execution = db.query(AIAgentExecution).filter(
         AIAgentExecution.id == exec_id, AIAgentExecution.user_id == usuario.id,
@@ -142,7 +144,6 @@ def decidir_paso(db: Session, usuario, exec_id: str, step_id: str, aprobar: bool
         raise error(409, "agente_paso_no_pendiente")
     ahora = datetime.now(timezone.utc)
     if aprobar:
-        from app.services.ai_chat.tool_execution_service import execute_tool
         try:
             entrada = json.loads(paso.tool_input or "{}")
         except ValueError:
@@ -179,7 +180,7 @@ def guardar_ejecucion_en_streaming(usuario, instruccion: str, final, error) -> N
     sesion, asi que se abre una propia y se le publica el tenant del usuario.
     Un fallo aqui no rompe la respuesta: queda en el log.
     """
-    from datetime import datetime, timezone
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal, publicar_contexto_de_tenant
     try:
         with SessionLocal() as db:

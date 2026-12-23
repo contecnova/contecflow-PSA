@@ -21,6 +21,7 @@ from app.services.auth_service.tokens_y_cookies import (
     REFRESH_COOKIE_PATH,
     REFRESH_COOKIE_PATH_ANTIGUA,
 )
+from app.core.security import _token_ttl_minutes
 
 
 #: 19-11-2026: cookie LEGIBLE (no httpOnly) con el instante (segundos epoch) en
@@ -41,6 +42,7 @@ def quitar_fin_de_sesion(response: Response) -> None:
 
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str, db: Optional[Session] = None, org_id: Optional[str] = None) -> None:
     if db is not None:
+        # import tardío: los tests sustituyen `get_runtime_int`
         from app.services.settings_service import get_runtime_int
         access_minutes = get_runtime_int(db, "ACCESS_TOKEN_EXPIRE_MINUTES", org_id) or settings.ACCESS_TOKEN_EXPIRE_MINUTES
         refresh_days   = get_runtime_int(db, "REFRESH_TOKEN_EXPIRE_DAYS",   org_id) or settings.REFRESH_TOKEN_EXPIRE_DAYS
@@ -49,7 +51,6 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str, 
         refresh_days   = settings.REFRESH_TOKEN_EXPIRE_DAYS
     # El token caduca con la duración efectiva (ACCESS_TOKEN_EXPIRE con el tope ACCESS_TOKEN_MAX).
     # PENDIENTE 55 [A2]: la cookie dura lo mismo (antes usaba el valor sin tope y sobrevivía al token).
-    from app.core.security import _token_ttl_minutes
     vida = min(access_minutes, _token_ttl_minutes(db, org_id)) * 60
     response.set_cookie(
         "access_token",

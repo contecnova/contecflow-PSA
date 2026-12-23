@@ -49,6 +49,20 @@ from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.models.alm import ALMActa, ALMAsignacion, ALMAsset
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.core.codigos_de_error import error
+from app.models.alm import ALMFacturaProveedor
+from app.models.documents import Document, DocumentVersion, DocumentoEnlace
+from app.models.esign import ESignEnvelope, ESignProvider, ESignSigner, ESignStatus
+from app.models.user import User, UserPreference
+from app.services.alm_ajustes import ajuste_bool, ajuste_lista, ajuste_str
+from app.services.documentos.tipos import asignar
+from app.services.documents_service import validate_upload
+from app.services.esign_service import create_provider_envelope, mark_signer_signed, void_envelope
+from app.services.etiquetas_legibles import nombre_de_fichero
+from app.services.formularios import adaptadores, modulos
+from app.services.settings_service import por_empresa as _pe
+from app.services.textos_de_salida import rotulo
+from xml.sax.saxutils import escape
 
 logger = logging.getLogger(__name__)
 
@@ -67,13 +81,11 @@ class AdjuntoDeALM:
 
 
 def actas_activadas(db: Session, org: Optional[str]) -> bool:
-    from app.services.alm_ajustes import ajuste_bool
     return ajuste_bool(db, "ALM_HANDOVER_ACT_ENABLED", org)
 
 
 def checklist_de(db: Session, org: Optional[str]) -> list[str]:
     """Los códigos del checklist de la empresa (la interfaz los traduce: `alm.chk_<código>`)."""
-    from app.services.alm_ajustes import ajuste_lista
     return ajuste_lista(db, "ALM_HANDOVER_CHECKLIST", org)
 
 
@@ -82,8 +94,8 @@ ORIGEN_FRM = "acta_alm"
 
 def _guardar_checklist(db: Session, acta: ALMActa, lista: list[dict], actor=None) -> None:
     """El checklist del acta en el motor común: definición (versión congelada) y respuestas."""
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
-    from app.services.formularios import adaptadores, modulos
     org = acta.organization_id
     plantilla = modulos.plantilla_de_modulo(db, org, uso="acta", clave="acta_alm",
                                             nombres=dict(adaptadores.NOMBRES["acta"]),
@@ -101,8 +113,8 @@ def formulario_de_acta(db: Session, org: Optional[str]) -> dict:
     formularios: `{version_id, version, definicion}`. No escribe nada: si la configuración
     (`ALM_HANDOVER_CHECKLIST`) aún no tiene versión publicada, devuelve la definición normalizada que
     `_guardar_checklist` publicará con la primera acta (`version_id` nulo)."""
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
-    from app.services.formularios import adaptadores, modulos
     datos = adaptadores.acta_definicion(checklist_de(db, org), idioma(db, org_id=org) or IDIOMA_DE_RESPALDO)
     plantilla = modulos.plantilla_por_clave(db, org, "acta_alm") if org is not None else None
     version = modulos.vigente_si_igual(db, plantilla, datos)
@@ -113,7 +125,6 @@ def formulario_de_acta(db: Session, org: Optional[str]) -> dict:
 
 def checklist_del_acta(db: Session, acta: ALMActa) -> list[dict]:
     """`[{item, ok, note}]` del acta, leído del motor común (F7)."""
-    from app.services.formularios import adaptadores, modulos
     e = modulos.envio(db, acta.organization_id, ORIGEN_FRM, acta.id)
     if e is None:
         return []
@@ -163,8 +174,6 @@ _FUENTE_CJK = "STSong-Light"
 
 
 def _idioma_del_acta(db: Session, asignacion: ALMAsignacion) -> str:
-    from app.models.user import UserPreference
-    from app.services.settings_service import por_empresa as _pe
     idioma = None
     if asignacion.holder_type == "user" and asignacion.holder_user_id:
         pref = db.query(UserPreference).filter(UserPreference.user_id == asignacion.holder_user_id).first()
@@ -177,7 +186,9 @@ def _fuentes(idioma: str) -> tuple[str, str]:
     """(normal, negrita) para el idioma; en chino, la CID registrada una vez."""
     if idioma != "zh":
         return "Helvetica", "Helvetica-Bold"
+    # import tardío: reportlab.pdfbase no se carga al arrancar
     from reportlab.pdfbase import pdfmetrics
+    # import tardío: reportlab.pdfbase.cidfonts no se carga al arrancar
     from reportlab.pdfbase.cidfonts import UnicodeCIDFont
     if _FUENTE_CJK not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(UnicodeCIDFont(_FUENTE_CJK))
@@ -186,12 +197,17 @@ def _fuentes(idioma: str) -> tuple[str, str]:
 
 def _pdf(db: Session, acta: ALMActa, activo: ALMAsset, titular: str, emisor: str, checklist: list[dict],
          asignacion: ALMAsignacion) -> bytes:
+    # import tardío: reportlab.lib.pagesizes no se carga al arrancar
     from reportlab.lib.pagesizes import A4
+    # import tardío: reportlab.lib.styles no se carga al arrancar
     from reportlab.lib.styles import getSampleStyleSheet
+    # import tardío: reportlab.lib.units no se carga al arrancar
     from reportlab.lib.units import cm
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    # import tardío: reportlab.lib no se carga al arrancar
     from reportlab.lib import colors
-    from xml.sax.saxutils import escape
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion
 
     idioma = _idioma_del_acta(db, asignacion)
@@ -221,7 +237,6 @@ def _pdf(db: Session, acta: ALMActa, activo: ALMAsset, titular: str, emisor: str
                                ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     # 01-12-2026: el texto de cada elemento en el idioma del documento (antes se imprimía su código,
     # p. ej. `charger`); un elemento añadido a mano no está en el catálogo y sale tal cual.
-    from app.services.textos_de_salida import rotulo
     chk = Table([[e(rotulo("alm.chk", c["item"], idioma)), tx["yes"] if c["ok"] else tx["no"], e(c.get("note"))]
                  for c in checklist] or [["—", "", ""]],
                 colWidths=[6 * cm, 2 * cm, 8 * cm])
@@ -241,11 +256,9 @@ def _pdf(db: Session, acta: ALMActa, activo: ALMAsset, titular: str, emisor: str
 def guardar_documento(db: Session, actor, contenido: bytes, nombre: str, mime: str, titulo: str,
                       categoria: str = "other", validar: bool = True) -> str:
     """Sube el fichero al almacén de documentos y crea su `Document` (versión 1). Devuelve el id."""
-    from app.models.documents import Document, DocumentVersion
-    from app.services.documentos.tipos import asignar
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     if validar:
-        from app.services.documents_service import validate_upload
         validate_upload(nombre, mime, contenido)
     # 29-11-2026 (revisión multitenant): la empresa en la ruta (antes `documents/alm/` común a todas).
     clave, tam = file_storage.upload_file(file_content=contenido, file_name=nombre, document_id="alm",
@@ -264,7 +277,6 @@ def guardar_documento(db: Session, actor, contenido: bytes, nombre: str, mime: s
 
 def _ultimas_versiones(db: Session, document_ids) -> dict:
     """{documento: su última versión} de muchos documentos, en una consulta."""
-    from app.models.documents import DocumentVersion
     ids = {i for i in document_ids if i}
     if not ids:
         return {}
@@ -274,6 +286,7 @@ def _ultimas_versiones(db: Session, document_ids) -> dict:
 
 def _url_de_version(v) -> Optional[str]:
     """URL de descarga temporal de una versión (quien llama ya comprobó el permiso)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     if v is None or not v.file_key:
         return None
@@ -287,7 +300,6 @@ def _url_de_version(v) -> Optional[str]:
 def _huella(db: Session, document_id: Optional[str]) -> Optional[str]:
     if not document_id:
         return None
-    from app.models.documents import DocumentVersion
     v = db.query(DocumentVersion).filter(DocumentVersion.document_id == document_id).first()
     return hashlib.sha256((v.file_key or "").encode()).hexdigest() if v else None
 
@@ -298,6 +310,8 @@ def crear_acta(db: Session, asignacion: ALMAsignacion, kind: str, actor, *, chec
                condition: Optional[str] = None, observations: Optional[str] = None) -> ALMActa:
     """Emite el acta de la asignación (no confirma). Si el PDF o la firma fallan, el
     acta queda emitida sin ellos y se puede regenerar (`regenerar`)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.alm_asignaciones import registrar_evento
     if kind not in TIPOS_DE_ACTA:
         raise ErrorDeDominio(422, "alm_acta_tipo_invalido")
     if condition and condition not in ("new", "good", "fair", "poor"):
@@ -314,15 +328,14 @@ def crear_acta(db: Session, asignacion: ALMAsignacion, kind: str, actor, *, chec
     db.flush()
     _guardar_checklist(db, acta, _normalizar_checklist(db, asignacion.organization_id, checklist), actor)
     _documento_y_firma(db, acta, actor)
-    from app.services.alm_asignaciones import registrar_evento
     registrar_evento(db, evento="act_created", resource_type="asset", asignacion=asignacion,
                      actor_id=getattr(actor, "id", None), datos={"act_id": acta.id, "kind": kind})
     return acta
 
 
 def _documento_y_firma(db: Session, acta: ALMActa, actor) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.alm_asignaciones import nombre_de_titular
-    from app.services.etiquetas_legibles import nombre_de_fichero
     asignacion = acta.assignment
     try:
         titular = nombre_de_titular(db, asignacion.holder_type, asignacion.holder_id) or ""
@@ -349,6 +362,7 @@ def _documento_y_firma(db: Session, acta: ALMActa, actor) -> None:
 
 
 def _anotar_fallo(db: Session, acta: ALMActa, actor, evento: str, exc: Exception) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.alm_asignaciones import registrar_evento
     try:
         registrar_evento(db, evento=evento, resource_type="asset", asignacion=acta.assignment,
@@ -359,11 +373,6 @@ def _anotar_fallo(db: Session, acta: ALMActa, actor, evento: str, exc: Exception
 
 
 def _pedir_firma(db: Session, acta: ALMActa, actor) -> None:
-    from app.models.documents import Document
-    from app.models.esign import ESignEnvelope, ESignProvider, ESignSigner, ESignStatus
-    from app.models.user import User
-    from app.services.alm_ajustes import ajuste_str
-    from app.services.esign_service import create_provider_envelope
     firmante = db.get(User, acta.signer_user_id)
     if firmante is None or not firmante.email:
         return
@@ -433,9 +442,10 @@ def sincronizar(db: Session, acta: ALMActa, confirmar: bool = True) -> ALMActa:
     no se confirma nada: un GET ya no hace commit; el estado se refleja en la
     respuesta y lo guarda la siguiente escritura o el aviso del proveedor.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.alm_asignaciones import registrar_evento
     if acta.status != "pending_signature" or not acta.envelope_id:
         return acta
-    from app.models.esign import ESignEnvelope, ESignStatus
     sobre = db.get(ESignEnvelope, acta.envelope_id)
     if sobre is None:
         return acta
@@ -443,7 +453,6 @@ def sincronizar(db: Session, acta: ALMActa, confirmar: bool = True) -> ALMActa:
     if estado == ESignStatus.completed.value:
         acta.status = "signed"
         acta.signed_at = sobre.completed_at or timeutil.utcnow()
-        from app.services.alm_asignaciones import registrar_evento
         registrar_evento(db, evento="act_signed", resource_type="asset", asignacion=acta.assignment,
                          actor_id=acta.signer_user_id, datos={"act_id": acta.id, "provider": getattr(sobre.provider, "value", sobre.provider)})
         if confirmar:
@@ -457,8 +466,8 @@ def sincronizar(db: Session, acta: ALMActa, confirmar: bool = True) -> ALMActa:
 
 def firmar(db: Session, acta_id: str, usuario, ip: Optional[str] = None) -> ALMActa:
     """Firma en la aplicación (proveedor ``manual``): solo la persona del acta."""
-    from app.models.esign import ESignEnvelope, ESignProvider, ESignSigner
-    from app.services.esign_service import mark_signer_signed
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.alm_asignaciones import registrar_evento
     acta = _acta(db, acta_id)
     if acta.signer_user_id != getattr(usuario, "id", None):
         raise ErrorDeDominio(403, "alm_acta_no_es_tuya")
@@ -479,7 +488,6 @@ def firmar(db: Session, acta_id: str, usuario, ip: Optional[str] = None) -> ALMA
     acta = _acta(db, acta_id)
     acta.status = "signed"
     acta.signed_at = timeutil.utcnow()
-    from app.services.alm_asignaciones import registrar_evento
     registrar_evento(db, evento="act_signed", resource_type="asset", asignacion=acta.assignment,
                      actor_id=usuario.id, datos={"act_id": acta.id, "provider": "manual", "ip": ip,
                                                  "document_sha256": _huella(db, acta.document_id)})
@@ -489,17 +497,16 @@ def firmar(db: Session, acta_id: str, usuario, ip: Optional[str] = None) -> ALMA
 
 
 def anular(db: Session, acta_id: str, actor, motivo: Optional[str]) -> ALMActa:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.alm_asignaciones import registrar_evento
     acta = _acta(db, acta_id)
     if acta.status == "signed":
         raise ErrorDeDominio(409, "alm_acta_ya_firmada")
     acta.status = "void"
     if acta.envelope_id:
-        from app.models.esign import ESignEnvelope
-        from app.services.esign_service import void_envelope
         sobre = db.get(ESignEnvelope, acta.envelope_id)
         if sobre is not None:
             void_envelope(db, sobre)
-    from app.services.alm_asignaciones import registrar_evento
     registrar_evento(db, evento="cancelled", resource_type="asset", asignacion=acta.assignment,
                      actor_id=getattr(actor, "id", None), motivo=motivo, datos={"act_id": acta.id})
     db.commit()
@@ -526,13 +533,11 @@ def adjuntar(db: Session, actor, contenido: bytes, nombre: str, mime: str, *, ki
         org = org or activo.organization_id
         titulo = f"{activo.name} · {nombre}"
     if invoice_id:
-        from app.models.alm import ALMFacturaProveedor
         f = db.query(ALMFacturaProveedor).filter(ALMFacturaProveedor.id == invoice_id).first()
         if f is None:
             raise ErrorDeDominio(404, "alm_factura_no_encontrada")
         org = org or f.organization_id
     doc_id = guardar_documento(db, actor, contenido, nombre, mime, titulo)
-    from app.models.documents import DocumentoEnlace
     fichas = {"asset_id": asset_id, "act_id": act_id, "invoice_id": invoice_id}
     enlaces = []
     for campo, entidad in ENLACES_DE_ADJUNTO:
@@ -543,7 +548,6 @@ def adjuntar(db: Session, actor, contenido: bytes, nombre: str, mime: str, *, ki
             db.add(e)
             enlaces.append(e)
     if not enlaces:
-        from app.core.codigos_de_error import error
         raise error(422, "campo_obligatorio", campo="asset_id")
     db.commit()
     return AdjuntoDeALM(id=enlaces[0].id, document_id=doc_id)
@@ -551,7 +555,6 @@ def adjuntar(db: Session, actor, contenido: bytes, nombre: str, mime: str, *, ki
 
 def adjuntos(db: Session, *, asset_id=None, act_id=None, invoice_id=None) -> list[dict]:
     """Los adjuntos de un activo, un acta o una factura (D-27: los documentos enlazados con esa ficha)."""
-    from app.models.documents import DocumentoEnlace
     filtro = {"asset_id": asset_id, "act_id": act_id, "invoice_id": invoice_id}
     docs = None
     for campo, entidad in ENLACES_DE_ADJUNTO:
@@ -591,18 +594,16 @@ def serializar(db: Session, acta: ALMActa, con_url: bool = True) -> dict:
 
 
 def _actas_con_adjuntos(db: Session, act_ids: list[str]) -> set:
-    from app.models.documents import DocumentoEnlace
     return {i for (i,) in db.query(DocumentoEnlace.entidad_id).filter(
         DocumentoEnlace.entidad == "alm_acta", DocumentoEnlace.entidad_id.in_(act_ids)).distinct()}
 
 
 def _serializar_varias(db: Session, actas: list[ALMActa], con_url: bool = True) -> list[dict]:
     """Las fichas de varias actas leyendo sobres, nombres, checklists y documentos de una vez (PENDIENTE 89)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.alm_asignaciones import nombres_de_titulares
     if not actas:
         return []
-    from app.models.esign import ESignEnvelope
-    from app.services.alm_asignaciones import nombres_de_titulares
-    from app.services.formularios import adaptadores, modulos
     sobres = {s.id: s for s in db.query(ESignEnvelope).filter(
         ESignEnvelope.id.in_({a.envelope_id for a in actas if a.envelope_id} or {""}))}
     for acta in actas:

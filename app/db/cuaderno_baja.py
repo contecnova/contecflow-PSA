@@ -21,12 +21,16 @@ from datetime import datetime, timezone
 
 from sqlalchemy import event, inspect, update
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 POLITICAS = ("transfer", "trash", "keep")
 
 
 def _desactivados(session) -> list:
-    from app.models.user import User
+    # import tardío: ciclo con app.models.user
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.user import User  # import tardío: ídem
     salida = []
     for obj in session.dirty:
         if not isinstance(obj, User) or obj.is_active is not False:
@@ -39,7 +43,6 @@ def _desactivados(session) -> list:
             # Valor anterior sin cargar (la ficha venía caducada de un commit): el
             # historial no trae lo que había y la baja se perdía en silencio. Se
             # pregunta a la base, que aún tiene el valor confirmado (sin autoflush).
-            from app.db.session import sin_filtro_de_tenant
             with session.no_autoflush, sin_filtro_de_tenant(session):
                 previo = session.query(User.is_active).filter(User.id == obj.id).scalar()
             if previo is True:
@@ -49,6 +52,7 @@ def _desactivados(session) -> list:
 
 def politica_de(session, org) -> str:
     """La política de baja de la empresa (`transfer` si no hay configuración)."""
+    # import tardío: ciclo con app.models.settings
     from app.models.settings import AppSetting
     fila = session.query(AppSetting.value).filter(AppSetting.key == "cuaderno.config",
                                                    AppSetting.organization_id == org).first()
@@ -61,10 +65,13 @@ def politica_de(session, org) -> str:
 
 def aplicar_baja(session, usuario, ahora=None) -> dict:
     """Aplica la política a los cuadernos de `usuario`. Devuelve lo hecho. No confirma."""
-    from sqlalchemy import select
+    # import tardío: ciclo con app.models.cuaderno
     from app.models.cuaderno import Notebook, NotebookItem, NotebookPage, NotebookSection, NotebookShare
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document, DocumentoEnlace
+    # import tardío: ciclo con app.models.enterprise
     from app.models.enterprise import AuditLog
+    # import tardío: ciclo con app.models.etiquetas
     from app.models.etiquetas import Etiqueta
     ahora = ahora or datetime.now(timezone.utc)
     org = usuario.organization_id
@@ -106,10 +113,11 @@ def aplicar_baja(session, usuario, ahora=None) -> dict:
 
 
 def al_desactivar(session, flush_context=None, instances=None) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.session import sin_filtro_de_tenant
     usuarios = _desactivados(session)
     if not usuarios:
         return
-    from app.db.session import sin_filtro_de_tenant
     with session.no_autoflush, sin_filtro_de_tenant(session):
         for u in usuarios:
             aplicar_baja(session, u)

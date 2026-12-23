@@ -53,6 +53,16 @@ from app.models.alm import (
     COLUMNA_DE_TITULAR, MODOS_DE_ASIGNACION, TIPOS_DE_TITULAR, ALMAsignacion, ALMAsset, ALMLicense,
     ALMPicoConcurrencia, LicenseMetric,
 )
+from app.core.paginacion import paginar
+from app.db.bloqueo_de_fila import bloquear_fila
+from app.models.alm import ALMContract, ALMCostCenter
+from app.models.clients import Client
+from app.models.project import Project
+from app.models.settings import Department
+from app.models.user import User
+from app.services.alm_ajustes import ajuste_int
+from app.services.alm_historial import anotar_evento, historial_de_eventos
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -88,10 +98,6 @@ def _fecha(valor, campo: str) -> Optional[date]:
 
 
 def _modelo_de_titular(tipo: str):
-    from app.models.clients import Client
-    from app.models.project import Project
-    from app.models.settings import Department
-    from app.models.user import User
     return {"user": User, "project": Project, "department": Department, "client": Client, "asset": ALMAsset}[tipo]
 
 
@@ -143,7 +149,6 @@ def registrar_evento(db: Session, *, evento: str, resource_type: str, license_id
     Migración 256: el paso es una entrada `alm.event` de la auditoría común encadenada
     (`alm_historial`); antes una fila de `alm_eventos`.
     """
-    from app.services.alm_historial import anotar_evento
     if asignacion is not None:
         holder_type = holder_type or asignacion.holder_type
         holder_id = holder_id or asignacion.holder_id
@@ -151,7 +156,6 @@ def registrar_evento(db: Session, *, evento: str, resource_type: str, license_id
         asset_id = asset_id or asignacion.asset_id
     org = getattr(asignacion, "organization_id", None) if asignacion is not None else None
     if org is None:
-        from app.models.alm import ALMContract
         for modelo, ident in ((ALMLicense, license_id), (ALMAsset, asset_id), (ALMContract, contract_id)):
             if ident:
                 with db.no_autoflush:
@@ -241,7 +245,6 @@ def _bloquear_licencia(db: Session, lic: ALMLicense, padre: Optional[ALMAsignaci
     """M89 (auditoría 22-11-2026): la licencia (y la bolsa) se bloquean hasta el
     commit: dos asignaciones a la vez ya no pasan las dos el recuento de
     asientos (sobreasignación)."""
-    from app.db.bloqueo_de_fila import bloquear_fila
     bloquear_fila(db, lic)
     if padre is not None:
         bloquear_fila(db, padre)
@@ -319,9 +322,6 @@ def _comprobar_activo(activo: ALMAsset, holder_type: str, holder_id: str, mode: 
 
 
 def _comprobar_cargo(db: Session, charge_project_id, charge_cost_center_id, charge_client_id) -> None:
-    from app.models.alm import ALMCostCenter
-    from app.models.clients import Client
-    from app.models.project import Project
     for modelo, valor, codigo in ((Project, charge_project_id, "alm_cargo_proyecto"),
                                   (ALMCostCenter, charge_cost_center_id, "alm_cargo_centro"),
                                   (Client, charge_client_id, "alm_cargo_cliente")):
@@ -459,11 +459,12 @@ def _pedir_aprobacion(db: Session, a: ALMAsignacion, actor, contexto: dict, acta
                       reason: Optional[str]) -> ALMAsignacion:
     """Deja la asignación pendiente y abre la solicitud en el motor; si no queda
     abierta (el flujo dejó de aplicar o la aprobó sola), la activa ya."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     registrar_evento(db, evento="requested", resource_type=a.resource_type, asignacion=a,
                      actor_id=getattr(actor, "id", None), motivo=reason,
                      datos={"mode": a.mode, "quantity": a.quantity})
     db.commit()
-    from app.services.approval_engine import fuentes
     fuentes.abrir(db, TIPO_DE_APROBACION, a.id, _resumen(db, a), actor.id, contexto=contexto)
     if fuentes.estado(db, TIPO_DE_APROBACION, a.id) != "pending":
         # Sin solicitud abierta (el flujo dejó de aplicar, o la aprobó sola): se activa ya.
@@ -481,6 +482,7 @@ def _coste_anual_estimado(db: Session, lic: Optional[ALMLicense], activo: Option
     D-21 (30-11-2026): el cálculo es el común de `alm_costes` (misma regla que
     el coste y conversión a la moneda de la empresa); antes era propio y sin
     convertir moneda."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.alm_costes import coste_anual_estimado
     return coste_anual_estimado(db, lic, activo, cantidad)
 
@@ -515,6 +517,7 @@ def _reflejar_titular(db: Session, activo: ALMAsset, a: Optional[ALMAsignacion],
 
     Al cerrar (``a`` None) se quita el proyecto o departamento solo si venían de
     la asignación que acaba (``anterior``); si eran datos propios del activo, se quedan."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.alm_ciclo_de_vida import aplicar_con_historial
     if a is None or a.status != "active":
         cambios = {"assigned_to_id": None, "status": estado or "available"}
@@ -568,13 +571,14 @@ def aplicar_decision(db: Session, asignacion_id: str, aprobado: bool, actor, not
 def _cancelar_pendiente(db: Session, a: ALMAsignacion, actor_id: Optional[str], motivo: Optional[str],
                         origen: Optional[str], commit: bool) -> ALMAsignacion:
     """Una asignación aún sin aprobar no se cierra: se cancela, y con ella su solicitud."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     a.status = "cancelled"
     a.ended_at = timeutil.utcnow()
     a.ended_by = actor_id
     a.end_reason = motivo
     registrar_evento(db, evento="cancelled", resource_type=a.resource_type, asignacion=a,
                      actor_id=actor_id, motivo=motivo, datos={"origin": origen} if origen else None)
-    from app.services.approval_engine import fuentes
     fuentes.cerrar(db, TIPO_DE_APROBACION, a.id, "cancelled", motivo or "")
     if commit:
         db.commit()
@@ -629,6 +633,8 @@ def devolver(db: Session, asignacion_id: str, *, actor, motivo: Optional[str] = 
              observations: Optional[str] = None, a_reparar: bool = False) -> ALMAsignacion:
     """Devolución de un activo (asignado o prestado): acta de devolución con
     checklist y estado, y el activo vuelve al almacén o va a reparación."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.alm_ciclo_de_vida import aplicar_con_historial
     a = _asignacion(db, asignacion_id)
     if a.resource_type != "asset":
         raise ErrorDeDominio(422, "alm_devolucion_solo_activos")
@@ -640,10 +646,8 @@ def devolver(db: Session, asignacion_id: str, *, actor, motivo: Optional[str] = 
     liberar(db, a.id, actor=actor, motivo=motivo, tipo="returned", commit=False)
     actor_id = getattr(actor, "id", None)
     if condition:
-        from app.services.alm_ciclo_de_vida import aplicar_con_historial
         aplicar_con_historial(db, activo, {"condition": condition}, actor_id, nota="return")
     if a_reparar:
-        from app.services.alm_ciclo_de_vida import aplicar_con_historial
         aplicar_con_historial(db, activo, {"status": "in_repair"}, actor_id, nota="return")
         registrar_evento(db, evento="repair_sent", resource_type="asset", asset_id=activo.id,
                          actor_id=actor_id, motivo=motivo)
@@ -710,7 +714,6 @@ def registrar_pico(db: Session, license_id: str, pico: int, medido_en: Optional[
                    fuente: str = "manual", actor_id: Optional[str] = None, commit: bool = True) -> ALMPicoConcurrencia:
     """Anota una medida de uso simultáneo y deja en la licencia el máximo de la
     ventana `ALM_CONCURRENT_PEAK_WINDOW_DAYS`. Lo llama la fase 2 (o una persona)."""
-    from datetime import timedelta
     lic = _licencia(db, license_id)
     try:
         pico = int(pico)
@@ -723,7 +726,6 @@ def registrar_pico(db: Session, license_id: str, pico: int, medido_en: Optional[
     fila.organization_id = lic.organization_id
     db.add(fila)
     db.flush()
-    from app.services.alm_ajustes import ajuste_int
     ventana = ajuste_int(db, "ALM_CONCURRENT_PEAK_WINDOW_DAYS", lic.organization_id)
     desde = timeutil.utcnow() - timedelta(days=max(1, ventana))
     maximo = max(((p.peak, p.measured_at) for p in db.query(ALMPicoConcurrencia).filter(
@@ -776,8 +778,6 @@ def _dict_de_asignacion(a: ALMAsignacion, titulares: dict, usados: dict) -> dict
 def listar(db: Session, *, license_id=None, asset_id=None, holder_type=None, holder_id=None,
            status: Optional[Iterable[str]] = None, mode: Optional[str] = None, vencidos: bool = False,
            resource_type: Optional[str] = None, pagina=None):
-    from app.core.paginacion import paginar
-    from app.models.user import User
     q = db.query(ALMAsignacion).options(
         selectinload(ALMAsignacion.license).options(load_only(ALMLicense.name), lazyload("*")),
         selectinload(ALMAsignacion.asset).options(load_only(ALMAsset.name), lazyload("*")),
@@ -810,7 +810,6 @@ def historial(db: Session, *, license_id=None, asset_id=None, contract_id=None, 
     """Quién tuvo qué, cuándo y por qué: los eventos, del más reciente al más antiguo.
 
     Migración 256: leídos de la auditoría común encadenada, con la forma de siempre."""
-    from app.services.alm_historial import historial_de_eventos
     return historial_de_eventos(db, license_id=license_id, asset_id=asset_id, contract_id=contract_id,
                                 holder_type=holder_type, holder_id=holder_id, pagina=pagina)
 
@@ -835,6 +834,7 @@ def vencer_asignaciones(db: Session) -> int:
 
 def ver_clave(db: Session, license_id: str, actor, ip: Optional[str] = None) -> str:
     """La clave de una licencia: queda en el historial de la licencia y en auditoría."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     lic = _licencia(db, license_id)
     registrar_evento(db, evento="key_viewed", resource_type="license", license_id=lic.id, actor_id=actor.id)
@@ -845,7 +845,6 @@ def ver_clave(db: Session, license_id: str, actor, ip: Optional[str] = None) -> 
 
 def listar_picos(db: Session, license_id: str, tope: int = 100) -> list[dict]:
     """Medidas de uso simultáneo de una licencia, la más reciente primero."""
-    from app.models.alm import ALMPicoConcurrencia
     filas = (db.query(ALMPicoConcurrencia).filter(ALMPicoConcurrencia.license_id == license_id)
              .order_by(ALMPicoConcurrencia.measured_at.desc()).limit(tope).all())
     return [{"id": p.id, "peak": p.peak, "source": p.source, "measured_at": p.measured_at.isoformat()}
@@ -854,6 +853,7 @@ def listar_picos(db: Session, license_id: str, tope: int = 100) -> list[dict]:
 
 def cerrar(db: Session, asignacion_id: str, actor, motivo: Optional[str], tipo: str) -> ALMAsignacion:
     """Cerrar una asignación (liberar o revocar), con auditoría, y confirmar."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if tipo not in ("released", "revoked"):
         raise ErrorDeDominio(422, "alm_fin_invalido")

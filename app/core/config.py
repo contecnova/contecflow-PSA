@@ -31,7 +31,10 @@ from app.core.config_groups import (
     PortalValorSettingsMixin,
     PortalServicioSettingsMixin,
     MantenimientoBaseSettingsMixin,
+    LimitesDePeticionesSettingsMixin,
+    PlazosDeNegocioSettingsMixin,
 )
+from app.core.redis_url import con_contrasena
 
 
 class Settings(
@@ -60,6 +63,8 @@ class Settings(
     PortalValorSettingsMixin,
     PortalServicioSettingsMixin,
     MantenimientoBaseSettingsMixin,
+    LimitesDePeticionesSettingsMixin,
+    PlazosDeNegocioSettingsMixin,
     BaseSettings,
 ):
     """
@@ -94,11 +99,19 @@ class Settings(
     # SECRET_KEY ya no deja filas `unknown_key`. El setup la crea si falta e incluye la clave que se usaba hasta
     # ahora (derivada de SECRET_KEY) para que lo ya firmado siga verificando. Vacía: se deriva de SECRET_KEY.
     AUDIT_CHAIN_KEYS: str = Field(default="", env="AUDIT_CHAIN_KEYS")
+    # PENDIENTE 140 (22-12-2026): llavero del cifrado de campos (base64 de 32 bytes, separadas por comas; la primera
+    # cifra, todas descifran), independiente de SECRET_KEY. Vacío: como antes (derivada de SECRET_KEY, formato v2).
+    FIELD_ENCRYPTION_KEYS: str = Field(default="", env="FIELD_ENCRYPTION_KEYS")
     # PENDIENTE 71 (10-12-2026, docs/DECISIONES.md §11): verificación completa programada de la cadena (beat, cada
     # día a esta hora:minuto de DEFAULT_TIMEZONE) que deja el punto de control; el informe de cumplimiento verifica
     # solo el tramo nuevo. Si la última verificación completa tiene más de MAX_AGE horas (beat parado), el informe
     # vuelve a verificar la cadena entera (0 = sin límite).
     AUDIT_CHAIN_CHECKPOINT_HOUR: int = Field(default=3, ge=0, le=23, env="AUDIT_CHAIN_CHECKPOINT_HOUR")
+    # PENDIENTE 128 (22-12-2026): cuándo se encadena una fila de auditoría. «al_confirmar»: se inserta sin `seq` y se
+    # encadena justo antes del commit, con el candado de la empresa solo ese instante. «al_insertar» (como antes):
+    # el candado se toma en el INSERT y dura hasta el commit (serializa las transacciones largas de una empresa).
+    AUDITORIA_ENCADENAR: str = Field(default="al_confirmar", pattern="^(al_confirmar|al_insertar)$",
+                                     env="AUDITORIA_ENCADENAR")
     AUDIT_CHAIN_CHECKPOINT_MINUTE: int = Field(default=5, ge=0, le=59, env="AUDIT_CHAIN_CHECKPOINT_MINUTE")
     AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS: int = Field(default=48, ge=0, env="AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, env="ACCESS_TOKEN_EXPIRE_MINUTES")
@@ -142,6 +155,35 @@ class Settings(
     # clients» (100 de 100) sin poder decir de quién eran. docker-compose lo fija por servicio.
     DB_POOL_RECYCLE: int = Field(default=3600, env="DB_POOL_RECYCLE")
     DB_APPLICATION_NAME: str = Field(default="contecflow", env="DB_APPLICATION_NAME")
+    # PENDIENTE 100 (22-12-2026): tiempos límite de PostgreSQL por conexión (app/db/tiempos_limite.py). Medido en la
+    # auditoría: `SHOW statement_timeout` = 0 e `idle_in_transaction_session_timeout` = 0, así que una consulta
+    # desbocada o una transacción olvidada retenían la conexión para siempre. Milisegundos; 0 = la aplicación no fija
+    # ninguno (vale el del servidor o el del rol: con PgBouncer, `ALTER ROLE ... SET`). El perfil «tareas» es el del
+    # worker de Celery (y de las sesiones `worker_db_session` que corran dentro de la API).
+    DB_STATEMENT_TIMEOUT_MS: int = Field(default=30000, ge=0, env="DB_STATEMENT_TIMEOUT_MS")
+    DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: int = Field(default=300000, ge=0, env="DB_IDLE_IN_TRANSACTION_TIMEOUT_MS")
+    # PENDIENTE 118 (22-12-2026): la API conecta a través de PgBouncer en modo transaction. PgBouncer no admite
+    # `options` en el arranque: los tiempos del perfil «api» los fija él al abrir cada conexión al servidor
+    # (`connect_query`) y la app no los manda. Lo que necesita sesión propia (`solo_uno`, cerrojo de arranque) va por
+    # `DATABASE_DIRECT_URL`, sin PgBouncer.
+    DB_A_TRAVES_DE_PGBOUNCER: bool = Field(default=False, env="DB_A_TRAVES_DE_PGBOUNCER")
+    DATABASE_DIRECT_URL: str = Field(default="", env="DATABASE_DIRECT_URL")
+    DB_TAREAS_STATEMENT_TIMEOUT_MS: int = Field(default=900000, ge=0, env="DB_TAREAS_STATEMENT_TIMEOUT_MS")
+    DB_TAREAS_IDLE_IN_TRANSACTION_TIMEOUT_MS: int = Field(default=3600000, ge=0,
+                                                          env="DB_TAREAS_IDLE_IN_TRANSACTION_TIMEOUT_MS")
+    # PENDIENTE 101 (22-12-2026): control de admisión por proceso de la API (app/core/admision.py). Medido: con 60
+    # peticiones a la vez y un worker (pool 10+20) el p95 fue de 19 s y salían 500 por pool agotado. Con esto, lo que
+    # no cabe espera como mucho ADMISION_ESPERA_MAX_MS y si no, 503 con `Retry-After` (ADMISION_REINTENTAR_TRAS_S).
+    # ADMISION_MAX_PETICIONES 0 = DB_POOL_SIZE + DB_MAX_OVERFLOW. API_HILOS: hilos del threadpool de anyio donde
+    # corren los endpoints `def` (0 = el mayor entre los 40 de anyio y el límite de admisión).
+    ADMISION_ACTIVA: bool = Field(default=True, env="ADMISION_ACTIVA")
+    ADMISION_MAX_PETICIONES: int = Field(default=0, ge=0, env="ADMISION_MAX_PETICIONES")
+    ADMISION_ESPERA_MAX_MS: int = Field(default=2000, ge=0, env="ADMISION_ESPERA_MAX_MS")
+    ADMISION_REINTENTAR_TRAS_S: int = Field(default=2, ge=1, env="ADMISION_REINTENTAR_TRAS_S")
+    ADMISION_RUTAS_EXCLUIDAS: str = Field(default="/health,/ready,/metrics,/static/,/favicon.ico",
+                                          env="ADMISION_RUTAS_EXCLUIDAS")
+    ADMISION_AVISO_CADA_S: int = Field(default=10, ge=0, env="ADMISION_AVISO_CADA_S")
+    API_HILOS: int = Field(default=0, ge=0, env="API_HILOS")
     #: Tareas que devuelve como mucho `GET /planning/gantt` (la pantalla avisa si hay más).
     GANTT_MAX_TASKS: int = Field(default=5000, env="GANTT_MAX_TASKS")
     # PENDIENTE 98 (21-12-2026): importar desde Excel (clientes, personas, proyectos, CMDB y, desde el 99, imputaciones
@@ -162,6 +204,29 @@ class Settings(
     PANEL_CACHE_TTL_S: int = Field(default=60, ge=0, env="PANEL_CACHE_TTL_S")
     # PENDIENTE 87: lo que dura si nadie cambia nada de lo que se leyó para calcularlo (0 = solo el TTL de arriba).
     PANEL_CACHE_SIN_CAMBIOS_S: int = Field(default=3600, ge=0, env="PANEL_CACHE_SIN_CAMBIOS_S")
+    # PENDIENTE 147 (22-12-2026): resúmenes precalculados de presupuestos, rentabilidad y cumplimiento en la base
+    # (`resumenes_precalculados`, app/services/resumenes_precalculados.py). False = la caché del panel de siempre.
+    RESUMENES_PRECALCULADOS_ACTIVO: bool = Field(default=True, env="RESUMENES_PRECALCULADOS_ACTIVO")
+    # Tipos que se guardan (coma); uno que falta se calcula como antes.
+    RESUMENES_PRECALCULADOS_TIPOS: str = Field(
+        default="presupuestos.lista,presupuestos.resumen,presupuestos.cuadro,rentabilidad.cartera,cumplimiento.informe",
+        env="RESUMENES_PRECALCULADOS_TIPOS")
+    # Minutos entre pasadas de la tarea del beat (cola pesada).
+    RESUMENES_PRECALCULADOS_CADA_MIN: int = Field(default=10, ge=1, le=59, env="RESUMENES_PRECALCULADOS_CADA_MIN")
+    # La tarea rehace lo que tenga más de estos segundos aunque nada de lo vigilado haya cambiado.
+    RESUMENES_PRECALCULADOS_REFRESCO_S: int = Field(default=900, ge=60, env="RESUMENES_PRECALCULADOS_REFRESCO_S")
+    # La pantalla sirve lo guardado hasta esta edad; más viejo, calcula en vivo. Debe superar REFRESCO_S + CADA_MIN.
+    RESUMENES_PRECALCULADOS_MAX_EDAD_S: int = Field(default=1800, ge=60, env="RESUMENES_PRECALCULADOS_MAX_EDAD_S")
+    # Días sin que ninguna pantalla lo lea tras los que la tarea borra un resumen (no los de por defecto).
+    RESUMENES_PRECALCULADOS_SIN_USO_DIAS: int = Field(default=7, ge=1, env="RESUMENES_PRECALCULADOS_SIN_USO_DIAS")
+    # Tablas que se escriben sin parar: no invalidan el resumen (se ven como mucho a MAX_EDAD_S).
+    RESUMENES_PRECALCULADOS_TABLAS_CONTINUAS: str = Field(
+        default="imputations,resumen_imputaciones_mes,resumen_imputaciones_total,resumen_imputaciones_estado,"
+                "tasks,timesheets,audit_logs,audit_chain_checkpoints,notifications,security_events,ai_usage_logs,"
+                "resumenes_precalculados",
+        env="RESUMENES_PRECALCULADOS_TABLAS_CONTINUAS")
+    # La tarea crea los de por defecto (año en curso, cartera sin filtros, informe) de cada empresa activa.
+    RESUMENES_PRECALCULADOS_SEMBRAR: bool = Field(default=True, env="RESUMENES_PRECALCULADOS_SEMBRAR")
     # PENDIENTE 79 (13-12-2026, pieza 2): el panel y la lista de proyectos leen los meses cerrados del resumen
     # mensual de imputaciones (app/services/resumen_de_imputaciones.py); False = todo en vivo, como antes.
     RESUMEN_IMPUTACIONES_ACTIVO: bool = Field(default=True, env="RESUMEN_IMPUTACIONES_ACTIVO")
@@ -265,6 +330,11 @@ class Settings(
     PARTICIONES_PERIODO: str = Field(default="anual", env="PARTICIONES_PERIODO")
     PARTICIONES_ANTELACION: int = Field(default=2, env="PARTICIONES_ANTELACION")
     PARTICIONES_ESPERA_BLOQUEO_MS: int = Field(default=5000, env="PARTICIONES_ESPERA_BLOQUEO_MS")
+    # PENDIENTE 148 (migración 386: `audit_logs`, `notifications`, `imputations`): años hacia atrás que reciben su propia
+    # partición al migrar (lo anterior va entero a `<tabla>_historico`) y si la tabla de antes se conserva como
+    # `<tabla>_antes_386` en vez de borrarse tras comprobar la copia (ocupa lo mismo y queda fuera de la retención).
+    PARTICIONES_ANIOS_AL_MIGRAR: int = Field(default=25, ge=1, env="PARTICIONES_ANIOS_AL_MIGRAR")
+    PARTICIONES_CONSERVAR_TABLA_ANTERIOR: bool = Field(default=False, env="PARTICIONES_CONSERVAR_TABLA_ANTERIOR")
     # Aprobaciones: horas que vale el enlace de aprobar/rechazar del correo.
     APPROVAL_EMAIL_LINK_HOURS: int = Field(default=72, env="APPROVAL_EMAIL_LINK_HOURS")
     # Ficha de una solicitud (15-12-2026): cuántos nombres de «quién puede decidir» se dan por paso (el resto, «y N más»).
@@ -526,6 +596,17 @@ class Settings(
     CELERY_COLA_DOCUMENTOS: str = Field(default="documentos", env="CELERY_COLA_DOCUMENTOS")
     # Tras un fallo al encolar (Redis caído), segundos en que no se vuelve a intentar: las peticiones no esperan.
     CELERY_SEGUNDOS_SIN_COLA: int = Field(default=30, ge=0, env="CELERY_SEGUNDOS_SIN_COLA")
+    # PENDIENTE 117 (22-12-2026): ninguna tarea sin tope de tiempo, ninguna perdida si el worker muere y lo pesado
+    # en su cola (`CELERY_COLA_PESADAS`, worker propio en docker-compose) para no frenar avisos ni correo.
+    CELERY_TAREA_LIMITE_S: int = Field(default=1800, ge=60, env="CELERY_TAREA_LIMITE_S")
+    CELERY_TAREA_AVISO_S: int = Field(default=1740, ge=30, env="CELERY_TAREA_AVISO_S")
+    CELERY_TAREA_PESADA_LIMITE_S: int = Field(default=7200, ge=60, env="CELERY_TAREA_PESADA_LIMITE_S")
+    CELERY_TAREA_PESADA_AVISO_S: int = Field(default=7080, ge=30, env="CELERY_TAREA_PESADA_AVISO_S")
+    CELERY_COLA_PESADAS: str = Field(default="pesadas", env="CELERY_COLA_PESADAS")
+    CELERY_CONFIRMAR_AL_TERMINAR: bool = Field(default=True, env="CELERY_CONFIRMAR_AL_TERMINAR")
+    CELERY_PREFETCH: int = Field(default=1, ge=1, env="CELERY_PREFETCH")
+    CELERY_GUARDAR_RESULTADOS: bool = Field(default=False, env="CELERY_GUARDAR_RESULTADOS")
+    CELERY_RESULTADOS_CADUCAN_S: int = Field(default=3600, ge=60, env="CELERY_RESULTADOS_CADUCAN_S")
 
     # ── Notifications ──────────────────────────────────────────────────────
     SLACK_WEBHOOK_URL: Optional[str] = Field(default=None, env="SLACK_WEBHOOK_URL")
@@ -638,6 +719,15 @@ class Settings(
 
     # ── Redis (Celery broker + KPI cache) ────────────────────────────────────
     REDIS_URL: Optional[str] = Field(default=None, env="REDIS_URL")
+    # PENDIENTE 130 (22-12-2026): Redis aparte para la caché (`allkeys-lru`, puede expulsar). El principal es broker de
+    # Celery y va con `noeviction`: la caché lo llenaba y una escritura de la cola fallaba. Vacío: el principal.
+    REDIS_CACHE_URL: Optional[str] = Field(default=None, env="REDIS_CACHE_URL")
+    # PENDIENTE 135 (22-12-2026): WebSocket de avisos (`app/services/ws_manager.py`). Plazo de cada envío: un cliente
+    # que no lee en ese tiempo se desconecta (antes un socket lento retenía el reparto a todos). Y el suscriptor de
+    # Redis que cae se reinicia con espera creciente (doble cada vez) entre la inicial y la máxima.
+    WS_ENVIO_PLAZO_S: float = Field(default=5.0, gt=0, env="WS_ENVIO_PLAZO_S")
+    WS_SUSCRIPTOR_ESPERA_INICIAL_S: float = Field(default=1.0, gt=0, env="WS_SUSCRIPTOR_ESPERA_INICIAL_S")
+    WS_SUSCRIPTOR_ESPERA_MAX_S: float = Field(default=60.0, gt=0, env="WS_SUSCRIPTOR_ESPERA_MAX_S")
     # PENDIENTE 78 (13-12-2026): caché común con TTL por empresa (app/core/cache_compartida.py, docs/RENDIMIENTO.md §5).
     CACHE_COMPARTIDA_ACTIVA: bool = Field(default=True, env="CACHE_COMPARTIDA_ACTIVA")
     CACHE_COMPARTIDA_TTL_S: int = Field(default=60, env="CACHE_COMPARTIDA_TTL_S")
@@ -1087,8 +1177,9 @@ class Settings(
         """Auditoría 22-11-2026 (01 M5): con `REDIS_PASSWORD`, la URL de Redis que no
         lleve credenciales la recibe (broker y backend de Celery, rate limit, WS)."""
         if self.REDIS_PASSWORD and self.REDIS_URL:
-            from app.core.redis_url import con_contrasena
             object.__setattr__(self, "REDIS_URL", con_contrasena(self.REDIS_URL, self.REDIS_PASSWORD))
+        if self.REDIS_PASSWORD and self.REDIS_CACHE_URL:
+            object.__setattr__(self, "REDIS_CACHE_URL", con_contrasena(self.REDIS_CACHE_URL, self.REDIS_PASSWORD))
         return self
 
     @field_validator("JWT_ALGORITHM")

@@ -28,6 +28,7 @@ logger = logging.getLogger("contecflow.v14")
 from app.db.session import get_db, sesion_de_sistema
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.paginacion import Paginacion, lista_paginada, paginacion
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
@@ -36,6 +37,10 @@ from app.core.abac_enforce import enforce_abac
 router = APIRouter()
 import app.services.cab_service as _svc
 from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoEmail, TextoLargo, TextoNombre, TextoToken, largo_de_columna
+from app.core.async_db import run_db
+from app.db.session import publicar_empresa
+from app.services.audit import auditar_y_confirmar
+from fastapi.responses import Response as _Respuesta
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -45,13 +50,13 @@ from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoEmail, Tex
 @router.get("/cab/changes", response_model=APIListResponse[dict], summary="CRs pendientes de revisión CAB")
 def cab_pending_changes(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cab.gestionar")),
 ):
     """All change requests that need CAB review."""
     items = _svc.get_cab_pending_changes(db, current_user.id)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 class CABVoteCreate(BaseModel):
@@ -60,7 +65,7 @@ class CABVoteCreate(BaseModel):
 
 
 @router.post("/cab/changes/{cr_id}/vote", summary="Votar en CAB sobre una CR")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def cast_cab_vote(
     cr_id: str,
     payload: CABVoteCreate,
@@ -75,7 +80,7 @@ def cast_cab_vote(
 
 
 @router.post("/cab/changes/{cr_id}/close", summary="Cerrar votación CAB — aprobar o rechazar")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def close_cab_vote(
     cr_id: str,
     payload: dict = Body(...),
@@ -93,12 +98,12 @@ def close_cab_vote(
 def list_maintenance_windows(
     upcoming_only: bool = Query(False),
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     items = _svc.list_maintenance_windows(upcoming_only, db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 class WindowCreate(BaseModel):
@@ -112,7 +117,7 @@ class WindowCreate(BaseModel):
 
 
 @router.post("/cab/windows", summary="Crear ventana de mantenimiento")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def create_maintenance_window(
     payload: WindowCreate,
     request: Request,
@@ -131,7 +136,7 @@ class WindowUpdate(BaseModel):
 
 
 @router.patch("/cab/windows/{window_id}", summary="Editar ventana de mantenimiento")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def update_maintenance_window(
     window_id: str,
     payload: WindowUpdate,
@@ -144,7 +149,7 @@ def update_maintenance_window(
 
 
 @router.delete("/cab/windows/{window_id}", summary="Borrar ventana de mantenimiento sin cambios programados")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def delete_maintenance_window(
     window_id: str,
     request: Request,
@@ -155,7 +160,7 @@ def delete_maintenance_window(
 
 
 @router.post("/cab/changes/{cr_id}/schedule", summary="Asignar CR a ventana de mantenimiento")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def schedule_cr_in_window(
     cr_id: str,
     payload: dict = Body(...),
@@ -188,12 +193,12 @@ class WebhookTriggerCreate(BaseModel):
 @router.get("/webhooks", response_model=APIListResponse[dict], summary="Listar webhook triggers configurados")
 def list_webhook_triggers(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cab.gestionar")),
 ):
     items = _svc.list_webhook_triggers(db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/webhooks", summary="Crear webhook trigger")
@@ -209,7 +214,7 @@ def create_webhook_trigger(
 
 
 @router.post("/webhooks/fire/{slug}", summary="Disparar webhook — endpoint público")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 async def fire_webhook(
     slug: str,
     request: Request,
@@ -223,7 +228,6 @@ async def fire_webhook(
     D-17 (01-12-2026): verificación, registro de la llamada, auditoría y reintentos del encolado
     en el sitio común de webhooks entrantes (`app.services.webhooks_entrantes`).
     """
-    from app.core.async_db import run_db  # local import to avoid bootstrap cost on cold paths
     from app.services import webhooks_entrantes as _entrantes
 
     # Audit #C7: this endpoint is legitimately `async` because it needs the raw
@@ -243,7 +247,6 @@ async def fire_webhook(
             raise error_http(401, "webhook_no_autorizado", detail="Webhook trigger no autorizado")
         raise error_http(401, "firma_no_valida", detail="Firma HMAC inválida")
     # Auditoría 22-11-2026 (M8): la firma ya dice la empresa; desde aquí filtra.
-    from app.db.session import publicar_empresa
     await run_db(publicar_empresa, db, trigger.organization_id)
 
     # La llamada queda anotada (sin credenciales en las cabeceras) y el flujo se encola en segundo
@@ -284,7 +287,6 @@ def rotate_webhook_trigger_slug(
     except ValueError as e:
         raise desde_valor(404, e)
     # Revisión GRC 2026-11b: rotar la URL secreta del webhook no dejaba rastro.
-    from app.services.audit import auditar_y_confirmar
     auditar_y_confirmar(db, current_user, "SECRET_ROTATED", "webhook_trigger", trigger_id,
                         new_values={"expires_in_days": expires_in_days})
     return APIResponse.ok(data=datos)
@@ -432,7 +434,7 @@ class GDPRRejectIn(BaseModel):
 
 
 @router.post("/gdpr/requests", summary="Crear solicitud GDPR")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_GESTION)
 def create_gdpr_request(
     payload: GDPRRequestCreate,
     request: Request,
@@ -443,7 +445,7 @@ def create_gdpr_request(
 
 
 @router.post("/gdpr/requests/{request_id}/process", summary="Procesar solicitud GDPR")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_SOLICITUD)
 def process_gdpr_request(
     request_id: str,
     request: Request,
@@ -455,7 +457,7 @@ def process_gdpr_request(
 
 
 @router.post("/gdpr/requests/{request_id}/reject", summary="Rechazar solicitud GDPR (motivada)")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_GESTION)
 def reject_gdpr_request(
     request_id: str,
     payload: GDPRRejectIn,
@@ -472,7 +474,6 @@ def export_gdpr_request(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cab.administrar")),
 ):
-    from fastapi.responses import Response as _Respuesta
     datos = _svc.export_of_gdpr_request(request_id, current_user, db)
     return _Respuesta(json.dumps(datos, ensure_ascii=False, indent=1), media_type="application/json",
                       headers={"Content-Disposition": f'attachment; filename="gdpr-{request_id}.json"'})
@@ -492,7 +493,7 @@ def list_gdpr_restrictions(
 
 
 @router.post("/gdpr/restrictions/{restriction_id}/lift", summary="Levantar una limitación del tratamiento")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_GESTION)
 def lift_gdpr_restriction(
     restriction_id: str,
     payload: GDPRRejectIn,
@@ -508,11 +509,11 @@ def lift_gdpr_restriction(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 @router.get("/global-search", summary="Búsqueda global full-text")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def global_search(
     q: str = Query(..., min_length=1),
     types: Optional[str] = Query(None),
-    limit: int = Query(30, le=100),
+    limit: int = Query(30, le=MAX_TAMANO_DE_PAGINA),
     request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),

@@ -28,6 +28,10 @@ from datetime import date
 from typing import Optional
 
 from app.services.politicas.registro import Campo, Dominio, Opcion, registrar
+from app.models.advanced_config import Office
+from app.models.horas_extra import PeticionDeHorasExtra
+from app.models.user import User
+from app.services.horas_extra import ejemplos as ej
 
 _NUM = ("gt", "gte", "lt", "lte", "eq", "ne", "between")
 
@@ -83,17 +87,16 @@ CAMPOS = [
 
 
 def contexto(db, p) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.horas_extra import reglas
     return reglas.contexto(db, p)
 
 
 def cargar(db, entidad_id: str):
-    from app.models.horas_extra import PeticionDeHorasExtra
     return db.query(PeticionDeHorasExtra).filter(PeticionDeHorasExtra.id == entidad_id).first()
 
 
 def historicos(db, desde: Optional[date], hasta: Optional[date], limite: int) -> list:
-    from app.models.horas_extra import PeticionDeHorasExtra
     q = db.query(PeticionDeHorasExtra).filter(PeticionDeHorasExtra.estado != "cancelada")
     if desde:
         q = q.filter(PeticionDeHorasExtra.fecha >= desde)
@@ -130,8 +133,6 @@ def aplicar_campo(db, p, campo: str, valor) -> None:
 
 
 def opciones_dinamicas(db) -> dict:
-    from app.models.advanced_config import Office
-    from app.models.user import User
     contratos = sorted({c for (c,) in db.query(User.employment_type).filter(User.employment_type.isnot(None)).distinct()
                         if c})
     return {"sede": [Opcion(o.id, o.name) for o in db.query(Office).order_by(Office.name).all()],
@@ -139,7 +140,7 @@ def opciones_dinamicas(db) -> dict:
 
 
 def ejemplos(db, usuario) -> dict:
-    from app.services.horas_extra import ejemplos as ej
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return {"tablas": [], "politicas": ej.politicas(idioma_de_salida(
         db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None)))}

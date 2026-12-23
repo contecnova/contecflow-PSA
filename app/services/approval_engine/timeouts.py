@@ -8,6 +8,11 @@ from app.models.billing_reports import ApprovalDecision
 
 
 from app.services.approval_engine._base import _FINANCIAL_ENTITY_TYPES
+from app.models.user import User, UserRole
+from app.services.flujos_comunes.reloj import plazo
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.textos_de_salida import TEXTOS, texto_para
+from sqlalchemy.orm import object_session
 
 # Auditoria 2026-11. Tres defectos: el rechazo por caducidad cerraba la
 # solicitud pero no tocaba la entidad (el gasto seguia pendiente en su
@@ -17,14 +22,12 @@ from app.services.approval_engine._base import _FINANCIAL_ENTITY_TYPES
 
 def _nota(req, db: Session, clave: str, **datos) -> str:
     """Nota que deja el reloj, en el idioma de la empresa de la solicitud (30-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, clave, org_id=req.organization_id, **datos)
 
 
 def _actor(req, step, db: Session):
     """Quien firma lo que decide el reloj: el aprobador del paso, la persona de
     escalado o, si no hay, un admin activo de la organizacion de la solicitud."""
-    from app.models.user import User, UserRole
     for uid in (getattr(step, "approver_user_id", None), getattr(step, "escalate_to_user_id", None)):
         if uid:
             u = db.query(User).filter(User.id == uid).first()
@@ -37,6 +40,7 @@ def _actor(req, step, db: Session):
 
 
 def _cerrar(req, decision: str, nota: str, now: datetime, actor, db: Session) -> None:
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import _apply_entity_final_decision
     req.status = decision
     req.final_decision = decision
@@ -49,6 +53,7 @@ def _cerrar(req, decision: str, nota: str, now: datetime, actor, db: Session) ->
 
 def _siguiente_o_cerrar(req, step, now: datetime, nota: str, db: Session) -> str:
     """Tras aprobar un paso: el siguiente aplicable o, si era el ultimo, aprobada."""
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import pasos as _pasos
     # Rev. 165: pasos del flujo y de la solicitud; en paralelo, la etapa
     # sigue esperando a las demás ramas.
@@ -65,7 +70,6 @@ def _siguiente_o_cerrar(req, step, now: datetime, nota: str, db: Session) -> str
 
 def _ya_escalado(req, step) -> bool:
     # La nota sale en el idioma de la empresa: vale cualquiera de sus variantes.
-    from app.services.textos_de_salida import TEXTOS
     # Más el prefijo de las notas anteriores al 30-11-2026 (dato guardado, no texto que se muestre).
     variantes = tuple(v for v in TEXTOS["aprob.timeout.escalado"].values() if v) + ("Escalado automáticamente",)
     return any(d.step_order == step.step_order and d.decision == "delegated"
@@ -76,6 +80,7 @@ def _ya_escalado(req, step) -> bool:
 def _handle_timeout_escalate(req, step, now: datetime, info: dict, db: Session) -> str:
     """Pasa el paso a la persona de escalado (sin saltarlo). Si ya se escalo y
     vuelve a caducar, o no hay a quien escalar, se rechaza."""
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import notify_approver
     if step.escalate_to_user_id and not _ya_escalado(req, step):
         db.add(ApprovalDecision(
@@ -128,6 +133,7 @@ def _log_timeout_audit_event(req, step, action: str, now: datetime, db: Session)
         return
     # D-15 (migración 243): a la auditoría común. La empresa va explícita: se escribe fuera
     # del contexto de la solicitud (revisión multitenant 2026-11b).
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import log_financial_approval_event
     log_financial_approval_event(
         db, req.id, req.entity_type, req.entity_id, "timeout", None, step_order=step.step_order,
@@ -148,8 +154,6 @@ def _step_is_expired(step, req, now: datetime) -> bool:
 
 
 def _plazo(req, desde: datetime, horas) -> datetime:
-    from sqlalchemy.orm import object_session
-    from app.services.flujos_comunes.reloj import plazo
     return plazo(desde, float(horas), db=object_session(req), org_id=getattr(req, "organization_id", None))
 
 def _toca_recordatorio(step, req, now: datetime) -> bool:
@@ -182,6 +186,7 @@ def process_approval_timeouts(db: Session) -> dict:
     for req in requests:
         # Rev. 165: la rama de la etapa actual que sigue esperando (con los
         # pasos que el motor de políticas añadió a la solicitud).
+        # import tardío: ciclo con app.services.approval_engine
         from app.services.approval_engine import pasos as _pasos
         etapa_ = _pasos.etapa(_pasos.pasos_de(db, req), req.current_step)
         step = next((s for s in _pasos.ramas_activas(req, etapa_)
@@ -189,8 +194,8 @@ def process_approval_timeouts(db: Session) -> dict:
                     etapa_[0] if etapa_ else None)
         if not _step_is_expired(step, req, now):
             if _toca_recordatorio(step, req, now):
+                # import tardío: ciclo con app.services.approval_engine._base
                 from app.services.approval_engine._base import notify_approver
-                from app.services.service_desk.ticket_events import como_organizacion
                 with como_organizacion(db, req.organization_id):
                     notify_approver(req, step, db)
                     req.last_reminder_at = now
@@ -207,7 +212,6 @@ def process_approval_timeouts(db: Session) -> dict:
         # Cada solicitud en su organizacion. Lo que se aplica a la entidad
         # (revisar un gasto…) confirma por su cuenta, asi que no cabe en un
         # savepoint: si falla se deshace lo pendiente y se sigue con las demas.
-        from app.services.service_desk.ticket_events import como_organizacion
         try:
             with como_organizacion(db, req.organization_id):
                 bucket = manejador(req, step, now, info, db)

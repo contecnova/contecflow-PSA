@@ -104,7 +104,7 @@
   flex-wrap: wrap;
 }
 
-@media (width <= 720px) {
+@media (width <= 640px) {
   .pir-criterio {
     grid-template-columns: 1fr;
   }

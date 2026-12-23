@@ -25,6 +25,7 @@ import { useEtiquetaSwr } from './comunRiesgo'
 import '../../../servicedesk/sdMercado.css'
 import '../software.css'
 import './riesgo.css'
+import { fmtFijo } from '../../../../utils/helpers'
 
 const FACTORES: Factor[] = ['vulnerabilities', 'exploitation', 'exposure', 'configuration', 'eol', 'signals']
 const ROLES = ['admin', 'pm', 'team_lead', 'hr', 'employee']
@@ -90,7 +91,7 @@ export default function ConfigRiesgo() {
               {FACTORES.map(f => numero(e('factor', f), b.weights[f], v => setEn('weights', f, num(v)), { min: 0, max: 1, step: 0.01 }))}
             </div>
             <div className={`swr-suma${pesosBien ? '' : ' swr-suma--mal'}`} role={pesosBien ? undefined : 'alert'}>
-              {t(pesosBien ? 'swr.cfg_suma_ok' : 'swr.cfg_suma_mal', { suma: suma.toFixed(3) })}
+              {t(pesosBien ? 'swr.cfg_suma_ok' : 'swr.cfg_suma_mal', { suma: fmtFijo(suma, 3) })}
             </div>
             {campos.de('weights') && <div className="u-field-error">{campos.de('weights')}</div>}
           </div>

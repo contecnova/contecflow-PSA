@@ -18,15 +18,21 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.portal_valor import comun
+from app.models.cab import MaintenanceWindow as W
+from app.models.fde import ClienteDespliegue as D
+from app.models.pipeline import Risk
+from app.models.portal_valor import IMPACTOS_DE_MANTENIMIENTO
+from app.models.project import Project
+from app.models.resources import Deliverable as E
+from app.services.fde.comun import exigir_cuenta
+from app.services.risk_scoring import risk_level, risk_score
 
 
 def _cuenta(db, user, client_id: str):
-    from app.services.fde.comun import exigir_cuenta
     return exigir_cuenta(db, user, client_id)
 
 
 def _proyectos(db, org: str, client_id: str) -> dict:
-    from app.models.project import Project
     return {p.id: p for p in db.query(Project).filter(Project.organization_id == org, Project.client_id == client_id)}
 
 
@@ -36,11 +42,6 @@ def _aware(d: Optional[datetime]) -> Optional[datetime]:
 
 def vista(db, user, client_id: str) -> dict:
     """Mantenimientos, riesgos y entregas de la cuenta, con lo que ve el cliente de cada uno."""
-    from app.models.cab import MaintenanceWindow as W
-    from app.models.fde import ClienteDespliegue as D
-    from app.models.pipeline import Risk
-    from app.models.resources import Deliverable as E
-    from app.services.risk_scoring import risk_level, risk_score
     org = user.organization_id
     _cuenta(db, user, client_id)
     proyectos = _proyectos(db, org, client_id)
@@ -76,9 +77,6 @@ def vista(db, user, client_id: str) -> dict:
 
 
 def guardar_mantenimiento(db, user, client_id: str, datos: dict, ident: Optional[str] = None) -> dict:
-    from app.models.cab import MaintenanceWindow as W
-    from app.models.fde import ClienteDespliegue as D
-    from app.models.portal_valor import IMPACTOS_DE_MANTENIMIENTO
     org = user.organization_id
     _cuenta(db, user, client_id)
     inicio, fin = _aware(datos["inicio"]), _aware(datos["fin"])
@@ -118,7 +116,6 @@ def guardar_mantenimiento(db, user, client_id: str, datos: dict, ident: Optional
 
 def riesgo_en_portal(db, user, client_id: str, proyecto: str, codigo: str, visible: bool,
                      descripcion: Optional[str]) -> dict:
-    from app.models.pipeline import Risk
     org = user.organization_id
     _cuenta(db, user, client_id)
     pids = {p.id for p in _proyectos(db, org, client_id).values() if p.code == proyecto}
@@ -137,7 +134,6 @@ def riesgo_en_portal(db, user, client_id: str, proyecto: str, codigo: str, visib
 
 
 def demo_de_entrega(db, user, client_id: str, proyecto: str, codigo: str, url: Optional[str]) -> dict:
-    from app.models.resources import Deliverable as E
     org = user.organization_id
     _cuenta(db, user, client_id)
     pids = {p.id for p in _proyectos(db, org, client_id).values() if p.code == proyecto}

@@ -21,6 +21,12 @@ from datetime import timedelta
 from typing import Optional
 
 from app.services.documentos.comun import RECURSO, ahora, auditar, aware, hoy
+from app.core.codigos_de_error import error
+from app.db.bloqueo_legal import bloqueos_activos
+from app.models.documents import Document
+from app.services.documentos.papelera import bloqueo_de, purgar_vencidos, tirar
+from app.services.documentos.permisos import mapa
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -49,17 +55,12 @@ def retencion_efectiva(doc, mapa_) -> Optional[int]:
 
 def _mapa_de_sistema(db, org):
     """El mapa de carpetas sin persona: solo hace falta la retención heredada."""
-    from types import SimpleNamespace
-    from app.services.documentos.permisos import mapa
     sistema = SimpleNamespace(id="__sistema__", role="", department=None, team=None, is_superadmin=False,
                               organization_id=org)
     return mapa(db, sistema, org=org)
 
 
 def disposicion(db, org) -> dict:
-    from app.db.bloqueo_legal import bloqueos_activos
-    from app.models.documents import Document
-    from app.services.documentos.papelera import bloqueo_de, tirar
     m = _mapa_de_sistema(db, org)
     bloqueos = bloqueos_activos(db, org)
     momento, dia = ahora(), hoy()
@@ -97,8 +98,6 @@ def disposicion(db, org) -> dict:
 
 def decidir_disposicion(db, usuario, doc, decision: str, dias_extra: Optional[int] = None) -> dict:
     """`eliminar` (a la papelera) o `conservar` (aplaza `dias_extra`). Pide `documentos.administrar`."""
-    from app.core.codigos_de_error import error
-    from app.services.documentos.papelera import tirar
     if decision not in ("eliminar", "conservar"):
         raise error(422, "valor_no_valido", valor=str(decision))
     if decision == "eliminar":
@@ -118,12 +117,10 @@ def decidir_disposicion(db, usuario, doc, decision: str, dias_extra: Optional[in
 
 
 def purgar_papelera(db, org) -> dict:
-    from app.services.documentos.papelera import purgar_vencidos
     return purgar_vencidos(db, org)
 
 
 def revision_periodica(db, org) -> dict:
-    from app.models.documents import Document
     dia, momento = hoy(), ahora()
     avisados = 0
     for doc in db.query(Document).filter(Document.eliminado_en.is_(None), Document.is_archived.isnot(True),

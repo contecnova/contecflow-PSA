@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo, desde_valor
+from app.models.settings import Holiday
 
 
 def interpretar_dias_laborables(texto: Optional[str]) -> frozenset[int]:
@@ -186,7 +187,7 @@ class Calendario:
 
 def calendario_de_empresa(db: Session, org_id: Optional[str]) -> Calendario:
     """El calendario de la empresa: días, jornada y festivos que valen para todos."""
-    from app.models.settings import Holiday
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float, get_runtime_str
 
     try:
@@ -228,7 +229,9 @@ def cargar_calendarios(
     horario de dos años de toda la plantilla para pintar ocho semanas eran 4 s
     (PENDIENTE 88).
     """
+    # import tardío: ciclo con app.services.horario.efectivo
     from app.services.horario import efectivo as hor
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     empresa = calendario_de_empresa(db, org_id)

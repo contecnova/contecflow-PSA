@@ -5,6 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from app.models.resources import ChangeRequest
 from app.core import timeutil
+from app.services.textos_de_salida import TEXTOS, texto
 
 
 _ESTADOS_FR = ("new", "reviewing", "estimated", "approved", "rejected", "in_development", "done")
@@ -17,7 +18,6 @@ def etiqueta(grupo: str, valor, idioma=None) -> str:
     """Etiqueta del portal (`portal_etiqueta.<grupo>.<valor>`) en `idioma` (los 8 del portal).
 
     23-11-2026: antes cuatro diccionarios en castellano fijo. Un valor desconocido sale tal cual."""
-    from app.services.textos_de_salida import TEXTOS, texto
     clave = f"portal_etiqueta.{grupo}.{valor}"
     return texto(clave, idioma) if clave in TEXTOS else (valor or "")
 

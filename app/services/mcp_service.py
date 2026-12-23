@@ -48,6 +48,17 @@ from sqlalchemy.orm import Session
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.errores import ErrorDeDominio
 from app.services.textos_de_salida import texto
+from app.core.entorno import en_pruebas
+from app.core.network import extract_client_ip
+from app.models.ai_chat import MCPPendingAction
+from app.models.user import User
+from app.schemas.approvals import ApprovalRequestIn
+from app.services.ai_chat.core_service import log_action
+from app.services.ai_chat.tool_execution.documentos import HERRAMIENTAS_DE_DOCUMENTOS
+from app.services.ai_chat.tool_execution.politica import codigo_de_denegacion, denegacion as texto_de
+from app.services.ai_chat.tool_execution.schema import AGENT_TOOLS
+from datetime import datetime, timezone
+from pydantic import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -72,11 +83,10 @@ def _herramientas() -> list[dict]:
     """Las del asistente que se ofrecen por MCP. F4 del motor analítico (29-11-2026): sin las
     tres del motor (`consultar_metrica`, `preguntar_datos`, `explicar_cambio`), que auditan con
     canal `nexus`; por MCP están sus equivalentes con canal `mcp` (`mcp_herramientas`)."""
-    from app.services.ai_chat.tool_execution.analitica import HERRAMIENTAS_DEL_MOTOR
-    from app.services.ai_chat.tool_execution.documentos import HERRAMIENTAS_DE_DOCUMENTOS
-    from app.services.ai_chat.tool_execution.schema import AGENT_TOOLS
     # F2 del gestor documental (30-11-2026): tampoco las de documentos (canal `nexus`); por MCP van
     # `search_documents` y `ask_documents` (`mcp_herramientas`, canal `mcp`).
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.ai_chat.tool_execution.analitica import HERRAMIENTAS_DEL_MOTOR
     fuera = HERRAMIENTAS_DEL_MOTOR | HERRAMIENTAS_DE_DOCUMENTOS
     return [h for h in AGENT_TOOLS if h["name"] not in fuera]
 
@@ -102,7 +112,6 @@ class Contexto:
 
     @classmethod
     def de_peticion(cls, request) -> "Contexto":
-        from app.core.network import extract_client_ip
         delegada = getattr(request.state, "credencial_delegada", None) or {}
         return cls(alcances=delegada.get("alcances") if delegada else None,
                    credencial_tipo=delegada.get("tipo") or "sesion", credencial_id=delegada.get("id"),
@@ -137,11 +146,6 @@ def _fallo(codigo: str, params: Optional[dict] = None, mensaje: Optional[str] = 
             "structuredContent": {"error": {"code": codigo, "params": params or {}, "message": mensaje}}}
 
 
-def _fallo_de_herramienta(mensaje: str) -> dict:
-    """Compatibilidad: fallo con texto libre (herramientas del asistente)."""
-    return {"content": [{"type": "text", "text": mensaje}], "isError": True}
-
-
 def _texto(datos: Any) -> dict:
     estructurado = datos if isinstance(datos, dict) else {"result": datos}
     return {"content": [{"type": "text", "text": json.dumps(datos, ensure_ascii=False, default=str)}],
@@ -151,6 +155,7 @@ def _texto(datos: Any) -> dict:
 # ── Gobierno ────────────────────────────────────────────────────────────────
 
 def encendido(db: Session, org_id: Optional[str]) -> bool:
+    # import tardío: los tests sustituyen `config_de_modulo`
     from app.services.governance_service import config_de_modulo
     fila = config_de_modulo(db, org_id, MODULO)
     return bool(fila and fila.is_enabled)
@@ -161,6 +166,7 @@ ESTADO = "mcp_action_status"
 
 
 def modo_de_escritura(db: Session, org_id: Optional[str]) -> str:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     modo = (get_runtime_str(db, "MCP_WRITE_MODE", org_id) or "off").strip().lower()
     return modo if modo in MODOS_DE_ESCRITURA else "off"   # un valor raro no abre la puerta
@@ -190,8 +196,9 @@ _NOTA_DE_APROBACION = (" REQUIERE APROBACIÓN HUMANA: la llamada no se ejecuta a
 
 def herramientas_para(db: Session, user, alcances: Optional[list]) -> list[dict]:
     """Las herramientas que `user` (con estos alcances) puede usar ahora, en formato MCP."""
-    from app.services.ai_chat.tool_execution.politica import codigo_de_denegacion
-    from app.services.mcp_herramientas import HERRAMIENTAS, denegacion
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.mcp_herramientas import HERRAMIENTAS
+    from app.services.mcp_herramientas import denegacion  # import tardío: ídem
     org = getattr(user, "organization_id", None)
     escribe = permite_escribir(db, org, alcances)
     con_aprobacion = escribe and modo_de_escritura(db, org) == "approval"
@@ -229,6 +236,7 @@ def herramientas_para(db: Session, user, alcances: Optional[list]) -> list[dict]
 
 
 def es_escritura(nombre: str) -> bool:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.mcp_herramientas import POR_NOMBRE
     h = POR_NOMBRE.get(nombre)
     return h.escribe if h is not None else nombre in ESCRITURA
@@ -236,7 +244,9 @@ def es_escritura(nombre: str) -> bool:
 
 def _motivo_de_denegacion(db: Session, user, nombre: str, alcances: Optional[list]) -> tuple[str, dict, Optional[str]]:
     """`(codigo, params, mensaje)` de por qué `nombre` no está disponible para `user`."""
-    from app.services.mcp_herramientas import POR_NOMBRE, denegacion
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.mcp_herramientas import POR_NOMBRE
+    from app.services.mcp_herramientas import denegacion  # import tardío: ídem
     h = POR_NOMBRE.get(nombre)
     if h is not None:
         motivo = denegacion(db, user, h)
@@ -245,7 +255,6 @@ def _motivo_de_denegacion(db: Session, user, nombre: str, alcances: Optional[lis
     elif nombre != ESTADO:
         if not puede_usar_el_asistente(db, user):
             return "mcp_herramienta_ia", {"herramienta": nombre}, None
-        from app.services.ai_chat.tool_execution.politica import codigo_de_denegacion, denegacion as texto_de
         motivo = codigo_de_denegacion(db, user, nombre)
         if motivo:
             return motivo[0], motivo[1], texto_de(db, user, nombre)
@@ -278,7 +287,7 @@ def resumen_de_argumentos(argumentos: dict) -> dict:
 def _registrar(db: Session, user, ctx: Contexto, nombre: str, argumentos: dict, estado: str,
                codigo: Optional[str] = None, auditar: bool = False, accion: str = "MCP_TOOL_CALL") -> None:
     """Uso en `ai_action_logs` y, si `auditar`, en `audit_log` (canal mcp). Confirma."""
-    from app.services.ai_chat.core_service import log_action
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     resumen = resumen_de_argumentos(argumentos)
     try:
@@ -300,6 +309,7 @@ def _registrar(db: Session, user, ctx: Contexto, nombre: str, argumentos: dict, 
 
 def auditar_conexion(db: Session, user, ctx: Contexto, cliente: Optional[dict]) -> None:
     """Cada `initialize` (un agente que se conecta) queda en `audit_log`."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     cliente = cliente if isinstance(cliente, dict) else {}
     try:
@@ -324,10 +334,11 @@ def _estrategia():
     """Ventana fija por minuto en Redis si lo hay (compartido entre procesos); si no, en memoria."""
     global _limitador
     if _limitador is None:
+        # import tardío: limits.storage no se carga al arrancar
         from limits.storage import storage_from_string
+        # import tardío: limits.strategies no se carga al arrancar
         from limits.strategies import FixedWindowRateLimiter
         from app.core.config import settings
-        from app.core.entorno import en_pruebas
         almacen = None
         if settings.REDIS_URL and not en_pruebas():
             try:
@@ -355,12 +366,14 @@ def clave_de_limite(user, ctx: Contexto) -> str:
 
 def consumir_limite(db: Session, org_id: Optional[str], clave: str) -> Optional[tuple[int, int]]:
     """None si puede seguir; `(n, segundos)` si la credencial pasó de `n` llamadas este minuto."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     n = get_runtime_int(db, "MCP_RATE_LIMIT_PER_MINUTE", org_id, default=60)
     if n is None:
         n = 60
     if n <= 0:
         return None
+    # import tardío: limits no se carga al arrancar
     from limits import RateLimitItemPerMinute
     item = RateLimitItemPerMinute(n)
     try:
@@ -377,9 +390,9 @@ def consumir_limite(db: Session, org_id: Optional[str], clave: str) -> Optional[
 # ── Ejecución ───────────────────────────────────────────────────────────────
 
 def _motivo_de_excepcion(exc: Exception, nombre: str) -> tuple[str, dict, str]:
-    from pydantic import ValidationError
-    from app.core.codigos_de_error import ErrorConCodigo, texto
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.mcp_herramientas import ArgumentosNoValidos
+    from app.core.codigos_de_error import ErrorConCodigo, texto  # import tardío: ídem
     if isinstance(exc, ErrorDeDominio):
         codigo = exc.code or f"http_{exc.status_code}"
         return codigo, exc.params or {}, str(exc.detail if exc.detail is not None else texto(codigo, exc.params))
@@ -406,10 +419,13 @@ def ejecutar(db: Session, user, nombre: str, argumentos: dict,
     `deshacer`: con un fallo se deshace lo que la herramienta dejó a medias (no
     desde el motor de aprobaciones, que tiene su propia transacción abierta).
     """
-    from app.services.mcp_herramientas import POR_NOMBRE, aplicar_abac, validar
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.ai_chat.tool_execution.executor import execute_tool
+    from app.services.mcp_herramientas import POR_NOMBRE  # import tardío: ídem
+    from app.services.mcp_herramientas import aplicar_abac  # import tardío: ídem
+    from app.services.mcp_herramientas import validar  # import tardío: ídem
     h = POR_NOMBRE.get(nombre)
     if h is None:
-        from app.services.ai_chat.tool_execution.executor import execute_tool
         salida = execute_tool(nombre, argumentos, db, user)
         if isinstance(salida, dict) and salida.get("error"):
             return None, ("herramienta_con_error", {"herramienta": nombre}, str(salida["error"]))
@@ -418,7 +434,7 @@ def ejecutar(db: Session, user, nombre: str, argumentos: dict,
         argumentos = validar(h, argumentos)
         aplicar_abac(db, user, h, argumentos)
         return h.manejador(db, user, argumentos), None
-    except Exception as exc:  # noqa: BLE001 - todo fallo vuelve al agente con su código
+    except Exception as exc:  # todo fallo vuelve al agente con su código
         logger.debug("ejecutar: excepcion ignorada", exc_info=True)
         if deshacer:
             db.rollback()
@@ -428,8 +444,7 @@ def ejecutar(db: Session, user, nombre: str, argumentos: dict,
 # ── Escrituras con aprobación ───────────────────────────────────────────────
 
 def _pedir_aprobacion(db: Session, user, nombre: str, argumentos: dict, ctx: Optional[Contexto] = None) -> dict:
-    from app.models.ai_chat import MCPPendingAction
-    from app.schemas.approvals import ApprovalRequestIn
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine.requests import create_approval_request
     ctx = ctx or Contexto()
     accion = MCPPendingAction(organization_id=user.organization_id, user_id=user.id, tool=nombre,
@@ -458,7 +473,6 @@ def _pedir_aprobacion(db: Session, user, nombre: str, argumentos: dict, ctx: Opt
 
 
 def _estado_de(db: Session, user, argumentos: dict) -> dict:
-    from app.models.ai_chat import MCPPendingAction
     accion = db.query(MCPPendingAction).filter(MCPPendingAction.id == str(argumentos.get("action_id") or ""),
                                                MCPPendingAction.user_id == user.id).first()
     if accion is None:
@@ -471,9 +485,7 @@ def _estado_de(db: Session, user, argumentos: dict) -> dict:
 def aplicar_decision(accion_id: str, decision: str, db: Session) -> None:
     """La llama el motor de aprobaciones al decidir (`_apply_entity_final_decision`). No confirma
     (salvo lo que confirme el servicio de una herramienta de trabajo diario)."""
-    from datetime import datetime, timezone
-    from app.models.ai_chat import MCPPendingAction
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     accion = db.get(MCPPendingAction, accion_id)
     if accion is None or accion.status != "pending":
@@ -492,7 +504,6 @@ def aplicar_decision(accion_id: str, decision: str, db: Session) -> None:
     accion.status = "failed" if fallo else "executed"
     resultado = {"error": {"code": fallo[0], "params": fallo[1], "message": fallo[2]}} if fallo else salida
     accion.result = json.dumps(resultado, ensure_ascii=False, default=str)[:20000]
-    from app.services.ai_chat.core_service import log_action
     log_action(db, usuario.id, MODULO, accion.tool, f"aprobada {accion.id}", fallo[0] if fallo else "ok",
                status="error" if fallo else "success")
     audit_log(db, usuario, "MCP_TOOL_CALL", "mcp_tool", accion.id, accion.tool,
@@ -518,7 +529,10 @@ def _tools_list(db: Session, user, ctx: Contexto, rid: Any, params: dict) -> dic
 
 
 def _tools_call(db: Session, user, ctx: Contexto, rid: Any, params: dict) -> dict:
-    from app.services.mcp_herramientas import POR_NOMBRE
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.mcp_herramientas import ArgumentosNoValidos
+    from app.services.mcp_herramientas import POR_NOMBRE  # import tardío: ídem
+    from app.services.mcp_herramientas import validar  # import tardío: ídem
     nombre = params.get("name")
     conocidas = set(POR_NOMBRE) | {h["name"] for h in _herramientas()} | {ESTADO}
     if not isinstance(nombre, str) or nombre not in conocidas:
@@ -535,6 +549,7 @@ def _tools_call(db: Session, user, ctx: Contexto, rid: Any, params: dict) -> dic
         return _resultado(rid, _fallo(codigo, datos, mensaje))
     if nombre == ESTADO:
         return _resultado(rid, _estado_de(db, user, argumentos))
+    # import tardío: los tests sustituyen `limite_de_uso`
     from app.services.ai_chat.rate_limit_service import limite_de_uso
     limite = limite_de_uso(db, user.id, MODULO)
     if limite:
@@ -543,7 +558,6 @@ def _tools_call(db: Session, user, ctx: Contexto, rid: Any, params: dict) -> dic
     if escribe and modo_de_escritura(db, user.organization_id) == "approval":
         h = POR_NOMBRE.get(nombre)
         if h is not None:     # se valida antes de pedir la aprobación: no se aprueba algo inválido
-            from app.services.mcp_herramientas import ArgumentosNoValidos, validar
             try:
                 argumentos = validar(h, argumentos)
             except ArgumentosNoValidos as exc:
@@ -639,7 +653,9 @@ def despachar(db: Session, user, mensaje: Any, alcances: Optional[list] = None,
 
 def catalogo_para(db: Session, user) -> list[dict]:
     """Todas las herramientas de trabajo diario con si `user` puede usarlas y por qué no."""
-    from app.services.mcp_herramientas import HERRAMIENTAS, denegacion
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.mcp_herramientas import HERRAMIENTAS
+    from app.services.mcp_herramientas import denegacion  # import tardío: ídem
     salida = []
     for h in HERRAMIENTAS:
         motivo = denegacion(db, user, h)

@@ -10,6 +10,7 @@ from typing import Callable, Optional
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.reuniones.bots.base import ErrorDeBot, EventoDeBot, ProveedorDeBots
 from app.services.reuniones.bots.recall import RecallBots
+from app.services.reuniones import config
 
 _REGISTRO: dict[str, Callable[..., ProveedorDeBots]] = {
     "recall": lambda api_key, region: RecallBots(api_key, region),
@@ -20,7 +21,6 @@ _SUSTITUTO: Optional[ProveedorDeBots] = None
 
 
 def proveedor(db, org: Optional[str], *, exigir_activo: bool = True) -> ProveedorDeBots:
-    from app.services.reuniones import config
     cfg = config.leer(db, org)["bots"]
     if exigir_activo and not cfg["enabled"]:
         raise ErrorConCodigo("reuniones_bots_desactivados")

@@ -26,6 +26,8 @@ from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import AgentGroup, ServiceItem, ServiceItemTask, Ticket, TicketStatus
 from app.models.user import User
 from app.core.codigos_de_error import error
+from app.schemas.service_desk import TicketUpdateIn
+from app.services.service_desk.ticket_update_service import apply_ticket_update
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +56,7 @@ def validar_tareas(db: Session, tareas: Optional[list]) -> Optional[list[dict]]:
         if db.get(AgentGroup, grupo) is None:
             raise error(422, "tarea_cola_no_existe", tarea=titulo)
         persona = t.get("assignee_user_id") or None
-        if persona and db.query(User.id).filter(User.id == persona, User.is_active == True).first() is None:  # noqa: E712
+        if persona and db.query(User.id).filter(User.id == persona, User.is_active == True).first() is None:
             raise error(422, "tarea_persona_no_valida", tarea=titulo)
         horas = t.get("sla_hours")
         if horas not in (None, ""):
@@ -102,6 +104,7 @@ def _hijos(db: Session, peticion: Ticket) -> list[Ticket]:
 
 
 def _crear_etapa(db: Session, peticion: Ticket, filas: list[ServiceItemTask]) -> list[Ticket]:
+    # import tardío: ciclo con app.services.service_desk.ticket_creation_service
     from app.services.service_desk.ticket_creation_service import build_fulfillment_task
     return [build_fulfillment_task(db, peticion, f.title, f.group_id, tarea=f) for f in filas]
 
@@ -112,6 +115,7 @@ def crear_tareas(db: Session, peticion: Ticket, item: Optional[ServiceItem]) -> 
         return []
     # Licencias y hardware, fase 4: un ítem de ALM («Pedir licencia», «Pedir
     # equipo») ya aprobado se da de alta solo en ALM (o se pide su compra).
+    # import tardío: ciclo con app.services.alm_integracion.catalogo
     from app.services.alm_integracion.catalogo import al_cumplir_peticion
     al_cumplir_peticion(db, peticion, item)
     filas = _filas(db, item)
@@ -125,8 +129,6 @@ def crear_tareas(db: Session, peticion: Ticket, item: Optional[ServiceItem]) -> 
 def al_terminar_una_tarea(db: Session, tarea: Ticket) -> bool:
     """Al cerrarse una tarea: abre la siguiente etapa si toca o, si era la
     ultima pendiente, resuelve la peticion. Devuelve si la resolvio."""
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.service_desk.ticket_update_service import apply_ticket_update
 
     if tarea.source != ORIGEN or not tarea.parent_ticket_id:
         return False

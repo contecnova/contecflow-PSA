@@ -91,6 +91,8 @@ DOCUMENTACION = {"summary", "description"}
 # ── Excepciones (con su motivo) ───────────────────────────────────────────────
 
 EXCEPCIONES: dict[str, str] = {
+    "app/db/auditoria_inmutable.py": "DDL de PostgreSQL (funciones y disparadores de la auditoría inmutable); sus "
+                                     "mensajes son errores de la base para el log, nunca llegan a la persona",
     "app/core/codigos_de_error.py": "es el catálogo de códigos de error (castellano de respaldo del `detail`)",
     "app/core/comprobacion_de_produccion.py": "avisos de arranque para quien despliega (log), no para la persona",
     "app/core/security.py": "el motivo se convierte en código con `codigo_de_politica_de_contrasena`; "
@@ -272,7 +274,7 @@ def hallazgos(rel: str, fuente: str) -> list[tuple[int, str, str]]:
     por_idioma = set()
     for n in ast.walk(arbol):
         if isinstance(n, ast.Dict):
-            for k, v in zip(n.keys, n.values):
+            for k, v in zip(n.keys, n.values, strict=False):
                 if isinstance(k, ast.Constant) and k.value in IDIOMAS and isinstance(v, ast.Dict):
                     por_idioma.update(id(d) for d in ast.walk(v) if isinstance(d, ast.Dict))
 
@@ -301,7 +303,7 @@ def hallazgos(rel: str, fuente: str) -> list[tuple[int, str, str]]:
                 for a in n.args:
                     anotar(n, f"{n.func.value.id}.append()", a)
         elif isinstance(n, ast.Dict):
-            for k, v in zip(n.keys, n.values):
+            for k, v in zip(n.keys, n.values, strict=False):
                 if isinstance(k, ast.Constant) and k.value in CAMPOS and v is not None:
                     anotar(v, f"{{{k.value!r}: ...}}", v)
     return salida
@@ -404,11 +406,11 @@ def test_las_claves_nuevas_tienen_los_tres_idiomas_y_los_mismos_datos():
     tabla = next(n.value for n in arbol.body if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") ==
                  "TEXTOS_RESPUESTAS")
     vistas = set()
-    for k, v in zip(tabla.keys, tabla.values):
+    for k, v in zip(tabla.keys, tabla.values, strict=False):
         clave = k.value
         assert clave not in vistas, f"clave repetida: {clave}"
         vistas.add(clave)
-        variantes = {ik.value: iv.value for ik, iv in zip(v.keys, v.values)}
+        variantes = {ik.value: iv.value for ik, iv in zip(v.keys, v.values, strict=False)}
         for idioma in ("es", "en", "zh"):
             assert (variantes.get(idioma) or "").strip(), (clave, idioma)
         datos = {i: sorted(set(re.findall(r"\{(\w+)\}", t))) for i, t in variantes.items()}
@@ -416,7 +418,7 @@ def test_las_claves_nuevas_tienen_los_tres_idiomas_y_los_mismos_datos():
     portal = [c for c in vistas if c.startswith(("portal.", "sesion.", "correo.restablecer.", "sms.", "chat.aviso.",
                                                  "ia.sin_proveedor"))]
     for clave in portal:
-        v = next(vv for kk, vv in zip(tabla.keys, tabla.values) if kk.value == clave)
+        v = next(vv for kk, vv in zip(tabla.keys, tabla.values, strict=False) if kk.value == clave)
         idiomas = {ik.value for ik in v.keys}
         assert {"es", "en", "zh", "fr", "de", "it", "pt", "pl"} <= idiomas, (clave, idiomas)
 
@@ -427,7 +429,7 @@ def test_las_claves_del_bloque_no_pisan_otras_del_catalogo():
         salida = set()
         for n in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
             if isinstance(n, ast.Dict):
-                for k, v in zip(n.keys, n.values):
+                for k, v in zip(n.keys, n.values, strict=False):
                     if isinstance(k, ast.Constant) and isinstance(k.value, str) and isinstance(v, ast.Dict) \
                             and any(isinstance(ik, ast.Constant) and ik.value == "es" for ik in v.keys):
                         salida.add(k.value)

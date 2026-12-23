@@ -38,6 +38,21 @@ from sqlalchemy.orm import Session
 
 from app.models.lecciones import Leccion, LeccionAccion, LeccionUso
 from app.core.codigos_de_error import error
+from app.models.clients import Client
+from app.models.pipeline import Risk
+from app.models.project import Project
+from app.models.resources import ChangeRequest
+from app.models.security_observability import SecurityIncident
+from app.models.service_desk.problems import MajorIncident, Problem
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
+from app.services.conocimiento.vectores import coseno
+from app.services.numbering import next_numbered_code
+from app.services.project_service import get_project_scoped_or_404
+from app.services.service_desk.scoping import empresa_activa, get_scoped_ticket_or_404, scope_problem_query
+from app.services.textos_de_salida import texto, texto as _tx
+from sqlalchemy import and_, or_
+from sqlalchemy.orm import lazyload
 
 logger = logging.getLogger("contecflow.lecciones")
 
@@ -76,6 +91,7 @@ def puede_validar(db: Session, usuario) -> bool:
 # ── Texto y parecido ──────────────────────────────────────────────────────────
 
 def _palabras(texto: str) -> set[str]:
+    # import tardío: `p` es una variable local en otras funciones
     from app.services.service_desk.kb_calidad import _palabras as p
     return p(texto)
 
@@ -100,10 +116,9 @@ def _etiquetas(s: Optional[str]) -> set[str]:
 
 def _parecido_texto(vec: Optional[list], palabras: set, l: Leccion) -> float:
     if vec and l.vector:
-        from app.services.conocimiento.vectores import coseno
         try:
             return max(0.0, float(coseno(vec, json.loads(l.vector))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError):  # motivo: valor no valido: se ignora
             pass
     otras = _palabras(_texto_de(l))
     if not palabras or not otras:
@@ -136,11 +151,10 @@ def _h(clave: str, valor: Any) -> Optional[dict]:
 
 
 def _hechos_proyecto(db: Session, usuario, id_: str) -> dict:
-    from app.models.pipeline import Risk
-    from app.models.resources import ChangeRequest
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
-    from app.services.project_service import get_project_scoped_or_404
     p = get_project_scoped_or_404(db, id_, usuario)
     # M105 (auditoría 22-11-2026): horas y coste del cálculo único (solo
     # imputaciones activas, convertido, con gastos, subcontrata y ALM); antes
@@ -179,7 +193,6 @@ def _hechos_proyecto(db: Session, usuario, id_: str) -> dict:
 
 
 def _hechos_ticket(db: Session, usuario, id_: str) -> dict:
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     t = get_scoped_ticket_or_404(db, usuario, id_)
     fin = t.resolved_at or t.closed_at
     hechos = [
@@ -192,7 +205,6 @@ def _hechos_ticket(db: Session, usuario, id_: str) -> dict:
     ]
     cliente = t.client_id
     if not cliente and t.project_id:
-        from app.models.project import Project
         cliente = db.query(Project.client_id).filter(Project.id == t.project_id).scalar()
     return {"ref": t.number, "titulo": t.title, "texto": f"{t.title}. {t.description or ''} {t.resolution or ''}",
             "ambito": {"proyecto_id": t.project_id, "cliente_id": cliente, "servicio_id": t.service_item_id,
@@ -201,9 +213,6 @@ def _hechos_ticket(db: Session, usuario, id_: str) -> dict:
 
 
 def _hechos_problema(db: Session, usuario, id_: str) -> dict:
-    from app.models.service_desk.problems import Problem
-    from app.models.service_desk.tickets import Ticket
-    from app.services.service_desk.scoping import scope_problem_query
     p = scope_problem_query(db.query(Problem), db, usuario).filter(Problem.id == id_).first()
     if p is None:
         raise error(404, "no_encontrado", detail="Problema no encontrado", que="problema")
@@ -221,9 +230,6 @@ def _hechos_problema(db: Session, usuario, id_: str) -> dict:
 
 
 def _hechos_incidente_grave(db: Session, usuario, id_: str) -> dict:
-    from app.models.service_desk.problems import MajorIncident
-    from app.models.service_desk.tickets import Ticket
-    from app.services.service_desk.scoping import empresa_activa
     # Auditoría 22-11-2026 (baja + A31): con alcance (empresa activa) y solo
     # para quien trabaja en el centro de servicio (no empleados ni externos).
     q = db.query(MajorIncident).filter(MajorIncident.id == id_)
@@ -246,8 +252,8 @@ def _hechos_incidente_grave(db: Session, usuario, id_: str) -> dict:
 
 
 def _hechos_sprint(db: Session, usuario, id_: str) -> dict:
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint
-    from app.services.project_service import get_project_scoped_or_404
     s = db.query(Sprint).filter(Sprint.id == id_).first()
     if s is None:
         raise error(404, "no_encontrado", detail="Sprint no encontrado", que="sprint")
@@ -274,7 +280,6 @@ def _ref_incidente(i) -> str:
 
 
 def _hechos_incidente_seguridad(db: Session, usuario, id_: str) -> dict:
-    from app.models.security_observability import SecurityIncident
     if _rol(usuario) != "admin":
         raise error(403, "incidente_seguridad_solo_admin")
     i = db.query(SecurityIncident).filter(SecurityIncident.id == id_,
@@ -296,6 +301,7 @@ def _hechos_incidente_seguridad(db: Session, usuario, id_: str) -> dict:
 
 def _hechos_pir(db: Session, usuario, id_: str) -> dict:
     """Migración 206 (docs/PIR.md): la revisión posterior a la implantación de un cambio o proyecto."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.pir.servicio import hechos_para_leccion
     return hechos_para_leccion(db, usuario, id_)
 
@@ -308,8 +314,8 @@ _HECHOS = {"project": _hechos_proyecto, "ticket": _hechos_ticket, "problem": _he
 def hechos_de(db: Session, usuario, origen_tipo: str, origen_id: str) -> dict:
     if origen_tipo not in _HECHOS:
         raise error(400, "valor_no_valido", detail=f"Origen desconocido: {origen_tipo}", valor=origen_tipo)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     salida = _HECHOS[origen_tipo](db, usuario, origen_id)
     idioma = idioma_de_salida(db, user_id=getattr(usuario, "id", None),
                               org_id=getattr(usuario, "organization_id", None))
@@ -363,7 +369,6 @@ def _propuesta_de_la_ia(base: dict, d: dict, cats: list) -> dict:
 
 def _pedir_borrador(db: Session, usuario, h: dict, cats: list, idioma) -> tuple[Optional[dict], Optional[str]]:
     """`(datos de la IA, None)` o `(None, aviso)` si no se pudo (fallo, aviso del proveedor o respuesta ilegible)."""
-    from app.services.textos_de_salida import texto as _tx
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
     try:
         texto = call_ai(db, [{"role": "user", "content": f"Origen: {h['ref']} — {h['titulo']}\nHechos:\n{_resumen(h)}"}],
@@ -388,7 +393,6 @@ def borrador(db: Session, usuario, origen_tipo: str, origen_id: str) -> dict:
     base = {"titulo": f"{h['ref']}: {h['titulo']}"[:300], "tipo": "evitar", "categoria": cats[0] if cats else "",
             "severidad": "media", "que_paso": _resumen(h), "causa": "", "impacto": "", "recomendacion": "",
             "etiquetas": h["ambito"].get("etiquetas") or ""}
-    from app.services.textos_de_salida import texto as _tx
     _id = _idioma_de(db, usuario)
     salida = {"origen_tipo": origen_tipo, "origen_id": origen_id, "origen_ref": h["ref"], "hechos": h["hechos"],
               "ambito": h["ambito"], "propuesta": base, "ia": False, "aviso": None}
@@ -443,7 +447,6 @@ def _dict(db: Session, l: Leccion, usuario=None, detalle: bool = False) -> dict:
         # M105: la etiqueta de cada hecho se traduce al LEER por su clave (lo
         # guardado es la clave; la etiqueta guardada era la del idioma del autor).
         if usuario is not None:
-            from app.services.textos_de_salida import texto as _tx
             idioma = _idioma_de(db, usuario)
             for h in d["hechos"]:
                 if isinstance(h, dict) and h.get("clave"):
@@ -468,9 +471,6 @@ def _dict(db: Session, l: Leccion, usuario=None, detalle: bool = False) -> dict:
 
 def _nombres(db: Session, l: Leccion, personas: list) -> dict:
     """Los nombres que enseña la ficha (PENDIENTE 88: nada de identificadores ni códigos sin nombre)."""
-    from app.models.clients import Client
-    from app.models.project import Project
-    from app.models.user import User
     ids = {i for i in [*personas, l.autor_id, l.validada_por] if i}
     nombres: dict = dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
     proyecto = db.query(Project.code, Project.name).filter(Project.id == l.proyecto_id).first() if l.proyecto_id else None
@@ -487,8 +487,8 @@ def puede_editar(db: Session, usuario, l: Leccion) -> bool:
 
 
 def crear(db: Session, usuario, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.numbering import next_numbered_code
     origen_tipo = datos.get("origen_tipo") or "manual"
     if origen_tipo not in ORIGENES:
         raise error(400, "valor_no_valido", detail=f"Origen desconocido: {origen_tipo}", valor=origen_tipo)
@@ -521,6 +521,7 @@ def crear(db: Session, usuario, datos: dict) -> dict:
 
 
 def editar(db: Session, usuario, id_: str, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     l = _cargar(db, id_)
     if not puede_editar(db, usuario, l):
@@ -541,6 +542,7 @@ def editar(db: Session, usuario, id_: str, datos: dict) -> dict:
 
 
 def cambiar_estado(db: Session, usuario, id_: str, estado: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if estado not in ESTADOS:
         raise error(400, "estado_no_valido_valor", estado=estado)
@@ -566,11 +568,13 @@ def cambiar_estado(db: Session, usuario, id_: str, estado: str) -> dict:
 
 def _al_indice(db: Session, l: Leccion) -> None:
     """Gestor documental F4 (30-11-2026): el índice común (fuente `leccion`) la indexa o la retira tras confirmar."""
+    # import tardío: ciclo con app.services.conocimiento.eventos
     from app.services.conocimiento.eventos import fuente_cambiada
     fuente_cambiada(db, "leccion", l.id, l.organization_id)
 
 
 def borrar(db: Session, usuario, id_: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if _rol(usuario) != "admin":
         raise error(403, "leccion_borrar_solo_admin")
@@ -606,7 +610,6 @@ _ROLES_SIN_SERVICE_DESK = ("employee", "subcontractor")
 def predicado_visibles(db: Session, usuario):
     """La regla de arriba como expresión SQL (None = todas). La usan la pantalla y el índice de
     conocimiento (F4 del gestor documental: `conocimiento/fuentes/leccion.py`), así dicen lo mismo."""
-    from sqlalchemy import and_, or_
     if getattr(usuario, "is_superadmin", False):
         return None
     rol = _rol(usuario)
@@ -661,12 +664,10 @@ def de_origen(db: Session, usuario, origen_tipo: str, origen_id: str) -> list[di
 
 def _solo_columnas(db: Session, modelo):
     """Consulta de `modelo` sin sus relaciones: aquí solo se miran sus datos (los sprints arrastraban sus tareas)."""
-    from sqlalchemy.orm import lazyload
     return db.query(modelo).options(lazyload("*"))
 
 
 def _proyectos_cerrados(db: Session, de_la_empresa, desde_fecha):
-    from app.models.project import Project
     for p in de_la_empresa(_solo_columnas(db, Project), Project.organization_id).filter(
             Project.status.in_(("completed", "closed"))).all():
         cuando = p.end_date_real or (p.updated_at.date() if getattr(p, "updated_at", None) else None)
@@ -675,8 +676,6 @@ def _proyectos_cerrados(db: Session, de_la_empresa, desde_fecha):
 
 
 def _problemas_resueltos(db: Session, usuario, desde):
-    from app.models.service_desk.problems import Problem
-    from app.services.service_desk.scoping import scope_problem_query
     for pr in scope_problem_query(_solo_columnas(db, Problem), db, usuario).filter(Problem.status.in_(ESTADOS_DE_PROBLEMA_RESUELTOS)).all():
         cuando = getattr(pr, "resolved_at", None) or getattr(pr, "updated_at", None)
         if cuando is None or _aware(cuando) >= desde:
@@ -684,7 +683,6 @@ def _problemas_resueltos(db: Session, usuario, desde):
 
 
 def _incidentes_mayores_resueltos(db: Session, de_la_empresa, desde):
-    from app.models.service_desk.problems import MajorIncident
     for m in de_la_empresa(_solo_columnas(db, MajorIncident), MajorIncident.organization_id).filter(
             MajorIncident.status.in_(ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS)).all():
         if m.resolved_at is None or _aware(m.resolved_at) >= desde:
@@ -692,7 +690,7 @@ def _incidentes_mayores_resueltos(db: Session, de_la_empresa, desde):
 
 
 def _sprints_con_retrospectiva(db: Session, de_la_empresa, desde_fecha):
-    from app.models.project import Project
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint
     for s in de_la_empresa(_solo_columnas(db, Sprint).join(Project, Project.id == Sprint.project_id),
                            Project.organization_id).filter(Sprint.status == "completed").all():
@@ -702,7 +700,6 @@ def _sprints_con_retrospectiva(db: Session, de_la_empresa, desde_fecha):
 
 def _incidentes_de_seguridad(db: Session, usuario, desde):
     """Solo para administradores: los resueltos con lecciones o causa raíz."""
-    from app.models.security_observability import SecurityIncident
     if _rol(usuario) != "admin":
         return
     for i in db.query(SecurityIncident).filter(SecurityIncident.org_id == usuario.organization_id,
@@ -713,7 +710,6 @@ def _incidentes_de_seguridad(db: Session, usuario, desde):
 
 def pendientes(db: Session, usuario) -> list[dict]:
     """Lo cerrado en la ventana que todavía no tiene ninguna lección."""
-    from app.services.service_desk.scoping import empresa_activa
     dias = int(_aj(db, "LESSONS_PENDING_LOOKBACK_DAYS", usuario.organization_id, "int"))
     # A31: solo lo de la empresa activa y, para empleados y externos, nada
     # (capturar lecciones de un origen es de quien gestiona ese origen).
@@ -762,12 +758,12 @@ def contexto_de(db: Session, usuario, contexto_tipo: str, contexto_id: Optional[
 
 
 def _idioma_de(db, usuario) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None))
 
 
 def _frase(l: Leccion, idioma=None) -> str:
-    from app.services.textos_de_salida import texto
     pasado = (l.que_paso or "").strip().split("\n")[0][:220]
     return texto("leccion.frase", idioma, verbo=texto("leccion.verbo_evita" if l.tipo == "evitar" else "leccion.verbo_repite", idioma),
                  recomendacion=l.recomendacion.strip(),
@@ -893,7 +889,6 @@ def _exigir_responsable(db: Session, usuario, responsable_id: Optional[str]) -> 
     """M104: el responsable existe, está activo y es de la empresa de la lección."""
     if not responsable_id:
         return
-    from app.models.user import User
     q = db.query(User.id).filter(User.id == responsable_id, User.is_active.is_(True))
     if not getattr(usuario, "is_superadmin", False):
         q = q.filter(User.organization_id == usuario.organization_id)
@@ -919,6 +914,7 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
     for k in ("descripcion", "resultado", "responsable_id", "fecha_limite"):
         if k in datos:
             setattr(a, k, datos[k])
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "UPDATE", "lecciones_acciones", a.id, l.codigo,
               old_values={k: str(v) if v is not None else None for k, v in antes.items()},
@@ -928,7 +924,6 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
 
 
 def acciones(db: Session, usuario, *, solo_mias: bool = False, solo_abiertas: bool = True) -> list[dict]:
-    from app.models.user import User
     qry = (db.query(LeccionAccion, Leccion.codigo, Leccion.titulo, User.full_name)
            .join(Leccion, Leccion.id == LeccionAccion.leccion_id).outerjoin(User, User.id == LeccionAccion.responsable_id))
     if solo_mias:

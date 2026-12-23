@@ -20,6 +20,26 @@ from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo, largo_de_columna
+import json
+from app.services.service_desk.known_error_service import (
+    approve_rca,
+    get_known_errors,
+    mark_kedb_reviewed,
+    promote_to_known_error,
+    recompute_effectiveness,
+    run_kedb_expiry_scan as _scan,
+    serialize_known_error,
+    tickets_de_un_error_conocido,
+)
+from app.services.service_desk.problem_service import get_scoped_problem_or_404, list_problems_payload
+from app.services.service_desk.rca_wizard_service import (
+    ai_assist_step,
+    complete_wizard,
+    get_wizard_state,
+    list_available_templates,
+    start_wizard,
+    submit_wizard_step,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -97,7 +117,6 @@ def list_problems(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from app.services.service_desk.problem_service import list_problems_payload
 
     try:
         return APIListResponse.ok(
@@ -148,7 +167,6 @@ def suggest_problem_rca(
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     suggestion = svc.suggest_root_cause(db, problem=problem, user_id=current_user.id)
@@ -224,8 +242,6 @@ def promote_problem_to_kedb(
     - Stamps kedb_published_at and review expiry
     - Optionally auto-creates a published KB article from the workaround
     """
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.known_error_service import promote_to_known_error
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     try:
@@ -255,8 +271,6 @@ def approve_problem_rca(
 
     Stamps rca_approved_by and rca_approved_at. Optionally records evidence.
     """
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.known_error_service import approve_rca
 
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
@@ -274,8 +288,6 @@ def kedb_mark_reviewed(
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
     """Record a manual review of a Known Error entry and extend its review window."""
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.known_error_service import mark_kedb_reviewed
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     result = mark_kedb_reviewed(db, problem, extend_days=payload.extend_days)
@@ -290,8 +302,6 @@ def kedb_effectiveness(
     current_user: User = Depends(get_current_user),
 ):
     """Recompute and return the effectiveness score for a specific KEDB entry."""
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.known_error_service import recompute_effectiveness
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     score = recompute_effectiveness(db, problem)
@@ -305,7 +315,6 @@ def list_known_errors(
     current_user: User = Depends(get_current_user),
 ):
     """Return all active KEDB entries."""
-    from app.services.service_desk.known_error_service import get_known_errors, serialize_known_error
 
     entries = get_known_errors(db)
     return APIListResponse.ok(items=[serialize_known_error(p) for p in entries], total=len(entries))
@@ -326,9 +335,6 @@ def known_error_tickets(
     resuelve por orden de declaracion y un `/{known_error_id}` declarado antes
     se tragaria esas rutas literales. Es el defecto de 3.g y no se repite.
     """
-    from app.services.service_desk.known_error_service import (
-        tickets_de_un_error_conocido,
-    )
 
     items = tickets_de_un_error_conocido(db, current_user, known_error_id)
     return APIListResponse.ok(items=items, total=len(items))
@@ -341,7 +347,6 @@ def run_kedb_expiry_scan(
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
     """Demote expired KEDB entries back to investigating status."""
-    from app.services.service_desk.known_error_service import run_kedb_expiry_scan as _scan
 
     result = _scan(db)
     _commit_or_rollback(db)
@@ -371,8 +376,8 @@ def list_rca_templates(
     current_user: User = Depends(get_current_user),
 ):
     """Return all available RCA templates from DB (with built-in fallback)."""
-    from app.services.service_desk.rca_wizard_service import list_available_templates
 
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
 
     return APIListResponse.ok(items=list_available_templates(db, idioma_de_salida(db, user_id=current_user.id)))
@@ -386,7 +391,6 @@ def create_rca_template(
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
     """Create a custom RCA template stored in sd_problem_rca_templates."""
-    import json
     # Validate steps_json is valid JSON array
     try:
         steps = json.loads(payload.steps_json)
@@ -428,7 +432,6 @@ def update_rca_template(
     if payload.description is not None:
         tpl.description = payload.description
     if payload.steps_json is not None:
-        import json
         try:
             steps = json.loads(payload.steps_json)
             if not isinstance(steps, list) or not steps:
@@ -487,8 +490,6 @@ def start_rca_wizard(
     Selecting a template generates the step prompts. Any previous wizard state
     is discarded. Returns the initial wizard state with all step prompts.
     """
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.rca_wizard_service import start_wizard
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     state = start_wizard(db, problem, template=payload.template)
@@ -503,8 +504,6 @@ def get_rca_wizard_state(
     current_user: User = Depends(get_current_user),
 ):
     """Return the current RCA wizard state including answered steps and AI hints."""
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.rca_wizard_service import get_wizard_state
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     state = get_wizard_state(problem)
@@ -526,8 +525,6 @@ def submit_rca_wizard_step(
     Steps can be answered in any order and re-submitted to correct answers.
     Returns the updated wizard state.
     """
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.rca_wizard_service import submit_wizard_step
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     state = submit_wizard_step(db, problem, step_num=payload.step, answer=payload.answer)
@@ -549,8 +546,6 @@ def rca_wizard_ai_assist(
     The hint considers the problem context, previous answers, and the step prompt.
     The hint is persisted in the step's ai_hint field and returned.
     """
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.rca_wizard_service import ai_assist_step
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     result = ai_assist_step(db, problem, step_num=payload.step, user_id=current_user.id)
@@ -575,8 +570,6 @@ def complete_rca_wizard(
 
     Marks the wizard as completed. Returns the derived RCA fields.
     """
-    from app.services.service_desk.problem_service import get_scoped_problem_or_404
-    from app.services.service_desk.rca_wizard_service import complete_wizard
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     try:

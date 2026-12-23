@@ -24,6 +24,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.entrega_saliente import enviar_informe_por_correo
+from app.services.integrations import send_teams_card
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger("contecflow.envios_programados")
 
@@ -218,7 +221,6 @@ def por_correo(destinatarios: List[str], asunto: str, html: str, adjunto: Option
     `servidor`: el SMTP de la empresa (`ServidorSmtp.de_organizacion`, con la plataforma de respaldo); PENDIENTE 55
     [A2]: antes los informes salían siempre por el SMTP global del `.env`.
     """
-    from app.services.entrega_saliente import enviar_informe_por_correo
     fallidos = enviar_informe_por_correo(destinatarios, asunto, html, adjunto=adjunto, servidor=servidor)
     if fallidos and len(fallidos) < len(destinatarios):
         raise EnvioParcial(f"El informe no se pudo enviar a {len(fallidos)} de {len(destinatarios)} destinatarios")
@@ -228,13 +230,13 @@ def por_correo(destinatarios: List[str], asunto: str, html: str, adjunto: Option
 
 
 def _boton(idioma: Optional[str]) -> str:
-    from app.services.textos_de_salida import texto
     return texto("programado.ver_informe", idioma)
 
 
 def por_slack(url: str, titulo: str, resumen: str, enlace: Optional[str] = None,
               idioma: Optional[str] = None) -> bool:
     """Resumen del envío a un Incoming Webhook de Slack (Block Kit). No lanza: devuelve si salió."""
+    # import tardío: los tests sustituyen `send_slack_message`
     from app.services.integrations import send_slack_message
     bloques: List[Dict] = [
         {"type": "header", "text": {"type": "plain_text", "text": f"📊 {titulo}"[:150], "emoji": True}},
@@ -252,7 +254,6 @@ def por_slack(url: str, titulo: str, resumen: str, enlace: Optional[str] = None,
 def por_teams(url: str, titulo: str, resumen: str, enlace: Optional[str] = None,
               idioma: Optional[str] = None) -> bool:
     """Resumen del envío a un Incoming Webhook de Teams (Adaptive Card 1.2). No lanza: devuelve si salió."""
-    from app.services.integrations import send_teams_card
     tarjeta: Dict = {"type": "message", "attachments": [{
         "contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": None,
         "content": {

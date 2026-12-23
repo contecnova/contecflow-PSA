@@ -25,6 +25,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Awaitable, Callable, Optional
+from app.db.contexto_de_tenant import declarar_sistema
+from app.models.client_portal import ClientUser
+from app.models.user import User
+from app.services.acceso_de_superadmin import acceso_vigente_en
+from app.services.entrada_service import pertenece, pertenece_a_activa
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +40,6 @@ CIERRE_SIN_ACCESO = 4403
 
 
 def comprobar_usuario(db, user_id: Optional[str], org: Optional[str]) -> bool:
-    from app.models.user import User
-    from app.services.entrada_service import pertenece, pertenece_a_activa
     if not user_id:
         return False
     user = db.get(User, user_id)
@@ -46,7 +49,6 @@ def comprobar_usuario(db, user_id: Optional[str], org: Optional[str]) -> bool:
         # 30-11-2026 (multitenant.md §7.5): el superadmin sigue dentro mientras siga abierta y
         # sin caducar su elección de la empresa del canal (y esta, activa). Sin empresa, fuera:
         # ya no hay conexiones de superadmin sin filtro.
-        from app.services.acceso_de_superadmin import acceso_vigente_en
         return bool(org) and acceso_vigente_en(db, user.id, org) and pertenece_a_activa(db, org)
     org = org or user.organization_id
     if not org:
@@ -55,8 +57,6 @@ def comprobar_usuario(db, user_id: Optional[str], org: Optional[str]) -> bool:
 
 
 def comprobar_cliente(db, client_id: Optional[str], org: Optional[str]) -> bool:
-    from app.models.client_portal import ClientUser
-    from app.services.entrada_service import pertenece_a_activa
     if not client_id:
         return False
     cliente = db.get(ClientUser, client_id)
@@ -69,7 +69,7 @@ def comprobar_cliente(db, client_id: Optional[str], org: Optional[str]) -> bool:
 
 
 def _en_sesion_corta(funcion, *args) -> bool:
-    from app.db.contexto_de_tenant import declarar_sistema
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
     with SessionLocal() as db:
         declarar_sistema(db, "ws: revalidar la pertenencia de una conexión abierta")
@@ -99,7 +99,7 @@ async def vigilar(websocket, comprobar: Callable[[], Awaitable[bool]],
         logger.info("ws: acceso retirado; se cierra la conexión")
         try:
             await websocket.close(code=CIERRE_SIN_ACCESO, reason="Acceso retirado")
-        except Exception:
+        except Exception:  # motivo: cierre/cancelacion de WebSocket; sin consecuencia
             logger.debug("ws: cierre best-effort ignorado", exc_info=True)
         return
 
@@ -119,7 +119,7 @@ async def correr_vigilado(websocket, bucle: Awaitable, comprobar: Callable[[], A
     for t in pendientes:
         try:
             await t
-        except (asyncio.CancelledError, Exception):
+        except (asyncio.CancelledError, Exception):  # motivo: cierre/cancelacion de WebSocket; sin consecuencia
             logger.debug("ws: cancelación best-effort ignorada", exc_info=True)
     for t in hechas:
         exc = t.exception()

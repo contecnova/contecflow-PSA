@@ -39,6 +39,8 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User, UserRole
 from app.core.codigos_de_error import error
+from app.models.project import Project, ProjectMember
+from app.models.task import Task
 
 #: Lo único que un externo ve de otra persona. Basta para pintar un selector de
 #: responsable o una mención: quién es, su cara y qué hace.
@@ -86,8 +88,7 @@ def ids_de_personas_visibles(db: Session, viewer) -> Optional[set[str]]:
     """Ids de las personas que `viewer` puede ver; `None` = toda su empresa."""
     if not es_externo(viewer):
         return None
-    from app.models.project import Project, ProjectMember
-    from app.models.task import Task
+    # import tardío: ciclo con app.services.project_service
     from app.services.project_service import scope_projects_query
 
     proyectos = scope_projects_query(db.query(Project.id), db, viewer).subquery()
@@ -185,7 +186,7 @@ def acotar_a_proyectos_visibles(q, columna, db: Session, viewer):
     `TenantSession`)."""
     if not solo_proyectos_propios(viewer):
         return q
-    from app.models.project import Project
+    # import tardío: ciclo con app.services.project_service
     from app.services.project_service import scope_projects_query
     visibles = scope_projects_query(db.query(Project.id), db, viewer).subquery()
     return q.filter(columna.in_(db.query(visibles.c.id)))
@@ -199,9 +200,11 @@ def ve_modulo_financiero(db: Session, viewer, modulo: str) -> bool:
     (`require_any_manager`) y la matriz GRC (`ver` no denegado)."""
     if _es_superadmin(viewer):
         return True
+    # import tardío: ciclo con app.core.deps
     from app.core.deps import require_any_manager
     if getattr(viewer, "role", None) not in require_any_manager.roles:
         return False
+    # import tardío: ciclo con app.core.grc_enforce
     from app.core.grc_enforce import decidir
     return not decidir(db, viewer, modulo, "ver", getattr(viewer, "organization_id", None))["denied"]
 
@@ -217,7 +220,7 @@ def exigir_proyecto_visible(db: Session, viewer, project_id: str) -> None:
     existe (404). Segunda auditoría 2026-11: antes solo frenaba al externo."""
     if not solo_proyectos_propios(viewer):
         return
-    from app.models.project import Project
+    # import tardío: ciclo con app.services.project_service
     from app.services.project_service import scope_projects_query
     if not scope_projects_query(db.query(Project.id), db, viewer).filter(Project.id == project_id).first():
         raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
@@ -249,9 +252,10 @@ def fichas_para(viewer, usuarios) -> list:
     """Fichas de personas que ya se sabe que `viewer` puede ver (p. ej. las de un
     proyecto suyo): públicas para quien ve el contacto ajeno, mínimas para el
     resto (empleado y externo)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.schemas import UserPublic
     if not ve_contacto_ajeno(viewer):
         return [ficha_minima(u) for u in usuarios]
-    from app.schemas import UserPublic
     return [UserPublic.model_validate(u) for u in usuarios]
 
 

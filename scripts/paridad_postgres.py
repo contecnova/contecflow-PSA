@@ -25,6 +25,8 @@ con su motivo:
 * Tablas de modelos de test (prefijo `_test_`).
 * Las PARTICIONES de las tablas particionadas por tiempo (PENDIENTE 79, migracion 372,
   `app/db/particiones.py`): no son modelos; se compara la tabla madre, que es la del modelo.
+* Lo que la 386 (PENDIENTE 148) sustituye por disparadores en las tablas particionadas: la clave unica de
+  `notifications` (y su indice normal), las claves ajenas hacia `imputations` y `audit_log_chain_heads`.
 
 Uso (lo rapido es comparar una base ya migrada, ~35 s; migrar desde cero son
 ~2 min mas):
@@ -78,6 +80,17 @@ INDICES_SOLO_POSTGRES = {
     # 224: texto completo del indice de conocimiento (GIN sobre el tsvector generado)
     "ix_conocimiento_fragmentos_tsv": "224 texto completo (tsvector)",
     "ix_conocimiento_fragmentos_tsv_idioma": "228 texto completo por idioma (tsvector, F5)",
+    # 386 (PENDIENTE 148): sustituto normal de `uq_notifications_clave_unica` en la tabla particionada
+    "ix_notifications_clave_unica": "386 particionado (unicidad por disparador)",
+}
+
+#: 386 (PENDIENTE 148): lo que PostgreSQL no admite en una tabla particionada y se sustituye por disparadores con la
+#: misma semántica (app/db/particiones.py). El modelo lo sigue declarando (SQLite y documentación).
+TABLAS_FUERA_DEL_MODELO = {"audit_log_chain_heads": "386 cabezas de la cadena de auditoría (disparador)"}
+RESTRICCIONES_POR_DISPARADOR = {"uq_notifications_clave_unica": "386 particionado (unicidad por disparador)"}
+CLAVES_AJENAS_POR_DISPARADOR = {
+    ("timer_sessions", "imputation_id"): "386 particionado (clave ajena por disparador)",
+    ("sd_ticket_time_logs", "imputation_id"): "386 particionado (clave ajena por disparador)",
 }
 
 #: Columnas que existen en la base y no en el modelo, a proposito.
@@ -137,6 +150,15 @@ def _es_ruido(d, metadata) -> str | None:
         return "HNSW por dimension creado al guardar el primer vector (pgvector)"
     if tipo == "remove_column" and (x[2], x[3].name) in COLUMNAS_FUERA_DEL_MODELO:
         return "columna fuera del modelo a proposito"
+    if tipo == "remove_table" and x[1].name in TABLAS_FUERA_DEL_MODELO:
+        return TABLAS_FUERA_DEL_MODELO[x[1].name]
+    if tipo == "add_constraint" and getattr(x[1], "name", None) in RESTRICCIONES_POR_DISPARADOR:
+        return RESTRICCIONES_POR_DISPARADOR[x[1].name]
+    if tipo == "add_fk":
+        columnas = [c.name for c in x[1].columns]
+        clave = (x[1].table.name, columnas[0]) if len(columnas) == 1 else None
+        if clave in CLAVES_AJENAS_POR_DISPARADOR:
+            return CLAVES_AJENAS_POR_DISPARADOR[clave]
     if tipo == "modify_default":
         _, _schema, tabla, columna, _info, en_bd, en_modelo = x
         if en_modelo is not None or en_bd is None:

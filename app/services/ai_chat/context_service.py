@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core import dinero
+
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_EN_CURSO
 from app.models.billing_reports import ApprovalRequest, Invoice
@@ -19,6 +21,7 @@ from app.models.service_desk import Ticket
 from app.models.task import Task
 from app.models.user import User, UserRole
 import logging
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -248,7 +251,7 @@ def _seccion_finanzas(ctx: _Alcance):
         q_overdue = _filter_by_org(q_overdue, Invoice, org_id)
         q_pipe = _filter_by_org(q_pipe, Opportunity, org_id)
         pending_invoices_count = q_inv.scalar() or 0
-        pending_invoices_amount = q_inv_amt.scalar() or 0
+        pending_invoices_amount = dinero.a_float(q_inv_amt.scalar())   # Decimal de MoneyExact (PENDIENTE 105)
         overdue_invoices = q_overdue.scalar() or 0
         pipeline_count = q_pipe.scalar() or 0
     return overdue_invoices, pending_invoices_amount, pending_invoices_count, pipeline_count
@@ -492,7 +495,7 @@ def _seccion_contratos(ctx: _Alcance, scope_project_ids):
     q_contracts = db.query(Contract).filter(
         Contract.status == "active",
         Contract.end_date.isnot(None),
-        Contract.end_date <= (now.date() + timedelta(days=120)),
+        Contract.end_date <= (now.date() + timedelta(days=settings.AI_CHAT_CONTRATOS_VENCEN_DIAS)),
     )
     if scope_project_ids:
         q_contracts = q_contracts.filter(Contract.project_id.in_(scope_project_ids))
@@ -512,7 +515,7 @@ def _seccion_hitos(ctx: _Alcance, scope_project_ids):
         q_milestones = q_milestones.filter(ProjectMilestone.project_id == "__none__")
     milestones_due = q_milestones.filter(
         ProjectMilestone.due_date.isnot(None),
-        ProjectMilestone.due_date <= (now.date() + timedelta(days=60)),
+        ProjectMilestone.due_date <= (now.date() + timedelta(days=settings.AI_CHAT_HITOS_PROXIMOS_DIAS)),
     ).order_by(ProjectMilestone.due_date.asc()).limit(30).all()
     return milestones_due
 
@@ -556,6 +559,7 @@ def _seccion_rentabilidad(ctx: _Alcance, projects):
         # (antes horas × tarifa ACTUAL de la persona, incluidas borradas), gastos,
         # subcontrata y ALM convertidos. Fuera la consulta de facturas duplicada
         # (la segunda iba sin filtro de empresa).
+        # import tardío: los tests sustituyen `margen_en_bloque`
         from app.services.margen_de_proyectos import margen_en_bloque
         cifras = margen_en_bloque(db, list(projects))
         proj_labor_cost = {pid: c["internal_cost"] for pid, c in cifras.items()}
@@ -569,7 +573,7 @@ def _seccion_rentabilidad(ctx: _Alcance, projects):
             Invoice.status.in_(["sent", "paid", "overdue"]),
         )
         inv_rows = _filter_by_org(q_inv, Invoice, org_id).group_by(Invoice.project_id).all()
-        proj_invoiced = {r.project_id: (r.invoiced or 0) for r in inv_rows}
+        proj_invoiced = {r.project_id: dinero.a_float(r.invoiced) for r in inv_rows}   # PENDIENTE 105
         for p in projects:
             labor = round(proj_labor_cost.get(p.id, 0), 2)
             expenses = round(proj_expenses.get(p.id, 0), 2)

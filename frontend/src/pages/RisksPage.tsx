@@ -108,7 +108,7 @@ export default function RisksPage() {
 
   // Cualquier proyecto vivo, no sólo los activos: un riesgo se anota también en
   // planificación o en pausa (revisión 2026-11).
-  const { data: projects = [] } = useQuery<ProjectItem[]>({ queryKey: ['projects', 'vivos'], queryFn: () => projectsApi.list().then(r => ((r.data ?? []) as ProjectItem[]).filter(p => !['completed', 'closed', 'cancelled', 'archived'].includes(String((p as { status?: string }).status ?? '')))) })
+  const { data: projects = [] } = useQuery<ProjectItem[]>({ queryKey: ['projects', 'vivos'], queryFn: () => projectsApi.opciones().then(r => ((r ?? []) as ProjectItem[]).filter(p => !['completed', 'closed', 'cancelled', 'archived'].includes(String((p as { status?: string }).status ?? '')))) })
 
   const { data: risksData, isLoading } = useQuery<RisksResponse>({
     queryKey: ['risks', selectedProject],

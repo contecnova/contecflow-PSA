@@ -25,12 +25,12 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.proveedores import InformeEdicionIn, InformeIn
 from app.services.proveedores import portal
+from app.api.v1.endpoints.proveedores import _periodo as periodo
 
 router = APIRouter()
 
 
 def _periodo(desde: Optional[date], hasta: Optional[date]) -> tuple[date, date]:
-    from app.api.v1.endpoints.proveedores import _periodo as periodo
     return periodo(desde, hasta)
 
 
@@ -92,7 +92,7 @@ def retirar_informe(rid: str, db: Session = Depends(get_db), u: User = Depends(r
 def adjuntar(rid: str, request: Request, file: UploadFile = File(...), db: Session = Depends(get_db),
              u: User = Depends(requiere_capacidad("proveedores.portal"))):
     enforce_abac(db, u, "supplier_portal", rid, action="update")
-    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT)
+    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT, antivirus=False)   # 121: en guardar_adjunto
     return APIResponse.ok(data=portal.subir_adjunto(db, u, rid, safe_filename(file.filename), file.content_type or "",
                                                     contenido, _ip(request)))
 

@@ -16,6 +16,9 @@ from app.core.topes_de_texto import largo_de_columna
 from app.models.service_desk._enums import CIStatus, CIType
 from app.services.importacion import referencias as ref
 from app.services.importacion.motor import Columna, Fila, normalizar, resolver
+from app.models.service_desk.cmdb import ConfigurationItem as CI
+from app.schemas.service_desk import CIIn
+from app.services.service_desk.cmdb_service import build_ci, enforce_ci_org_constraints
 
 TIPO = "cmdb"
 CAPACIDAD = "cmdb.gestionar"
@@ -72,8 +75,6 @@ class Cmdb:
     # ── Alta ─────────────────────────────────────────────────────────────────
 
     def crear(self, db: Session, usuario, fila: Fila, memoria: dict) -> dict[str, int]:
-        from app.schemas.service_desk import CIIn
-        from app.services.service_desk.cmdb_service import build_ci, enforce_ci_org_constraints
         v = fila.valores
         datos = {campo: v[col] for col, campo in _CAMPOS.items() if v.get(col) not in (None, "")}
         datos.update(ci_type=v["tipo"], project_id=fila.datos.get("project_id"),
@@ -94,7 +95,6 @@ def _activos_existentes(db: Session, nombres: set[str]) -> set[str]:
     """Nombres (normalizados) de los activos activos de la empresa con esos nombres (una consulta)."""
     if not nombres:
         return set()
-    from app.models.service_desk.cmdb import ConfigurationItem as CI
     filas = db.query(CI.name).filter(CI.is_active.is_(True),
                                      func.lower(CI.name).in_(sorted(n.lower() for n in nombres))).all()
     return {normalizar(n) for (n,) in filas}

@@ -415,7 +415,7 @@ def resolve_anomaly(
 def attack_indicators(
     p: Periodo = Depends(periodo(dias_por_defecto=1, granularidades=CON_HORA, serie=False,
                                  alias_horas=("hours",))),
-    limit: int = Query(15, ge=1, le=100),
+    limit: int = Query(15, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
@@ -458,7 +458,7 @@ def auth_heatmap(
 def top_ips(
     p: Periodo = Depends(periodo(dias_por_defecto=1, granularidades=CON_HORA, serie=False,
                                  alias_horas=("hours",))),
-    limit: int = Query(20, ge=1, le=100),
+    limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):

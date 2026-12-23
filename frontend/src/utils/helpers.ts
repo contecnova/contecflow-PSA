@@ -167,12 +167,34 @@ export function simboloMoneda(moneda: string): string {
   return parte?.value ?? moneda
 }
 
+// PENDIENTE 110 (22-12-2026): un formateador por idioma y decimales, reutilizado (crear un Intl.NumberFormat por
+// cifra cuesta en tablas largas). Sustituyen a `.toFixed()`, que pinta «35.8» con punto en todos los idiomas
+// (regla `contec/sin-tofixed-en-pantalla` en pages y components).
+const _numeros = new Map<string, Intl.NumberFormat>()
+function formateadorDeNumero(minimo: number, maximo: number): Intl.NumberFormat {
+  const lang = localeActivo()
+  const clave = `${lang}|${minimo}|${maximo}`
+  let f = _numeros.get(clave)
+  if (!f) {
+    f = new Intl.NumberFormat(lang, { minimumFractionDigits: minimo, maximumFractionDigits: maximo })
+    _numeros.set(clave, f)
+  }
+  return f
+}
+
+/** Número en el idioma activo con hasta `decimals` decimales («35,8»; «36» si no los tiene). */
 export const fmtNumber = (n: Maybe<number>, decimals = 1): string =>
-  (n ?? 0).toLocaleString(localeActivo(), { maximumFractionDigits: decimals })
+  formateadorDeNumero(0, decimals).format(Number(n ?? 0))
+
+/** Número con decimales fijos en el idioma activo («1,00»): el sustituto de `x.toFixed(d)` en pantalla.
+ *  `null`/`undefined`/NaN → '—'. */
+export const fmtFijo = (n: Maybe<number | string>, decimales = 1): string =>
+  n == null || n === '' || Number.isNaN(Number(n)) ? '—' : formateadorDeNumero(decimales, decimales).format(Number(n))
 
 export const fmtHours = (h: Maybe<number>): string => `${fmtNumber(h ?? 0, 1)}h`
 
-export const fmtPct = (n: Maybe<number>): string => `${fmtNumber(n ?? 0, 1)}%`
+/** Porcentaje en el idioma activo con hasta `decimales` decimales («35,8%»). */
+export const fmtPct = (n: Maybe<number>, decimales = 1): string => `${fmtNumber(n ?? 0, decimales)}%`
 
 // ── Color helpers ─────────────────────────────────────────────────────────────
 export function statusColor(status: Maybe<string>): string {

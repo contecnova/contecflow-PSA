@@ -18,6 +18,9 @@ from app.core.codigos_de_error import error
 from app.models.fde import ESTADOS_DE_RESULTADO, FUENTES_DE_MEDICION
 from app.services.audit import audit_log
 from app.services.fde import comun
+from app.models.fde import AsignacionFde as A, ValorMedicion as M, ValorResultado as R
+from app.models.project import Project
+from sqlalchemy import func
 
 VIVOS = ("en_curso", "conseguido", "no_conseguido")
 
@@ -32,7 +35,6 @@ def progreso(partida: float, objetivo: float, ultima: Optional[float]) -> float:
 
 
 def _mediciones(db, org: str, ids: list[str]) -> dict:
-    from app.models.fde import ValorMedicion as M
     salida: dict[str, list] = {i: [] for i in ids}
     if not ids:
         return salida
@@ -61,7 +63,6 @@ def _ver(r, mediciones: list, contactos: dict, proyectos: dict, con_mediciones: 
 
 
 def _proyectos(db, org: str, ids) -> dict:
-    from app.models.project import Project
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -70,7 +71,6 @@ def _proyectos(db, org: str, ids) -> dict:
 
 
 def listar(db, user, client_id: str) -> list[dict]:
-    from app.models.fde import ValorResultado as R
     comun.exigir_cuenta(db, user, client_id)
     org = user.organization_id
     filas = db.query(R).filter(R.organization_id == org, R.client_id == client_id).order_by(R.codigo).all()
@@ -81,7 +81,6 @@ def listar(db, user, client_id: str) -> list[dict]:
 
 
 def _resultado(db, org: str, codigo: str):
-    from app.models.fde import ValorResultado as R
     r = db.query(R).filter(R.organization_id == org, R.codigo == codigo).first()
     if r is None:
         raise error(404, "no_encontrado", que="resultado_de_valor")
@@ -93,7 +92,6 @@ _CAMPOS = ("indicador", "unidad", "valor_partida", "objetivo", "fecha_comprometi
 
 
 def _proyecto_del_cliente(db, org: str, client_id: str, codigo_p) -> Optional[str]:
-    from app.models.project import Project
     if not codigo_p:
         return None
     p = db.query(Project).filter(Project.organization_id == org, Project.code == codigo_p,
@@ -128,7 +126,6 @@ def _obligatorio(valor, campo: str):
 
 def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
     """Crea (sin `codigo`) o cambia un resultado de valor."""
-    from app.models.fde import ValorResultado as R
     org = user.organization_id
     r = _resultado(db, org, comun.codigo_dado(codigo)) if codigo else None
     client_id = r.client_id if r is not None else datos.get("client_id")
@@ -153,7 +150,6 @@ def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
 
 def medir(db, user, codigo: str, datos: dict) -> dict:
     """Registra una medición del indicador (manual, BI o integración)."""
-    from app.models.fde import ValorMedicion as M
     org = user.organization_id
     r = _resultado(db, org, comun.codigo_dado(codigo))
     comun.exigir_cuenta(db, user, r.client_id)
@@ -186,7 +182,6 @@ def progreso_de_cliente(db, org: str, client_id: str) -> dict:
 
 def progreso_en_lote(db, org: str, client_ids: list) -> dict:
     """`progreso_de_cliente` de varios clientes con dos consultas (13-12-2026, N+1 de `/fde/cuentas`)."""
-    from app.models.fde import ValorResultado as R
     ids = list(dict.fromkeys(client_ids))
     filas: dict[str, list] = {c: [] for c in ids}
     if ids:
@@ -214,8 +209,6 @@ def indicadores_cuenta(db, org: str, client_id: str) -> dict:
 def indicadores_en_lote(db, org: str, client_ids: list, proyectos_por_cliente: Optional[dict] = None) -> dict:
     """Indicadores de valor de varias cuentas con un número fijo de consultas (13-12-2026: `/fde/cuentas` los pedía
     cuenta a cuenta). `proyectos_por_cliente`: TODOS sus proyectos (también cerrados), si ya están cargados."""
-    from app.models.fde import AsignacionFde as A, ValorResultado as R
-    from sqlalchemy import func
     ids = list(dict.fromkeys(client_ids))
     if not ids:
         return {}
@@ -262,6 +255,7 @@ def _costes_de_clientes(db, org: str, client_ids: list, proyectos_por_cliente: O
     todos = [p for cid in client_ids for p in proyectos_por_cliente.get(cid, [])]
     if not todos:
         return {cid: 0.0 for cid in client_ids}
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     cifras = margen_en_bloque(db, todos)
     return {cid: round(sum(float(cifras[p.id]["total_cost"] or 0) for p in proyectos_por_cliente.get(cid, [])), 2)
@@ -270,7 +264,6 @@ def _costes_de_clientes(db, org: str, client_ids: list, proyectos_por_cliente: O
 
 def publicados(db, org: str, client_id: str) -> list[dict]:
     """Lo que el FDE ha publicado para el portal del cliente (fila 76 lo pinta en el portal)."""
-    from app.models.fde import ValorResultado as R
     filas = db.query(R).filter(R.organization_id == org, R.client_id == client_id,
                                R.publicado_en_portal.is_(True)).order_by(R.codigo).all()
     med = _mediciones(db, org, [r.id for r in filas])

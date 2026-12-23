@@ -184,7 +184,10 @@ def _asegurar_lo_que_solo_crean_migraciones(url: str, base_nueva: bool) -> bool:
 
     - Disparadores de inmutabilidad de `audit_logs` (migración 199, `app/db/auditoria_inmutable.py`): las bases
       nuevas desde el 01-12-2026 nacieron sin ellos, así que se instalan si faltan, también en bases ya existentes.
-    - Particionado por tiempo (migración 372): en una base nueva las tablas están vacías y la conversión es inmediata.
+    - Particionado por tiempo (migraciones 372 y 386): en una base nueva las tablas están vacías y la conversión es
+      inmediata.
+    - Función de la purga del registro de auditoría (migración 383, PENDIENTE 107): el rol de la aplicación ya no
+      puede borrar `audit_logs`; sin la función, la purga de una baja vencida fallaría.
 
     Sin los disparadores la auditoría se podría borrar: si no se pueden instalar, el setup se para."""
     import sqlalchemy as sa
@@ -195,13 +198,18 @@ def _asegurar_lo_que_solo_crean_migraciones(url: str, base_nueva: bool) -> bool:
             if not auditoria_inmutable.instalados(conexion):
                 auditoria_inmutable.instalar(conexion)
                 print("[OK] Disparadores de inmutabilidad de la auditoría instalados (faltaban)")
+            # PENDIENTE 107: la función del dueño que hace la purga (migración 383); idempotente, solo PostgreSQL.
+            auditoria_inmutable.instalar_purga(conexion)
             if base_nueva:
                 import importlib.util
-                ruta = os.path.join(RAIZ, "alembic", "versions", "372_particionado_por_tiempo.py")
-                spec = importlib.util.spec_from_file_location("migracion_372", ruta)
-                modulo = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(modulo)
-                modulo.convertir(conexion)
+                # 372 y, después, 386 (PENDIENTE 148: audit_logs, notifications, imputations).
+                for numero, fichero in (("372", "372_particionado_por_tiempo.py"),
+                                        ("386", "386_particionar_tablas_grandes.py")):
+                    ruta = os.path.join(RAIZ, "alembic", "versions", fichero)
+                    spec = importlib.util.spec_from_file_location(f"migracion_{numero}", ruta)
+                    modulo = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(modulo)
+                    modulo.convertir(conexion)
     except Exception as e:  # noqa: BLE001 - se informa y se para: sin esto la auditoría no es inmutable
         print(f"[ERROR] No se pudo asegurar la auditoría inmutable o el particionado: {type(e).__name__}: {e}")
         return False

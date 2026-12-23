@@ -39,10 +39,11 @@ from app.schemas.performance import (
     DevPlanIn, DevPlanUpdate, DevGoalIn, DevGoalUpdate,
 )
 from app.models.user import UserRole
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_LISTA_LARGA, MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo
+from app.services.etiquetas_legibles import nombre_de_fichero
 
 router = APIRouter(tags=["Performance Reviews"])
 
@@ -286,7 +287,7 @@ def list_eligible_reviewers(cycle_id: str, reviewee_id: str, review_type: str,
 def list_reviews(
     cycle_id: str, response: Response,
     db: Session = Depends(get_db), cu: User = Depends(get_current_user),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     offset: int = Query(0, ge=0),
 ):
     reviews, total = performance_service.list_cycle_reviews(
@@ -368,7 +369,7 @@ def user_review_history(user_id: str, db: Session = Depends(get_db),
 def list_cycle_campaigns(
     cycle_id: str, response: Response,
     db: Session = Depends(get_db), cu: User = Depends(get_current_user),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     offset: int = Query(0, ge=0),
 ):
     c = performance_service.get_cycle(db, cycle_id)
@@ -450,19 +451,21 @@ def campaign_dashboard_pdf(campaign_id: str, db: Session = Depends(get_db),
     if not camp:
         raise error_http(404, "no_encontrado", detail="Campaña no encontrada", que="campana")
     dashboard = performance_service.aggregate_campaign(db, camp)
+    # import tardío: app.services.campaign_pdf carga reportlab.lib, que no se carga al arrancar
     from app.services.campaign_pdf import generate_campaign_pdf
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import PALETA_POR_DEFECTO, marca_de_organizacion
 
     # La marca del tenant. Auditoria 2026-08, hallazgo 32.
     marca = marca_de_organizacion(
         db, getattr(cu, "organization_id", None), base=PALETA_POR_DEFECTO)
     # 18-11-2026: en el idioma de quien lo exporta y con la hora de la empresa.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, sello_de_hora
     idioma = idioma_de_salida(db, user_id=cu.id, org_id=getattr(cu, "organization_id", None))
     pdf_bytes = generate_campaign_pdf(dashboard, paleta=marca.paleta, idioma=idioma,
                                       generado_el=sello_de_hora(db, getattr(cu, "organization_id", None), idioma))
     # Sin ids a la vista (30-11-2026): nombre de la persona evaluada y fecha, no el id de la campaña.
-    from app.services.etiquetas_legibles import nombre_de_fichero
     filename = nombre_de_fichero("360", camp.subject.full_name if camp.subject else None,
                                  str(getattr(camp, "created_at", "") or "")[:10], extension="pdf")
     return StreamingResponse(

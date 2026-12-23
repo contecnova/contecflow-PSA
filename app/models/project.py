@@ -212,6 +212,7 @@ def _facturable_por_defecto(_mapper, conexion, proyecto) -> None:
         return
     proyecto.is_billable = proyecto.billing_type == FACTURACION_RETAINER
     if proyecto.client_id and not proyecto.is_billable:
+        # import tardío: ciclo con app.models.clients
         from app.models.clients import Client
         tipo = conexion.execute(select(Client.kind).where(Client.id == proyecto.client_id)).scalar()
         proyecto.is_billable = tipo is not None and tipo != "interno"

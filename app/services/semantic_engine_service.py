@@ -15,6 +15,16 @@ from app.services.semantic_classifier import SemanticAssigner
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
+import hashlib
+import importlib.util
+import logging
+import logging as _logging
+import threading
+import time
+from app.core.codigos_de_error import error
+from app.db.empresa_obligatoria import empresa_para_registro
+from app.models.user import User as _Usuario
+from app.services.tasks.queries import get_project_member_ids as _comun
 
 
 VALID_ENGINE_MODES = {"semantic", "llm", "hybrid", "rules_only"}
@@ -31,7 +41,6 @@ def ids_de_usuarios_del_ambito(db, current_user):
     activos tiene que dar **cero candidatos**, y una lista vacia significaria
     «sin restriccion», que es justo lo contrario.
     """
-    from app.models.user import User
 
     if bool(getattr(current_user, "is_superadmin", False)):
         return None
@@ -40,7 +49,7 @@ def ids_de_usuarios_del_ambito(db, current_user):
         return None
     return [
         u.id for u in db.query(User.id).filter(
-            User.is_active == True,  # noqa: E712
+            User.is_active == True,
             User.organization_id == org_id,
         ).all()
     ] or ["__none__"]
@@ -61,7 +70,6 @@ def backend_en_uso(cfg) -> str:
     sentence-transformers instalado (la imagen Docker) o sin el modelo
     descargado, el motor cae a TF-IDF en silencio.
     """
-    import importlib.util
     from app.services import semantic_classifier as sc
     configurado, modelo = resolve_embeddings_backend_and_model(cfg)
     if configurado != "transformer":
@@ -82,7 +90,6 @@ def get_or_create_config(db: Session):
         # 24-11-2026 (migración 208): la configuración es por empresa. Sin
         # empresa en la sesión (precarga del arranque, trabajo de sistema) se
         # usan los valores por defecto en memoria, sin guardar una fila «de nadie».
-        from app.db.empresa_obligatoria import empresa_para_registro
         if not empresa_para_registro(db):
             return cfg
         db.add(cfg)
@@ -122,7 +129,7 @@ def cache_item_embedding(db: Session, item_id: str, item_type: str,
     desde la última resolución) y la persona; con `commit=False` solo `flush`
     (lo usa el cierre en segundo plano, que confirma una vez).
     """
-    import hashlib
+    # import tardío: los tests sustituyen `utcnow`
     from app.core.timeutil import utcnow
     text = (text or "").strip()
     if not text or not user_id:
@@ -142,14 +149,11 @@ def cache_item_embedding(db: Session, item_id: str, item_type: str,
         # 24-11-2026 (migración 208): `assigned_user_id` no es clave ajena y el
         # sellado no deduce nada; la empresa es la de la sesión o la de quien
         # resolvió. Sin ninguna, no se guarda (cortaría el cierre del ítem).
-        from app.db.empresa_obligatoria import empresa_para_registro
-        from app.models.user import User as _Usuario
         org = empresa_para_registro(db)
         if not org:
             with db.no_autoflush:
                 org = getattr(db.get(_Usuario, user_id), "organization_id", None)
         if not org:
-            import logging as _logging
             _logging.getLogger(__name__).warning("Embedding de %s sin empresa: no se guarda en la caché", item_type)
             return None
         assigner = get_assigner(db)
@@ -263,13 +267,11 @@ def enrich_suggestion(db: Session, result: dict, *, organization_id=None,
 
 def get_project_member_ids(db: Session, project_id) -> list:
     """D-07 (30-11-2026): la consulta comun de `tasks/queries` (miembros activos)."""
-    from app.services.tasks.queries import get_project_member_ids as _comun
     return _comun(db, project_id)
 
 
 def list_profiles_with_users(db: Session) -> list:
     """Return all semantic profiles enriched with user names."""
-    from app.models.user import User
     org_id = db.info.get("organization_id")
     is_superadmin = db.info.get("is_superadmin", False)
     query = db.query(SemProfile)
@@ -384,7 +386,6 @@ def record_assignment(db: Session, data: dict, created_by_id) -> dict:
     item_type = str(data.get("item_type") or "ticket")
     item_id = str(data.get("item_id") or "")
     if item_type not in ("ticket", "task") or _item_de_la_empresa(db, item_type, item_id) is None:
-        from app.core.codigos_de_error import error
         raise error(404, "no_encontrado", detail="Elemento no encontrado", que=item_type)
     sugerido = data.get("suggested_user_id")
     aceptado = data.get("accepted_user_id") or sugerido
@@ -571,7 +572,7 @@ def corregir_asignacion(db: Session, usuario, data: dict) -> dict:
       la sugerida (o a aceptado si es una confirmación de la misma persona).
     - Auditado. Confirma.
     """
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     item_type = str(data.get("item_type") or "ticket")
@@ -666,6 +667,7 @@ def toca_reentrenar(intervalo_horas: int, ahora=None) -> bool:
 
     0 (o menos) lo apaga. Con 24, a las 00 UTC; con 168, una vez por semana.
     """
+    # import tardío: los tests sustituyen `utcnow`
     from app.core.timeutil import utcnow
     if not intervalo_horas or intervalo_horas <= 0:
         return False
@@ -698,9 +700,6 @@ def precargar_en_segundo_plano() -> None:
     que importaba este módulo dentro de la función y cerraba un ciclo (prueba
     global 23-11-2026).
     """
-    import logging
-    import threading
-    import time
     from app.services import semantic_classifier as sc
     log = logging.getLogger(__name__)
 
@@ -721,6 +720,6 @@ def precargar_en_segundo_plano() -> None:
             t0 = time.monotonic()
             sc._get_model(modelo, "transformer")
             log.info("Modelo semántico %s precargado en %.0f s", modelo, time.monotonic() - t0)
-        except Exception as exc:  # noqa: BLE001 - la precarga es accesoria: el primer uso lo cargará
+        except Exception as exc:  # la precarga es accesoria: el primer uso lo cargará
             log.warning("Precarga del modelo semántico no hecha: %s", exc)
     threading.Thread(target=_precargar, name="precarga-modelo-semantico", daemon=True).start()

@@ -29,6 +29,8 @@ from app.services.performance_service.ciclos_y_preguntas import (
 )
 from app.models.user import UserRole
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.proveedores.asignabilidad import exigir_desarrollo_permitido
+from app.services.textos_de_salida import texto
 
 
 logger = logging.getLogger("app.services.performance_service")
@@ -124,7 +126,6 @@ def _validar_campana(db: Session, cycle_id: str, subject_id: str,
     if not subject:
         raise ErrorConCodigo("no_encontrado", detail="Persona evaluada no encontrada", que="persona_evaluada")
     # Migracion 189: un externo solo se evalua si su proveedor lo activa (training_enabled).
-    from app.services.proveedores.asignabilidad import exigir_desarrollo_permitido
     exigir_desarrollo_permitido(db, subject_id, como_valor=True)
 
     if manager_reviewer_id and manager_reviewer_id not in _elegibles(db, subject, "manager"):
@@ -238,8 +239,8 @@ def _notify_reviewers(db: Session, *, subject: User, reviews: list[PerformanceRe
         send_email = None
 
     for r in reviews:
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
-        from app.services.textos_de_salida import texto
         idioma = idioma_de_salida(db, user_id=r.reviewer_id)
         tipo = r.review_type if r.review_type in ("self", "manager", "peer", "upward") else "otra"
         title = (texto("eval360.pendiente_propia", idioma) if r.review_type == "self"

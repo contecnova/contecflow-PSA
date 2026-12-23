@@ -19,6 +19,10 @@ import pkgutil
 import sys
 import time
 import traceback
+from app.core.entorno import exigir_entorno_no_productivo
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.enterprise import AuditLog
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -38,13 +42,12 @@ def _modulos() -> list:
 
 
 def _ya_sembrado(db, ctx, nombre: str) -> bool:
-    from sqlalchemy import select
-    from app.models.enterprise import AuditLog
     return db.execute(select(AuditLog.id).where(AuditLog.action == ACCION, AuditLog.resource == nombre,
                                                 AuditLog.organization_id == ctx.org_id).limit(1)).first() is not None
 
 
 def _dejar_rastro(db, ctx, nombre: str, recuento: dict, segundos: float) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, None, ACCION, nombre, resource_name=f"Siembra de demostración ({nombre})",
               new_values={k: v for k, v in sorted(recuento.items()) if v},
@@ -54,8 +57,7 @@ def _dejar_rastro(db, ctx, nombre: str, recuento: dict, segundos: float) -> None
 
 def sembrar_historia(solo: list[str] | None = None, forzar: bool = False) -> dict[str, dict[str, int]]:
     """Ejecuta los módulos de historia. Devuelve {módulo: {tabla: filas creadas}}."""
-    from app.core.entorno import exigir_entorno_no_productivo
-    from app.db.seed_parts._sesion import sesion_de_siembra
+    # import tardío: ciclo con app.db.seed_parts.historia._contexto
     from app.db.seed_parts.historia._contexto import Contexto
 
     exigir_entorno_no_productivo("Sembrar la historia de la demostración")

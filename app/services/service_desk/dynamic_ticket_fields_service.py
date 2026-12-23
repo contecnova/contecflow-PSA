@@ -15,6 +15,9 @@ import json
 from sqlalchemy.orm import Session
 
 from app.models.settings import AppSetting
+from app.models.formularios import FrmPlantilla
+from app.models.service_desk import Ticket
+from app.services.formularios import adaptadores, modulos
 
 ORIGEN_FRM = "ticket"
 _CONTEXTO = ("ticket_type", "impact", "urgency", "priority", "category", "service_item_id", "client_id")
@@ -26,7 +29,6 @@ def _key(ticket_id: str) -> str:
 
 def _ticket(db: Session, ticket_id: str):
     # tenant: el ticket es el que se acaba de guardar en la sesión de su empresa (solo se leen sus campos).
-    from app.models.service_desk import Ticket
     return db.query(Ticket).filter(Ticket.id == ticket_id).first()
 
 
@@ -34,15 +36,12 @@ def _org_del_ticket(db: Session, ticket_id: str):
     """La organizacion del ticket. Revision multitenant 2026-11: el ajuste se
     guardaba con organizacion vacia (= global) y los campos de un ticket salian
     en los ajustes generales de todas las empresas."""
-    from app.models.service_desk import Ticket
     fila = db.query(Ticket.organization_id).filter(Ticket.id == ticket_id).first()
     return fila[0] if fila else None
 
 
 def version_de_la_empresa(db: Session, org):
     """(versión vigente, definición) de los campos dinámicos de la empresa en el motor común."""
-    from app.models.formularios import FrmPlantilla
-    from app.services.formularios import modulos
     p = (db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org, FrmPlantilla.uso == "service_desk")
          .order_by(FrmPlantilla.created_at).first()) if org else None
     if p is None:
@@ -64,7 +63,6 @@ def save_ticket_dynamic_fields(db: Session, ticket_id: str, fields: dict | None)
     payload = fields or {}
     org = _org_del_ticket(db, ticket_id)
     if org:
-        from app.services.formularios import adaptadores, modulos
         version, definicion = version_de_la_empresa(db, org)
         ticket = _ticket(db, ticket_id)
         modulos.guardar_envio(db, org, uso="service_desk", origen_tipo=ORIGEN_FRM, origen_id=ticket_id,
@@ -103,12 +101,10 @@ def _decodificar(valor) -> dict:
 
 
 def _desde_envio(db: Session, e) -> dict:
-    from app.services.formularios import adaptadores, modulos
     return adaptadores.campos_desde_respuestas(modulos.definicion_de_envio(db, e), e.respuestas)
 
 
 def get_ticket_dynamic_fields(db: Session, ticket_id: str) -> dict:
-    from app.services.formularios import modulos
     org = _org_del_ticket(db, ticket_id)
     e = modulos.envio(db, org, ORIGEN_FRM, ticket_id) if org else None
     if e is not None:
@@ -125,7 +121,6 @@ def get_tickets_dynamic_fields(db: Session, tickets) -> dict:
     """
     if not tickets:
         return {}
-    from app.services.formularios import modulos
     org_de = {t.id: t.organization_id for t in tickets}
     resultado = {i: {} for i in org_de}
     envios = modulos.envios(db, ORIGEN_FRM, list(org_de))

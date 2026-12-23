@@ -20,6 +20,11 @@ from app.models.cab import CommitLink as CL
 from app.models.sprints import Sprint
 from app.services.integrations import get_jira_issue
 from app.core.codigos_de_error import error, ErrorConCodigo
+import httpx
+from app.services.accounting_hub_service import config_contable, enviar_facturas_pendientes
+from app.services.git_service import handle_github_pr
+from app.services.jira_service import credenciales_del_hub, guardar_desde_hub
+from app.services.settings_service import outbound_http_timeout
 
 
 # ─── Integraciones de Enterprise ──────────────────────────────────────────────
@@ -69,7 +74,6 @@ def desactivar_integracion(db, integration_id: str) -> dict:
 def _config_de(db: Session, config) -> dict:
     """La configuracion de la integracion, con sus secretos (del almacén común, D-16)."""
     if config.integration_type in ("xero", "quickbooks"):
-        from app.services.accounting_hub_service import config_contable
         cfg = config_contable(db, config)   # PENDIENTE 47: guarda los tokens rotados
     else:
         cfg = _cred.config_de_conexion(db, config)
@@ -81,7 +85,6 @@ def _config_de(db: Session, config) -> dict:
 
 
 def _espera(db: Session) -> float:
-    from app.services.settings_service import outbound_http_timeout
     return outbound_http_timeout(db)
 
 
@@ -94,6 +97,7 @@ def _pedir_github(url: str, *, params: dict, headers: dict, timeout: float):
     dar una IP interna. Ahora `cliente_httpx` valida la URL, cada redirección y
     la IP a la que se conecta de verdad. Es la costura que sustituyen los tests
     (`tests/test_integraciones_reales.py`)."""
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
     with cliente_httpx(timeout=timeout) as cliente:
         return cliente.get(url, params=params, headers=headers)
@@ -101,8 +105,6 @@ def _pedir_github(url: str, *, params: dict, headers: dict, timeout: float):
 
 def sync_git_commits(db: Session, config, payload: dict):
     """GitHub: trae los pull requests del repositorio y los procesa como el webhook."""
-    import httpx
-    from app.services.git_service import handle_github_pr
     if config.integration_type != "github":
         return 0, [texto("cab.calendario.gitlab")]
     cfg = _config_de(db, config)
@@ -140,7 +142,6 @@ def sync_calendar(db: Session, config, payload: dict):
     Cada evento se recuerda por su id de Google: la siguiente vez se actualiza
     en vez de duplicarse.
     """
-    import httpx
     if config.integration_type != "google_calendar":
         return 0, [texto("cab.calendario.outlook")]
     cfg = _config_de(db, config)
@@ -153,10 +154,10 @@ def sync_calendar(db: Session, config, payload: dict):
     cabeceras = {"Authorization": f"Bearer {token}"}
     # PENDIENTE 55 [A2]: solo los sprints de la empresa de la integración (antes, todos los de la instalación).
     sprints = db.query(Sprint).filter(Sprint.organization_id == config.organization_id,
-                                      Sprint.start_date != None, Sprint.end_date != None).all()  # noqa: E711
+                                      Sprint.start_date != None, Sprint.end_date != None).all()
     ya = {e.sprint_id: e for e in db.query(CalendarEvent).filter(
         CalendarEvent.organization_id == config.organization_id,
-        CalendarEvent.integration_id == config.id, CalendarEvent.sprint_id != None).all()}  # noqa: E711
+        CalendarEvent.integration_id == config.id, CalendarEvent.sprint_id != None).all()}
     synced, errors = 0, []
     for sprint in sprints:
         cuerpo = {"summary": texto("cab.calendario.sprint", nombre=sprint.name),
@@ -190,20 +191,18 @@ def sync_calendar(db: Session, config, payload: dict):
 
 def sync_accounting(db: Session, config, payload: dict):
     """Xero / QuickBooks: envia las facturas pendientes (lo mismo que Contabilidad)."""
-    from app.services.accounting_hub_service import enviar_facturas_pendientes
     filas = enviar_facturas_pendientes(db, config.integration_type, _config_de(db, config))
     errores = [f"{f['invoice_number']}: {f.get('error')}"[:200] for f in filas if f["status"] == "error"]
     return sum(1 for f in filas if f["status"] == "synced"), errores
 
 
 # Auditoria 2026-11 (#34): el mapa comun de `jira_service` (antes, una copia con cuatro estados).
-from app.services.jira_service import JIRA_STATUS_MAP as _ESTADO_DESDE_JIRA  # noqa: E402
+from app.services.jira_service import JIRA_STATUS_MAP as _ESTADO_DESDE_JIRA
 from app.services.textos_de_salida import texto
 
 
 def sync_jira(db: Session, config, payload: dict):
     """Jira → Contecflow con la conexion de la organizacion (segunda auditoria 2026-11, #23)."""
-    from app.services.jira_service import credenciales_del_hub
     return sincronizar_tareas_con_jira(db, credenciales_del_hub(db, config.organization_id),
                                        config.organization_id)
 
@@ -221,7 +220,7 @@ def sincronizar_tareas_con_jira(db: Session, cfg_dict: dict, org_id: str):
     if not org_id:
         return synced, errors
     tareas = (db.query(Task)
-              .filter(Task.organization_id == org_id, Task.jira_issue_key != None)  # noqa: E711
+              .filter(Task.organization_id == org_id, Task.jira_issue_key != None)
               .limit(200).all())
     for task in tareas:
         result = get_jira_issue(cfg_dict, task.jira_issue_key)
@@ -260,7 +259,6 @@ def list_integrations(db: Session) -> list:
 def create_integration(payload, current_user_id: str, db: Session, organization_id: Optional[str] = None) -> dict:
     if payload.integration_type == "jira":
         # Segunda auditoria 2026-11 (#23): Jira se guarda en la `JiraConfig` de la organizacion.
-        from app.services.jira_service import guardar_desde_hub
         cfg = payload.config or {}
         config = guardar_desde_hub(
             db, organization_id, base_url=cfg.get("base_url") or "", email=cfg.get("email") or "",

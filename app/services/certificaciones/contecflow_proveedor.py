@@ -39,6 +39,13 @@ from app.models.certificaciones import (
 from app.services.certificaciones import catalogo, programas
 from app.services.certificaciones.comun import auditar, dump, hoy, json_de, org_de
 from app.services.certificaciones.contecflow_proveedor_datos import datos
+from app.db.contexto_de_tenant import con_empresa
+from app.models.mfa import Organization
+from app.models.project import Project
+from app.models.task import Task, TaskPriority, TaskStatus
+from app.models.user import User, UserOrganizationMembership, UserRole
+from app.services.numbering import next_numbered_code
+from app.services.textos_de_salida import texto
 
 PLANTILLA = "contecflow_proveedor"
 RAIZ_REPO = Path(__file__).resolve().parents[3]
@@ -115,7 +122,6 @@ def _version_del_codigo() -> Optional[str]:
 
 
 def _justificacion(d: dict, control: CertControl) -> str:
-    from app.services.textos_de_salida import texto  # 30-11-2026: del catálogo
     base = (d.get("justificacion_por_dominio") or {}).get(control.dominio or "") or texto("cert.justificacion.aplica")
     cob = (d.get("cobertura") or {}).get(control.clave_comun)
     if cob:
@@ -126,8 +132,8 @@ def _justificacion(d: dict, control: CertControl) -> str:
 def _proyecto(db: Session, usuario, p: CertPrograma) -> str:
     if p.project_id:
         return p.project_id
-    from app.models.project import Project
     from app.services import numbering
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     pr = Project(organization_id=p.organization_id,
                  code=numbering.next_numbered_code(db, "project", prefix=numbering.PREFIJO_PROYECTO, padding=4),
@@ -143,8 +149,6 @@ def _proyecto(db: Session, usuario, p: CertPrograma) -> str:
 
 
 def _tareas(db: Session, usuario, p: CertPrograma, d: dict, filas_por_clave: dict) -> int:
-    from app.models.task import Task, TaskPriority, TaskStatus
-    from app.services.numbering import next_numbered_code
     pendientes = [c for c in d.get("carencias") or [] if c.get("estado") == "pendiente"]
     if not pendientes:
         return 0
@@ -267,9 +271,7 @@ def avisar_vulnerabilidad(db: Session, usuario, datos_aviso: dict) -> dict:
     cuerpo = "\n".join(x for x in [f"Gravedad: {gravedad}", descripcion,
                                    f"Corregida en: {corregida}" if corregida else "",
                                    f"Referencia: {referencia}" if referencia else ""] if x)
-    from app.db.contexto_de_tenant import con_empresa
-    from app.models.mfa import Organization
-    from app.models.user import User, UserOrganizationMembership, UserRole
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     empresas = destinatarios = 0
     for o in db.query(Organization).filter(Organization.is_active.is_(True)).all():

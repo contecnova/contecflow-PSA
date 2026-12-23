@@ -5,6 +5,7 @@ from sqlalchemy.orm import joinedload, Session
 
 from app.models.ai_chat import AIConversation
 from app.services.textos_de_salida import texto
+from app.models.ai_chat import AIMessage
 
 
 def list_conversations(db: Session, user_id: str) -> list:
@@ -23,6 +24,7 @@ def list_conversations(db: Session, user_id: str) -> list:
 
 def get_conversation(db: Session, conv_id: str, user_id: str) -> dict:
     """Get full conversation with message history."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ai_chat.core_service import citas_guardadas
     conv = db.query(AIConversation).options(joinedload(AIConversation.messages)).filter(
         AIConversation.id == conv_id,
@@ -95,5 +97,4 @@ def get_or_create_conversation(db: Session, conversation_id, user_id: str, conte
 
 def anotar_mensaje_de_usuario(db: Session, conv_id: str, contenido: str) -> None:
     """El turno de la persona en la conversación (sin confirmar). 02-12-2026: antes en la capa API."""
-    from app.models.ai_chat import AIMessage
     db.add(AIMessage(conversation_id=conv_id, role="user", content=contenido, tokens_used=0))

@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.certificaciones import CertPrograma, CertProveedor
 from app.services.certificaciones.comun import auditar, elegir, fecha, hoy, iso, nombre_de, org_de, propio
+from app.models.enterprise import Subcontractor
+from app.services.proveedores import terceros
 
 CRITICIDADES = ("alta", "media", "baja")
 RESULTADOS = ("pendiente", "aceptable", "con_condiciones", "no_aceptable")
@@ -31,7 +33,6 @@ def serializar(db: Session, x: CertProveedor) -> dict:
 
 def listar(db: Session, usuario, programa_id: Optional[str] = None) -> list[dict]:
     org = org_de(usuario)
-    from app.models.enterprise import Subcontractor
     q = (db.query(CertProveedor).join(Subcontractor, Subcontractor.id == CertProveedor.subcontractor_id)
          .filter(CertProveedor.organization_id == org))
     if programa_id:
@@ -41,9 +42,7 @@ def listar(db: Session, usuario, programa_id: Optional[str] = None) -> list[dict
 
 def _enlazar_tercero(db: Session, usuario, org: str, x: CertProveedor, datos: dict) -> None:
     """El tercero de la ficha única: el indicado, el de ese nombre (o uno nuevo); o renombra el que tiene."""
-    from app.services.proveedores import terceros
     if datos.get("subcontractor_id"):
-        from app.models.enterprise import Subcontractor
         s = db.get(Subcontractor, datos["subcontractor_id"])
         if s is None or s.organization_id != org:
             raise error(422, "cert_campo_no_valido", campo="subcontractor_id")

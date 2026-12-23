@@ -17,6 +17,16 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
+from app.db.contexto_de_tenant import con_empresa, declarar_sistema as _declarar_sistema
+from app.models.collaboration import (
+    CollaborationConversation,
+    CollaborationMention,
+    CollaborationMessage,
+    CollaborationNotification,
+)
+from app.services.collaboration import bus
+from app.services.collaboration._bus import client_user_channel, conv_channel, user_channel
+from app.services.collaboration._search import search_engine
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +41,6 @@ async def _tick():
     10-12 esperando bloqueos) el bucle entero del worker se paraba lo que durase la espera
     (reproducido en tests/test_bucle_de_eventos_p67.py: 0,57 s con una consulta de 0,6 s).
     """
-    import asyncio
-    from app.services.collaboration import bus
 
     # Biblioteca estándar (no starlette): los servicios no dependen del framework web (vigilante c2 test_36).
     eventos = await asyncio.to_thread(_recoger_y_entregar)
@@ -42,13 +50,11 @@ async def _tick():
 
 def _recoger_y_entregar() -> list:
     """Síncrona (pool de hilos): entrega los mensajes vencidos y devuelve lo que hay que publicar."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.models.collaboration import CollaborationMessage
-    from app.db.contexto_de_tenant import con_empresa
 
     eventos: list = []
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "colaboración: mensajes programados de todas las empresas")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         now = datetime.now(timezone.utc)
@@ -88,11 +94,7 @@ def _entregar(db, msg, meta, now) -> list:
     """Entrega un mensaje programado ya dentro de su empresa (`con_empresa`).
 
     Devuelve los eventos de tiempo real `(canal, evento)`; los publica `_tick` en el bucle."""
-    from app.models.collaboration import (
-        CollaborationConversation, CollaborationMention, CollaborationNotification,
-    )
-    from app.services.collaboration._bus import client_user_channel, conv_channel, user_channel
-    from app.services.collaboration._search import search_engine
+    # import tardío: los tests sustituyen `_serialize_message`
     from app.services.collaboration.messages import _notify_recipients, _serialize_message
 
     conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == msg.conversation_id).first()

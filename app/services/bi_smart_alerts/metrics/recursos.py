@@ -9,6 +9,7 @@ from collections import defaultdict
 from typing import Optional
 
 from app.services.bi_smart_alerts.metrics._contexto import _Ctx, logger
+from app.models.financial import Timesheet, TimesheetStatus
 
 
 def _serie_imputations_approved_hours(ctx: _Ctx) -> Optional[list[float]]:
@@ -104,7 +105,7 @@ def _serie_overloaded_users(ctx: _Ctx) -> Optional[list[float]]:
             # PENDIENTE 7b: las personas fuera de la analítica no cuentan.
             from app.services import rgpd_tratamiento as rt
             _fuera = rt.exclusion(db, organization_id, rt.ANALITICA)
-            for mo, uid, tot in rows:  # noqa: B007
+            for mo, uid, tot in rows:
                 if tot and tot > _limite and not _fuera.fuera(user_id=uid): bkt[str(mo)] += 1.0
             return [float(bkt.get(m["month"],0.0)) for m in series]
         except Exception:
@@ -222,7 +223,6 @@ def _hojas_pendientes_ahora(ctx: _Ctx) -> list[float]:
     «cuanto entro en marzo». Por eso lleva su propia consulta y no usa la
     compartida.
     """
-    from app.models.financial import Timesheet, TimesheetStatus
 
     n = (ctx.db.query(Timesheet)
                .filter(Timesheet.status == TimesheetStatus.submitted)

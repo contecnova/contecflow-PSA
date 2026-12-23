@@ -22,12 +22,18 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.seguridad_de_cuentas.politica import CAPACIDADES_SENSIBLES, PoliticaDeCuenta, leer
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import WebAuthnCredential
+from app.models.seguridad_de_cuentas import TrustedDevice
+from app.services.session_security import _parse_device_name
 
 COOKIE_DISPOSITIVO = "trusted_device"
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(d):
@@ -64,7 +70,6 @@ def motivo_de_exigencia(db, user, org_id: Optional[str], p: Optional[PoliticaDeC
 
 def con_passkey(db, user_ids) -> set:
     """Las personas con una passkey activa, en una consulta."""
-    from app.models.mfa import WebAuthnCredential
     return {uid for (uid,) in db.query(WebAuthnCredential.user_id).filter(
         WebAuthnCredential.user_id.in_(list(user_ids) or [""]), WebAuthnCredential.is_active.is_(True)).distinct()}
 
@@ -72,6 +77,7 @@ def con_passkey(db, user_ids) -> set:
 def factores(db, user, p: PoliticaDeCuenta, con_llave: Optional[set] = None) -> dict:
     """Factores del usuario que cuentan según los métodos permitidos. `con_llave`: quienes tienen una passkey activa,
     ya leídos (listas de muchas personas, PENDIENTE 89)."""
+    # import tardío: ciclo con app.services.auth_service.webauthn
     from app.services.auth_service.webauthn import user_has_passkeys
     metodos = p.metodos()
     totp = bool(user.mfa_enabled and user.mfa_secret) and "totp" in metodos
@@ -112,6 +118,7 @@ def puede_quitarse_el_factor(db, user, metodo: str) -> None:
     f = factores(db, user, p)
     otro = f["webauthn"] if metodo == "totp" else f["totp"]
     if metodo == "webauthn":
+        # import tardío: ciclo con app.services.auth_service.webauthn
         from app.services.auth_service.webauthn import get_active_user_credentials
         otro = otro or len(get_active_user_credentials(db, user.id)) > 1
     if not otro:
@@ -126,8 +133,6 @@ def _hash(token: str) -> str:
 
 def recordar(db, user, ip: Optional[str], agente: Optional[str]) -> Optional[tuple[str, int]]:
     """Crea un dispositivo de confianza. Devuelve (token, segundos) o None si está apagado."""
-    from app.models.seguridad_de_cuentas import TrustedDevice
-    from app.services.session_security import _parse_device_name
     p = leer(db, getattr(user, "organization_id", None))
     if p.MFA_REMEMBER_DEVICE_DAYS <= 0:
         return None
@@ -142,8 +147,6 @@ def dispositivo_valido(db, user, token: Optional[str]) -> bool:
     """¿Es `token` un dispositivo de confianza vivo de `user`, con la política aún encendida?"""
     if not token:
         return False
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.seguridad_de_cuentas import TrustedDevice
     p = leer(db, getattr(user, "organization_id", None))
     if p.MFA_REMEMBER_DEVICE_DAYS <= 0:
         return False
@@ -158,8 +161,6 @@ def dispositivo_valido(db, user, token: Optional[str]) -> bool:
 
 
 def revocar_dispositivos(db, user_id: str, motivo: str) -> int:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.seguridad_de_cuentas import TrustedDevice
     with sin_filtro_de_tenant(db):
         filas = db.query(TrustedDevice).filter(TrustedDevice.user_id == user_id,
                                                TrustedDevice.revoked_at.is_(None)).all()
@@ -169,8 +170,6 @@ def revocar_dispositivos(db, user_id: str, motivo: str) -> int:
 
 
 def dispositivos(db, user_id: str) -> list[dict]:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.seguridad_de_cuentas import TrustedDevice
     with sin_filtro_de_tenant(db):
         filas = (db.query(TrustedDevice).filter(TrustedDevice.user_id == user_id, TrustedDevice.revoked_at.is_(None),
                                                 TrustedDevice.expires_at > _ahora())
@@ -180,7 +179,6 @@ def dispositivos(db, user_id: str) -> list[dict]:
 
 
 def revocar_dispositivo(db, user_id: str, device_id: str) -> None:
-    from app.models.seguridad_de_cuentas import TrustedDevice
     d = db.query(TrustedDevice).filter(TrustedDevice.id == device_id, TrustedDevice.user_id == user_id).first()
     if d is None:
         raise error(404, "no_encontrado", que="dispositivo")
@@ -191,8 +189,9 @@ def revocar_dispositivo(db, user_id: str, device_id: str) -> None:
 
 def restablecer(db, objetivo) -> dict:
     """Borra TOTP, códigos, passkeys y dispositivos; revoca sus sesiones. No confirma."""
-    from app.models.mfa import WebAuthnCredential
+    # import tardío: ciclo con app.services.auth_service.mfa
     from app.services.auth_service.mfa import borrar_codigos_de_respaldo
+    # import tardío: ciclo con app.services.auth_service.tokens_y_cookies
     from app.services.auth_service.tokens_y_cookies import revocar_sesiones_del_usuario
     objetivo.mfa_secret = None
     objetivo.mfa_enabled = False

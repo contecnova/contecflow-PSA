@@ -30,6 +30,7 @@ def _enviar(config: SlackConfig, text: str, channel: str = None) -> tuple:
     `send_slack_message(config, …)` con el mismo nombre y otra firma que
     `integrations.send_slack_message(webhook_url, …)`; este módulo queda para la
     configuración y el registro."""
+    # import tardío: ciclo con app.services.integrations
     from app.services.integrations import send_slack_with_config
     return send_slack_with_config(config, text, channel)
 

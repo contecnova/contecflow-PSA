@@ -12,6 +12,7 @@ from app.models.ai_chat import AIGovernanceConfig, AIActionLog
 import logging
 from app.core.paginacion import Pagina, Paginacion, paginar
 from app.core.codigos_de_error import error
+from app.db.session import sin_filtro_de_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,6 @@ def count_evidences_by_control(
     framework: str,
 ) -> dict[str, int]:
     """Evidencias por control (revisión GRC 16-11-2026: antes se cargaban todas para contarlas)."""
-    from sqlalchemy import func
     filas = (
         db.query(ComplianceEvidence.control_id, func.count(ComplianceEvidence.id))
         .filter(
@@ -166,14 +166,12 @@ def config_de_modulo(db: Session, organization_id: Optional[str], module: str) -
     filtro esconde a los usuarios. Medido: MCP encendido por el admin de la
     empresa seguía apagado para sus PM.
     """
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         return _de_la_empresa(db.query(AIGovernanceConfig).filter(AIGovernanceConfig.module == module),
                               organization_id).first()
 
 
 def list_ai_module_configs(db: Session, organization_id: str) -> list[AIGovernanceConfig]:
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         return _de_la_empresa(db.query(AIGovernanceConfig), organization_id).all()
 

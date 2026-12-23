@@ -15,6 +15,8 @@ from app.services.service_desk.change_impact_service.riesgo import (
     suggest_maintenance_window,
 )
 from app.core.codigos_de_error import error
+from app.core.config import settings
+from types import SimpleNamespace
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -49,7 +51,6 @@ def _cambio_simulado(change, overrides: dict):
     persiste nada, y crear una entidad de SQLAlchemy —aunque no se guarde— la
     mete en la sesión y acaba escribiéndose en el siguiente `flush`.
     """
-    from types import SimpleNamespace
 
     ids = _cis_directos(change)
     for cid in overrides.get("extra_ci_ids", []):
@@ -82,7 +83,7 @@ def _cambio_simulado(change, overrides: dict):
 
 def _matriz_de_incidencias(db: Session, ci_ids: list[str]) -> list[list[int]]:
     """Incidencias de las últimas cuatro semanas por día de la semana y hora."""
-    corte = datetime.now(tz=timezone.utc) - timedelta(days=28)
+    corte = datetime.now(tz=timezone.utc) - timedelta(days=settings.SD_CAMBIOS_HISTORIAL_DIAS)
     q = db.query(Ticket.created_at).filter(
         Ticket.created_at >= corte,
         Ticket.ticket_type == "incident",

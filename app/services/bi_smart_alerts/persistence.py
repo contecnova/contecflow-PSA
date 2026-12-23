@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -17,7 +16,9 @@ logger = logging.getLogger(__name__)
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _setting_row(db: Session, key: str, organization_id: Optional[str]) -> Optional[AppSetting]:

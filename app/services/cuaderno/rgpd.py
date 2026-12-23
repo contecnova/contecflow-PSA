@@ -22,10 +22,16 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.cab import GDPRRequest, GDPRRequestStatus
+from app.models.cuaderno import Notebook, NotebookPage, NotebookSection, NotebookShare
+from app.models.governance import LegalHold
+from app.models.user import User
+from app.services.cuaderno import contenido, exportar
+from app.services.cuaderno.adjuntos import de_la_pagina
+from app.services.etiquetas_legibles import nombre_de_fichero
 
 
 def _cuadernos(db: Session, org: Optional[str], user_id: str):
-    from app.models.cuaderno import Notebook
     q = db.query(Notebook).filter(Notebook.owner_id == user_id)
     if org:
         q = q.filter(Notebook.organization_id == org)
@@ -37,10 +43,7 @@ def hay_datos(db: Session, org: Optional[str], user_id: str) -> bool:
 
 
 def copia(db: Session, org: Optional[str], user_id: str) -> dict:
-    from app.models.cuaderno import NotebookPage, NotebookSection, NotebookShare
-    from app.services.cuaderno.adjuntos import de_la_pagina
     from app.services import etiquetas as etiquetas_comunes
-    from app.services.cuaderno import contenido
     salida = []
     total = 0
     for nb in _cuadernos(db, org, user_id):
@@ -68,7 +71,6 @@ def copia(db: Session, org: Optional[str], user_id: str) -> dict:
 
 def suprimir(db: Session, org: Optional[str], user_id: str) -> dict:
     """Borra lo suyo del cuaderno. No confirma. Un bloqueo legal sobre un cuaderno lo impide (409)."""
-    from app.models.cuaderno import NotebookPage, NotebookShare
     from app.services import etiquetas as etiquetas_comunes
     informe = {"notebooks": 0, "shares_removed": 0, "tags": 0}
     for nb in _cuadernos(db, org, user_id):
@@ -91,8 +93,6 @@ def suprimir(db: Session, org: Optional[str], user_id: str) -> dict:
 def motivo_valido(db: Session, org: str, persona, legal_hold_id: Optional[str] = None,
                   gdpr_request_id: Optional[str] = None) -> dict:
     """El motivo del acceso excepcional, comprobado (o 403 `cuaderno_acceso_sin_motivo`)."""
-    from app.models.cab import GDPRRequest, GDPRRequestStatus
-    from app.models.governance import LegalHold
     if legal_hold_id:
         b = db.get(LegalHold, legal_hold_id)
         identifica = {str(v) for v in (persona.id, persona.email, persona.username) if v}
@@ -110,10 +110,8 @@ def motivo_valido(db: Session, org: str, persona, legal_hold_id: Optional[str] =
 
 def acceso_excepcional(db: Session, actor, persona_id: str, datos: dict, ip: Optional[str] = None) -> tuple:
     """(bytes, nombre, mime) de los cuadernos de `persona_id`, auditado. No confirma."""
-    from app.models.cuaderno import NotebookPage
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.cuaderno import exportar
     org = getattr(actor, "organization_id", None)
     persona = db.get(User, persona_id)
     if persona is None or persona.organization_id != org:
@@ -130,10 +128,10 @@ def acceso_excepcional(db: Session, actor, persona_id: str, datos: dict, ip: Opt
         filas = db.query(NotebookPage).filter(NotebookPage.notebook_id == nb.id).all()
         paginas.extend(exportar._en_orden(filas))
     titulo = f"{persona.full_name} — cuadernos"
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion
     contenido_ = exportar.generar(paginas, titulo, formato, marca=marca_de_organizacion(db, org))
     audit_log(db, actor, "NOTEBOOK_EXCEPTIONAL_ACCESS", "notebook", persona.id, persona.full_name,
               new_values={"reason": motivo, "justification": justificacion[:1000], "format": formato,
                           "pages": len(paginas)}, ip_address=ip)
-    from app.services.etiquetas_legibles import nombre_de_fichero
     return contenido_, nombre_de_fichero("cuadernos", persona.full_name, extension=formato), exportar.FORMATOS[formato]

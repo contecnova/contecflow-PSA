@@ -24,6 +24,21 @@ from app.services.automations_service.catalogo import (
     check_conditions,
 )
 from app.services.automations_service._comun import _v, logger
+from app.core.resumen_de_error import resumen_de_error
+from app.models.billing_reports import ApprovalRequest
+from app.models.cab import IntegrationConfig, IntegrationType
+from app.models.expenses import Expense
+from app.models.pipeline import Opportunity
+from app.models.project import ProjectStatus
+from app.models.service_desk import SupportLevel, Ticket, TicketStatus
+from app.models.task import TaskPriority, TaskStatus
+from app.schemas.approvals import ApprovalRequestIn
+from app.services.approval_engine.requests import create_approval_request
+from app.services.integrations import send_teams_message
+from app.services.numbering import next_numbered_code
+from app.services.service_desk.ticket_events import registrar
+from app.services.textos_de_salida import texto_para
+from datetime import date
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -40,7 +55,6 @@ def _org(context: dict) -> Optional[str]:
 
 def _t(db: Session, context: dict, clave: str, **datos) -> str:
     """Texto del historial de la regla en el idioma de la empresa (30-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, clave, org_id=_org(context), **datos)
 
 
@@ -66,8 +80,8 @@ def _accion_create_alert(db: Session, atype, action: dict, params: dict, context
 
 
 def _avisar(db: Session, user_ids: list, params: dict, context: dict) -> None:
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.textos_de_salida import texto_para
     recurso, ident = _recurso(context)
     cuerpo = params.get("description") or _de_que(db, recurso, ident)
     for uid in user_ids:
@@ -77,11 +91,6 @@ def _avisar(db: Session, user_ids: list, params: dict, context: dict) -> None:
 
 def _de_que(db: Session, recurso: Optional[str], ident: Optional[str]) -> Optional[str]:
     """Código y nombre de lo que disparó la regla: sin ellos, el aviso no decía de qué ticket o tarea hablaba."""
-    from app.models.expenses import Expense
-    from app.models.pipeline import Opportunity
-    from app.models.project import Project
-    from app.models.service_desk import Ticket
-    from app.models.task import Task
     campos = {"ticket": (Ticket, Ticket.number, Ticket.title), "task": (Task, Task.title),
               "expense": (Expense, Expense.code, Expense.description), "opportunity": (Opportunity, Opportunity.name),
               "project": (Project, Project.code, Project.name)}.get(recurso or "")
@@ -126,6 +135,7 @@ def _destinatarios_de_correo(db: Session, params: dict, context: dict) -> list[s
 
 def _accion_send_email(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Accion `send_email`: a `to` (direcciones) y/o a los usuarios de `to_role`."""
+    # import tardío: los tests sustituyen `send_email_notification`
     from app.services.notification_service import send_email_notification
     destinos = _destinatarios_de_correo(db, params, context)
     if not destinos:
@@ -149,7 +159,7 @@ def _motivo_de_rechazo_ssrf(url: str) -> Optional[str]:
     (`app.core.outbound_url`, HTTPS obligatorio); la llamada (`flujos_comunes.acciones.
     llamar_webhook`, `cliente_httpx`) además comprueba la IP conectada (DNS rebinding).
     """
-    from app.core.errores import ErrorDeDominio
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url as _validar
 
     try:
@@ -176,6 +186,7 @@ def _contexto_publico(context: dict) -> dict:
 
 
 def _timeout(db: Session, context: dict) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return get_runtime_int(db, "AUTOMATIONS_WEBHOOK_TIMEOUT_SECONDS", _org(context)) or 10
 
@@ -192,6 +203,7 @@ def _accion_call_webhook(db: Session, atype, action: dict, params: dict, context
         results.append({"action": atype, "ok": False, "error": rechazo})
         return
     # D-01 / FLUJOS_EN_BPM P5: la acción común de webhook (guardia central, HTTPS obligatorio).
+    # import tardío: los tests sustituyen `llamar_webhook`
     from app.services.flujos_comunes.acciones import llamar_webhook
     cabeceras = params.get("headers") if isinstance(params.get("headers"), dict) else {}
     r = llamar_webhook(url, metodo=params.get("method") or "POST",
@@ -207,7 +219,6 @@ def _accion_call_webhook(db: Session, atype, action: dict, params: dict, context
 
 def _webhook_de_la_integracion(db: Session, tipo, context: dict) -> Optional[str]:
     """El webhook de la integracion activa de ESTA organizacion (antes: la primera de cualquiera)."""
-    from app.models.cab import IntegrationConfig
     org = _org(context)
     if not org:
         return None
@@ -228,7 +239,7 @@ def _webhook_de_la_integracion(db: Session, tipo, context: dict) -> Optional[str
 
 def _accion_send_slack_message(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Accion `send_slack_message`: la URL escrita en la regla o la integracion de la organizacion."""
-    from app.models.cab import IntegrationType
+    # import tardío: los tests sustituyen `send_slack_message`
     from app.services.integrations import send_slack_message
     url = params.get("slack_webhook_url") or params.get("webhook_url") \
         or _webhook_de_la_integracion(db, IntegrationType.slack, context)
@@ -241,8 +252,6 @@ def _accion_send_slack_message(db: Session, atype, action: dict, params: dict, c
 
 def _accion_send_teams_message(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Accion `send_teams_message`: la URL escrita en la regla o la integracion de la organizacion."""
-    from app.models.cab import IntegrationType
-    from app.services.integrations import send_teams_message
     url = params.get("teams_webhook_url") or params.get("webhook_url") \
         or _webhook_de_la_integracion(db, IntegrationType.teams, context)
     if not url:
@@ -263,7 +272,6 @@ def _tarea_del_evento(db: Session, context: dict, params: dict) -> Optional[Task
 
 
 def _accion_change_task_status(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
-    from app.models.task import TaskStatus
     task = _tarea_del_evento(db, context, params)
     if not task:
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_tarea")})
@@ -273,7 +281,6 @@ def _accion_change_task_status(db: Session, atype, action: dict, params: dict, c
 
 
 def _accion_change_task_priority(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
-    from app.models.task import TaskPriority
     task = _tarea_del_evento(db, context, params)
     if not task:
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_tarea")})
@@ -284,13 +291,11 @@ def _accion_change_task_priority(db: Session, atype, action: dict, params: dict,
 
 def _codigo_de_tarea(db: Session) -> str:
     """La misma secuencia que el alta de tareas de la API."""
-    from app.services.numbering import next_numbered_code
     return next_numbered_code(db, "task", prefix="TSK", padding=5)
 
 
 def _accion_create_task(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Accion `create_task`: en el proyecto del evento, asignada a su usuario si lo trae."""
-    from app.models.task import TaskPriority
     project_id = context.get("project_id")
     if not project_id:
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_proyecto")})
@@ -312,7 +317,6 @@ def _accion_create_task(db: Session, atype, action: dict, params: dict, context:
 
 
 def _accion_change_project_status(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
-    from app.models.project import ProjectStatus
     if not context.get("project_id"):
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_proyecto")})
         return
@@ -328,7 +332,6 @@ def _accion_change_project_status(db: Session, atype, action: dict, params: dict
 
 
 def _ticket_del_evento(db: Session, context: dict):
-    from app.models.service_desk import Ticket
     if not context.get("ticket_id"):
         return None
     q = db.query(Ticket).filter(Ticket.id == context["ticket_id"])
@@ -339,8 +342,6 @@ def _ticket_del_evento(db: Session, context: dict):
 
 def _accion_escalate_ticket(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Sube el nivel de soporte (nunca lo baja) y lo anota como escalado."""
-    from app.models.service_desk import SupportLevel
-    from app.services.service_desk.ticket_events import registrar
     ticket = _ticket_del_evento(db, context)
     if not ticket:
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_ticket")})
@@ -360,7 +361,6 @@ def _accion_escalate_ticket(db: Session, atype, action: dict, params: dict, cont
 
 
 def _accion_change_ticket_status(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
-    from app.models.service_desk import TicketStatus
     ticket = _ticket_del_evento(db, context)
     if not ticket:
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_ticket")})
@@ -392,7 +392,6 @@ def _menos_cargado(db: Session, role: str, org: Optional[str], de_tickets: bool)
         return None
     ids = [u.id for u in usuarios]
     if de_tickets:
-        from app.models.service_desk import Ticket
         carga = dict(db.query(Ticket.assigned_to_user_id, func.count(Ticket.id)).filter(
             Ticket.assigned_to_user_id.in_(ids), Ticket.status.notin_(_TICKET_CERRADO))
             .group_by(Ticket.assigned_to_user_id).all())
@@ -435,7 +434,6 @@ def _valor_de_campo(tipo: str, columna, valor: str):
     if tipo == "date":
         if texto.startswith("+") or texto.startswith("-"):
             return timeutil.today() + timedelta(days=int(texto))
-        from datetime import date
         return date.fromisoformat(texto)
     if tipo == "number":
         return float(texto)
@@ -474,9 +472,6 @@ _ENTIDAD_DEL_EVENTO = (("expense_id", "expense"), ("invoice_id", "invoice"), ("t
 
 def _accion_create_approval(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Abre una aprobación sobre el registro del evento, con el flujo que elijan sus condiciones."""
-    from app.models.billing_reports import ApprovalRequest
-    from app.schemas.approvals import ApprovalRequestIn
-    from app.services.approval_engine.requests import create_approval_request
     clave, tipo = next(((k, t) for k, t in _ENTIDAD_DEL_EVENTO if context.get(k)), (None, None))
     if not clave:
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.nada_que_aprobar")})
@@ -547,7 +542,7 @@ def execute_actions(actions: list, context: dict, db: Session) -> list:
             ejecutar(db, atype, action, params, context, results)
         except Exception as e:
             logger.exception("Automation action %s execution failed", atype)
-            results.append({"action": atype, "ok": False, "error": str(e)})
+            results.append({"action": atype, "ok": False, **resumen_de_error(e)})
     return results
 
 

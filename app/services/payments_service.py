@@ -24,6 +24,13 @@ from sqlalchemy.orm import Session
 
 from app.models.billing_reports import Invoice
 from app.core.codigos_de_error import error
+from app.db.contexto_de_tenant import fijar_contexto
+from app.db.session import sin_filtro_de_tenant
+from app.services.cobros_service import cobro_de_sistema, por_cobrar
+from app.services.portal_valor.facturas import cobro_confirmado
+from app.services.stripe_service import secreto_del_webhook, to_minor_units
+from app.services.webhooks_entrantes import procesar_de_proveedor
+from app.services.webhooks_entrantes.firma import alguna_igual, hmac_hex
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +40,6 @@ _TOLERANCIA_S = 300
 
 def _secreto(db: Session, org_id: Optional[str] = None) -> Optional[str]:
     """El secreto del webhook de la empresa de la factura (A-RZ6: Stripe por empresa)."""
-    from app.services.stripe_service import secreto_del_webhook
     return secreto_del_webhook(db, org_id)
 
 
@@ -44,7 +50,6 @@ def _factura_del_evento(db: Session, raw_body: bytes) -> Optional[Invoice]:
     que empresa es la cuenta de Stripe; nada se aplica hasta verificar la firma
     con el secreto de esa empresa.
     """
-    from app.db.session import sin_filtro_de_tenant
     try:
         evento = json.loads(raw_body)
     except (ValueError, TypeError):
@@ -73,7 +78,6 @@ def verificar_firma(raw_body: bytes, cabecera: Optional[str], secreto: str, ahor
     if abs((ahora if ahora is not None else time.time()) - int(marca)) > _TOLERANCIA_S:
         return False
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import alguna_igual, hmac_hex
     return alguna_igual(hmac_hex(secreto, marca.encode() + b"." + raw_body), firmas)
 
 
@@ -93,7 +97,6 @@ def handle_stripe_webhook(raw_body: bytes, stripe_signature: Optional[str], db: 
 
     # D-17: la llamada se anota en el sitio común de webhooks entrantes (recepción + auditoría); un
     # reenvío de Stripe con el mismo id de evento ya aplicado no se aplica otra vez.
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     resultado = procesar_de_proveedor(
         db, proveedor="stripe", organization_id=getattr(factura, "organization_id", None),
         evento=event.get("type"), id_externo=event.get("id"), cuerpo=raw_body,
@@ -128,11 +131,9 @@ def _aplicar_evento(db: Session, event: dict) -> dict:
         return {"received": True, "event_type": event_type, "applied": False}
     # Auditoria 2026-11-22: lo cobrado tiene que ser el total de la factura en
     # su moneda; antes se marcaba pagada con cualquier importe.
-    from app.services.stripe_service import to_minor_units
     moneda = (inv.currency or "").lower()
     # PENDIENTE 85: se cobra lo que falta (cobros a cuenta o rectificación parcial); si ya está cobrada, el aviso
     # repetido se compara con el total, como siempre.
-    from app.services.cobros_service import por_cobrar
     esperado = por_cobrar(inv) or inv.total or 0
     if (data.get("amount_total") not in (to_minor_units(esperado, moneda), to_minor_units(inv.total or 0, moneda))
             or (data.get("currency") or "").lower() != moneda):
@@ -143,17 +144,14 @@ def _aplicar_evento(db: Session, event: dict) -> dict:
     # los escuchadores al marcarla pagada (eventos, ingresos) va a su empresa.
     # `fijar_contexto` y no `publicar_empresa`: un cobro de una empresa ya
     # desactivada se sigue anotando (un 403 haría reintentar a Stripe).
-    from app.db.contexto_de_tenant import fijar_contexto
     fijar_contexto(db, inv.organization_id, "stripe: factura sin empresa")
     if inv.status != "paid":
         inv.stripe_paid_at = datetime.now(timezone.utc)
         if data.get("payment_intent"):
             inv.stripe_payment_intent_id = data["payment_intent"]
         # PENDIENTE 74: el cobro queda en `cobros` (medio pasarela) y la factura pasa a pagada al cubrirse.
-        from app.services.cobros_service import cobro_de_sistema
         cobro_de_sistema(db, inv, medio="pasarela", referencia=data.get("payment_intent") or data.get("id"))
         # PENDIENTE 76: el pago abierto desde el portal del cliente (`PAG-`) queda completado.
-        from app.services.portal_valor.facturas import cobro_confirmado
         cobro_confirmado(db, inv)
         db.commit()
         logger.info("Factura %s pagada via webhook de Stripe", invoice_id)

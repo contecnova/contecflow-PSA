@@ -30,10 +30,30 @@ from typing import Optional, List
 from sqlalchemy.orm import Session
 
 from app.models.jira_integration import JiraConfig
-from app.models.settings import AppSetting
 from app.models.task import Task
-from app.core.encryption import encrypt_value, decrypt_value
+from app.core.encryption import decrypt_value
 from app.core.codigos_de_error import error
+import base64 as _b64
+import httpx
+import secrets as _secrets
+from app.core.errores import ErrorDeDominio
+from app.core.reintentos_http import con_reintentos
+from app.db.session import exigir_organizacion_activa, sin_filtro_de_tenant
+from app.models.project import Project
+from app.models.settings import IntegrationCredential
+from app.models.task import TaskPriority, TaskStatus
+from app.services.integration_credentials_service import (
+    CONEXION_JIRA,
+    INTERNO_JIRA,
+    guardar_secreto_de_conexion,
+    guardar_secreto_interno,
+    secreto_de_conexion,
+    tiene_secreto_de_conexion,
+)
+from app.services.project_service import scope_projects_query
+from app.services.tasks.core import apply_status_side_effects, validate_task_transition
+from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +63,7 @@ logger = logging.getLogger(__name__)
 #: (`integration_credentials`, proveedor `interno.jira`, clave `webhook_secret`). El nombre se
 #: queda como el del recurso que se audita al rotarlo.
 JIRA_WEBHOOK_SECRET_KEY = "jira_webhook_secret"  # noqa: S105
-_SECRETO_DEL_WEBHOOK = "webhook_secret"  # noqa: S105
+_SECRETO_DEL_WEBHOOK = "webhook_secret"
 
 _SENSITIVE_SETTING_KEYS = {JIRA_WEBHOOK_SECRET_KEY}
 
@@ -70,7 +90,6 @@ def verify_jira_webhook(body: bytes, token_header: Optional[str], signature_head
     (`organizacion_del_webhook`) y el global ya no autentica nada.
     """
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token
 
     if not secret:
         return False
@@ -101,12 +120,9 @@ def organizacion_del_webhook(db: Session, body: bytes, token_header: Optional[st
     `org_hint` (el `?org=` de la URL) solo acota la busqueda: lo que identifica
     a la organizacion es su secreto. Sin coincidencia, None (403 arriba).
     """
-    from app.db.session import sin_filtro_de_tenant
 
     if not token_header and not signature_header:
         return None
-    from app.models.settings import IntegrationCredential
-    from app.services.integration_credentials_service import INTERNO_JIRA
     with sin_filtro_de_tenant(db):
         q = db.query(IntegrationCredential).filter(
             IntegrationCredential.provider == INTERNO_JIRA,
@@ -125,7 +141,6 @@ def organizacion_del_webhook(db: Session, body: bytes, token_header: Optional[st
         secreto = _secreto_descifrado(fila.value_encrypted) if fila.value_encrypted else None
         if secreto and verify_jira_webhook(body, token_header, signature_header, secreto):
             # Una empresa desactivada no recibe webhooks (revision 2026-11b).
-            from app.db.session import exigir_organizacion_activa
             exigir_organizacion_activa(db, fila.organization_id)
             return fila.organization_id
     return None
@@ -133,12 +148,10 @@ def organizacion_del_webhook(db: Session, body: bytes, token_header: Optional[st
 
 def generar_secreto_de_webhook(db: Session, org_id: str) -> str:
     """Crea (o rota) el secreto del webhook de Jira de la organizacion. Lo devuelve una vez."""
-    import secrets as _secrets
 
     if not org_id:
         raise error(400, "jira_config_de_empresa", detail="El secreto del webhook de Jira es de una organización")
     secreto = _secrets.token_urlsafe(32)
-    from app.services.integration_credentials_service import INTERNO_JIRA, guardar_secreto_interno
     guardar_secreto_interno(db, proveedor=INTERNO_JIRA, clave=_SECRETO_DEL_WEBHOOK, valor=secreto, org_id=org_id)
     db.commit()
     return secreto
@@ -246,7 +259,7 @@ def prioridad_de_tarea(nombre_en_jira: Optional[str], defecto: Optional[str] = N
 # ── AppSetting helpers ─────────────────────────────────────────────────────────
 
 def _es_cifrado(valor: Optional[str]) -> bool:
-    return bool(valor) and str(valor).startswith(("v2:", "kmsv1:"))
+    return bool(valor) and str(valor).startswith(("v3:", "v2:", "kmsv1:"))
 
 
 def _descifrar(valor: Optional[str]) -> Optional[str]:
@@ -268,50 +281,6 @@ def _en_claro(key: str, value: Optional[str]) -> Optional[str]:
     return value
 
 
-def get_setting(db: Session, key: str, org_id: Optional[str] = None) -> Optional[str]:
-    """Return tenant-specific setting, falling back to global row.
-
-    Auditoria 2026-11: la fila de la organizacion se devolvia sin descifrar (el
-    token cifrado iba tal cual a Jira). El secreto del webhook no cae al global.
-    """
-    if key == JIRA_WEBHOOK_SECRET_KEY:
-        # D-16 (migración 258): en el almacén común; nunca cae al global.
-        from app.services.integration_credentials_service import INTERNO_JIRA, secreto_interno
-        return secreto_interno(db, INTERNO_JIRA, _SECRETO_DEL_WEBHOOK, org_id) if org_id else None
-    if org_id:
-        row = db.query(AppSetting).filter(
-            AppSetting.key == key, AppSetting.organization_id == org_id
-        ).first()
-        if row:
-            return _en_claro(key, row.value)
-    row = db.query(AppSetting).filter(
-        AppSetting.key == key, AppSetting.organization_id.is_(None)
-    ).first()
-    return _en_claro(key, row.value if row else None)
-
-
-def set_setting(db: Session, key: str, value: str, org_id: Optional[str] = None) -> None:
-    """Upsert a setting scoped to *org_id* (or global when None)."""
-    if key == JIRA_WEBHOOK_SECRET_KEY:
-        # D-16 (migración 258): el secreto del webhook va al almacén común, nunca a `app_settings`.
-        from app.services.integration_credentials_service import INTERNO_JIRA, guardar_secreto_interno
-        guardar_secreto_interno(db, proveedor=INTERNO_JIRA, clave=_SECRETO_DEL_WEBHOOK, valor=value, org_id=org_id)
-        return
-    q = db.query(AppSetting).filter(AppSetting.key == key)
-    if org_id:
-        q = q.filter(AppSetting.organization_id == org_id)
-    else:
-        q = q.filter(AppSetting.organization_id.is_(None))
-    row = q.first()
-    store_value = encrypt_value(value) if key in _SENSITIVE_SETTING_KEYS and value else value
-    if row:
-        row.value = store_value
-    else:
-        db.add(AppSetting(key=key, value=store_value, organization_id=org_id,
-                          description=f"Jira integration: {key}"))
-    db.flush()
-
-
 # ── Configuracion (una fuente: `sd_jira_configs`) ─────────────────────────────
 
 #: Nombre con el que se crea la conexion de las tareas desde `POST /jira/config`.
@@ -326,8 +295,6 @@ def token_en_claro(config) -> str:
     D-16 resto (01-12-2026, migración 253): vive en el almacén común de credenciales
     (`integration_credentials`, proveedor `conexion.jira`, `conexion_id` = id de la conexión).
     """
-    from sqlalchemy.orm import object_session
-    from app.services.integration_credentials_service import CONEXION_JIRA, secreto_de_conexion
     db = object_session(config)
     if db is None or not config.id:
         return ""
@@ -336,7 +303,6 @@ def token_en_claro(config) -> str:
 
 def guardar_token(db: Session, config, token: Optional[str], *, actor_id: Optional[str] = None) -> None:
     """Guarda (o borra, con vacío) el token de la conexión en el almacén común, con auditoría. No confirma."""
-    from app.services.integration_credentials_service import CONEXION_JIRA, guardar_secreto_de_conexion
     if not config.id:
         db.flush()
     guardar_secreto_de_conexion(db, proveedor=CONEXION_JIRA, conexion_id=config.id, clave="api_token",
@@ -344,8 +310,6 @@ def guardar_token(db: Session, config, token: Optional[str], *, actor_id: Option
 
 
 def tiene_token(config) -> bool:
-    from sqlalchemy.orm import object_session
-    from app.services.integration_credentials_service import CONEXION_JIRA, tiene_secreto_de_conexion
     db = object_session(config)
     return bool(db is not None and config.id and tiene_secreto_de_conexion(db, CONEXION_JIRA, config.id, "api_token"))
 
@@ -404,6 +368,7 @@ def save_jira_config(
     jira_project_key: str,
 ) -> JiraConfig:
     """Crea o actualiza la conexion de las tareas de la organizacion y confirma."""
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     # Auditoria 2026-11 (#25): la URL se usa para peticiones del servidor (SSRF).
@@ -459,6 +424,7 @@ def guardar_desde_hub(db: Session, org_id: Optional[str], *, base_url: str, emai
                       api_token: Optional[str] = None, project_key: Optional[str] = None,
                       name: Optional[str] = None, user_id: Optional[str] = None) -> JiraConfig:
     """Crea o actualiza la conexion de la organizacion. Sin `api_token`, conserva el guardado."""
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     validate_outbound_url(base_url or "", field="base_url")
@@ -523,12 +489,10 @@ def _extract_adf_text(node) -> list:
 
 
 def _exigir_proyecto_visible(db: Session, project_id: str, org_id: Optional[str], viewer) -> None:
-    from app.models.project import Project
     q_proyecto = db.query(Project.id).filter(Project.id == project_id)
     if org_id:
         q_proyecto = q_proyecto.filter(Project.organization_id == org_id)
     if viewer is not None:
-        from app.services.project_service import scope_projects_query
         q_proyecto = scope_projects_query(q_proyecto, db, viewer)
     if q_proyecto.first() is None:
         raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
@@ -652,9 +616,6 @@ def _aplicar_estado(task: Task, nuevo: str) -> bool:
     """M96: el estado que llega de Jira pasa por las reglas de transición de la
     tarea (y sus efectos: fecha de cierre…), como desde la pantalla. Si la
     transición no es válida se deja el estado y se anota en el log."""
-    from app.core.errores import ErrorDeDominio
-    from app.models.task import TaskStatus
-    from app.services.tasks.core import apply_status_side_effects, validate_task_transition
     actual = getattr(task.status, "value", task.status)
     if actual == nuevo:
         return False
@@ -725,7 +686,6 @@ def get_linked_tasks_query(db: Session, project_id: Optional[str], org_id: Optio
 # ── HTTP helper ──────────────────────────────────────────────────────────────
 
 def jira_headers(email: str, token: str) -> dict:
-    import base64 as _b64
     creds = _b64.b64encode(f"{email}:{token}".encode()).decode()
     return {
         "Authorization": f"Basic {creds}",
@@ -741,6 +701,7 @@ def cliente_jira(jira_url: Optional[str], email: Optional[str], token: Optional[
     Auditoria 2026-11 (#25, #34): el unico sitio que abre conexiones a Jira.
     `cliente_httpx` valida cada redireccion y la IP a la que se conecta.
     """
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx, validate_outbound_url
 
     base = validate_outbound_url((jira_url or "").rstrip("/"), field=campo)
@@ -762,7 +723,6 @@ def llamar_a_jira_crudo(cfg: dict, method: str, path: str, *, json: Optional[dic
     (developer.atlassian.com, «Rate limiting»); se reintenta aquí (`app/core/reintentos_http.py`).
     Antes el docstring decía que reintentaba Celery, y la tarea no tenía reintentos.
     """
-    from app.core.reintentos_http import con_reintentos
     with cliente_jira(cfg.get("jira_url"), cfg.get("jira_email"), cfg.get("jira_api_token"),
                       timeout=timeout) as cliente:
         resp = con_reintentos(lambda: cliente.request(method, path, json=json), que="Jira")
@@ -773,7 +733,6 @@ def llamar_a_jira_crudo(cfg: dict, method: str, path: str, *, json: Optional[dic
 def llamar_a_jira(cfg: dict, method: str, path: str, *, json: Optional[dict] = None,
                   timeout: float = 15) -> dict:
     """Como `llamar_a_jira_crudo`, con errores de dominio que no repiten la respuesta remota."""
-    import httpx
 
     try:
         return llamar_a_jira_crudo(cfg, method, path, json=json, timeout=timeout)
@@ -819,7 +778,6 @@ def _comprobaciones_de_uso(cfg: dict, timeout: float) -> dict:
 
     Un fallo aquí no tumba la prueba (la autenticación ya pasó): se informa.
     Solo lectura; nunca crea ni cambia nada en Jira."""
-    import httpx
 
     def _ok(fn) -> bool:
         try:
@@ -899,7 +857,6 @@ def sincronizar_organizacion(db: Session, org_id: str, *, minutos: int = 65) -> 
     Jira que no se conoce deja el de la tarea como esta (antes la devolvia a
     `todo`/`medium`).
     """
-    from app.models.task import TaskPriority
 
     cfg = {k: (v or "").strip() for k, v in get_jira_config(db, org_id).items()}
     if not all(cfg.values()):

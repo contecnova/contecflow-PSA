@@ -16,6 +16,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from app.core.codigos_de_error import error_http
+from app.services.seguridad_de_cuentas import acceso, contrasenas, mfa, sesiones
+from app.services.seguridad_de_cuentas.auditoria import Origen
 
 #: Rutas que siguen abiertas en modo restringido (prefijos).
 RUTAS_DE_ARREGLO = (
@@ -48,16 +50,14 @@ def _mfa_bloquea(db, user, org, p) -> bool:
     inicio = _aware(getattr(user, "mfa_grace_started_at", None))
     if inicio is None or inicio + timedelta(days=p.MFA_GRACE_DAYS) > datetime.now(timezone.utc):
         return False
-    from app.services.seguridad_de_cuentas import mfa
     return bool(mfa.motivo_de_exigencia(db, user, org, p)) and not mfa.factores(db, user, p)["alguno"]
 
 
 def comprobar_peticion(db, user, payload: dict, request) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.seguridad_de_cuentas.politica import leer
     if getattr(user, "is_superadmin", False) or (db.info or {}).get("suplantado_por"):
         return
-    from app.services.seguridad_de_cuentas import acceso, sesiones
-    from app.services.seguridad_de_cuentas.auditoria import Origen
-    from app.services.seguridad_de_cuentas.politica import leer
     org: Optional[str] = (db.info or {}).get("organization_id") or getattr(user, "organization_id", None)
     # Una sola lectura de la política por petición (antes dos: aquí y en
     # `comprobar_sesion`; sin la caché de 30 s, que en pruebas está apagada,
@@ -76,7 +76,7 @@ def comprobar_peticion(db, user, payload: dict, request) -> None:
 
 def marcas(db, user) -> dict:
     """`UserPublic.account_security`: lo que la pantalla tiene que pedir o avisar."""
-    from app.services.seguridad_de_cuentas import contrasenas, mfa
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.seguridad_de_cuentas.politica import leer
     if getattr(user, "is_superadmin", False):
         return {}

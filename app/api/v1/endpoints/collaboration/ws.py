@@ -287,7 +287,7 @@ class _ConexionColab:
             return
         try:
             await self.sub.close()
-        except Exception:
+        except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
             log.debug("collab ws: cierre de suscripción best-effort ignorado", exc_info=True)
 
     # ── Las tres corrutinas de la conexión ───────────────────────────────────
@@ -319,7 +319,7 @@ class _ConexionColab:
             log.warning("collab ws closing user=%s: access revoked", self.user.id)
             try:
                 await self.websocket.close(code=4403)
-            except Exception:
+            except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 log.debug("usuario_sigue_activo: fallo best-effort ignorado", exc_info=True)
             return False
         return True
@@ -346,7 +346,7 @@ class _ConexionColab:
             )
             try:
                 await self.websocket.close(code=4429)
-            except Exception:
+            except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 log.debug("collab ws: cierre por rate-limit fallido", exc_info=True)
             return _CAUDAL_CERRAR, incumplimientos
         return _CAUDAL_LIMITADO, incumplimientos
@@ -363,7 +363,7 @@ class _ConexionColab:
                 return
             try:
                 payload = json.loads(raw)
-            except Exception:  # noqa: S112 — un mensaje mal formado no cierra la conexión
+            except Exception:  # un mensaje mal formado no cierra la conexión
                 log.debug("consumer: excepcion ignorada", exc_info=True)
                 continue
 
@@ -477,7 +477,7 @@ async def _correr_conexion(conexion: "_ConexionColab") -> None:
         for t in pending:
             try:
                 await t
-            except (asyncio.CancelledError, Exception):
+            except (asyncio.CancelledError, Exception):  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 log.debug("collab ws: cancelación best-effort ignorada", exc_info=True)
     finally:
         await conexion.cerrar_suscripcion()

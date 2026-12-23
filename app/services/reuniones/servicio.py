@@ -6,7 +6,7 @@ from __future__ import annotations
 import html
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -21,6 +21,27 @@ from app.services.reuniones.consultas import (bloqueo_legal, consentimiento_comp
                                              puede_escuchar)
 from app.services.reuniones.eventos import auditar, cambiar_estado, evento
 from app.services.textos_de_salida import texto_para
+from app.db.session import _miembros_de
+from app.models.ai_chat import AIMeeting
+from app.models.documents import Document, DocumentVersion
+from app.models.project import Project
+from app.models.reuniones import AIMeetingAudio, AIMeetingParticipant, AIMeetingSegment, AIMeetingUserPrefs
+from app.models.service_desk import Ticket, TicketPriority, TicketType
+from app.models.task import Task
+from app.models.user import User
+from app.services.documentos import enlaces, tipos
+from app.services.etiquetas_legibles import nombre_de_fichero
+from app.services.formato_regional import instruccion_de_idioma_para
+from app.services.numbering import next_numbered_code
+from app.services.reuniones import almacen
+from app.services.reuniones.analisis import codigo_sin_texto, texto_para_analizar
+from app.services.reuniones.bots import ErrorDeBot, proveedor
+from app.services.reuniones.conectores import meet, teams, zoom
+from app.services.reuniones.consultas import _json, filtro_visibles
+from app.services.reuniones.transcripcion import a_texto, a_vtt, de_texto, marca
+from app.services.stt import STTError
+from app.services.textos_de_salida import texto
+from app.services.traduccion.idiomas import normalizar
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +52,9 @@ MAX_TROZO_MB = 25
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _fecha(v) -> Optional[datetime]:
@@ -62,7 +85,6 @@ def _caducidad_audio(db: Session, org) -> datetime:
 def _exigir_proyecto(db: Session, project_id: Optional[str]):
     if not project_id:
         return None
-    from app.models.project import Project
     p = db.get(Project, project_id)
     if p is None:
         raise error(404, "proyecto_no_encontrado")
@@ -74,8 +96,6 @@ def _exigir_proyecto(db: Session, project_id: Optional[str]):
 def _usuario_por_correo(db: Session, org, correo: Optional[str]):
     if not correo:
         return None
-    from app.db.session import _miembros_de
-    from app.models.user import User
     q = db.query(User).filter(func.lower(User.email) == correo.strip().lower())
     if org:
         q = q.filter(_miembros_de(User, org))
@@ -84,8 +104,6 @@ def _usuario_por_correo(db: Session, org, correo: Optional[str]):
 
 def añadir_participante(db: Session, reunion, *, name=None, email=None, user_id=None, role="asistente",
                         consent=None, consent_method=None, actor=None):
-    from app.models.reuniones import AIMeetingParticipant
-    from app.models.user import User
     email = (email or "").strip() or None
     if user_id is None and email:
         u = _usuario_por_correo(db, reunion.organization_id, email)
@@ -123,7 +141,6 @@ def _participante_de_hablante(db: Session, reunion, hablante: Optional[str], cor
 
 def añadir_segmentos(db: Session, reunion, segmentos: list[dict], *, offset_ms: int = 0,
                      idioma: Optional[str] = None) -> int:
-    from app.models.reuniones import AIMeetingSegment
     orden = max((s.orden for s in reunion.segmentos), default=-1) + 1
     n = 0
     for s in segmentos:
@@ -151,7 +168,6 @@ def añadir_segmentos(db: Session, reunion, segmentos: list[dict], *, offset_ms:
 
 def crear(db: Session, usuario, datos: dict):
     """Alta manual: grabación propia, transcripción pegada o subida."""
-    from app.models.ai_chat import AIMeeting
     org = usuario.organization_id
     cfg = _cfg(db, org)
     origen = datos.get("origin") or "transcript"
@@ -190,7 +206,6 @@ def crear(db: Session, usuario, datos: dict):
         auditar(db, usuario, "RECORDING_START", reunion, metadata={"notice_confirmed": True,
                                                                    "source": datos.get("source")})
         return reunion
-    from app.services.reuniones.transcripcion import de_texto
     añadir_segmentos(db, reunion, de_texto(datos["transcript"]))
     reunion.transcript = datos["transcript"][:50000]
     analizar(db, reunion, usuario)
@@ -226,13 +241,12 @@ def _borrar_medios_en_el_proveedor(db: Session, reunion) -> None:
     try:
         from app.services.reuniones.bots import proveedor
         proveedor(db, reunion.organization_id, exigir_activo=False).borrar_medios(reunion.bot_id)
-    except Exception:  # noqa: BLE001 - se informa; el borrado local sigue
+    except Exception:  # se informa; el borrado local sigue
         logger.warning("reuniones: no se pudieron borrar los medios del bot %s", reunion.bot_id, exc_info=True)
 
 
 def borrar(db: Session, usuario, reunion) -> None:
     _exigir_sin_bloqueo(db, reunion)
-    from app.services.reuniones import almacen
     _borrar_medios_en_el_proveedor(db, reunion)
     for a in reunion.audios:
         almacen.borrar(a.storage_key)
@@ -243,7 +257,6 @@ def borrar(db: Session, usuario, reunion) -> None:
 
 def borrar_audio(db: Session, usuario, reunion, motivo: str = "manual") -> int:
     _exigir_sin_bloqueo(db, reunion)
-    from app.services.reuniones import almacen
     n = 0
     for a in list(reunion.audios):
         almacen.borrar(a.storage_key)
@@ -257,8 +270,6 @@ def borrar_audio(db: Session, usuario, reunion, motivo: str = "manual") -> int:
 # ── Audio (grabación propia) ──────────────────────────────────────────────────
 
 def subir_audio(db: Session, usuario, reunion, datos: bytes, mime: str, seq: int, offset_ms: int) -> dict:
-    from app.models.reuniones import AIMeetingAudio
-    from app.services.reuniones import almacen
     if reunion.status != "grabando":
         raise error(409, "reuniones_no_grabando")
     if len(datos) > MAX_TROZO_MB * 1024 * 1024:
@@ -282,9 +293,8 @@ def subir_audio(db: Session, usuario, reunion, datos: bytes, mime: str, seq: int
 
 
 def _transcribir_trozo(db: Session, reunion, trozo, datos: Optional[bytes] = None) -> int:
-    from app.services.reuniones import almacen
+    # import tardío: los tests sustituyen `transcribir`
     from app.services.reuniones.transcripcion import transcribir
-    from app.services.stt import STTError
     datos = datos if datos is not None else almacen.leer(trozo.storage_key)
     try:
         r = transcribir(db, reunion.organization_id, datos, f"trozo-{trozo.seq}.webm", trozo.mime or "audio/webm")
@@ -321,7 +331,6 @@ def reprocesar(db: Session, usuario, reunion):
 
 
 def leer_audio(db: Session, usuario, reunion, trozo_id: str, descargar: bool) -> tuple[bytes, str, str]:
-    from app.services.reuniones import almacen
     if not puede_escuchar(db, usuario, reunion):
         raise error(403, "sin_permiso", detail="Solo quien estuvo en la reunión o la gestiona puede escucharla")
     trozo = next((a for a in reunion.audios if a.id == trozo_id), None)
@@ -337,7 +346,6 @@ def leer_audio(db: Session, usuario, reunion, trozo_id: str, descargar: bool) ->
 
 
 def exportar_transcripcion(db: Session, usuario, reunion, formato: str) -> tuple[str, str, str]:
-    from app.services.reuniones.transcripcion import a_texto, a_vtt
     if not reunion.segmentos and not reunion.transcript:
         raise error(404, "reuniones_sin_transcripcion")
     if formato == "vtt":
@@ -352,7 +360,6 @@ def exportar_transcripcion(db: Session, usuario, reunion, formato: str) -> tuple
         raise error(422, "reuniones_formato_no_valido", detail="txt | vtt | json")
     evento(db, reunion, "download_transcript", usuario, {"format": formato})
     auditar(db, usuario, "DOWNLOAD", reunion, metadata={"what": "transcript", "format": formato})
-    from app.services.etiquetas_legibles import nombre_de_fichero
     return contenido, tipo, nombre_de_fichero("reunion", reunion.title, str(reunion.created_at or "")[:10], extension=formato)
 
 
@@ -452,7 +459,6 @@ def editar_accion(db: Session, usuario, reunion, accion_id: str, cambios: dict):
     if "assignee_id" in cambios:
         a.assignee_id = cambios["assignee_id"] or None
         if a.assignee_id:
-            from app.models.user import User
             u = db.get(User, a.assignee_id)
             if u is None:
                 raise error(404, "persona_no_existe_en_empresa")
@@ -464,8 +470,6 @@ def editar_accion(db: Session, usuario, reunion, accion_id: str, cambios: dict):
 
 
 def accion_a_tarea(db: Session, usuario, reunion, accion_id: str, project_id: Optional[str] = None) -> dict:
-    from app.models.task import Task
-    from app.services.numbering import next_numbered_code
     a = _accion(reunion, accion_id)
     if a.task_id:
         return {"task_id": a.task_id}
@@ -497,7 +501,7 @@ def acciones_a_tareas(db: Session, usuario, reunion, action_ids=None, project_id
 
 
 def accion_a_ticket(db: Session, usuario, reunion, accion_id: str) -> dict:
-    from app.models.service_desk import Ticket, TicketPriority, TicketType
+    # import tardío: los tests sustituyen `next_ticket_number`
     from app.services.sla_service import next_ticket_number
     a = _accion(reunion, accion_id)
     if a.ticket_id:
@@ -519,10 +523,7 @@ def accion_a_ticket(db: Session, usuario, reunion, accion_id: str) -> dict:
 
 
 def _html_del_acta(reunion) -> str:
-    from app.services.reuniones.consultas import _json
-    from app.services.reuniones.transcripcion import marca
     e = html.escape
-    from app.services.textos_de_salida import texto
     t = lambda k: e(texto(f"reunion.acta.{k}"))  # noqa: E731  (30-11-2026: rótulos en el idioma de quien la genera)
     lista = lambda xs: "".join(f"<li>{e(str(x))}</li>" for x in xs) or "<li>—</li>"  # noqa: E731
     asistentes = "".join(f"<li>{e(p.name or p.email or '')}</li>" for p in reunion.participantes)
@@ -547,8 +548,7 @@ def _html_del_acta(reunion) -> str:
 
 def generar_acta(db: Session, usuario, reunion) -> dict:
     """Documento `meeting_notes` con una versión HTML, vinculado al proyecto y al cliente."""
-    from app.models.documents import Document, DocumentVersion
-    from app.services.documentos import enlaces, tipos
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     contenido = _html_del_acta(reunion).encode("utf-8")
     doc = None
@@ -579,9 +579,8 @@ def generar_acta(db: Session, usuario, reunion) -> dict:
 # ── Preguntar y buscar ────────────────────────────────────────────────────────
 
 def preguntar(db: Session, usuario, reunion, pregunta: str) -> dict:
+    # import tardío: ciclo con app.services.ai_modules._base
     from app.services.ai_modules._base import call_ai_unified
-    from app.services.formato_regional import instruccion_de_idioma_para
-    from app.services.reuniones.analisis import codigo_sin_texto, texto_para_analizar
     if reunion.consent_required and not consentimiento_completo(reunion):
         raise error(409, "reuniones_sin_consentimiento")
     texto = texto_para_analizar(reunion, db, usuario)
@@ -595,16 +594,13 @@ def preguntar(db: Session, usuario, reunion, pregunta: str) -> dict:
     try:
         respuesta = call_ai_unified(db, [{"role": "user", "content": contenido}], system=sistema,
                                     module="meeting_assistant", user_id=usuario.id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         raise error(503, "ia_no_disponible")
     evento(db, reunion, "asked", usuario)
     return {"answer": respuesta}
 
 
 def buscar(db: Session, usuario, q: str, limite: int = 30) -> list[dict]:
-    from app.models.ai_chat import AIMeeting
-    from app.models.reuniones import AIMeetingSegment
-    from app.services.reuniones.consultas import filtro_visibles
     termino = (q or "").strip()
     if len(termino) < 2:
         return []
@@ -654,8 +650,6 @@ def _plataforma_de(url: str) -> str:
 
 
 def invitar_bot(db: Session, usuario, datos: dict, *, calendar_event_id: Optional[str] = None):
-    from app.models.ai_chat import AIMeeting
-    from app.services.reuniones.bots import ErrorDeBot, proveedor
     org = usuario.organization_id
     url = _url_valida(datos.get("meeting_url"))
     bots = proveedor(db, org)        # 403/422 si no está activo o sin contrato
@@ -687,7 +681,6 @@ def invitar_bot(db: Session, usuario, datos: dict, *, calendar_event_id: Optiona
 
 
 def sacar_bot(db: Session, usuario, reunion):
-    from app.services.reuniones.bots import proveedor
     if not reunion.bot_id:
         raise error(409, "reuniones_bots_desactivados")
     proveedor(db, reunion.organization_id, exigir_activo=False).salir(reunion.bot_id)
@@ -697,8 +690,6 @@ def sacar_bot(db: Session, usuario, reunion):
 
 def procesar_evento_de_bot(db: Session, org: str, ev) -> Optional[object]:
     """Aviso del proveedor ya verificado: estado del bot y, al terminar, transcripción y análisis."""
-    from app.models.ai_chat import AIMeeting
-    from app.services.reuniones.bots import proveedor
     reunion = db.query(AIMeeting).filter(AIMeeting.bot_id == ev.bot_id, AIMeeting.organization_id == org).first()
     if reunion is None:
         return None
@@ -713,7 +704,7 @@ def procesar_evento_de_bot(db: Session, org: str, ev) -> Optional[object]:
         cambiar_estado(db, reunion, "procesando")
         try:
             segmentos = proveedor(db, org, exigir_activo=False).transcripcion(reunion.bot_id)
-        except Exception:  # noqa: BLE001 - puede no estar lista aún; el siguiente aviso lo reintenta
+        except Exception:  # puede no estar lista aún; el siguiente aviso lo reintenta
             logger.warning("reuniones: transcripción del bot %s aún no disponible", reunion.bot_id, exc_info=True)
             return reunion
         if not reunion.segmentos:
@@ -729,7 +720,6 @@ def procesar_evento_de_bot(db: Session, org: str, ev) -> Optional[object]:
 
 def guardar_importada(db: Session, org: str, imp, creador=None):
     """Una `Importable` a reunión. Idempotente por (empresa, origen, external_id)."""
-    from app.models.ai_chat import AIMeeting
     ya = db.query(AIMeeting).filter(AIMeeting.organization_id == org, AIMeeting.origin == imp.origin,
                                     AIMeeting.external_id == imp.external_id).first()
     if ya is not None:
@@ -759,7 +749,6 @@ def guardar_importada(db: Session, org: str, imp, creador=None):
 
 
 def importar(db: Session, usuario, plataforma: str, referencia: str):
-    from app.services.reuniones.conectores import meet, teams, zoom
     org = usuario.organization_id
     if not (referencia or "").strip():
         raise error(422, "reuniones_formato_no_valido", detail="reference")
@@ -780,7 +769,6 @@ def importar(db: Session, usuario, plataforma: str, referencia: str):
 # ── Preferencias ──────────────────────────────────────────────────────────────
 
 def preferencias(db: Session, usuario) -> dict:
-    from app.models.reuniones import AIMeetingUserPrefs
     p = db.query(AIMeetingUserPrefs).filter(AIMeetingUserPrefs.user_id == usuario.id).first()
     cfg = _cfg(db, usuario.organization_id)
     return {"collect_teams": bool(p and p.collect_teams), "collect_meet": bool(p and p.collect_meet),
@@ -792,7 +780,6 @@ def preferencias(db: Session, usuario) -> dict:
 
 
 def guardar_preferencias(db: Session, usuario, datos: dict) -> dict:
-    from app.models.reuniones import AIMeetingUserPrefs
     p = db.query(AIMeetingUserPrefs).filter(AIMeetingUserPrefs.user_id == usuario.id).first()
     if p is None:
         p = AIMeetingUserPrefs(user_id=usuario.id, organization_id=usuario.organization_id)
@@ -801,7 +788,6 @@ def guardar_preferencias(db: Session, usuario, datos: dict) -> dict:
         if campo in datos:
             setattr(p, campo, bool(datos[campo]))
     if "language" in datos:
-        from app.services.traduccion.idiomas import normalizar
         p.language = normalizar(datos["language"]) if datos["language"] else None
     db.flush()
     return preferencias(db, usuario)

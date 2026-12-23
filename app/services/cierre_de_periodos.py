@@ -18,12 +18,18 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.models.cierre_de_periodos import AMBITOS
 from app.services.audit import audit_log
+from app.core.capacidades import capacidades_de
+from app.models.cierre_de_periodos import PeriodoCerrado as P, ReaperturaDePeriodo as RP
+from app.models.revenue import RevenuePeriodClose as R
+from app.models.user import User
 
 RECURSO = "periodos_cerrados"
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(v: Optional[datetime]) -> Optional[datetime]:
@@ -32,6 +38,7 @@ def _aware(v: Optional[datetime]) -> Optional[datetime]:
 
 def _ajuste_int(db, clave: str, org) -> int:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     leido = get_runtime_int(db, clave, org)
     return int(leido if leido is not None else getattr(settings, clave))
@@ -53,10 +60,8 @@ def _validar(ambito: str, anio: int, mes: int) -> None:
 def cerrados(db, org: str, ambito: str) -> set[tuple[int, int]]:
     """Los (año, mes) cerrados de un ámbito en la empresa."""
     if ambito == "ingresos":
-        from app.models.revenue import RevenuePeriodClose as R
         filas = db.query(R.period_year, R.period_month).filter(R.organization_id == org).all()
     else:
-        from app.models.cierre_de_periodos import PeriodoCerrado as P
         filas = db.query(P.anio, P.mes).filter(P.organization_id == org, P.ambito == ambito).all()
     return {(int(a), int(m)) for a, m in filas}
 
@@ -68,9 +73,6 @@ def esta_cerrado(db, org: str, ambito: str, fecha: Optional[date]) -> bool:
 # ── Pantalla ──────────────────────────────────────────────────────────────────
 
 def listar(db, user) -> dict:
-    from app.models.cierre_de_periodos import PeriodoCerrado as P, ReaperturaDePeriodo as RP
-    from app.models.revenue import RevenuePeriodClose as R
-    from app.models.user import User
     org = user.organization_id
     caducar(db, org)
     nombres = {u.id: u.full_name for u in db.query(User).filter(User.organization_id == org)}
@@ -86,7 +88,6 @@ def listar(db, user) -> dict:
                     "es_mia": r.pedida_por_user_id == user.id, "decidida_por": nombres.get(r.decidida_por_user_id),
                     "decidida_el": r.decidida_el, "comentario": r.comentario}
                    for r in db.query(RP).filter(RP.organization_id == org).order_by(RP.created_at.desc()).limit(500)]
-    from app.core.capacidades import capacidades_de
     return {"ambitos": list(AMBITOS), "periodos": periodos, "reaperturas": reaperturas,
             "puede_aprobar": "cierre.aprobar" in capacidades_de(db, user)}
 
@@ -103,7 +104,6 @@ def cerrar(db, user, ambito: str, anio: int, mes: int, notas: Optional[str]) -> 
         from app.services import revenue_service
         revenue_service.close_period(db, org, int(anio), int(mes), user.id, notas)   # audita y confirma
     else:
-        from app.models.cierre_de_periodos import PeriodoCerrado as P
         db.add(P(organization_id=org, ambito=ambito, anio=int(anio), mes=int(mes), cerrado_por_user_id=user.id,
                  notas=(notas or "").strip() or None))
         audit_log(db, user, "CLOSE", RECURSO, f"{ambito}:{_periodo(anio, mes)}", f"{ambito} {_periodo(anio, mes)}",
@@ -113,7 +113,6 @@ def cerrar(db, user, ambito: str, anio: int, mes: int, notas: Optional[str]) -> 
 
 
 def pedir_reapertura(db, user, ambito: str, anio: int, mes: int, motivo: str) -> dict:
-    from app.models.cierre_de_periodos import ReaperturaDePeriodo as RP
     _validar(ambito, anio, mes)
     org = user.organization_id
     motivo = (motivo or "").strip()
@@ -157,8 +156,6 @@ def _avisar(db, user, r) -> None:
 
 
 def decidir(db, user, codigo: str, aprobar: bool, comentario: Optional[str]) -> dict:
-    from app.core.capacidades import capacidades_de
-    from app.models.cierre_de_periodos import PeriodoCerrado as P, ReaperturaDePeriodo as RP
     org = user.organization_id
     caducar(db, org)
     if "cierre.aprobar" not in capacidades_de(db, user):      # por rol: una elevación no aprueba reaperturas
@@ -191,7 +188,6 @@ def decidir(db, user, codigo: str, aprobar: bool, comentario: Optional[str]) -> 
 
 
 def caducar(db, org) -> int:
-    from app.models.cierre_de_periodos import ReaperturaDePeriodo as RP
     ahora, n = _ahora(), 0
     for r in db.query(RP).filter(RP.organization_id == org, RP.estado == "pendiente").all():
         if _aware(r.solicitud_caduca_el) and _aware(r.solicitud_caduca_el) <= ahora:

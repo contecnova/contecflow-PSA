@@ -29,6 +29,20 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
+from app.core.resumen_de_error import resumen_de_error
+from app.core.codigos_de_error import ErrorConCodigo
+from app.db.contexto_de_tenant import con_empresa
+from app.db.session import sin_filtro_de_tenant
+from app.models.billing_reports import WorkflowExecution, WorkflowExecution as E
+from app.models.bookings import WorkflowQueueItem as Q
+from app.models.bpmn_process import (
+    BPMFlujoOrigen as V,
+    BPMNInstance,
+    BPMNInstanceStep,
+    BPMNProcess as P,
+    FlujoMotorViejo,
+)
+from app.models.workflow_designer import WorkflowRun, WorkflowRun as R, WorkflowRunStatus as RS
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +58,9 @@ _TTL = 60.0
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _utc(d):
@@ -60,11 +76,10 @@ def retirado(db, motor: str) -> bool:
     visto = _CONVIVENCIA.get(motor)
     if visto is not None and time.monotonic() - visto < _TTL:
         return False
-    from app.models.bpmn_process import FlujoMotorViejo
     try:
         with db.begin_nested():
             estado = db.query(FlujoMotorViejo.estado).filter(FlujoMotorViejo.motor == motor).scalar()
-    except Exception:  # noqa: BLE001 — tabla aún no creada: el motor viejo sigue
+    except Exception:  # tabla aún no creada: el motor viejo sigue
         logger.debug("flujos_motor_viejo no legible", exc_info=True)
         estado = None
     if estado == "retirado":
@@ -76,28 +91,27 @@ def retirado(db, motor: str) -> bool:
 
 def en_curso(db, motor: str) -> int:
     """Ejecuciones del motor viejo que aún no han terminado (todas las empresas)."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         if motor == "M4":
-            from app.models.billing_reports import WorkflowExecution as E
-            from app.models.bookings import WorkflowQueueItem as Q
             return (db.query(E.id).filter(E.status.in_(("running", "waiting"))).count()
                     + db.query(Q.id).filter(Q.execution_id.isnot(None),
                                             Q.status.in_(("pending", "processing"))).count())
-        from app.models.workflow_designer import WorkflowRun as R, WorkflowRunStatus as RS
         return db.query(R.id).filter(R.status.in_((RS.running, RS.waiting))).count()
 
 
 def empresas_con_interruptor_apagado(db) -> list[str]:
+    # import tardío: ciclo con app.services.flujos_comunes.en_bpmn
     from app.services.flujos_comunes.en_bpmn import AJUSTE
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
+    # import tardío: los tests sustituyen `organizaciones_activas`
     from app.services.trabajos_de_fondo import organizaciones_activas
     apagadas = []
     for org in organizaciones_activas(db):
         try:
             if not get_runtime_bool(db, AJUSTE, org, default=True):
                 apagadas.append(org)
-        except Exception:  # noqa: BLE001 — ajuste ilegible: lo de serie (encendido)
+        except Exception:  # ajuste ilegible: lo de serie (encendido
             logger.debug("empresas_con_interruptor_apagado: excepcion ignorada", exc_info=True)
             continue
     return apagadas
@@ -120,10 +134,10 @@ def retirar_si_vacio(db) -> dict:
             continue
         try:
             salida[motor] = retirar(db, motor)
-        except Exception as exc:  # noqa: BLE001 — un motor no para al otro
+        except Exception as exc:  # un motor no para al otro
             db.rollback()
             logger.exception("retirada del motor viejo %s", motor)
-            salida[motor] = {"error": str(exc)[:300]}
+            salida[motor] = {**resumen_de_error(exc)}
     return salida
 
 
@@ -139,7 +153,6 @@ def _fecha(texto, defecto=None):
 
 
 def _proceso(db, org: str, tipo: str, origen_id: str):
-    from app.models.bpmn_process import BPMFlujoOrigen as V, BPMNProcess as P
     v = db.query(V).filter(V.organization_id == org, V.tipo == tipo, V.origen_id == str(origen_id)).first()
     if v is None:
         return None
@@ -152,8 +165,6 @@ _ESTADO_M5 = {"completed": "completed", "cancelled": "cancelled", "error": "fail
 
 def _copiar_m4(db, org: str, saltadas: list) -> list[tuple]:
     """Copia las ejecuciones de `workflow_executions` de la empresa. Devuelve [(fila, nº de pasos)]."""
-    from app.models.billing_reports import WorkflowExecution as E
-    from app.models.bpmn_process import BPMNInstance, BPMNInstanceStep
     copiadas = []
     for e in db.query(E).filter(E.organization_id == org).order_by(E.started_at):
         if db.query(BPMNInstance.id).filter(BPMNInstance.id == e.id).first() is not None:
@@ -200,8 +211,8 @@ _ELEMENTO_M5 = {"start": ("startEvent", None), "end": ("endEvent", None), "appro
 
 
 def _copiar_m5(db, org: str, saltadas: list) -> list[tuple]:
-    from app.models.bpmn_process import BPMNInstance, BPMNInstanceStep
     from app.models.workflow_designer import WorkflowBlueprintVersion as V, WorkflowRun as R
+    # import tardío: ciclo con app.services.flujos_comunes.traduccion
     from app.services.flujos_comunes.traduccion import sid
     copiadas = []
     etiquetas: dict = {}
@@ -264,7 +275,6 @@ def _mismo(a, b) -> bool:
 
 def _comprobar(db, motor: str, org: str, copiadas: list) -> list[str]:
     """Fila a fila: la copia existe y dice lo mismo que el original. Devuelve los ids que no cuadran."""
-    from app.models.bpmn_process import BPMNInstance, BPMNInstanceStep
     malas = []
     db.flush()
     for fila, pasos in copiadas:
@@ -289,15 +299,14 @@ def _comprobar(db, motor: str, org: str, copiadas: list) -> list[str]:
 
 def retirar(db, motor: str) -> dict:
     """Copia, comprueba y retira un motor viejo. Todo o nada."""
-    from app.db.contexto_de_tenant import con_empresa
-    from app.models.bpmn_process import FlujoMotorViejo
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.bpm.flujos
     from app.services.bpm.flujos import registro
+    # import tardío: los tests sustituyen `organizaciones_activas`
     from app.services.trabajos_de_fondo import organizaciones_activas
-    from app.db.session import sin_filtro_de_tenant
 
     if motor not in MOTORES:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("valor_no_valido", detail=motor, valor=motor)
     if en_curso(db, motor):
         return {"retirado": False, "motivo": "en_curso"}
@@ -309,7 +318,7 @@ def retirar(db, motor: str) -> dict:
         try:
             with con_empresa(db, org):
                 registro.sincronizar_empresa(db, org)
-        except Exception:  # noqa: BLE001 — una empresa que no sincroniza deja sus filas sin copiar (se anota)
+        except Exception:  # una empresa que no sincroniza deja sus filas sin copiar (se anota
             db.rollback()
             logger.warning("retirada %s: no se pudo sincronizar el BPM de %s", motor, org, exc_info=True)
     # 2 y 3. Copia y comprobación, empresa a empresa, en una sola transacción.
@@ -351,8 +360,7 @@ def retirar(db, motor: str) -> dict:
 
 def deshacer(db, motor: str) -> dict:
     """Vuelta atrás: borra las copias del motor viejo y vuelve a «convivencia» (las tablas viejas están intactas)."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.bpmn_process import BPMNInstance, BPMNInstanceStep, FlujoMotorViejo
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     with sin_filtro_de_tenant(db):
         ids = [i for (i,) in db.query(BPMNInstance.id).filter(BPMNInstance.importado_de == _TABLA[motor])]
@@ -373,21 +381,18 @@ def deshacer(db, motor: str) -> dict:
 
 def _modelo(motor: str):
     if motor == "M4":
-        from app.models.billing_reports import WorkflowExecution
         return WorkflowExecution
-    from app.models.workflow_designer import WorkflowRun
     return WorkflowRun
 
 
 def estado(db) -> dict:
     """Estado de la retirada de los dos motores (para la pantalla y los informes)."""
-    from app.models.bpmn_process import FlujoMotorViejo
     salida = {}
     for motor in MOTORES:
         try:
             with db.begin_nested():
                 fila = db.get(FlujoMotorViejo, motor)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("estado: excepcion ignorada", exc_info=True)
             fila = None
         salida[motor] = {"estado": fila.estado if fila else "convivencia",

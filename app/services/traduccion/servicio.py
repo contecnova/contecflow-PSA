@@ -31,6 +31,10 @@ from app.services.traduccion import cache as _cache
 from app.services.traduccion import glosario as _glosario
 from app.services.traduccion.idiomas import detectar_si_seguro, normalizar
 from app.services.traduccion.proveedores import ErrorDeTraduccion, proveedor_de
+from app.models.ai_providers import AIUsageLog
+from app.models.traduccion import KBArticleTranslation, MessageTranslation, TranslationGlossaryTerm
+from app.services.traduccion.proveedores.ia import MODULO_DE_IA
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +81,6 @@ def _registrar_uso_externo(db: Session, org_id: str, proveedor: str, caracteres:
     """DeepL y Azure no pasan por `call_ai`: su uso (y su coste, si la empresa
     fija el precio) se apunta igual en `AIUsageLog`, que es lo que suma el tope."""
     from app.services.ai_provider_service import _registrar_uso
-    from app.services.traduccion.proveedores.ia import MODULO_DE_IA
     coste = caracteres / 1_000_000 * ajustes.coste_por_millon(db, org_id) if error is None else 0.0
     _registrar_uso(db, None, {"model": proveedor, "tokens_in": caracteres, "tokens_out": 0, "cost_usd": coste},
                    user_id=user_id, module=MODULO_DE_IA, latency=latencia_ms, error_msg=error,
@@ -250,12 +253,8 @@ def _probar_proveedor(db: Session, org_id: str, proveedor: str, destino: str, te
 
 def uso_de_la_empresa(db: Session, org_id: str) -> dict:
     """Pantalla de administracion: cache, mensajes traducidos y gasto de hoy de la empresa."""
-    from sqlalchemy import func
 
-    from app.models.ai_providers import AIUsageLog
-    from app.models.traduccion import KBArticleTranslation, MessageTranslation, TranslationGlossaryTerm
     from app.services.ai_provider_service import _inicio_de_hoy, gasto_de_hoy, presupuesto_diario
-    from app.services.traduccion.proveedores.ia import MODULO_DE_IA
     hoy = db.query(func.coalesce(func.sum(AIUsageLog.cost_usd), 0), func.count(AIUsageLog.id)).filter(
         AIUsageLog.organization_id == org_id, AIUsageLog.module == MODULO_DE_IA,
         AIUsageLog.created_at >= _inicio_de_hoy()).one()

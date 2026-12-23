@@ -19,6 +19,7 @@ import type {
 import { User, Users as UsersIcon, Crown, ArrowUp } from 'lucide-react'
 
 import { BarraDeProgreso } from '../../components/ui'
+import { fmtFijo } from '../../utils/helpers'
 // ── Formas de la API: services/api/tipos-rendimiento.ts ────────────────────
 export type Cycle = CicloDeEvaluacion
 
@@ -94,7 +95,7 @@ export function ScoreBar({ value, max = 5 }: { value: number | null | undefined;
   return (
     <div className="u-row-center-8">
       <BarraDeProgreso className="perf-card" valor={pct} color={color} />
-      <span className="perf-label performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>{value ? Number(value).toFixed(1) : '—'}</span>
+      <span className="perf-label performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>{value ? fmtFijo(value, 1) : '—'}</span>
     </div>
   )
 }

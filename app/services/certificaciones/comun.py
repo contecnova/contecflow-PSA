@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.models.certificaciones import CertConfiguracion
+from app.models.project import Project
+from app.models.user import User
+from app.services.auditorias.datos import siguiente_codigo as _siguiente_de_auditorias
 
 logger = logging.getLogger("contecflow.certificaciones")
 
@@ -42,7 +45,9 @@ def hoy() -> date:
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def aware(v: Optional[datetime]) -> Optional[datetime]:
@@ -97,7 +102,6 @@ def propio(db: Session, modelo, id_: str, usuario, que: str):
 def usuario_de_la_empresa(db: Session, org: str, user_id: Optional[str], campo: str) -> Optional[str]:
     if not user_id:
         return None
-    from app.models.user import User
     u = db.get(User, user_id)
     if u is None or u.organization_id != org:
         raise error(422, "cert_campo_no_valido", campo=campo)
@@ -107,7 +111,6 @@ def usuario_de_la_empresa(db: Session, org: str, user_id: Optional[str], campo: 
 def nombre_de(db: Session, user_id: Optional[str]) -> Optional[str]:
     if not user_id:
         return None
-    from app.models.user import User
     u = db.get(User, user_id)
     return (u.full_name or u.username) if u else None
 
@@ -149,7 +152,6 @@ def guardar_config(db: Session, usuario, datos: dict) -> dict:
         if k not in CAMPOS_DE_CONFIG:
             continue
         if k == "proyecto_capa_id" and v:
-            from app.models.project import Project
             p = db.get(Project, v)
             if p is None or p.organization_id != org:
                 raise error(422, "cert_config_no_valida", campo=k)
@@ -168,6 +170,7 @@ def guardar_config(db: Session, usuario, datos: dict) -> dict:
 def auditar(db: Session, usuario, accion: str, que: str, id_: Optional[str], nombre: Optional[str] = None,
             antes: Optional[dict] = None, despues: Optional[dict] = None, meta: Optional[dict] = None) -> None:
     """Cada cambio del módulo queda en el registro de auditoría encadenado (recurso `certificaciones`)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, RECURSO, id_, f"{que}:{nombre or id_ or ''}"[:255],
               old_values=antes, new_values=despues, metadata={"entidad": que, **(meta or {})})
@@ -213,5 +216,4 @@ def siguiente_codigo(db: Session, modelo, org: str, prefijo: str) -> str:
     como las tablas son compartidas desde la migración 225, podía proponer un
     código que ya tenía una auditoría (choque con el único empresa+código).
     """
-    from app.services.auditorias.datos import siguiente_codigo as _siguiente_de_auditorias
     return _siguiente_de_auditorias(db, modelo, org, prefijo)

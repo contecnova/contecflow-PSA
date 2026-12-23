@@ -16,10 +16,14 @@ import logging
 from contextlib import contextmanager
 from typing import Optional
 from app.core import timeutil
-from app.core.codigos_de_error import ErrorConCodigo
 from app.models.pipeline import (
     ETAPA_CANCELADA, ETAPA_GANADA, ETAPA_PERDIDA, ETAPAS_CERRADAS,
 )
+from app.core.codigos_de_error import error
+from app.core.periodo import MES, SIN_HORA, resolver_periodo, zona_de
+from app.db.contexto_de_tenant import fijar_contexto
+from datetime import datetime as _dt
+from sqlalchemy import Float, Numeric, cast, func
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +37,7 @@ def _sesion(db, org_id: Optional[str]):
     if db is not None:
         yield db
         return
-    from app.db.contexto_de_tenant import fijar_contexto
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
     propia = SessionLocal()
     fijar_contexto(propia, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
@@ -47,7 +51,6 @@ def _fallo(que: str, exc: Exception):
     """PENDIENTE 55 [A3]: un fallo de la consulta ya no se disfraza de «sin datos»
     (`[]` o `{"source": "unavailable"}`): 503 con código, que la API, el PDF y el
     informe programado distinguen de una lista vacía."""
-    from app.core.codigos_de_error import error
     logger.warning("KPI %s: consulta fallida: %s", que, exc)
     raise error(503, "informe_bi_sin_datos", que=que) from exc
 
@@ -66,9 +69,7 @@ def periodo_de_meses(months: int = 12, zona=None):
     Es lo que calculaba la consulta antigua (``CURRENT_DATE - N months`` agrupado
     por ``yyyymm``), expresado como ``Periodo`` para que todo vaya por la misma vía.
     """
-    from datetime import datetime as _dt
 
-    from app.core.periodo import MES, SIN_HORA, resolver_periodo, zona_de
 
     zona = zona if zona is not None else zona_de(None)
     hoy = _dt.now(zona).date()
@@ -90,26 +91,6 @@ def _serie_de_margen(p, filas) -> list[dict]:
         punto["month"] = punto["clave"][:7]
         punto["granularidad"] = p.granularidad
     return serie
-
-
-def get_margin_evolution(org_id: Optional[str] = None, months: int = 12, p=None, db=None) -> list[dict]:
-    """Evolución del coste imputado y proyectos activos por tramo del periodo.
-
-    Periodo libre (16-11-2026): ``p`` es un ``app.core.periodo.Periodo``. Las
-    imputaciones son diarias, así que admite mes, semana y día, nunca hora. La
-    clave del tramo es la común (``YYYY-MM-DDTHH:MI``, semana = lunes ISO,
-    ``expresion_de_bucket``), sobre una fecha de calendario, sin conversión de zona.
-    Sin ``p``, ``months`` (los últimos N meses naturales, por mes).
-    ``db``: la sesión de la petición (lleva el filtro automático por empresa);
-    sin ella se abre una y se filtra por ``org_id``.
-    """
-    from app.core.periodo import HORA, SIN_HORA
-
-    if p is None:
-        p = periodo_de_meses(months)
-    if p.granularidad not in SIN_HORA or p.granularidad == HORA:
-        raise ErrorConCodigo("granularidad_no_admitida", detail=f"margin_evolution no admite la granularidad {p.granularidad!r}", granularidad=p.granularidad)
-    return _pg_margin_evolution(org_id, p, db)
 
 
 def get_utilization_by_user(org_id: Optional[str] = None, db=None) -> list[dict]:
@@ -140,7 +121,6 @@ def _round(expr, digits: int):
     y el respaldo devolvía vacío. Se redondea en NUMERIC y se vuelve a Float
     para que quien opera con el resultado no reciba un Decimal.
     """
-    from sqlalchemy import Float, Numeric, cast, func
     return cast(func.round(cast(expr, Numeric), digits), Float)
 
 
@@ -165,7 +145,7 @@ def _pg_margin_evolution(org_id: Optional[str], p, db=None) -> list[dict]:
             tramo = expresion_de_bucket(db, Imputation.date, p).label("clave")
             q = (
                 db.query(tramo, func.sum(Imputation.cost_amount), func.count(func.distinct(Imputation.project_id)))
-                .filter(filtro_de_periodo(Imputation.date, p), Imputation.is_active == True)  # noqa: E712
+                .filter(filtro_de_periodo(Imputation.date, p), Imputation.is_active == True)
             )
             if propia and org_id:
                 # Sesión propia, sin contexto de empresa: el filtro va explícito.

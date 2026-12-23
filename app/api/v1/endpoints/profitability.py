@@ -15,6 +15,8 @@ from app.services import profitability_service
 from app.schemas.milestones import MilestoneIn, MilestoneUpdate
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
+from app.services.dashboard_service import con_cache_del_panel
+from app.services.resumenes_precalculados import cartera_de_rentabilidad
 
 router = APIRouter()
 
@@ -48,32 +50,29 @@ def _milestone_out(m) -> dict:
     }
 
 
-def _cartera(db: Session, usuario: User, status, client_kind, date_from, date_to) -> list:
-    """`_rentabilidad_de_todos` desde la caché del panel."""
-    from app.services.dashboard_service import con_cache_del_panel
-    return con_cache_del_panel(
-        _CACHE, db, getattr(usuario, "organization_id", None),
-        lambda: _rentabilidad_de_todos(db, status, client_kind, date_from, date_to),
-        estado=status, tipo_de_cliente=client_kind, desde=str(date_from), hasta=str(date_to))
+def _cartera(db: Session, usuario: User, status, client_kind, date_from, date_to, response: Response = None) -> list:
+    """`_rentabilidad_de_todos` del resumen precalculado (PENDIENTE 147, `resumenes_precalculados`) si vale; si no, en
+    vivo y guardado; sin resumen (apagado, sin Redis, vista de plataforma), desde la caché del panel. La hora del
+    cálculo va en la cabecera `X-Calculado-En`."""
+    from app.services import resumenes_precalculados as resumenes
+    datos, calculado_en = resumenes.servir(
+        db, "rentabilidad.cartera",
+        {"estado": status, "tipo_de_cliente": client_kind, "desde": date_from, "hasta": date_to},
+        lambda: con_cache_del_panel(
+            _CACHE, db, getattr(usuario, "organization_id", None),
+            lambda: _rentabilidad_de_todos(db, status, client_kind, date_from, date_to),
+            estado=status, tipo_de_cliente=client_kind, desde=str(date_from), hasta=str(date_to)))
+    if response is not None:
+        response.headers.update(resumenes.cabecera(calculado_en))
+    return datos
 
 
 def _rentabilidad_de_todos(db: Session, status, client_kind, date_from, date_to) -> list:
     """Rentabilidad de cada proyecto (lista de dicts). PENDIENTE 79 (pieza 8): lectura pesada (el histórico entero
-    sin periodo), en la réplica si la hay (app/db/lectura.py); no escribe nada."""
-    from app.services.clientes_internos.unidades import filtrar_proyectos
-    # Auditoría 22-11-2026 (§7.2): el dinero de todos en bloque (cálculo único).
-    from app.services.margen_de_proyectos import margen_en_bloque
+    sin periodo), en la réplica si la hay (app/db/lectura.py); no escribe nada. El cálculo vive en
+    `resumenes_precalculados.cartera_de_rentabilidad` (PENDIENTE 147: también lo hace la tarea)."""
     with sesion_de_lectura(db, "profitability.summary") as lectura:
-        projects = filtrar_proyectos(lectura, profitability_service.get_summary_projects(lectura, status), client_kind)
-        cifras = margen_en_bloque(lectura, projects, date_from, date_to)
-        # 14-12-2026: el valor ganado de todos con una precarga (antes ~6 consultas por proyecto).
-        from app.services.evm_service import precargar
-        pre = precargar(lectura, projects)
-        return [
-            profitability_service.calc_project_profitability(
-                pr, lectura, desde=date_from, hasta=date_to, cifras=cifras[pr.id], precarga=pre)
-            for pr in projects
-        ]
+        return cartera_de_rentabilidad(lectura, status, client_kind, date_from, date_to)
 
 
 @router.get("/summary", summary="Rentabilidad de todos los proyectos")
@@ -88,7 +87,7 @@ def get_profitability_summary(
     response: Response = None,
 ):
     date_from, date_to = _fechas(p)
-    results = _cartera(db, current_user, status, client_kind, date_from, date_to)
+    results = _cartera(db, current_user, status, client_kind, date_from, date_to, response)
 
     total_revenue = sum(r["billing_revenue"] for r in results)
     total_cost = sum(r["total_cost"] for r in results)
@@ -122,7 +121,7 @@ def get_profitability_projects(
 ):
     """Returns a flat list of projects with profitability metrics (margin_pct, revenue, cost, etc.)."""
     date_from, date_to = _fechas(p)
-    results = _cartera(db, current_user, status, client_kind, date_from, date_to)
+    results = _cartera(db, current_user, status, client_kind, date_from, date_to, response)
 
     return APIListResponse.ok(items=sorted(results, key=lambda x: -(x.get("gross_margin") or 0)))
 

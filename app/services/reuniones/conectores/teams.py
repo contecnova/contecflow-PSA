@@ -23,6 +23,7 @@ from app.core.codigos_de_error import ErrorConCodigo
 from app.services.reuniones import config
 from app.services.reuniones.conectores import Importable, exigir_activo, http
 from app.services.reuniones.transcripcion import de_vtt
+from app.core.outbound_url import mismo_origen
 
 PLATAFORMA = "Microsoft Teams"
 
@@ -57,7 +58,6 @@ def _todos(tk: str, ruta: str) -> list:
     PENDIENTE 47: antes solo la primera página (50 eventos del calendario).
     """
     from app.core.config import settings
-    from app.core.outbound_url import mismo_origen
     datos = _get(tk, ruta).json()
     valores = list(datos.get("value") or [])
     for _ in range(int(settings.CONECTOR_MAX_PAGINAS) - 1):

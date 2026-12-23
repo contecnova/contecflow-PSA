@@ -12,6 +12,7 @@ from app.services.deliverable_service import serialize_deliverable as _del_out
 from app.schemas.deliverables import DeliverableIn, DeliverableUpdate
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.constantes import MAX_LISTA_LARGA
 
 router = APIRouter()
 
@@ -19,7 +20,7 @@ router = APIRouter()
 @router.get("/all/overview", response_model=APIListResponse[Dict[str, Any]], summary="Vista global de entregables")
 def get_all_deliverables(
     page: int = Query(1, ge=1),
-    page_size: int = Query(100, ge=1, le=500),
+    page_size: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("proyectos.responsables")),
 ):

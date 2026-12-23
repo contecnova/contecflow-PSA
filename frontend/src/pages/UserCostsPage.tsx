@@ -27,7 +27,7 @@ import { useAppLang } from '../i18n/AppLangContext'
 import StatusBadge from '../components/ui/StatusBadge'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
-import { fmtDate, localeActivo, extractErr } from '../utils/helpers'
+import { fmtDate, localeActivo, extractErr, fmtFijo } from '../utils/helpers'
 import './UserCostsPage.css'
 
 /** Un preset (serialize_country) o uno nuevo a medio rellenar. */
@@ -267,7 +267,7 @@ function CountryCard({ c, onEdit }: { c: CountryRow; onEdit: () => void }) {
         </StatusBadge>
       </div>
       <div className="uc-country-meta">
-        <span><strong>{((c.employer_cost_pct ?? 0) * 100).toFixed(1)}%</strong> {t('usercosts.coste_empresa_lower')}</span>
+        <span><strong>{fmtFijo((c.employer_cost_pct ?? 0) * 100, 1)}%</strong> {t('usercosts.coste_empresa_lower')}</span>
         <span className="u-text3">{c.productive_hours_year} {t('usercosts.h_ano')}</span>
         <span className="u-text3">{c.currency}</span>
       </div>
@@ -376,7 +376,7 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
             <option value="">{t('usercosts.selecciona_pais')}</option>
             {countries.map(c => (
               <option key={c.id} value={c.country_code}>
-                {c.country_code} · {c.country_name} ({((c.employer_cost_pct ?? 0) * 100).toFixed(1)}% — {c.productive_hours_year}h)
+                {c.country_code} · {c.country_name} ({fmtFijo((c.employer_cost_pct ?? 0) * 100, 1)}% — {c.productive_hours_year}h)
               </option>
             ))}
           </Select>
@@ -565,7 +565,7 @@ function HistoryModal({ user, onClose, onAddNew, onEditar }: { user: UserRow; on
                   {p.is_active && <StatusBadge kind="success" caps={false} className="uc-current">{t('usercosts.vigente')}</StatusBadge>}
                 </div>
                 <div className="u-text3-xs">
-                  {t('usercosts.historico_linea', { bruto: fmtMoneda(p.gross_annual_salary, { moneda: p.currency, decimales: 0 }), pct: ((p.employer_cost_pct ?? 0) * 100).toFixed(1) })} · {t('usercosts.n_horas_ano', { n: p.productive_hours_year })}
+                  {t('usercosts.historico_linea', { bruto: fmtMoneda(p.gross_annual_salary, { moneda: p.currency, decimales: 0 }), pct: fmtFijo((p.employer_cost_pct ?? 0) * 100, 1) })} · {t('usercosts.n_horas_ano', { n: p.productive_hours_year })}
                   {p.notes && <> · {p.notes}</>}
                 </div>
               </div>

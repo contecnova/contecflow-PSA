@@ -13,6 +13,7 @@ import { etiquetaCodigo } from '../../../../i18n/etiquetaCodigo'
 import { STALE_DEFAULT_MS } from '../../../../constants/timings'
 import { cmdbRiesgoApi } from '../../../../services/api/cmdbRiesgo'
 import type { NivelDeRiesgo } from '../../../../services/api/cmdbRiesgo'
+import { fmtFijo } from '../../../../utils/helpers'
 
 export const NIVEL_KIND: Record<string, StatusBadgeKind> = { critical: 'danger', high: 'orange', medium: 'warning', low: 'success' }
 
@@ -44,7 +45,7 @@ export function BarraPct({ pct, nivel, etiqueta }: { pct: number; nivel?: string
   )
 }
 
-export const redondeo = (n: number | null | undefined, dec = 0) => (n == null ? '—' : Number(n).toFixed(dec))
-export const pct = (n: number | null | undefined) => (n == null ? '—' : `${Number(n).toFixed(1)} %`)
+export const redondeo = (n: number | null | undefined, dec = 0) => (n == null ? '—' : fmtFijo(n, dec))
+export const pct = (n: number | null | undefined) => (n == null ? '—' : `${fmtFijo(n, 1)} %`)
 
 export const enDias = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }

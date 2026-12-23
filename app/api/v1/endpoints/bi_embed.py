@@ -22,6 +22,7 @@ from app.core.abac_enforce import enforce_abac
 from app.services import bi_embed_service as svc
 from app.services import m365_bi_embed_service
 from app.core.deps import requiere_capacidad
+from app.core.codigos_de_error import error_http
 
 router = APIRouter(prefix="/bi/embed", tags=["BI Embedded SDK"])
 
@@ -62,7 +63,6 @@ def revoke_embed_token(
     org_id = str(current_user.organization_id or "global")
     # 29-11-2026 (multitenant §6.5): un jti que no es de la empresa da 404 (antes, 200 sin efecto).
     if not svc.revoke_embed_token(db, org_id, jti, current_user):
-        from app.core.codigos_de_error import error_http
         raise error_http(404, "no_encontrado", que="token")
     return {"revoked": True, "jti": jti}
 

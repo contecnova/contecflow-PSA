@@ -1,8 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { FixedSizeList } from 'react-window'
+import { FixedSizeList, type ListOnItemsRenderedProps } from 'react-window'
 
 /**
- * VirtualList — renders only visible rows for large datasets.
+ * VirtualList — pinta solo las filas visibles de una lista larga.
+ *
+ * PENDIENTE 154 (22-12-2026): con `onFinal`, avisa cuando la persona llega a las últimas `umbralFinal` filas, para
+ * pedir la página siguiente al servidor (`useListaPaginada`): la lista no carga ni pinta lo que no se ve.
  */
 export interface VirtualListProps<T> {
   items?: T[]
@@ -10,6 +13,10 @@ export interface VirtualListProps<T> {
   rowHeight?: number
   height?: number
   className?: string
+  /** Se llama al pintar alguna de las últimas `umbralFinal` filas (pedir la página siguiente). */
+  onFinal?: () => void
+  /** Filas antes del final a partir de las que se llama `onFinal` (por defecto, las de una pantalla). */
+  umbralFinal?: number
 }
 
 interface RowProps {
@@ -23,12 +30,18 @@ export default function VirtualList<T>({
   rowHeight = 56,
   height = 600,
   className = '',
+  onFinal,
+  umbralFinal,
 }: VirtualListProps<T>) {
   const Row = ({ index, style }: RowProps) => (
     <div style={style}>
       {renderRow(items[index], index)}
     </div>
   )
+  const umbral = umbralFinal ?? Math.max(1, Math.ceil(height / rowHeight))
+  const alPintar = onFinal
+    ? ({ visibleStopIndex }: ListOnItemsRenderedProps) => { if (visibleStopIndex >= items.length - umbral) onFinal() }
+    : undefined
 
   return (
     <div className={className}>
@@ -37,6 +50,7 @@ export default function VirtualList<T>({
         itemCount={items.length}
         itemSize={rowHeight}
         width="100%"
+        onItemsRendered={alPintar}
       >
         {Row}
       </FixedSizeList>

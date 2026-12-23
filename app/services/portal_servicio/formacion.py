@@ -16,6 +16,10 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.models.training import (NIVELES_DE_CURSO, TIPOS_DE_CONTENIDO, Course, CourseEnrollment, CourseStatus)
 from app.services.portal_servicio import comun, formacion_asignar
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.core.paginacion import avisar_si_tope
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from sqlalchemy import func
 
 _EDITABLES = ("title", "description", "category", "duration_h", "url", "tipo_contenido", "idioma", "nivel",
               "etiquetas", "caduca_el", "cuestionario", "ruta", "con_certificado", "validez_meses", "provider")
@@ -64,7 +68,6 @@ def _limpiar(db, org: str, datos: dict) -> dict:
 
 
 def _contar(db, org: str, ids: list[str]) -> dict:
-    from sqlalchemy import func
     if not ids:
         return {}
     filas = (db.query(CourseEnrollment.course_id, func.count(CourseEnrollment.id),
@@ -93,7 +96,7 @@ def listar(db, org: str, estado: Optional[str] = None, tipo: Optional[str] = Non
         q = q.filter(Course.estado_publicacion == estado)
     if tipo:
         q = q.filter(Course.tipo_contenido == tipo)
-    filas = q.order_by(Course.title).limit(1000).all()
+    filas = avisar_si_tope(q.order_by(Course.title).limit(MAX_LISTA_COMPLETA).all(), MAX_LISTA_COMPLETA, "formacion.filas")
     cuentas = _contar(db, org, [c.id for c in filas])
     return [publico(c, cuentas.get(c.id, (0, 0))) for c in filas]
 
@@ -154,7 +157,6 @@ def subir_contenido(db, user, codigo: str, contenido: bytes, nombre: str, mime: 
 
 
 def aprobar(db, user, codigo: str) -> dict:
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     c = curso(db, user.organization_id, codigo)
     if c.estado_publicacion != "borrador":
         raise error(409, "estado_no_valido_valor", estado=c.estado_publicacion)

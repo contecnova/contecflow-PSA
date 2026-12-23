@@ -72,7 +72,7 @@ def list_notifications(db: Session, user, *, unread_only: bool = False) -> list[
         CollaborationNotification.user_id == user.id
     )
     if unread_only:
-        q = q.filter(CollaborationNotification.is_read == False)  # noqa: E712
+        q = q.filter(CollaborationNotification.is_read == False)
     filas = (
         q.order_by(CollaborationNotification.created_at.desc())
         .limit(MAX_NOTIFICACIONES)
@@ -96,7 +96,7 @@ def mark_all_notifications_read(db: Session, user) -> int:
     """
     n = db.query(CollaborationNotification).filter(
         CollaborationNotification.user_id == user.id,
-        CollaborationNotification.is_read == False,  # noqa: E712
+        CollaborationNotification.is_read == False,
     ).update({"is_read": True, "read_at": utcnow()})
     db.commit()
     return int(n)

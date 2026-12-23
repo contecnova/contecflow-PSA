@@ -109,3 +109,8 @@ scripts/e2e_sso_entra/.trabajo/
 
 # Informes de las pruebas extremo a extremo (scripts/e2e.py)
 e2e/resultados/
+
+# PENDIENTE 104: estado y registro de la prueba de carga aislada (lleva las claves de su base temporal)
+.carga_estado.json
+.carga_dv.json
+.carga_api.log

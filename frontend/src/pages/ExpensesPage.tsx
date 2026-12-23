@@ -281,7 +281,7 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
         </div>
       )}
       <div className="ui-rejilla-campos">
-        <Input className="ui-rejilla-campos__ancho" error={campos.de('description')} label={t('expenses.descripcion')} id={id('desc')} value={form.description} onChange={set('description')} placeholder={t('expenses.descripcion_del_gasto')} />
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('description')} label={t('expenses.descripcion')} id={id('desc')} value={form.description} onChange={set('description')} />
         <Select error={campos.de('category')} label={t('expenses.category')} placeholder={false} id={id('cat')} value={form.category} onChange={set('category')}>
           {categorias.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </Select>
@@ -289,8 +289,8 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
           <option value="">{t('expenses.sin_proyecto')}</option>
           {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
         </Select>
-        <Input error={campos.de('amount')} label={t('expenses.importe_obligatorio')} id={id('imp')} type="number" step="0.01" value={form.km ? '' : form.amount} disabled={!!form.km} onChange={set('amount')} placeholder={form.km ? t('gas.importe_por_km') : t('expenses.amount')} />
-        <Input error={campos.de('km')} label={t('gas.km')} id={id('km')} type="number" step="0.1" min={0} value={form.km} onChange={set('km')} placeholder={t('gas.km_ayuda')} />
+        <Input error={campos.de('amount')} label={t('expenses.importe_obligatorio')} id={id('imp')} type="number" step="0.01" value={form.km ? '' : form.amount} disabled={!!form.km} onChange={set('amount')} hint={form.km ? t('gas.importe_por_km') : undefined} />
+        <Input error={campos.de('km')} label={t('gas.km')} id={id('km')} type="number" step="0.1" min={0} value={form.km} onChange={set('km')} hint={t('gas.km_ayuda')} />
         <Select error={campos.de('currency')} label={t('expenses.currency')} placeholder={false} id={id('mon')} value={form.currency} onChange={set('currency')}>
           {monedasDeLaEmpresa.map(c => <option key={c} value={c}>{c}</option>)}
         </Select>
@@ -305,7 +305,7 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
         )}
         <Input error={campos.de('trip')} hint={t('gas.viaje_ayuda')} label={t('gas.viaje')} id={id('viaje')} list={id('viajes')} value={form.trip} onChange={set('trip')} maxLength={120} />
         <Checkbox label={t('expenses.gasto_facturable_al_cliente')} id={id('fact')} checked={form.is_billable} onChange={(_, e) => setForm(f => ({ ...f, is_billable: e.target.checked }))} />
-        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('notes')} label={t('expenses.notas_adicionales')} id={id('notas')} value={form.notes} onChange={set('notes')} rows={2} placeholder={t('expenses.notas_adicionales')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('notes')} label={t('expenses.notas_adicionales')} id={id('notas')} value={form.notes} onChange={set('notes')} rows={2} />
         <div className="ui-rejilla-campos__ancho exp-nota">{t('gas.justificantes_en_el_detalle')}</div>
       </div>
       <datalist id={id('ciudades')}>{ciudades.map(c => <option key={c} value={c} aria-label={c} />)}</datalist>

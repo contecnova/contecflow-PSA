@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from app.core.timeutil import utcnow
 from typing import Optional
+from datetime import timedelta
 
 
 _OP_RE = re.compile(r"\b(from|in|before|after|has|is|type):([^\s]+)", re.IGNORECASE)
@@ -128,13 +129,11 @@ def _parse_date(s: str) -> Optional[datetime]:
     if s == "today":
         return today
     if s == "yesterday":
-        from datetime import timedelta
         return today - timedelta(days=1)
     m = re.match(r"^-(\d+)([dhwm])$", s)
     if m:
         n = int(m.group(1))
         unit = m.group(2)
-        from datetime import timedelta
         delta = {
             "d": timedelta(days=n),
             "h": timedelta(hours=n),

@@ -27,7 +27,7 @@ def controles(db, org, _control) -> list[dict]:
         from app.core.umbrales import umbral as leer_umbral
         try:
             umbral = leer_umbral("RISK_LEVEL_HIGH", db, org)
-        except Exception:  # noqa: BLE001 - sin el ajuste, el de fábrica
+        except Exception:  # sin el ajuste, el de fábrica
             logging.getLogger(__name__).debug("controles: excepcion ignorada", exc_info=True)
             umbral = 50.0
     salida.append(_control(

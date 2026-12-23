@@ -34,6 +34,16 @@ from app.api.cookies_de_sesion import set_auth_cookies as _set_auth_cookies
 from app.core.network import extract_client_ip as _client_ip
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+import time
+from app.core.modulos import con_rutas_cerradas
+from app.schemas.users import UserPublic
+from app.services.seguridad_de_cuentas import alertas as _alertas
+from app.services.seguridad_de_cuentas.mfa import (
+    COOKIE_DISPOSITIVO,
+    metodo_permitido,
+    puede_quitarse_el_factor,
+    recordar,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -53,7 +63,7 @@ def mfa_status(
 
 
 @router.post("/mfa/setup", summary="Iniciar configuración 2FA — genera secreto TOTP")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def mfa_setup(
     request: Request,
     payload: Optional[ReautenticacionIn] = Body(default=None),
@@ -66,7 +76,6 @@ def mfa_setup(
     verificar el nuevo codigo; por eso pide la contrasena actual o un codigo
     TOTP valido (`{"password": ...}` o `{"code": ...}`).
     """
-    from app.services.seguridad_de_cuentas.mfa import metodo_permitido
     metodo_permitido(db, current_user, "totp")
     if current_user.mfa_enabled:
         _svc.exigir_reautenticacion(db, current_user,
@@ -123,7 +132,7 @@ def mfa_setup(
 
 
 @router.post("/mfa/verify-setup", summary="Verificar código TOTP y activar 2FA")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def mfa_verify_setup(
     request: Request,
     payload: MfaCodeIn = Body(...),
@@ -154,6 +163,7 @@ def mfa_verify_setup(
     current_user.mfa_enabled = True
     current_user.mfa_verified_at = datetime.now(timezone.utc)
     codigos = _svc.generar_codigos_de_respaldo(db, current_user)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "MFA_ENABLED", "users", current_user.id, current_user.email)
     _svc.commit_db(db)
@@ -168,7 +178,6 @@ _MFA_MAX_FALLOS_POR_RETO = 5
 
 def _paso_totp(totp, code: str):
     """El paso de 30 s (±1) en que `code` es valido, o None."""
-    import time
 
     if not code:
         return None
@@ -227,7 +236,7 @@ def _avisar_soc_de_entrada_con_mfa(db: Session, request: Request, user) -> None:
 
 
 @router.post("/mfa/validate", summary="Validar código TOTP durante el login")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def mfa_validate(
     request: Request,
     response: Response,
@@ -254,7 +263,6 @@ def mfa_validate(
         raise error_http(404, "no_encontrado", detail="Usuario no encontrado", que="usuario")
     if not user.mfa_enabled or not user.mfa_secret:
         raise error_http(400, "mfa_sin_totp", detail="Este usuario no tiene TOTP activo. Usa autenticación WebAuthn/passkey.")
-    from app.services.seguridad_de_cuentas.mfa import metodo_permitido
     metodo_permitido(db, user, "totp")
 
     totp  = pyotp.TOTP(decrypt_value(user.mfa_secret) or "")
@@ -276,20 +284,16 @@ def mfa_validate(
     # 23-11-2026: recordar este dispositivo (si la empresa lo permite).
     recordado = None
     if payload.remember_device:
-        from app.services.seguridad_de_cuentas.mfa import recordar
         recordado = recordar(db, user, _client_ip(request), request.headers.get("User-Agent"))
     _svc.commit_db(db)
 
     _set_auth_cookies(response, access_token, new_refresh_token)
     if recordado:
-        from app.services.seguridad_de_cuentas.mfa import COOKIE_DISPOSITIVO
         response.set_cookie(COOKIE_DISPOSITIVO, recordado[0], max_age=recordado[1], path="/api/v1/auth",
                             **{**_svc.COOKIE_OPTS, "samesite": "strict"})
 
     # 23-11-2026: el usuario completo (capacidades y `account_security`): la
     # pantalla decide con eso si pide el cambio de contrasena o el MFA.
-    from app.core.modulos import con_rutas_cerradas
-    from app.schemas.users import UserPublic
     return {
         "access_token":  access_token,
         "refresh_token": new_refresh_token,
@@ -299,7 +303,7 @@ def mfa_validate(
 
 
 @router.post("/mfa/disable", summary="Desactivar 2FA")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def mfa_disable(
     request: Request,
     payload: MfaCodeIn = Body(...),
@@ -323,15 +327,14 @@ def mfa_disable(
         raise error_http(401, "mfa_codigo_incorrecto", detail="Código incorrecto")
 
     # 23-11-2026: si la politica le exige MFA y se quedaria sin factor, no.
-    from app.services.seguridad_de_cuentas.mfa import puede_quitarse_el_factor
     puede_quitarse_el_factor(db, current_user, "totp")
     current_user.mfa_secret = None
     current_user.mfa_verified_at = None
     _svc.borrar_codigos_de_respaldo(db, current_user)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "MFA_DISABLED", "users", current_user.id, current_user.email,
               ip_address=_client_ip(request) or None)
-    from app.services.seguridad_de_cuentas import alertas as _alertas
     _alertas.a_los_admins(db, current_user.organization_id, "seguridad.alerta.mfa_desactivado",
                           usuario=current_user.email or current_user.username)
     has_passkeys = _svc.user_has_passkeys(db, current_user.id)
@@ -345,7 +348,7 @@ def mfa_disable(
 # ── WebAuthn / Passkey Registration ───────────────────────────────────────────
 
 @router.post("/mfa/webauthn/register/start", summary="Iniciar registro de passkey (WebAuthn)")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def webauthn_register_start(
     request: Request,
     payload: Optional[ReautenticacionIn] = Body(default=None),
@@ -354,7 +357,6 @@ def webauthn_register_start(
 ):
     # Auditoria 2026-11 (#21): una passkey nueva es un segundo factor nuevo:
     # se pide la contrasena actual o un codigo TOTP, no solo la sesion.
-    from app.services.seguridad_de_cuentas.mfa import metodo_permitido
     metodo_permitido(db, current_user, "webauthn")
     _svc.exigir_reautenticacion(db, current_user,
                                 password=payload.password if payload else None,
@@ -373,6 +375,7 @@ def webauthn_register_start(
     exclude_credentials = [
         PublicKeyCredentialDescriptor(id=_b64url_decode(c.credential_id)) for c in existing
     ]
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     _rp_name = get_runtime_str(db, "WEBAUTHN_RP_NAME", getattr(current_user, "organization_id", None)) or settings.WEBAUTHN_RP_NAME
     options = generate_registration_options(
@@ -402,7 +405,7 @@ def webauthn_register_start(
 
 
 @router.post("/mfa/webauthn/register/finish", summary="Finalizar registro de passkey (WebAuthn)")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def webauthn_register_finish(
     request: Request,
     payload: WebAuthnRegisterFinishIn = Body(...),
@@ -454,6 +457,7 @@ def webauthn_register_finish(
     current_user.mfa_enabled = True
     # Revisión GRC 2026-11b: alta y baja de passkey son cambios del segundo
     # factor, igual que MFA_ENABLED/MFA_DISABLED, y no dejaban rastro.
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "PASSKEY_ADDED", "users", current_user.id, current_user.email,
               new_values={"credential_id": credential_id, "name": nickname})
@@ -505,12 +509,12 @@ def webauthn_delete_credential(
     cred = _svc.get_active_webauthn_credential(db, credential_id, current_user.id)
     if not cred:
         raise error_http(404, "no_encontrado", detail="Passkey no encontrada", que="llave_de_acceso")
-    from app.services.seguridad_de_cuentas.mfa import puede_quitarse_el_factor
     puede_quitarse_el_factor(db, current_user, "webauthn")
     cred.is_active = False
     remaining = _svc.has_remaining_active_credentials(db, current_user.id, credential_id)
     if not remaining and not current_user.mfa_secret:
         current_user.mfa_enabled = False
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "PASSKEY_REMOVED", "users", current_user.id, current_user.email,
               old_values={"credential_id": cred.id, "name": cred.name},
@@ -522,7 +526,7 @@ def webauthn_delete_credential(
 # ── WebAuthn / Passkey Authentication ─────────────────────────────────────────
 
 @router.post("/mfa/webauthn/authenticate/start", summary="Iniciar login con passkey")
-@limiter.limit("15/minute")
+@limiter.limit(settings.RATE_LIMIT_PASSKEY)
 def webauthn_auth_start(
     request: Request,
     payload: WebAuthnAuthStartIn = Body(...),
@@ -571,7 +575,7 @@ def webauthn_auth_start(
 
 
 @router.post("/mfa/webauthn/authenticate/finish", summary="Finalizar login con passkey")
-@limiter.limit("15/minute")
+@limiter.limit(settings.RATE_LIMIT_PASSKEY)
 def webauthn_auth_finish(
     request: Request,
     response: Response,
@@ -660,13 +664,14 @@ def webauthn_auth_finish(
 # desbloquearlo): no se pide TOTP despues.
 
 def _sin_contrasena_permitido(db: Session) -> bool:
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
     v = get_runtime_bool(db, "PASSKEY_PASSWORDLESS_ENABLED")
     return settings.PASSKEY_PASSWORDLESS_ENABLED if v is None else bool(v)
 
 
 @router.post("/passkey/login/start", summary="Iniciar acceso con passkey (sin contraseña)")
-@limiter.limit("15/minute")
+@limiter.limit(settings.RATE_LIMIT_PASSKEY)
 def passkey_login_start(request: Request, db: Session = Depends(sesion_de_sistema("login: passkey"))):
     try:
         from webauthn import generate_authentication_options, options_to_json
@@ -689,7 +694,7 @@ def passkey_login_start(request: Request, db: Session = Depends(sesion_de_sistem
 
 
 @router.post("/passkey/login/finish", summary="Completar acceso con passkey (sin contraseña)")
-@limiter.limit("15/minute")
+@limiter.limit(settings.RATE_LIMIT_PASSKEY)
 def passkey_login_finish(
     request: Request,
     response: Response,
@@ -728,7 +733,6 @@ def passkey_login_finish(
     except _entrada.EleccionPendiente as pendiente:
         # La passkey ya prueba quien es: falta elegir empresa, como tras la contrasena.
         _svc.commit_db(db)
-        from app.schemas.users import UserPublic
         return {"token_type": "bearer", "organization_selection_required": True,
                 "organizations": [_entrada.resumen(o) for o in pendiente.organizaciones],
                 "selection_token": _entrada.token_de_eleccion(user),
@@ -741,6 +745,4 @@ def passkey_login_finish(
                                     refresh_token_jti=new_jti, auth_method="passkey")
     _svc.commit_db(db)
     _set_auth_cookies(response, access_token, new_refresh_token)
-    from app.core.modulos import con_rutas_cerradas
-    from app.schemas.users import UserPublic
     return {"token_type": "bearer", "user": UserPublic.model_validate(con_rutas_cerradas(db, user)).model_dump(mode="json")}

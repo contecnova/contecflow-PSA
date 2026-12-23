@@ -72,7 +72,10 @@ class _Resp:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise RuntimeError(f"{self.status_code} de Graph")
+            # Como `httpx.HTTPStatusError`: la respuesta (con su estado) va en el error; el texto no se enseña.
+            error = RuntimeError(f"{self.status_code} de Graph")
+            error.response = self
+            raise error
 
     def json(self):
         return self._json

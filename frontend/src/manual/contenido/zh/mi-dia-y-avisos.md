@@ -17,6 +17,8 @@ resumen: 查看有哪些待办事项，处理通知，并通过顶部栏查找�
 
 当没有任何待处理的事项时，摘要会显示 {{work_dashboard.all_in_order_title}}。
 
+卡片上的工时是公司的官方数字，与报表中的相同。如果某张卡片显示 {{dashkit.cifra_del_panel}}，表示数字来自面板本身：它是正确的，但不是官方数字。如有疑问，请告知管理层。
+
 ![Luis 的工作台，包含任务和工时](captura:mi-dia-y-avisos-panel)
 
 ## 处理通知

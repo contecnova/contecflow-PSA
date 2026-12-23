@@ -27,6 +27,8 @@ from app.services.cmdb_software import importacion
 from app.services.cmdb_software.transaccion import confirmar as _confirmar
 from app.services.cmdb_software.riesgo import ajustes as aj
 from app.services.cmdb_software.riesgo import calculo, controles, informes, metricas, terceros
+from app.core.constantes import MAX_LISTA_COMPLETA, MAX_LISTA_LARGA
+from app.services.cmdb_software.escaneos import TIPOS_TERCEROS
 
 router = APIRouter()
 
@@ -57,7 +59,6 @@ def _bool(v: Optional[str], defecto: bool) -> bool:
 
 @router.get("/meta", summary="Valores del índice de riesgo (ámbitos, factores, controles, superficies, fuentes)")
 def meta(current_user: User = Depends(requiere_capacidad("software.gestionar"))):
-    from app.services.cmdb_software.escaneos import TIPOS_TERCEROS
     return APIResponse.ok(data={
         "scope_types": calculo.AMBITOS, "factors": aj.FACTORES, "control_types": controles.TIPOS,
         "control_reductions": aj.REDUCCION_POR_TIPO, "surfaces": metricas.SUPERFICIES, "sources": terceros.FUENTES,
@@ -81,7 +82,7 @@ def get_history(scope_type: str = "org", scope_id: Optional[str] = None, days: i
 
 
 @router.get("/compare", summary="Comparar el índice entre clientes, unidades, servicios, máquinas o aplicaciones")
-def compare(scope_type: str = "client", internal: Optional[bool] = None, limit: int = Query(50, ge=1, le=1000),
+def compare(scope_type: str = "client", internal: Optional[bool] = None, limit: int = Query(50, ge=1, le=MAX_LISTA_COMPLETA),
             db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     return APIListResponse.ok(items=calculo.comparar(db, _org(current_user), scope_type, internal, limit))
 
@@ -101,7 +102,7 @@ def get_plan(scope_type: str = "org", scope_id: Optional[str] = None, target: Op
 
 @router.get("/events", summary="Todos los eventos de riesgo de un ámbito")
 def get_events(scope_type: str = "org", scope_id: Optional[str] = None, kind: Optional[str] = None,
-               page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
+               page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA), db: Session = Depends(get_db),
                current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     r = calculo.eventos(db, _org(current_user), scope_type, scope_id, kind, page, page_size)
     return APIListResponse.ok(items=r["items"], total=r["total"], page=page, page_size=page_size)
@@ -123,7 +124,7 @@ def get_surfaces(db: Session = Depends(get_db), current_user: User = Depends(req
 @router.get("/findings", summary="Hallazgos por superficie, agrupables por CVE o por activo")
 def get_findings(surface: Optional[str] = None, group_by: Optional[str] = None, severity: Optional[str] = None,
                  status: Optional[str] = None, q: Optional[str] = None, kev: Optional[bool] = None,
-                 page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
+                 page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA), db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     agrupar = None if group_by in (None, "", "none") else group_by
     r = metricas.hallazgos(db, _org(current_user), surface, agrupar, severity, status, q, kev, page, page_size)
@@ -197,7 +198,7 @@ def revoke_control(control_id: str, payload: Optional[Datos] = None, db: Session
 
 @router.get("/exploits", summary="Intentos de explotación importados")
 def list_exploits(days: int = Query(30, ge=1, le=3650), page: int = Query(1, ge=1),
-                  page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
+                  page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA), db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     r = controles.listar_eventos(db, _org(current_user), days, page, page_size)
     return APIListResponse.ok(items=r["items"], total=r["total"], page=page, page_size=page_size)

@@ -49,7 +49,7 @@ def ticket_category(t) -> Optional[str]:
         if cat_id:
             return str(cat_id)
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
+    except Exception:  # motivo: categoria opcional: se continua sin ella
         logger.debug("ticket_category: fallo best-effort ignorado", exc_info=True)
     tt = getattr(t, "ticket_type", None)
     if tt is None:

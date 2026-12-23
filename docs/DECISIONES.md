@@ -272,3 +272,10 @@ Decisiones tomadas al aplicarla:
 - **Idiomas:** solo los del portal de clientes se activan o desactivan por empresa (de sus 8); los de operador
   (es/en/zh) siguen siempre activos (PENDIENTE 97).
 - **Importar desde Excel:** clientes y contactos, personas, proyectos y tareas, y activos de la CMDB (PENDIENTE 98).
+
+## 15. Métricas de serie certificadas por el producto — **DECIDIDO por el usuario el 22-12-2026** (PENDIENTE 102)
+
+Pregunta: las 287 métricas de serie nacían en borrador y el panel del empleado salía roto al instalar; D9 del motor
+analítico dice «solo un administrador certifica, y nunca quien la creó». Respuesta: **las certifica el producto**
+mientras sigan como vienen de fábrica (rastro `APPROVE` `analitica.certificar.sistema` en la cadena de auditoría).
+D9 sigue rigiendo para las que crea o edita la empresa. La certificación a mano del punto 5 queda sin objeto.

@@ -16,10 +16,16 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.proveedores import serializar as ser
+from app.models.alm import ALMContract
+from app.models.proveedores import SupplierContract, SupplierService
+from app.models.service_desk.agents import AgentGroup
+from app.models.service_desk.catalog import ServiceItem
+from app.models.service_desk.tickets import Ticket
+from app.services.proveedores import medicion
+from app.services.proveedores.tipos import modos
 
 
 def exigir(db: Session, servicio_id: str):
-    from app.models.proveedores import SupplierService
     s = db.query(SupplierService).filter(SupplierService.id == servicio_id).first()
     if s is None:
         raise error(404, "no_encontrado", detail="Servicio no encontrado", que="servicio")
@@ -27,7 +33,6 @@ def exigir(db: Session, servicio_id: str):
 
 
 def listar(db: Session, sub_id: str) -> list:
-    from app.models.proveedores import SupplierService
     return [ser.servicio(s) for s in db.query(SupplierService).filter(SupplierService.subcontractor_id == sub_id)
             .order_by(SupplierService.name).all()]
 
@@ -40,11 +45,6 @@ def _json(datos: dict) -> dict:
 
 
 def _validar(db: Session, s) -> None:
-    from app.models.alm import ALMContract
-    from app.models.proveedores import SupplierContract
-    from app.models.service_desk.agents import AgentGroup
-    from app.models.service_desk.catalog import ServiceItem
-    from app.services.proveedores import medicion
     if s.agent_group_id and not db.query(AgentGroup.id).filter(AgentGroup.id == s.agent_group_id).first():
         raise error(404, "no_encontrado", detail="Cola no encontrada", que="grupo")
     # Migracion 191: elemento del catalogo del service desk y contrato ALM (UC) elegibles en la ficha.
@@ -61,9 +61,8 @@ def _validar(db: Session, s) -> None:
 
 
 def crear(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierService
+    # import tardío: ciclo con app.services.proveedores.ficha
     from app.services.proveedores import ficha
-    from app.services.proveedores.tipos import modos
     ficha.exigir_activo(sub)
     if "managed_services" not in modos(sub):
         raise error(422, "proveedor_sin_modo", modo="managed_services", proveedor=sub.name)
@@ -117,7 +116,6 @@ def _aware(v: Optional[datetime]) -> Optional[datetime]:
 
 
 def tickets_resueltos(db: Session, s, desde: date, hasta: date, tipo: Optional[str] = None) -> list:
-    from app.models.service_desk.tickets import Ticket
     if not s.agent_group_id:
         return []
     a, b = _limites(desde, hasta)
@@ -129,7 +127,6 @@ def tickets_resueltos(db: Session, s, desde: date, hasta: date, tipo: Optional[s
 
 
 def sla(db: Session, s, desde: date, hasta: date) -> dict:
-    from app.models.service_desk.tickets import Ticket
     resueltos = tickets_resueltos(db, s, desde, hasta)
     total = 0
     if s.agent_group_id:

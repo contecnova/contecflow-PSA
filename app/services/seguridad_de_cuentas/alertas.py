@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ def _registrar_textos() -> None:
         from app.services import textos_de_salida
         for k, v in TEXTOS.items():
             textos_de_salida.TEXTOS.setdefault(k, v)
-    except Exception:
+    except Exception:  # motivo: textos de seguridad opcionales: se usan los de respaldo
         logger.debug("textos de seguridad no registrados", exc_info=True)
 
 
@@ -123,7 +124,7 @@ def fallos_masivos(db, org_id: Optional[str], umbral: int) -> None:
     try:
         from app.db.session import sin_filtro_de_tenant
         from app.models.security_observability import SecurityEvent
-        desde = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=15)  # occurred_at es naive (UTC)
+        desde = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=settings.SEGURIDAD_ALERTAS_VENTANA_MIN)  # occurred_at es naive (UTC)
         with sin_filtro_de_tenant(db):
             n = db.query(SecurityEvent).filter(SecurityEvent.org_id == org_id,
                                                SecurityEvent.event_type == "login_failed",
@@ -131,7 +132,7 @@ def fallos_masivos(db, org_id: Optional[str], umbral: int) -> None:
         if n == umbral:   # justo al cruzar: una alerta, no una por fallo
             a_los_admins(db, org_id, "seguridad.alerta.fallos_masivos", n=n)
     except Exception:
-        logger.debug("fallos_masivos: no medible", exc_info=True)
+        logger.warning("fallos_masivos: no se pudo medir; la alerta de seguridad puede perderse", exc_info=True)
 
 
 def ip_nueva(db, user, ip: Optional[str], salvo_jti: Optional[str] = None) -> None:
@@ -151,4 +152,4 @@ def ip_nueva(db, user, ip: Optional[str], salvo_jti: Optional[str] = None) -> No
             a_los_admins(db, user.organization_id, "seguridad.alerta.ip_nueva",
                          usuario=user.email or user.username, ip=ip)
     except Exception:
-        logger.debug("ip_nueva: no medible", exc_info=True)
+        logger.warning("ip_nueva: no se pudo medir; la alerta de seguridad puede perderse", exc_info=True)

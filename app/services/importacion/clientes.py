@@ -16,6 +16,8 @@ from app.core.topes_de_texto import largo_de_columna
 from app.models.clients import ClientStatus
 from app.services.importacion import referencias as ref
 from app.services.importacion.motor import Columna, Fila, auditar_alta, normalizar
+from app.models.clients import ClientContact
+from app.services.client_service import add_contact, create_client_record
 
 TIPO = "clientes"
 #: PENDIENTE 99: la misma regla que el alta (`create_client_record`: admin o PM), no `clientes.gestionar`.
@@ -74,7 +76,6 @@ class Clientes:
     # ── Alta ─────────────────────────────────────────────────────────────────
 
     def crear(self, db: Session, usuario, fila: Fila, memoria: dict) -> dict[str, int]:
-        from app.services.client_service import add_contact, create_client_record
         creados: dict[str, int] = {}
         cid = fila.datos.get("cliente_id") or memoria.get(fila.datos["clave"])
         if "cliente" in fila.acciones:
@@ -98,7 +99,6 @@ def _contactos_existentes(db: Session, clientes: set[str]) -> set[tuple[str, str
     """{(cliente, correo o nombre normalizado)} de los contactos activos de esos clientes (una consulta)."""
     if not clientes:
         return set()
-    from app.models.clients import ClientContact
     filas = db.query(ClientContact.client_id, ClientContact.email, ClientContact.full_name).filter(
         ClientContact.client_id.in_(sorted(clientes)), ClientContact.is_active.is_(True)).all()
     return {(cid, normalizar(email or nombre)) for cid, email, nombre in filas}

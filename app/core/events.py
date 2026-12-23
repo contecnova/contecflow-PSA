@@ -165,7 +165,7 @@ def _organizacion_del_evento(db: Any, actor: Any, org_id: Optional[str],
             proyecto = db.get(Project, project_id)
             if proyecto is not None and getattr(proyecto, "organization_id", None):
                 return proyecto.organization_id
-        except Exception:
+        except Exception:  # motivo: empresa no resoluble: el evento sigue sin ese dato
             logger.debug("emit_event: proyecto %s sin empresa resoluble", project_id, exc_info=True)
     if actor is not None and not getattr(actor, "is_superadmin", False):
         return getattr(actor, "organization_id", None)
@@ -213,7 +213,7 @@ def emit_event(
         )
         _enqueue_webhooks(db, event)
     except Exception as exc:
-        logger.debug("emit_event(%s) error: %s", event_type, exc)
+        logger.warning("emit_event(%s) error: %s", event_type, exc)
 
 
 # Legacy alias — used by older code that calls emit_system_event(event_type, payload, db=db)
@@ -279,4 +279,4 @@ def _enqueue_webhooks(db: Any, event: SystemEvent) -> None:
                                 organization_id=event.org_id)
         logger.debug("Event %s enqueued %s webhook task(s)", event.event_type, enqueued)
     except Exception as exc:
-        logger.debug("Webhook enqueue for %s failed: %s", event.event_type, exc)
+        logger.warning("Webhook enqueue for %s failed: %s", event.event_type, exc)

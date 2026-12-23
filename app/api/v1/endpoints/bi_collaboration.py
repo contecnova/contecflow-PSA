@@ -28,6 +28,8 @@ from app.services import bi_collaboration_service as svc
 from app.core.codigos_de_error import desde_valor, error_http
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo, largo_de_columna
+from app.core.async_db import run_db
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
 
 router = APIRouter()
 
@@ -489,9 +491,7 @@ async def dashboard_updates_ws(websocket: WebSocket, dashboard_key: str, token: 
 
     await websocket.accept()
 
-    from app.core.async_db import run_db
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "ws: identidad por token")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         user = await run_db(_usuario_activo, db, user_id)

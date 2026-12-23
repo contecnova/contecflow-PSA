@@ -1,17 +1,23 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.dinero import a_decimal
 from app.db.session import is_postgres
 from app.models.billing_reports import Invoice, InvoiceStatus
 from app.models.bookings import ExchangeRate
 from app.models.exchange_rates_log import CurrencyConversionLog
 from app.models.expenses import Expense
 import logging
+from app.core.codigos_de_error import error
+from app.db.rls import NINGUNA
+from bisect import bisect_right
+from sqlalchemy import String, column, func, true, values
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +99,7 @@ def registrar_tipo_de_cambio(
 
     Devuelve (rate_obj, created).
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     rate_obj, created, previous_snapshot = upsert_exchange_rate(
@@ -124,7 +131,7 @@ def registrar_tipo_de_cambio(
 
 def borrar_tipo_de_cambio(db: Session, current_user, rate_id: str) -> None:
     """Borra un tipo propio. Los comunes (BCE, OpenExchangeRates) los comparten todas las empresas: no se borran aquí."""
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     from app.services.exchange_rate_service import es_propio
     tipo = db.query(ExchangeRate).filter(ExchangeRate.id == rate_id).first()
@@ -155,7 +162,6 @@ def org_de_los_tipos(db: Session) -> Optional[str]:
     org = _ORG_DE_TIPOS.get()
     if org:
         return org
-    from app.db.rls import NINGUNA
     from app.services.exchange_rate_service import org_de_la_sesion
     org = org_de_la_sesion(db)
     return None if not org or org == NINGUNA else str(org)
@@ -172,44 +178,25 @@ def tipos_de_la_empresa(organization_id: Optional[str]):
 
 
 def _de_la_empresa(q, org: Optional[str]):
-    from sqlalchemy import or_
     if org:
         return q.filter(or_(ExchangeRate.organization_id == org, ExchangeRate.organization_id.is_(None)))
     return q.filter(ExchangeRate.organization_id.is_(None))
 
 
-def get_rate(
-    db: Session,
-    from_c: str,
-    to_c: str,
-    ref_date: date,
-) -> Optional[ExchangeRate]:
-    """Return the latest ExchangeRate for from_c -> to_c on or before ref_date (de la empresa o global)."""
+def _fila_vigente(db: Session, de: str, a: str, fecha: date) -> Optional[ExchangeRate]:
+    """La fila `de`→`a` vigente a `fecha` (la última con fecha ≤ la pedida; a igual fecha, la de la empresa antes
+    que la global). Pieza interna del resolutor único: fuera de aquí se usa `tipo_de_cambio` / `tipo_exacto`.
+
+    PENDIENTE 129 (22-12-2026): antes `get_rate` y `get_rate_inverse` (públicas); facturas y la política de
+    gastos las llamaban por su cuenta (directo → inverso, sin el cruce por EUR) y `exchange_rate_service`
+    tenía otro `get_rate`. Ahora todos pasan por el resolutor.
+    """
     return (
         _de_la_empresa(db.query(ExchangeRate), org_de_los_tipos(db))
         .filter(
-            ExchangeRate.from_currency == from_c,
-            ExchangeRate.to_currency == to_c,
-            ExchangeRate.effective_date <= ref_date,
-        )
-        .order_by(ExchangeRate.effective_date.desc(), ExchangeRate.organization_id.is_(None))
-        .first()
-    )
-
-
-def get_rate_inverse(
-    db: Session,
-    from_c: str,
-    to_c: str,
-    ref_date: date,
-) -> Optional[ExchangeRate]:
-    """Return ExchangeRate for to_c -> from_c (inverse direction), de la empresa o global."""
-    return (
-        _de_la_empresa(db.query(ExchangeRate), org_de_los_tipos(db))
-        .filter(
-            ExchangeRate.from_currency == to_c,
-            ExchangeRate.to_currency == from_c,
-            ExchangeRate.effective_date <= ref_date,
+            ExchangeRate.from_currency == de,
+            ExchangeRate.to_currency == a,
+            ExchangeRate.effective_date <= fecha,
         )
         .order_by(ExchangeRate.effective_date.desc(), ExchangeRate.organization_id.is_(None))
         .first()
@@ -244,7 +231,7 @@ class TablaDeTipos:
 
     ``with TablaDeTipos(db): ...``: mientras dura el bloque, `tipo_de_cambio`
     (el resolutor único) resuelve en memoria con las MISMAS reglas que
-    `get_rate`/`get_rate_inverse` —último tipo con fecha ≤ la pedida; a igual
+    `_fila_vigente` —último tipo con fecha ≤ la pedida; a igual
     fecha, el de la empresa antes que el global— y la misma cadena directo →
     inverso → cruzado por EUR. Una consulta por moneda nueva que aparece (no por
     fecha ni por proyecto): el margen de 500 proyectos con imputaciones de 300
@@ -301,9 +288,9 @@ class TablaDeTipos:
             if not tipo:
                 continue
             dias = por_par.setdefault((de, a), {})
-            # A igual fecha, el propio (org no nula) antes que el global: como get_rate.
+            # A igual fecha, el propio (org no nula) antes que el global: como `_fila_vigente`.
             if fecha not in dias or (org is not None and dias[fecha][1] is None):
-                dias[fecha] = (float(tipo), org)
+                dias[fecha] = (a_decimal(tipo), org)
         for par, dias in por_par.items():
             fechas = sorted(dias)
             self._pares[par] = (fechas, [dias[f][0] for f in fechas])
@@ -321,10 +308,9 @@ class TablaDeTipos:
         return recientes.union_all(self._ultimos_anteriores(todas, nuevas, columnas)).all()
 
     def _ultimos_anteriores(self, todas: set, nuevas: set, columnas: tuple):
-        """El último tipo anterior a `_desde` de cada par, con la regla de `get_rate`: a igual fecha, el propio
+        """El último tipo anterior a `_desde` de cada par, con la regla de `_fila_vigente`: a igual fecha, el propio
         antes que el global. En PostgreSQL, una búsqueda por índice por par (LATERAL … LIMIT 1, no recorre la
         serie); en SQLite (pruebas), con `row_number()`."""
-        from sqlalchemy import String, func, true, values, column
         condiciones = (ExchangeRate.effective_date < self._desde, ExchangeRate.rate.isnot(None), ExchangeRate.rate != 0)
         orden = (ExchangeRate.effective_date.desc(), ExchangeRate.organization_id.is_(None))
         if self.db.get_bind().dialect.name == "postgresql":
@@ -354,21 +340,20 @@ class TablaDeTipos:
         self._desde, self._monedas, self._pares = None, set(), {}
         self._cargar(*monedas)
 
-    def _ultimo(self, de: str, a: str, fecha: date) -> Optional[float]:
-        from bisect import bisect_right
+    def _ultimo(self, de: str, a: str, fecha: date) -> Optional[Decimal]:
         if self._desde is not None and fecha < self._desde:
             self._ampliar()
         fechas, tipos = self._pares.get((de, a), ((), ()))
         i = bisect_right(fechas, fecha) - 1 if fechas else -1
         return tipos[i] if i >= 0 else None
 
-    def directo_o_inverso(self, de: str, a: str, fecha: date) -> Optional[float]:
+    def directo_o_inverso(self, de: str, a: str, fecha: date) -> Optional[Decimal]:
         self._cargar(de, a)
         directo = self._ultimo(de, a, fecha)
         if directo is not None:
             return directo
         inverso = self._ultimo(a, de, fecha)
-        return 1.0 / inverso if inverso else None
+        return _UNO / inverso if inverso else None
 
 
 def _monedas_habituales() -> set:
@@ -382,30 +367,34 @@ def _tabla_de(db: Session):
     return tabla if tabla is not None and tabla.db is db and tabla.org == org_de_los_tipos(db) else None
 
 
-def _directo_o_inverso(db: Session, de: str, a: str, fecha: date) -> Optional[float]:
+_UNO = Decimal(1)
+
+
+def _directo_o_inverso(db: Session, de: str, a: str, fecha: date) -> Optional[Decimal]:
     tabla = _tabla_de(db)
     if tabla is not None:
         return tabla.directo_o_inverso(de, a, fecha)
-    r = get_rate(db, de, a, fecha)
+    r = _fila_vigente(db, de, a, fecha)
     if r and r.rate:
-        return float(r.rate)
-    r2 = get_rate_inverse(db, de, a, fecha)
+        return a_decimal(r.rate)
+    r2 = _fila_vigente(db, a, de, fecha)
     if r2 and r2.rate:
-        return 1.0 / float(r2.rate)
+        return _UNO / a_decimal(r2.rate)
     return None
 
 
-def tipo_de_cambio(db: Session, de: str, a: str, fecha: date,
-                   organization_id: Optional[str] = None) -> Optional[float]:
-    """Tipo de `de`→`a` a `fecha` (directo, inverso o cruzado por EUR); None si no hay.
+def tipo_exacto(db: Session, de: str, a: str, fecha: date,
+                organization_id: Optional[str] = None) -> Optional[Decimal]:
+    """EL resolutor de tipos de cambio (PENDIENTE 129): `de`→`a` a `fecha` en `Decimal` (directo, inverso o
+    cruzado por EUR); None si no hay. Para importes de dinero (`app/core/dinero.py`: `dinero.convertir`).
 
     `organization_id`: la empresa cuyos tipos valen (por defecto, la de la sesión; ver `org_de_los_tipos`)."""
     if organization_id:
         with tipos_de_la_empresa(organization_id):
-            return tipo_de_cambio(db, de, a, fecha)
+            return tipo_exacto(db, de, a, fecha)
     de, a = (de or "").upper(), (a or "").upper()
     if not de or not a or de == a:
-        return 1.0
+        return _UNO
     directo = _directo_o_inverso(db, de, a, fecha)
     if directo is not None:
         return directo
@@ -418,6 +407,14 @@ def tipo_de_cambio(db: Session, de: str, a: str, fecha: date,
         if de_pivote is not None and pivote_a is not None:
             return de_pivote * pivote_a
     return None
+
+
+def tipo_de_cambio(db: Session, de: str, a: str, fecha: date,
+                   organization_id: Optional[str] = None) -> Optional[float]:
+    """`tipo_exacto` como `float`, para los cálculos agregados que siguen en `float` (rentabilidad, previsión,
+    políticas). Misma regla y misma fuente; None si no hay tipo."""
+    t = tipo_exacto(db, de, a, fecha, organization_id)
+    return None if t is None else float(t)
 
 
 class TiposQueFaltan:
@@ -454,7 +451,6 @@ def resolve_rate(db: Session, from_c: str, to_c: str, ref_date: date) -> float:
     """Tipo de `from_c`→`to_c`; sin tipo, error 409 (antes 1,0 en silencio)."""
     t = tipo_de_cambio(db, from_c, to_c, ref_date)
     if t is None:
-        from app.core.codigos_de_error import error
         raise error(409, "tipo_de_cambio_no_configurado", desde=from_c, hasta=to_c)
     return t
 
@@ -467,12 +463,12 @@ def resolve_rate_with_snapshot(db: Session, from_c: str, to_c: str, ref_date: da
     if from_c == to_c:
         return {"rate": 1.0, "rate_id": None, "rate_date": str(ref_date), "source": "identity"}
 
-    direct = get_rate(db, from_c, to_c, ref_date)
+    direct = _fila_vigente(db, from_c, to_c, ref_date)
     if direct:
         return {"rate": direct.rate, "rate_id": direct.id, "rate_date": str(direct.effective_date),
                 "source": direct.source}
 
-    inverse = get_rate_inverse(db, from_c, to_c, ref_date)
+    inverse = _fila_vigente(db, to_c, from_c, ref_date)
     if inverse and inverse.rate:
         return {"rate": 1.0 / inverse.rate, "rate_id": inverse.id, "rate_date": str(inverse.effective_date),
                 "source": f"inverse:{inverse.source}"}

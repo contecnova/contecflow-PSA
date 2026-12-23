@@ -97,7 +97,7 @@ def access_patterns(
     _permiso: User = Depends(requiere_capacidad("gobierno.administrar")),
     p: Periodo = Depends(periodo(dias_por_defecto=7, granularidades=CON_HORA, serie=True,
                                  dias_alias_max=90)),
-    limit: int = Query(20, ge=1, le=100),
+    limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

@@ -1,0 +1,9 @@
+{
+ "codigos": {
+  "antivirus_no_disponible": {
+   "es": "El antivirus no está disponible ahora y no se ha guardado el archivo. Inténtalo más tarde y, si se repite, avisa al administrador",
+   "en": "The antivirus is not available right now and the file has not been saved. Try again later and, if it happens again, tell the administrator",
+   "zh": "防病毒服务当前不可用，文件未保存。请稍后重试，如再次出现请通知管理员"
+  }
+ }
+}

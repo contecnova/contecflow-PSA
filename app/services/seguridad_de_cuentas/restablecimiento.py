@@ -32,6 +32,19 @@ import uuid
 from typing import Optional
 
 from app.core.config import settings
+import jwt
+from app.core.codigos_de_error import ErrorConCodigo, desde_valor, error
+from app.core.entorno import en_pruebas
+from app.db.session import con_empresa, exigir_organizacion_activa
+from app.models.client_portal import ClientUser
+from app.models.mfa import Organization
+from app.services.idiomas_del_portal import idioma_para_el_cliente
+from app.services.key_management import get_jwt_verification_keys
+from app.services.seguridad_de_cuentas.auditoria import auditar
+from app.services.seguridad_de_cuentas.contrasenas import validar_del_portal
+from app.services.textos_de_salida import nombre_de_marca, texto
+from html import escape
+from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +69,6 @@ def huella(identificador: str) -> str:
 
 def igualar_tiempo(inicio: float, suelo_s: float = SUELO_DE_RESPUESTA_S) -> None:
     """Duerme lo que falte para el suelo (más azar): la respuesta tarda lo mismo exista o no la cuenta."""
-    from app.core.entorno import en_pruebas
     if en_pruebas():
         return
     resto = suelo_s + secrets.randbelow(_AZAR_MS) / 1000 - (time.monotonic() - inicio)
@@ -102,9 +114,8 @@ def enviar_correo_de_restablecimiento(destinatario: str, enlace: str, idioma: Op
 
     No lanza: un fallo de SMTP queda en el log SIN el correo del destinatario.
     """
-    from html import escape
+    # import tardío: los tests sustituyen `enviar_correo`
     from app.services.notification_service import ServidorSmtp, enviar_correo
-    from app.services.textos_de_salida import nombre_de_marca, texto
     marca = nombre_de_marca(db, org_id)
     asunto = texto("restablecer.asunto", idioma, marca=marca)
     cuerpo = texto("restablecer.cuerpo_forzado" if forzado else "restablecer.cuerpo", idioma,
@@ -124,7 +135,9 @@ def enviar_correo_de_restablecimiento(destinatario: str, enlace: str, idioma: Op
 
 def enviar_enlace_al_operador(db, user, *, forzado: bool = False) -> bool:
     """Emite el token (invalida el anterior) y encola el correo. False si la cuenta no admite enlace."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: ciclo con app.services.auth_service.tokens_y_cookies
     from app.services.auth_service.tokens_y_cookies import issue_password_reset_token
     if not getattr(user, "email", None) or not getattr(user, "hashed_password", None):
         return False
@@ -135,7 +148,7 @@ def enviar_enlace_al_operador(db, user, *, forzado: bool = False) -> bool:
     try:
         from app.services.formato_regional import idioma_de_salida
         idioma = idioma_de_salida(db, user_id=user.id, org_id=org, preferido=getattr(user, "language", None))
-    except Exception:
+    except Exception:  # motivo: dato opcional: se usa el valor por defecto en el correo
         logger.debug("idioma del correo de restablecimiento no resuelto", exc_info=True)
     encolar(enviar_correo_de_restablecimiento, user.email, enlace, idioma, forzado,
             org_id=org, _organizacion=org, _sesion=db)
@@ -154,6 +167,7 @@ def emitir_token_del_portal(cliente, ttl_s: Optional[int] = None) -> str:
     `ttl_s`: validez en segundos; sin él, la del restablecimiento (`PASSWORD_RESET_TTL_SECONDS`). La invitación
     de alta usa `PORTAL_INVITE_TTL_HOURS` (`horas_de_invitacion`)."""
     from app.services.auth_service.estado_efimero import PASSWORD_RESET_TTL_SECONDS, store_password_reset_jti
+    # import tardío: ciclo con app.services.auth_service.tokens_y_cookies
     from app.services.auth_service.tokens_y_cookies import create_ephemeral_token
     ttl = int(ttl_s or PASSWORD_RESET_TTL_SECONDS)
     jti = uuid.uuid4().hex
@@ -164,10 +178,7 @@ def emitir_token_del_portal(cliente, ttl_s: Optional[int] = None) -> str:
 
 def leer_token_del_portal(token: str) -> dict:
     """Carga útil del token del portal si es válido y sigue vigente. Si no, 401 con código del portal."""
-    import jwt
-    from app.core.codigos_de_error import error
     from app.services.auth_service.estado_efimero import is_current_password_reset_jti
-    from app.services.key_management import get_jwt_verification_keys
     carga = None
     for clave in get_jwt_verification_keys().values():
         try:
@@ -195,14 +206,12 @@ def base_del_portal(db, org_id: Optional[str]) -> str:
             if dominio and getattr(b, "is_active", True) and getattr(b, "enable_portal", True) \
                     and "/" not in dominio and " " not in dominio:
                 return f"https://{dominio}"
-        except Exception:
+        except Exception:  # motivo: dato opcional: se usa el valor por defecto en el correo
             logger.debug("dominio propio del portal no legible", exc_info=True)
     return settings.FRONTEND_URL.rstrip("/")
 
 
 def enlace_del_portal(db, cliente, token: str) -> str:
-    from urllib.parse import quote
-    from app.services.idiomas_del_portal import idioma_para_el_cliente
     # PENDIENTE 97: el suyo solo si su empresa lo ofrece en el portal; si no, el de por defecto del portal.
     idioma = idioma_para_el_cliente(db, cliente) if getattr(cliente, "language", None) else ""
     sufijo = f"&lang={quote(idioma)}" if idioma else ""
@@ -211,12 +220,12 @@ def enlace_del_portal(db, cliente, token: str) -> str:
 
 def enviar_enlace_al_cliente(db, cliente, *, forzado: bool = False) -> bool:
     """Emite el token del portal y encola el correo con el enlace a SU portal."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
     if not getattr(cliente, "email", None):
         return False
     token = emitir_token_del_portal(cliente)
     org = getattr(cliente, "organization_id", None)
-    from app.services.idiomas_del_portal import idioma_para_el_cliente
     encolar(enviar_correo_de_restablecimiento, cliente.email, enlace_del_portal(db, cliente, token),
             idioma_para_el_cliente(db, cliente), forzado, org_id=org, _organizacion=org, _sesion=db)
     return True
@@ -235,9 +244,8 @@ def enviar_invitacion_al_cliente(db, cliente) -> bool:
     `/portal/reset-password`, con la política de la empresa. Vale `PORTAL_INVITE_TTL_HOURS`. Síncrono: devuelve
     si el correo salió (la pantalla del equipo lo dice); no lanza. Sin SMTP o sin correo, False.
     """
-    from html import escape
+    # import tardío: los tests sustituyen `enviar_correo`
     from app.services.notification_service import ServidorSmtp, enviar_correo
-    from app.services.textos_de_salida import nombre_de_marca, texto
     if not getattr(cliente, "email", None):
         return False
     org = getattr(cliente, "organization_id", None)
@@ -334,7 +342,6 @@ def nombre_de_empresa(db, org_id: Optional[str]) -> Optional[str]:
     """Nombre de la empresa (para que la pantalla diga de qué cuenta se trata)."""
     if not org_id:
         return None
-    from app.models.mfa import Organization
     org = db.get(Organization, org_id)
     return getattr(org, "name", None)
 
@@ -350,20 +357,23 @@ def pedir_en_el_portal(db, correo: str, origen, *, codigo: Optional[str] = None,
     cada empresa con cuenta activa (cada correo lleva la marca de su empresa y el
     token es de esa cuenta: restablecer en una no toca las otras).
     """
-    from app.db.session import exigir_organizacion_activa
+    # import tardío: ciclo con app.services.client_portal_service.autenticacion
     from app.services.client_portal_service.autenticacion import empresa_por_codigo_o_host
+    # import tardío: ciclo con app.services.client_portal_service.clientes
     from app.services.client_portal_service.clientes import cuentas_del_portal
-    from app.services.seguridad_de_cuentas.auditoria import auditar
     empresa, _via = empresa_por_codigo_o_host(db, codigo, host)
     for cliente in cuentas_del_portal(db, correo, empresa):
         if not cliente.hashed_password:
             continue
         try:
             exigir_organizacion_activa(db, cliente.organization_id)
-            enviar_enlace_al_cliente(db, cliente)
-            auditar(db, None, "PORTAL_PASSWORD_RESET_REQUEST", cliente, org_id=cliente.organization_id,
-                    origen=origen, recurso="client_user")
-            db.commit()
+            # PENDIENTE 106 (22-12-2026): cada cuenta en SU empresa (su correo, su marca, su auditoría: filtro y
+            # RLS); la búsqueda de las cuentas por correo sigue entre empresas, con su contexto de sistema declarado.
+            with con_empresa(db, cliente.organization_id):
+                enviar_enlace_al_cliente(db, cliente)
+                auditar(db, None, "PORTAL_PASSWORD_RESET_REQUEST", cliente, org_id=cliente.organization_id,
+                        origen=origen, recurso="client_user")
+                db.commit()
         except Exception as exc:  # misma respuesta pase lo que pase (sin oráculo)
             db.rollback()
             logger.warning("portal: restablecimiento no enviado client_id=%s: %s", cliente.id, type(exc).__name__)
@@ -372,10 +382,8 @@ def pedir_en_el_portal(db, correo: str, origen, *, codigo: Optional[str] = None,
 def restablecer_en_el_portal(db, cliente, carga: dict, nueva: str, minimo: int, origen) -> None:
     """Contraseña nueva con el enlace: política de la empresa, un solo uso, cierra
     TODAS las sesiones del portal y audita (`PORTAL_PASSWORD_RESET_COMPLETE`)."""
-    from app.core.codigos_de_error import ErrorConCodigo, desde_valor, error
+    # import tardío: ciclo con app.services.client_portal_service.autenticacion
     from app.services.client_portal_service.autenticacion import hash_password, verify_password
-    from app.services.seguridad_de_cuentas.auditoria import auditar
-    from app.services.seguridad_de_cuentas.contrasenas import validar_del_portal
     try:
         validar_del_portal(db, cliente, nueva, minimo)
         if cliente.hashed_password and verify_password(nueva, cliente.hashed_password):
@@ -397,9 +405,6 @@ def forzar_en_el_portal(db, actor, org: Optional[str], client_id: str, motivo: s
     """El equipo fuerza el restablecimiento de un usuario del portal de SU empresa:
     cambio obligatorio, cierre de sesiones y enlace (`PORTAL_PASSWORD_RESET_FORCED`).
     Devuelve si se envió el enlace."""
-    from app.core.codigos_de_error import error
-    from app.models.client_portal import ClientUser
-    from app.services.seguridad_de_cuentas.auditoria import auditar
     cliente = db.query(ClientUser).filter(ClientUser.id == client_id).first()
     if cliente is None or (not actor.is_superadmin and cliente.organization_id != org):
         raise error(404, "no_encontrado", que="cliente")

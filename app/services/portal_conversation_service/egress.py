@@ -30,6 +30,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.settings_service import outbound_http_timeout
 
 PROVEEDOR = "livekit_egress"
 #: Margen (s) para la hora del firmante al verificar `nbf`/`exp` de un aviso.
@@ -77,6 +78,7 @@ def _http_de(url_ws: str) -> str:
 def config(db: Session, org: str) -> ConfigEgress:
     """Las credenciales de egress de la empresa (sin respaldo de otra empresa ni de la fila global)."""
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
 
     def _v(clave: str) -> str:
@@ -197,8 +199,8 @@ class ClienteEgress:
         self.conf = conf
 
     def _llamar(self, metodo: str, cuerpo: dict) -> dict:
+        # import tardío: los tests sustituyen `cliente_httpx`
         from app.core.outbound_url import cliente_httpx
-        from app.services.settings_service import outbound_http_timeout
         token = firmar(self.conf.api_key, self.conf.api_secret, {"video": {"roomRecord": True}})
         url = f"{self.conf.api_url}/twirp/livekit.Egress/{metodo}"
         try:
@@ -206,7 +208,7 @@ class ClienteEgress:
                 r = http.post(url, json=cuerpo, headers={"Authorization": f"Bearer {token}"})
         except ErrorConCodigo:
             raise
-        except Exception as exc:  # noqa: BLE001 - red, DNS o guardia SSRF: un código, nunca la traza al cliente
+        except Exception as exc:  # red, DNS o guardia SSRF: un código, nunca la traza al cliente
             raise EgressFallo("portal_grabacion_egress_fallo", detail=type(exc).__name__)
         if r.status_code >= 400:
             raise EgressFallo("portal_grabacion_egress_fallo", detail=f"HTTP {r.status_code}")
@@ -233,7 +235,9 @@ class ClienteEgress:
         self._llamar("StopEgress", {"egress_id": egress_id})
 
     def _s3(self):
+        # import tardío: boto3 no se carga al arrancar
         import boto3
+        # import tardío: botocore.config no se carga al arrancar
         from botocore.config import Config
         return boto3.client("s3", region_name=self.conf.s3_region or None, endpoint_url=self.conf.s3_endpoint or None,
                             aws_access_key_id=self.conf.s3_access_key, aws_secret_access_key=self.conf.s3_secret_key,
@@ -243,6 +247,7 @@ class ClienteEgress:
     def descargar(self, clave: str, tope: int) -> bytes:
         """Los bytes del fichero que dejó el egress (falla si pasan de `tope`)."""
         if self.conf.s3_endpoint:
+            # import tardío: los tests sustituyen `validate_outbound_url`
             from app.core.outbound_url import validate_outbound_url
             validate_outbound_url(self.conf.s3_endpoint, "s3_endpoint")
         cuerpo = self._s3().get_object(Bucket=self.conf.s3_bucket, Key=clave)["Body"]

@@ -16,6 +16,9 @@ from sqlalchemy.orm import Session
 from app.services.audit import audit_log
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services.formato_regional import idioma_en_curso
+from app.models.cuaderno import Notebook, NotebookSection
+from app.services.cuaderno import contenido as cont, servicio
+from app.services.reuniones.consultas import _json, obtener
 
 
 def _p(texto: str) -> dict:
@@ -40,7 +43,6 @@ _TITULOS = {
 
 def documento(reunion, idioma: Optional[str] = None) -> dict:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.reuniones.consultas import _json
     t = _TITULOS.get(idioma, _TITULOS[IDIOMA_DE_RESPALDO])
     contenido: list = []
     fecha = reunion.meeting_date.strftime("%Y-%m-%d %H:%M") if reunion.meeting_date else ""
@@ -79,11 +81,8 @@ def documento(reunion, idioma: Optional[str] = None) -> dict:
 
 def volcar(db: Session, usuario, meeting_id: str, section_id: Optional[str] = None) -> dict:
     """Crea la página con el acta en el cuaderno. No confirma."""
-    from app.models.cuaderno import Notebook, NotebookSection
-    from app.services.cuaderno import contenido as cont
-    from app.services.cuaderno import servicio
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.reuniones.consultas import obtener
     reunion = obtener(db, usuario, meeting_id)
     if not section_id:
         servicio.asegurar_inicial(db, usuario)

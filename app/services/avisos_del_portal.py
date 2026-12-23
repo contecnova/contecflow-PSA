@@ -77,7 +77,7 @@ def clientes_del_proyecto(db: Session, project_id: str, organization_id: str) ->
         client_user_projects.c.project_id == project_id)
     filas = db.query(ClientUser.id).filter(
         ClientUser.organization_id == organization_id,
-        ClientUser.is_active == True,  # noqa: E712
+        ClientUser.is_active == True,
         or_(ClientUser.project_id == project_id, ClientUser.id.in_(por_relacion)),
     ).all()
     return [f[0] for f in filas]

@@ -16,10 +16,11 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.enterprise import SubcontractorAssignment, SubcontractorRate, SubcontractorWorker
+from app.models.project import Project, ProjectMember, ProjectMemberRole
 
 
 def _miembro(db: Session, a, worker, role, allocation_pct):
-    from app.models.project import ProjectMember, ProjectMemberRole
     # Baja (auditoría 22-11-2026): un papel desconocido es un 422 con código, no un 500.
     try:
         papel = ProjectMemberRole(role) if role else ProjectMemberRole.developer
@@ -57,10 +58,9 @@ def _ajustar_a_la_disponibilidad(worker, datos: dict) -> None:
 
 
 def _persona_del_proveedor(db: Session, sub, datos: dict):
-    from app.models.enterprise import SubcontractorWorker
     worker = db.query(SubcontractorWorker).filter(
         SubcontractorWorker.id == datos["worker_id"], SubcontractorWorker.subcontractor_id == sub.id,
-        SubcontractorWorker.is_active == True).first()  # noqa: E712
+        SubcontractorWorker.is_active == True).first()
     if worker is None:
         raise ErrorDeDominio(400, "La persona no es de este proveedor o está de baja.",
                              code="externo_persona_no_valida")
@@ -69,19 +69,19 @@ def _persona_del_proveedor(db: Session, sub, datos: dict):
 
 
 def _exigir_tarifa_del_proveedor(db: Session, sub, rate_id) -> None:
-    from app.models.enterprise import SubcontractorRate
     ok = db.query(SubcontractorRate.id).filter(
         SubcontractorRate.id == rate_id, SubcontractorRate.subcontractor_id == sub.id,
-        SubcontractorRate.is_active == True).first()  # noqa: E712
+        SubcontractorRate.is_active == True).first()
     if not ok:
         raise ErrorDeDominio(400, "La tarifa no es de este proveedor.", code="externo_tarifa_no_valida")
 
 
 def _usuario_de_la_persona(db: Session, sub, worker, actor) -> None:
     """La persona necesita su usuario (sin acceso) para ser miembro del proyecto."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.externos.ciclo import crear_usuario
     if worker.user_id:
         return
-    from app.services.externos.ciclo import crear_usuario
     user, _ = crear_usuario(db, sub, {"name": worker.name, "email": worker.email, "role": worker.role,
                                       "cost_rate": worker.cost_rate, "currency": worker.currency,
                                       "weekly_capacity_hours": worker.weekly_capacity_hours,
@@ -91,9 +91,10 @@ def _usuario_de_la_persona(db: Session, sub, worker, actor) -> None:
 
 
 def crear(db: Session, sub, payload, actor) -> dict:
-    from app.models.enterprise import SubcontractorAssignment
-    from app.models.project import Project
-    from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `audit_log`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.proveedores.ficha import exigir_activo
+    from app.services.audit import audit_log  # import tardío: ídem
     datos = payload.model_dump()
     role = datos.pop("member_role", None)
     allocation = datos.pop("allocation_pct", None)
@@ -104,7 +105,6 @@ def crear(db: Session, sub, payload, actor) -> dict:
     if not datos.get("worker_id"):
         raise ErrorDeDominio(422, "La asignación necesita una persona del proveedor; para externalizar trabajo "
                                   "a la empresa crea un paquete de trabajo.", code="proveedor_asignacion_sin_persona")
-    from app.services.proveedores.ficha import exigir_activo
     exigir_activo(sub)
     worker = _persona_del_proveedor(db, sub, datos)
     if datos.get("rate_id"):
@@ -124,8 +124,7 @@ def crear(db: Session, sub, payload, actor) -> dict:
 
 def editar(db: Session, assignment_id: str, datos: dict, actor) -> dict:
     """Corrige tarifa, pedido, horas, fechas, papel o dedicación de una asignación viva y su miembro del proyecto."""
-    from app.models.enterprise import SubcontractorAssignment
-    from app.models.project import ProjectMember
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.id == assignment_id).first()
     if a is None:
@@ -162,8 +161,7 @@ def editar(db: Session, assignment_id: str, datos: dict, actor) -> dict:
 
 def terminar(db: Session, a, fecha: Optional[date], actor, auditar: bool = True) -> None:
     """Cierra la asignacion (no confirma) y, si procede, el miembro del proyecto."""
-    from app.models.enterprise import SubcontractorAssignment
-    from app.models.project import ProjectMember
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     hoy = timeutil.today()
     fin = fecha or hoy
@@ -176,7 +174,7 @@ def terminar(db: Session, a, fecha: Optional[date], actor, auditar: bool = True)
         otra = db.query(SubcontractorAssignment.id).filter(
             SubcontractorAssignment.id != a.id, SubcontractorAssignment.worker_id == w.id,
             SubcontractorAssignment.project_id == a.project_id,
-            SubcontractorAssignment.is_active == True).first()  # noqa: E712
+            SubcontractorAssignment.is_active == True).first()
         if not otra:
             m = db.query(ProjectMember).filter(ProjectMember.project_id == a.project_id,
                                                ProjectMember.user_id == w.user_id).first()
@@ -189,7 +187,6 @@ def terminar(db: Session, a, fecha: Optional[date], actor, auditar: bool = True)
 
 
 def terminar_por_id(db: Session, sub_id: Optional[str], assignment_id: str, fecha, actor) -> dict:
-    from app.models.enterprise import SubcontractorAssignment
     q = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.id == assignment_id)
     if sub_id:
         q = q.filter(SubcontractorAssignment.subcontractor_id == sub_id)

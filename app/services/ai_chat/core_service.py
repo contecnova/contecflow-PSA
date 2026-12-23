@@ -13,6 +13,14 @@ from app.schemas.ai_chat import (
 )
 from app.services.ai_chat.prompt_service import get_prompt
 from app.services.ai_chat.context_service import build_tenant_context
+import logging as _logging
+from app.db.empresa_obligatoria import empresa_para_registro
+from app.models.project import Project
+from app.models.service_desk import Ticket
+from app.models.user import User, User as _Usuario
+from app.services.conocimiento.preguntar import citas_usadas
+from app.services.formato_regional import instruccion_de_idioma_para
+from app.services.service_desk.kb_calidad import contexto as contexto_kb
 
 _logger = logging.getLogger("v16_core")
 
@@ -36,14 +44,11 @@ def log_action(
     24-11-2026 (migración 208): sin empresa en la sesión, la del usuario; sin
     ninguna, no se registra (cortaría el guardado de la acción misma).
     """
-    from app.db.empresa_obligatoria import empresa_para_registro
     org = empresa_para_registro(db)
     if not org and user_id:
-        from app.models.user import User as _Usuario
         with db.no_autoflush:
             org = getattr(db.get(_Usuario, user_id), "organization_id", None)
     if not org:
-        import logging as _logging
         _logging.getLogger(__name__).warning("Acción de IA sin empresa (%s/%s): no se registra", module, action_type)
         return
     db.add(AIActionLog(
@@ -65,8 +70,7 @@ def _pagina_del_usuario(db: Session, context_type, context_id) -> str:
     """
     if not context_type or not context_id:
         return ""
-    from app.models.project import Project
-    from app.models.service_desk import Ticket
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint
     modelos = {"project": Project, "ticket": Ticket, "sprint": Sprint}
     modelo = modelos.get(context_type)
@@ -87,7 +91,6 @@ def _instruccion_de_idioma(db: Session, user_id: str) -> str:
     Va detras de la plantilla (que puede venir personalizada de la base) para
     que ninguna plantilla antigua con «Responde siempre en español» mande.
     """
-    from app.services.formato_regional import instruccion_de_idioma_para
     return instruccion_de_idioma_para(db, user_id=user_id, conversacional=True)
 
 
@@ -127,7 +130,7 @@ def citas_del_indice(db: Session, user, mensaje: str) -> dict:
         prompt = ("\n\nFRAGMENTOS DEL ÍNDICE COMÚN (documentos, wiki, lecciones, cuaderno) que la persona puede "
                   "leer. Si los usas, cita su número entre corchetes, p. ej. [1]. No inventes números:\n\n" + bloques)
         return {"prompt": prompt, "citas": citas}
-    except Exception:  # noqa: BLE001  el índice no debe tumbar el chat
+    except Exception:  # el índice no debe tumbar el chat
         import logging
         logging.getLogger(__name__).warning("NexusAssist: sin citas del índice", exc_info=True)
         return vacio
@@ -161,7 +164,6 @@ def citas_guardadas(valor: Optional[str]) -> list:
 
 def citas_usadas_en(texto: str, citas: list) -> list:
     """Las citas que la respuesta usa de verdad (`[n]` dentro de rango), en orden de aparición."""
-    from app.services.conocimiento.preguntar import citas_usadas
     por_n = {c["n"]: c for c in citas or []}
     return [por_n[n] for n in citas_usadas(texto or "", max(por_n) if por_n else 0) if n in por_n]
 
@@ -170,8 +172,8 @@ def prepare_chat(db: Session, conversation_id, user_id: str, context_type=None, 
                   effective_message: str = "", system_template: str = "", commit: bool = False):
     """Create/get conversation, persist user message, build history + system prompt.
     Returns (conv, messages, system)."""
+    # import tardío: ciclo con app.services.ai_chat.conversation_service
     from app.services.ai_chat.conversation_service import get_or_create_conversation
-    from app.models.user import User
 
     conv = get_or_create_conversation(db, conversation_id, user_id, context_type, context_id)
 
@@ -185,7 +187,6 @@ def prepare_chat(db: Session, conversation_id, user_id: str, context_type=None, 
     # con la corrección del experto delante y los artículos para citar.
     # Gestor documental F4 (30-11-2026): los artículos salen del índice común con el permiso de la
     # persona (la KB de IA ya está fusionada en la del Service Desk).
-    from app.services.service_desk.kb_calidad import contexto as contexto_kb
     kb = contexto_kb(db, effective_message, solo_publico=False, user=user)
     # F5 del gestor documental (docs/DOCUMENTOS.md §27.4): también documentos, wiki, lecciones y
     # cuaderno del índice común, con el permiso de la persona y numerados [n] para citarlos.

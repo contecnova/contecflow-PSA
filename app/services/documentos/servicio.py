@@ -13,17 +13,23 @@ from app.services.documentos import eventos
 from app.services.documentos.comun import (
     RECURSO, auditar, clasificacion_por_defecto, maxima, por_encima, tope_ia_externa, validar_clasificacion,
 )
+from app.services.documentos import tipos
+from app.services.documentos.carpetas import obtener as carpeta
+from app.services.documentos.comun import tiene_capacidad
+from app.services.documentos.permisos import exigir_carpeta, exigir_documento, mapa, nivel_en_documento
+from app.services.documentos.trabajos import retencion_efectiva
+from app.services.documentos.versiones import vigente
+from types import SimpleNamespace
 
 
 def obtener(db, doc_id: str, usuario, *, en_papelera: bool = False):
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.documents_service import get_document_or_404
     return get_document_or_404(db, doc_id, usuario, incluir_papelera=en_papelera)
 
 
 def clasificacion_efectiva(db, doc, m=None) -> str:
-    from app.services.documentos.permisos import mapa
     if m is None:
-        from types import SimpleNamespace
         m = mapa(db, SimpleNamespace(id="__sistema__", role="", department=None, team=None, is_superadmin=False),
                  org=doc.organization_id)
     return m.clasificacion_de(doc)
@@ -41,6 +47,7 @@ def exigir_ia_externa(db, doc) -> None:
 def ia_para_documento(db, doc, capacidad: str = "chat"):
     """PENDIENTE 50 (09-12-2026, D6): a qué IA puede ir el documento (`proveedores.Eleccion`). Hasta el tope, la de la
     empresa; por encima, solo un proveedor LOCAL con la capacidad (antes, siempre 409); sin local, 409 como antes."""
+    # import tardío: los tests sustituyen `para_clasificacion`
     from app.services.conocimiento.proveedores import para_clasificacion
     nivel = clasificacion_efectiva(db, doc)
     eleccion = para_clasificacion(db, doc.organization_id, nivel, capacidad)
@@ -50,9 +57,6 @@ def ia_para_documento(db, doc, capacidad: str = "chat"):
 
 
 def mover(db, usuario, doc, carpeta_id: str) -> None:
-    from app.services.documentos.carpetas import obtener as carpeta
-    from app.services.documentos.permisos import exigir_carpeta, exigir_documento
-    from app.services.documentos.comun import tiene_capacidad
     destino = carpeta(db, carpeta_id)
     exigir_documento(db, usuario, doc, "editor")
     if not tiene_capacidad(db, usuario, "documentos.administrar"):
@@ -71,7 +75,6 @@ def mover(db, usuario, doc, carpeta_id: str) -> None:
 def clasificar(db, usuario, doc, nivel: Optional[str]) -> dict:
     """Clasificación propia del documento. La efectiva es la más alta de la propia, la de su
     carpeta, la mínima de su tipo y la de la empresa: bajar la propia no baja la efectiva."""
-    from app.services.documentos.permisos import exigir_documento
     exigir_documento(db, usuario, doc, "admin")
     nivel = validar_clasificacion(nivel)
     antes = doc.clasificacion
@@ -87,8 +90,6 @@ def clasificar(db, usuario, doc, nivel: Optional[str]) -> dict:
 def tipo_y_metadatos(db, usuario, doc, datos: dict) -> dict:
     """Cambiar el tipo y/o los metadatos (validados contra el tipo). Pide editar el documento."""
     from app.services import reserva_de_documentos as reserva
-    from app.services.documentos import tipos
-    from app.services.documentos.permisos import exigir_documento
     exigir_documento(db, usuario, doc, "editor")
     reserva.exigir_libre(doc, usuario)
     tipo = tipos.obtener(db, datos["tipo_id"]) if datos.get("tipo_id") else doc.tipo
@@ -106,9 +107,7 @@ def tipo_y_metadatos(db, usuario, doc, datos: dict) -> dict:
 
 
 def mi_acceso(db, usuario, doc) -> dict:
-    from app.services.documentos.permisos import mapa, nivel_en_documento
-    from app.services.documentos.trabajos import retencion_efectiva
-    from app.services.documentos.versiones import vigente
+    # import tardío: los tests sustituyen `proveedor_local`
     from app.services.conocimiento.proveedores import proveedor_local
     m = mapa(db, usuario, org=doc.organization_id)
     d = nivel_en_documento(db, usuario, doc, m)
@@ -126,7 +125,6 @@ def mi_acceso(db, usuario, doc) -> dict:
 
 def resumen_para_lista(doc, m) -> dict:
     """Campos del gestor que se añaden al listado y a la ficha (compatibles con la API de siempre)."""
-    from app.services.documentos.versiones import vigente
     v = vigente(doc)
     return {"carpeta_id": doc.carpeta_id, "tipo_id": doc.tipo_id, "clasificacion": doc.clasificacion,
             "clasificacion_efectiva": m.clasificacion_de(doc) if m is not None else maxima([doc.clasificacion]),

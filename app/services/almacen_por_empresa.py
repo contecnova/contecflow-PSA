@@ -26,6 +26,11 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.codigos_de_error import error
 from app.models.almacen import MODO_PLATAFORMA, MODO_PROPIO, MODOS, AlmacenDeEmpresa
+from app.db.contexto_de_tenant import fijar_contexto
+from app.models.settings import IntegrationCredential
+from app.services.almacen_local import estado as estado_local
+from app.services.integration_credentials_service import describe_provider
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +56,7 @@ def fila(db: Session, org: str, *, crear: bool = False) -> Optional[AlmacenDeEmp
 
 def leer(db: Session, org: str) -> dict:
     """Modo, cifrado y destino propio de la empresa (con las claves en claro: solo para construir el cliente)."""
+    # import tardío: los tests sustituyen `get_provider_config`
     from app.services.integration_credentials_service import get_provider_config
     f = fila(db, org)
     cfg = dict(get_provider_config(db, PROVEEDOR, org))
@@ -66,7 +72,7 @@ def completo(cfg: Optional[dict]) -> bool:
 
 def _abrir_sesion(org: str) -> Session:
     """Sesión propia en el contexto de esa empresa (filtro, sellado y RLS): el enrutador no tiene sesión."""
-    from app.db.contexto_de_tenant import fijar_contexto
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
     db = SessionLocal()
     fijar_contexto(db, org, "almacén por empresa")
@@ -78,7 +84,7 @@ def _cargar(org: str) -> Optional[dict]:
     db = _abrir_sesion(org)
     try:
         return leer(db, org)
-    except Exception:  # noqa: BLE001 - sin configuración legible, la plataforma (nunca se pierde un fichero)
+    except Exception:  # sin configuración legible, la plataforma (nunca se pierde un fichero
         logger.warning("almacén por empresa: no se pudo leer la configuración de %s; se usa la plataforma", org,
                        exc_info=True)
         return None
@@ -111,6 +117,7 @@ def olvidar(org: Optional[str] = None) -> None:
 
 def destino_propio(cfg: dict):
     """El `S3Service` del destino propio (uno por configuración distinta; nunca se muta otro)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.s3_service import S3Service
     firma = tuple(str(cfg.get(k) or "") for k in ("bucket", "region", "endpoint_url", "force_path_style",
                                                   "access_key", "secret_key", "kms_key_id", "cifrado"))
@@ -143,7 +150,7 @@ def destinos_con_sesion(db: Session, org: str, plataforma) -> list:
     fija sus destinos antes de borrar sus filas, también la de su almacén propio)."""
     try:
         cfg = leer(db, org)
-    except Exception:  # noqa: BLE001 - sin configuración legible, al menos la plataforma (queda en el registro)
+    except Exception:  # sin configuración legible, al menos la plataforma (queda en el registro
         logger.error("almacén por empresa: no se pudo leer la configuración de %s para borrar sus ficheros; "
                      "solo se borra en la plataforma", org, exc_info=True)
         return [plataforma]
@@ -152,12 +159,14 @@ def destinos_con_sesion(db: Session, org: str, plataforma) -> list:
 
 def destino(nombre: str, cfg: dict):
     """El almacén de un destino por su nombre (`plataforma` o `propio`)."""
+    # import tardío: los tests sustituyen `almacen_de_plataforma`
     from app.services.s3_service import almacen_de_plataforma
     return destino_propio(cfg) if nombre == MODO_PROPIO else almacen_de_plataforma
 
 
 def mismo_destino(cfg: dict) -> bool:
     """¿Apunta el destino propio al mismo bucket que la plataforma? Migrar borraría lo copiado: se impide."""
+    # import tardío: los tests sustituyen `almacen_de_plataforma`
     from app.services.s3_service import S3Service, almacen_de_plataforma
     if not isinstance(almacen_de_plataforma, S3Service):
         return False
@@ -170,7 +179,7 @@ def mismo_destino(cfg: dict) -> bool:
 def _paso(pasos: list, nombre: str, funcion) -> Any:
     try:
         resultado = funcion()
-    except Exception as exc:  # noqa: BLE001 - el motivo va al resultado de la prueba
+    except Exception as exc:  # el motivo va al resultado de la prueba
         pasos.append({"paso": nombre, "ok": False, "detalle": str(exc)[:300]})
         raise
     pasos.append({"paso": nombre, "ok": True})
@@ -188,7 +197,9 @@ def _sondear(s3, pasos: list) -> Optional[str]:
 
 def probar(db: Session, usuario, org: str) -> dict:
     """Prueba el destino propio de verdad: bucket, escribir (con su cifrado), leer el cifrado aplicado y borrar."""
+    # import tardío: los tests sustituyen `utcnow_aware`
     from app.core.timeutil import utcnow_aware
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     cfg = leer(db, org)
     pasos: list[dict] = []
@@ -200,7 +211,7 @@ def probar(db: Session, usuario, org: str) -> dict:
         try:
             aplicado = _sondear(destino_propio(cfg), pasos)
             resultado = {"ok": True, "cifrado_aplicado": aplicado or "", "pasos": pasos}
-        except Exception:  # noqa: BLE001 - el paso que falló ya está en `pasos`
+        except Exception:  # el paso que falló ya está en `pasos`
             logger.info("almacén por empresa: prueba de conexión fallida en %s", org, exc_info=True)
             resultado = {"ok": False, "codigo": "almacen_prueba_fallida", "pasos": pasos}
     f = fila(db, org, crear=True)
@@ -217,8 +228,8 @@ def probar(db: Session, usuario, org: str) -> dict:
 
 def estado(db: Session, org: str) -> dict:
     """Lo que ve la pantalla: modo, cifrado, destino (sin secretos), última prueba y migraciones."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.almacen_migracion import publicas
-    from app.services.integration_credentials_service import describe_provider
     f = fila(db, org)
     return {
         "modo": f.modo if f is not None else MODO_PLATAFORMA,
@@ -237,7 +248,6 @@ def estado(db: Session, org: str) -> dict:
 
 
 def _estado_local() -> dict:
-    from app.services.almacen_local import estado as estado_local
     return estado_local()
 
 
@@ -247,6 +257,7 @@ def guardar(db: Session, usuario, org: str, *, modo: Optional[str] = None, cifra
     Pasar a `propio` exige el destino completo, distinto del de la plataforma y con la última prueba buena. Lo ya
     escrito no se mueve solo: se lee de donde esté y se traslada con una migración (`almacen_migracion`).
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if modo is not None and modo not in MODOS:
         raise error(422, "valor_no_valido", valor=modo)
@@ -280,8 +291,6 @@ def _exigir_destino_listo(db: Session, org: str, f: AlmacenDeEmpresa) -> None:
 
 def _cambiado_tras_probar(db: Session, org: str, f: AlmacenDeEmpresa) -> bool:
     """¿Se tocó el destino o sus claves después de la última prueba? Entonces la prueba ya no vale."""
-    from sqlalchemy import func
-    from app.models.settings import IntegrationCredential
     ultimo = db.query(func.max(IntegrationCredential.updated_at)).filter(
         IntegrationCredential.provider == PROVEEDOR, IntegrationCredential.organization_id == org,
         IntegrationCredential.conexion_id.is_(None)).scalar()

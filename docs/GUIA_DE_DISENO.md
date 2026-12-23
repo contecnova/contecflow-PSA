@@ -209,6 +209,17 @@ botón de peligro, que pone el rojo sobre su propio fondo teñido
 `#e68b8b` y claro `#c62020`, con sus `-bg` y `-border`; el peor caso de
 texto y de botón, en los seis temas, es ahora 4,65.
 
+**`--text-4` no es un color de texto (PENDIENTE 111, 22-12-2026).** El contador del menú (`.layo-contador`) pintaba
+`--text-4` sobre `--surface-4`: 1,00:1 en slate, 1,17 en midnight, 1,20 en el claro. Medido en los 6 temas sobre
+`--surface-4` (fondo de pastillas y contadores): `--text-3` tampoco llega en 4 de 6 (3,58 freight, 3,90 oscuro, 4,07
+claro, 4,14 slate); `--text-2` pasa en todos (mínimo 5,06 en midnight), así que el contador usa `--text-2`. Los otros 8
+usos de `--text-4` como texto (separadores de las migas, pie de la entrada y de la de restablecer contraseña, textos
+apagados de GRC y del perfil, separador de migas del portal) y 3 colores de estado en línea pasan a `--text-3`, que
+pasa AA sobre `surface-0` a `surface-3` en los 6 temas (mínimo 4,54). `--text-4` queda para lo decorativo: líneas de
+grafos, puntos de estado. Vigilante: `src/__tests__/contrasteDeTemas111.test.ts`, que lee los tokens de `index.css` de
+cada tema y exige AA en `text-1`/`text-2` sobre `surface-0..4` y `text-3` sobre `surface-0..3`, y prohíbe
+`color: var(--text-4)` en cualquier CSS o estilo de componente.
+
 **Con un acento elegido en el perfil**, el texto del botón sale de
 `applyAccent()`: Índigo `#4f8ef7` 6,54 · Violeta 7,72 · Teal 6,20 · Azul 8,26 ·
 Rosa 5,72 · Ámbar 9,78 · Verde 10,92 · Coral 9,28. Antes, en blanco, iban de 1,92
@@ -390,6 +401,36 @@ No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
 | `--z-search` | 99998 | Búsqueda global (Cmd+K) |
 | `--z-banner` / `--z-toast` | 99999 | Avisos de sistema y emergentes |
 
+### 5.6 Puntos de corte (PENDIENTE 143, 22-12-2026)
+
+Una sola escala de anchos de pantalla, en `frontend/src/components/ui/puntosDeCorte.ts` (exportada por el kit). Antes
+había 19 valores distintos (480, 520, 560, 600, 640, 700, 720, 760, 768, 769, 820, 860, 880, 900, 960, 1000, 1024,
+1200, 1280); ahora 6:
+
+| Nombre | Hasta (incluido) | Para qué |
+|---|---|---|
+| `movil` | 480 px | Teléfono (360–480) |
+| `movilGrande` | 640 px | Teléfono grande o apaisado: formularios a una columna |
+| `tableta` | 768 px | Tableta vertical |
+| `tabletaAncha` | 900 px | Las columnas laterales pasan debajo |
+| `portatil` | 1024 px | El menú lateral pasa a superpuesto |
+| `escritorio` | 1280 px | Por debajo, el menú lateral se pliega a iconos |
+
+- **En CSS** (`@media` no admite `var()` y el proyecto no usa PostCSS custom media): el número de la escala y siempre
+  en sintaxis de rango, `@media (width <= 900px)`; un tramo entre dos, `@media (768px < width <= 1024px)`. Nunca
+  `max-width:`.
+- **En código:** `useMediaQuery(hasta('tabletaAncha'))`, `desde('tableta')`, `ventanaHasta('tabletaAncha')` o
+  `PUNTOS_DE_CORTE.portatil`; nunca una consulta escrita a mano.
+- Las consultas de contenedor (`@container`) miden la pieza, no la pantalla: no van por esta escala.
+- **Cómo se pasaron los 19 a la escala:** cada uno al punto más cercano que no cambia nada en los anchos típicos
+  (360, 768, 1024, 1280 y 1440): 520 → 480; 560, 600, 700, 720 y 760 → 640 (720 y 760 no pueden ir a 768 sin cambiar
+  la tableta vertical); 820 → 768; 860 y 880 → 900; 960 y 1000 → 900 (1000 no puede ir a 1024); 1200 → 1024 (no puede
+  ir a 1280); 769–1024 → `768px < width <= 1024px`. Solo cambian los anchos intermedios no típicos (p. ej. 700 px).
+- **Vigilante:** `frontend/src/__tests__/puntosDeCorte143.test.ts` falla con un ancho fuera de la escala en `@media`
+  (CSS o estilos en plantilla de un `.tsx`), con `max-width:`/`min-width:` en `@media`, `useMediaQuery` o `matchMedia`,
+  o con un `innerWidth <= N` fuera de la escala.
+- **Prueba en teléfono:** `python scripts/e2e.py --movil` pasa los flujos extremo a extremo en 360×740 táctil.
+
 ---
 
 ## 6. Movimiento
@@ -409,6 +450,11 @@ No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
 
 - **Barra lateral** de 222 px, que se pliega a 46 px. A 1024 px o menos pasa a
   ser un panel superpuesto con hamburguesa y velo.
+- **Menú lateral por rol (PENDIENTE 144, 22-12-2026):** con «Todo» y la barra ancha, arriba «Lo esencial» del rol
+  (≤ 10 pantallas), después sus 1-3 categorías principales y el resto dentro de «Más»: como mucho 15 entradas a primer
+  nivel (`permisos/menuPorRol.ts`, vigilante `menuPorRol144.test.ts`). Nada sale del menú: cada pantalla sigue en su
+  categoría. Una pantalla de «Lo esencial» no despliega además su categoría; una de «Más» abre «Más» sola. Con la
+  barra plegada a iconos o un espacio de trabajo concreto, todas las categorías como antes.
 - **Barra superior** con migas de pan, búsqueda (Cmd+K), creación rápida,
   cronómetro, avisos y perfil. A 1024 px o menos el **botón del menú es el primero de la barra**, en la fila de la
   ruta (13-12-2026; antes flotaba fijo y tapaba la barra y la banda del MFA). A 640 px o menos los botones son
@@ -422,7 +468,7 @@ No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
 - **Configuración:** por bloques. Cada bloque tiene una explicación de una línea
   arriba, a la derecha el botón «+ Nuevo», y debajo la lista o el estado vacío.
 
-**Puntos de corte medidos:** 480, 600, 768, 900, 1024 y 1200 px. Incluye
+**Puntos de corte:** la escala de §5.6 (480, 640, 768, 900, 1024 y 1280 px). Incluye
 márgenes seguros (`--safe-*`) para el notch y la PWA instalada.
 
 ### 7.1 Cabecera de página y páginas incrustadas (24-11-2026, paso 1 de estabilidad de diseño)
@@ -790,7 +836,7 @@ con borde del perfil en la barra superior desaparece y «Salir» es
   no lleva `onClick`. Lo que ya no se puede cambiar se enseña en solo lectura y con el motivo.
   Direcciones que abren algo: `/tasks?id=`, `/demand?id=`, `/chat?conv=`, `/projects?create=1`, `/risks?create=1`,
   `/client-portal?tab=messages&project=&conversation=` y `/fde?pestana=portal&aprobacion=`. Quien enlaza con un parámetro
-  comprueba que la página lo lee: lo vigila `tests/test_todo_lo_editable_tiene_pantalla_2026_12.py` ([README §16.5](../README.md#165-pruebas)).
+  comprueba que la página lo lee: lo vigila `tests/test_todo_lo_editable_tiene_pantalla_2026_12.py` ([README §16.5](GUIA_DE_IMPLANTACION.md#165-pruebas)).
 
 ### 8.6 bis Páginas largas de texto: `DocumentoMarkdown` (16-12-2026)
 
@@ -1080,6 +1126,13 @@ campos con icono y filas de filtros».
   suma de varias filas no mezcla monedas: `fmtSumaPorMoneda(filas, importe,
   moneda)` da una cifra por moneda. Vigilante:
   `src/__tests__/importesConMoneda.test.ts`.
+- **Nunca `.toFixed()` en pantalla (PENDIENTE 110, 22-12-2026):** escribe siempre con punto («35.8») y en castellano
+  es «35,8». Hay 4 formateadores en `utils/helpers`, todos en el idioma activo y con un `Intl.NumberFormat` por idioma
+  y decimales reutilizado: `fmtNumber(n, máx)` (hasta `máx` decimales), **`fmtFijo(n, d)`** (decimales fijos, el
+  sustituto directo: CPI `1,00`, `35,8 %`; sin dato, `—`), `fmtPct(n, d)` y `fmtHours(h)`. Se sustituyeron los 71 de
+  pages y components. Vigilantes: la regla `contec/sin-tofixed-en-pantalla` (error en `src/pages/**/*.tsx` y
+  `src/components/**/*.tsx`; excepción solo si el número no se ve —coordenadas de un trazado SVG— con
+  `// eslint-disable-next-line contec/sin-tofixed-en-pantalla -- motivo`) y `src/__tests__/cifrasEnElIdioma110.test.ts`.
 - **Formatear a mano:** si hace falta un formato propio, el locale es
   `localeActivo()` de `utils/helpers`, nunca `'es-ES'`:
   `d.toLocaleDateString(localeActivo(), { month: 'short' })`. Con el `lang` del

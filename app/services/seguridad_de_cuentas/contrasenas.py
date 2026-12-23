@@ -15,10 +15,17 @@ from typing import Iterable, Optional
 
 from app.core.codigos_de_error import error
 from app.services.seguridad_de_cuentas.politica import PoliticaDeCuenta, leer
+from app.core.codigos_de_error import ErrorConCodigo
+from app.core.errores import ErrorDeDominio
+from app.core.security import verify_password
+from app.db.session import sin_filtro_de_tenant
+from app.models.seguridad_de_cuentas import PasswordHistory
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(d: Optional[datetime]) -> Optional[datetime]:
@@ -84,8 +91,6 @@ def comprobar_reglas(clave: str, p: PoliticaDeCuenta, datos_personales: Iterable
 
 
 def _historial(db, user_id: str, n: int) -> list:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.seguridad_de_cuentas import PasswordHistory
     if n <= 0:
         return []
     with sin_filtro_de_tenant(db):
@@ -95,7 +100,6 @@ def _historial(db, user_id: str, n: int) -> list:
 
 def validar_nueva(db, user, clave: str, *, org_id: Optional[str] = None, por_admin: bool = False) -> PoliticaDeCuenta:
     """Valida la contraseña nueva de `user` con la política de su empresa. Lanza con código."""
-    from app.core.security import verify_password
     p = leer(db, org_id or getattr(user, "organization_id", None))
     comprobar_reglas(clave, p, (getattr(user, "username", None), getattr(user, "email", None),
                                 getattr(user, "full_name", None)))
@@ -118,8 +122,6 @@ def validar_nueva(db, user, clave: str, *, org_id: Optional[str] = None, por_adm
 
 def registrar_cambio(db, user, nuevo_hash: str, *, temporal: bool = False, politica: Optional[PoliticaDeCuenta] = None) -> None:
     """Pone el hash, apunta el historial y las fechas. No confirma."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.seguridad_de_cuentas import PasswordHistory
     p = politica or leer(db, getattr(user, "organization_id", None))
     if getattr(user, "hashed_password", None) and p.PASSWORD_HISTORY_COUNT:
         db.add(PasswordHistory(user_id=user.id, organization_id=user.organization_id,
@@ -188,8 +190,6 @@ def validar_del_portal(db, cliente, clave: str, minimo_del_portal: int = 0) -> N
     Longitud (la mayor entre la de la empresa y la del portal), complejidad,
     comunes y datos personales. Sin historial: el portal no lo guarda.
     """
-    from app.core.codigos_de_error import ErrorConCodigo
-    from app.core.errores import ErrorDeDominio
     p = leer(db, getattr(cliente, "organization_id", None))
     minimo = max(p.MIN_PASSWORD_LENGTH, int(minimo_del_portal or 0))
     if len(clave or "") < minimo:

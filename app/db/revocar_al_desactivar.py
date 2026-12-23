@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 
 def _desactivados(session) -> list[str]:
+    # import tardío: ciclo con app.models.user
     from app.models.user import User
     ids = []
     for obj in session.dirty:
@@ -27,12 +28,15 @@ def _desactivados(session) -> list[str]:
 
 
 def revocar_al_desactivar(session, flush_context=None, instances=None) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.session import sin_filtro_de_tenant
     ids = _desactivados(session)
     if not ids:
         return
+    # import tardío: ciclo con app.models.seguridad_de_cuentas
     from app.models.seguridad_de_cuentas import TrustedDevice
+    # import tardío: ciclo con app.models.sessions
     from app.models.sessions import UserSession
-    from app.db.session import sin_filtro_de_tenant
     ahora = datetime.now(timezone.utc)
     with sin_filtro_de_tenant(session):
         _revocar(session, ids, ahora, UserSession, TrustedDevice)

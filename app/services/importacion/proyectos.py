@@ -18,6 +18,10 @@ from sqlalchemy.orm import Session
 from app.core.topes_de_texto import largo_de_columna
 from app.services.importacion import referencias as ref
 from app.services.importacion.motor import Columna, Fila, auditar_alta, fechas_en_orden, normalizar, resolver
+from app.models.task import Task
+from app.schemas.projects import ProjectCreate
+from app.schemas.tasks import TaskCreate
+from app.services.task_service import create_task_record
 
 TIPO = "proyectos"
 CAPACIDAD = "proyectos.dirigir"
@@ -88,7 +92,6 @@ def _tareas_existentes(db: Session, proyectos: set[str], titulos: set[str]) -> s
     """{(proyecto, título normalizado)} de las tareas activas con esos títulos en esos proyectos (una consulta)."""
     if not proyectos or not titulos:
         return set()
-    from app.models.task import Task
     filas = db.query(Task.project_id, Task.title).filter(
         Task.project_id.in_(sorted(proyectos)), Task.is_active.is_(True),
         func.lower(Task.title).in_(sorted(t.lower() for t in titulos))).all()
@@ -136,7 +139,7 @@ def _preparar_tarea(fila: Fila, tareas: set[tuple[str, str]], personas: dict[str
 
 
 def _crear_proyecto(db: Session, usuario, fila: Fila) -> str:
-    from app.schemas.projects import ProjectCreate
+    # import tardío: los tests sustituyen `save_new_project`
     from app.services.project_service import save_new_project
     v, cliente = fila.valores, fila.datos.get("cliente")
     datos = {"code": v["proyecto_codigo"], "name": v["proyecto_nombre"], "description": v.get("descripcion"),
@@ -151,8 +154,6 @@ def _crear_proyecto(db: Session, usuario, fila: Fila) -> str:
 
 
 def _crear_tarea(db: Session, usuario, fila: Fila, proyecto_id: str) -> None:
-    from app.schemas.tasks import TaskCreate
-    from app.services.task_service import create_task_record
     v = fila.valores
     tarea = create_task_record(db, TaskCreate(
         project_id=proyecto_id, title=v["tarea_titulo"], assignee_id=fila.datos.get("assignee_id"),

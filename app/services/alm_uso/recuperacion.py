@@ -41,6 +41,13 @@ from app.services.alm_uso._comun import (
 )
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.core.paginacion import avisar_si_tope
+from app.models.project import Project
+from app.models.user import User
+from app.services.alm_uso._comun import con_nombres
+from app.services.alm_uso.estado import Lector
+from app.services.approval_engine._base import responsable_de_nivel
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +61,6 @@ class _Fichas:
     """Las licencias, personas y procesos de muchas asignaciones, leídos de una vez (PENDIENTE 89)."""
 
     def __init__(self, db: Session, org: str, asignaciones: list[Asignacion]):
-        from app.models.user import User
         self.db, self.org = db, org
         self.licencias = {lic.id: lic for lic in db.query(ALMLicense).options(joinedload(ALMLicense.contract)).filter(
             ALMLicense.id.in_({a.license_id for a in asignaciones} or {""}))}
@@ -78,7 +84,6 @@ class _Fichas:
 def contexto_de_asignacion(db: Session, a: Asignacion, fila: Optional[dict] = None,
                            fichas: Optional[_Fichas] = None) -> dict:
     """El contexto del dominio `licencias` para una asignación (solo lectura)."""
-    from app.services.alm_uso.estado import Lector
     org = a.organization_id
     if fila is None:
         fila = Lector(db, org, [a.license_id]).de_asignacion(a)
@@ -143,8 +148,9 @@ def _abiertas(db: Session, org: str) -> dict:
 # ── Avisos ────────────────────────────────────────────────────────────────────
 
 def _avisar(db: Session, user_ids: set, titulo: str, cuerpo: str, canales: list, rec: ALMUsoRecuperacion) -> int:
-    from app.models.user import User
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
+    # import tardío: los tests sustituyen `quiere`
     from app.services.preferencias_de_aviso import quiere
     n = 0
     for uid in sorted(i for i in user_ids if i):
@@ -155,7 +161,9 @@ def _avisar(db: Session, user_ids: set, titulo: str, cuerpo: str, canales: list,
         if "email" in canales and quiere(db, uid, "system", "email"):
             fila = db.query(User.email).filter(User.id == uid, User.organization_id == rec.organization_id).first()
             if fila and fila[0]:
+                # import tardío: los tests sustituyen `encolar`
                 from app.core.segundo_plano import encolar
+                # import tardío: los tests sustituyen `send_email_notification`
                 from app.services.notification_service import send_email_notification
                 encolar(send_email_notification, fila[0], titulo[:255], cuerpo[:1000])
                 n += 1
@@ -172,8 +180,6 @@ def _avisar(db: Session, user_ids: set, titulo: str, cuerpo: str, canales: list,
 
 
 def _responsables(db: Session, a: Asignacion, escalar_a: str) -> set:
-    from app.models.project import Project
-    from app.services.approval_engine._base import responsable_de_nivel
     if escalar_a == "responsable" and a.holder_user_id:
         r = responsable_de_nivel(db, a.holder_user_id, 1)
         return {r} if r else set()
@@ -243,6 +249,8 @@ def _avanzar(db: Session, rec: ALMUsoRecuperacion, a: Asignacion) -> None:
 
 
 def _a_liberar(db: Session, rec: ALMUsoRecuperacion, a: Asignacion, p: dict) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     if p.get("requiere_aprobacion", True):
         rec.estado = "pendiente_aprobacion"
         rec.ultimo_paso_at = ahora()
@@ -250,7 +258,6 @@ def _a_liberar(db: Session, rec: ALMUsoRecuperacion, a: Asignacion, p: dict) -> 
         _nota(rec, "pendiente_aprobacion")
         solicitante = a.holder_user_id or next(iter(_responsables(db, a, "propietario")), None)
         if solicitante:
-            from app.services.approval_engine import fuentes
             fuentes.abrir(db, TIPO_DE_APROBACION, rec.id,
                           f"Liberar {_nombre(a)} ({rec.dias_sin_uso} días sin uso)", solicitante,
                           contexto={"license_id": a.license_id, "dias_sin_uso": rec.dias_sin_uso,
@@ -273,19 +280,21 @@ def _liberar(db: Session, rec: ALMUsoRecuperacion, a: Asignacion, actor, nota: s
     _avisar(db, {a.holder_user_id} if a.holder_user_id else set(), f"Licencia liberada: {_nombre(a)}",
             f"Se ha liberado {_nombre(a)} por falta de uso. Si la necesitas, pídela de nuevo.",
             p.get("canales") or ["app"], rec)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", "alm_uso_recuperacion", rec.id, _nombre(a),
               new_values={"estado": "liberada", "assignment_id": a.id, "nota": nota})
 
 
 def _cerrar(db: Session, rec: ALMUsoRecuperacion, estado: str, motivo: str, actor=None) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     rec.estado = estado
     rec.cerrada_at = ahora()
     rec.cerrada_por = getattr(actor, "id", None)
     rec.motivo = (motivo or "")[:500] or None
     rec.siguiente_paso_at = None
     _nota(rec, estado, motivo, getattr(actor, "id", None))
-    from app.services.approval_engine import fuentes
     fuentes.cerrar(db, TIPO_DE_APROBACION, rec.id, "cancelled", motivo or estado)
 
 
@@ -294,7 +303,6 @@ def _cerrar(db: Session, rec: ALMUsoRecuperacion, estado: str, motivo: str, acto
 def _evaluaciones(db: Session, org: str):
     """(asignación, contexto, evaluación) de cada asignación vigente de persona o equipo. Sin efectos."""
     from app.services import politicas
-    from app.services.alm_uso.estado import Lector
     asignaciones = db.query(Asignacion).filter(Asignacion.organization_id == org, Asignacion.resource_type == "license",
                                                Asignacion.status == "active",
                                                Asignacion.holder_type.in_(("user", "asset"))).all()
@@ -381,7 +389,6 @@ def previsualizar(db: Session, org: str) -> dict:
         db.rollback()
         raise error(500, "simulacion_intento_escribir")
     resumen["ahorro_anual_potencial"] = round(resumen["ahorro_anual_potencial"], 2)
-    from app.services.alm_uso._comun import con_nombres
     return {"resumen": resumen, "items": con_nombres(db, org, items)}
 
 
@@ -407,10 +414,9 @@ def listar(db: Session, org: str, estado: Optional[str] = None, user_id: Optiona
         q = q.filter(ALMUsoRecuperacion.estado == estado)
     if user_id:
         q = q.filter(ALMUsoRecuperacion.user_id == user_id)
-    filas = q.order_by(ALMUsoRecuperacion.iniciada_at.desc()).limit(1000).all()
+    filas = avisar_si_tope(q.order_by(ALMUsoRecuperacion.iniciada_at.desc()).limit(MAX_LISTA_COMPLETA).all(), MAX_LISTA_COMPLETA, "recuperacion.filas")
     liberadas = [r for r in db.query(ALMUsoRecuperacion).filter(ALMUsoRecuperacion.organization_id == org,
                                                                 ALMUsoRecuperacion.estado == "liberada")]
-    from app.services.alm_uso._comun import con_nombres
     return {"items": con_nombres(db, org, [recuperacion_dict(r) for r in filas]),
             "kpis": {"abiertas": db.query(ALMUsoRecuperacion).filter(ALMUsoRecuperacion.organization_id == org,
                                                                    ALMUsoRecuperacion.estado.in_(ABIERTOS)).count(),
@@ -436,6 +442,7 @@ def _asignacion(db: Session, rec: ALMUsoRecuperacion) -> Asignacion:
 
 def conservar(db: Session, usuario, rec_id: str, motivo: Optional[str], es_gestor: bool) -> dict:
     """«La sigo necesitando»: la persona titular (o un gestor) la conserva `ALM_RECLAIM_KEEP_DAYS` días."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
@@ -456,7 +463,10 @@ def conservar(db: Session, usuario, rec_id: str, motivo: Optional[str], es_gesto
 def decidir(db: Session, usuario, rec_id: str, aprobar: bool, nota: Optional[str] = None,
             desde_bandeja: bool = False) -> dict:
     """Aprobar (liberar) o rechazar (conservar) una recuperación pendiente de aprobación."""
-    from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `audit_log`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
+    from app.services.audit import audit_log  # import tardío: ídem
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
     if r.estado != "pendiente_aprobacion":
@@ -471,7 +481,6 @@ def decidir(db: Session, usuario, rec_id: str, aprobar: bool, nota: Optional[str
         _nota(r, "rechazada", nota or "", usuario.id)
         audit_log(db, usuario, "REJECT", "alm_uso_recuperacion", r.id, _nombre(a), new_values={"nota": nota})
     if not desde_bandeja:
-        from app.services.approval_engine import fuentes
         fuentes.cerrar(db, TIPO_DE_APROBACION, r.id, "approved" if aprobar else "rejected",
                        f"Decidido por {getattr(usuario, 'full_name', '') or usuario.id}")
     db.commit()
@@ -480,18 +489,20 @@ def decidir(db: Session, usuario, rec_id: str, aprobar: bool, nota: Optional[str
 
 def liberar_ahora(db: Session, usuario, rec_id: str, nota: Optional[str] = None) -> dict:
     """Un gestor libera ya, sin esperar los plazos (queda en la auditoría)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
     if r.estado not in ABIERTOS:
         raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_CLOSED")})
     _liberar(db, r, _asignacion(db, r), usuario, (nota or "liberada a mano").strip())
-    from app.services.approval_engine import fuentes
     fuentes.cerrar(db, TIPO_DE_APROBACION, r.id, "approved", "Liberada a mano")
     db.commit()
     return recuperacion_dict(r)
 
 
 def cancelar(db: Session, usuario, rec_id: str, motivo: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)

@@ -35,6 +35,9 @@ from app.core.errores import ErrorDeDominio
 from app.core.topes_de_texto import TOPE_LARGO, es_correo
 from app.services.textos_de_salida import texto
 from app.services.importacion import historial
+from app.services.analitica.salida.exportar import HojaDeLibro, libro_xlsx
+from app.services.importacion.lector import leer_xlsx_numerado
+from pydantic import ValidationError
 
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 #: Idiomas de operador: las cabeceras y las opciones se reconocen en cualquiera de ellos.
@@ -154,7 +157,6 @@ def _valores_admitidos(definicion: Definicion) -> list[list[str]]:
 
 def plantilla(definicion: Definicion) -> Descarga:
     """La plantilla .xlsx: hoja de datos (cabecera y una fila de ejemplo) y hoja de valores admitidos."""
-    from app.services.analitica.salida.exportar import HojaDeLibro, libro_xlsx
     ejemplo = [_ejemplo(c.ejemplo) for c in definicion.columnas]
     hojas = [
         HojaDeLibro(texto(f"importar.hoja.{definicion.tipo}"), _cabecera(definicion), [ejemplo]),
@@ -283,7 +285,6 @@ def _indices(definicion: Definicion, cabecera: list[Any]) -> dict[str, int]:
 
 
 def _filas_del_fichero(definicion: Definicion, contenido: bytes) -> list[Fila]:
-    from app.services.importacion.lector import leer_xlsx_numerado
     maximo = settings.IMPORTAR_MAX_FILAS
     crudas = leer_xlsx_numerado(contenido, maximo + 2, len(definicion.columnas) + _COLUMNAS_DE_MAS, saltar_vacias=True)
     if not crudas:
@@ -380,17 +381,15 @@ def _con_fila(e: Exception, numero: int) -> ErrorDeDominio:
 @contextmanager
 def en_la_fila(numero: int) -> Iterator[None]:
     """Cualquier fallo de un alta sale con su fila (`params.fila`), para decir cuál fue."""
-    from fastapi import HTTPException
-    from pydantic import ValidationError
     try:
         yield
     except ValidationError as e:
         primero = (e.errors() or [{}])[0]
         raise error(422, "importar_fila_fallida", fila=numero,
                     motivo=f"{'.'.join(str(p) for p in primero.get('loc', ()))}: {primero.get('msg', '')}") from e
-    except (ErrorDeDominio, HTTPException, ErrorConCodigo) as e:
+    except (ErrorDeDominio, ErrorConCodigo) as e:
         raise _con_fila(e, numero) from e
-    except Exception as e:  # noqa: BLE001 — un fallo no previsto: se dice la fila y se deshace todo (el detalle, al log)
+    except Exception as e:  # un fallo no previsto: se dice la fila y se deshace todo (el detalle, al log
         logging.getLogger(__name__).exception("importación: fallo no previsto en la fila %s", numero)
         raise error(422, "importar_fila_fallida", fila=numero, motivo=texto("importar.fallo_interno")) from e
 
@@ -434,6 +433,7 @@ def _dar_de_alta(db: Session, usuario, definicion: Definicion, filas: list[Fila]
 
 def _auditar(db: Session, usuario, definicion: Definicion, totales: dict, creados: dict) -> None:
     """Un rastro de la importación entera (cada alta deja además el suyo). Sin el fichero ni su nombre (RGPD)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "IMPORT", "importacion", None, definicion.tipo,
               new_values={"creados": creados, **totales}, metadata={"origen": "excel"})
@@ -441,6 +441,7 @@ def _auditar(db: Session, usuario, definicion: Definicion, totales: dict, creado
 
 def auditar_alta(db: Session, usuario, recurso: str, recurso_id: str, nombre: str, fila: int) -> None:
     """El rastro de un alta que su servicio no deja (cliente, persona, proyecto, tarea)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "CREATE", recurso, recurso_id, nombre, metadata={"origen": "importacion", "fila": fila})
 

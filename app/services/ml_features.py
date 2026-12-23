@@ -30,6 +30,9 @@ from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus
 from app.models.task import Task
 from app.core import timeutil
+from app.models.user import User
+from app.services.evm_service import PESO_DE_PROGRESO_POR_ESTADO as peso
+from datetime import timedelta
 
 #: Un proyecto «se pasa» si su coste real supera el presupuesto por este factor
 #: (ronda 2 auditoria 2026-11-22, §6 Umbrales: era `1.10` escrito en la regla;
@@ -66,7 +69,6 @@ def _tareas_por_proyecto(db: Session, ids: list, today) -> dict:
     con `selectin`), dos veces. Vencida: con fecha anterior a `today` y sin terminar. El avance pondera cada estado
     como `evm_service.progresos_por_tareas` (`PESO_DE_PROGRESO_POR_ESTADO`).
     """
-    from app.services.evm_service import PESO_DE_PROGRESO_POR_ESTADO as peso
 
     vencida = Task.due_date < today
     filas = db.query(Task.project_id, Task.status, vencida, func.count(Task.id)).filter(
@@ -92,6 +94,7 @@ def features_en_bloque(db: Session, proyectos: list, reference_date: Optional[da
         return {}
     today = reference_date or timeutil.today()
     ids = [p.id for p in proyectos]
+    # import tardío: ciclo con app.services.ai_modules._base
     from app.services.ai_modules._base import _costes_internos_sumados
     tareas = _tareas_por_proyecto(db, ids, today)
     costes = _costes_internos_sumados(db, ids)
@@ -206,6 +209,7 @@ def coste_real(db: Session, project_id: str) -> float:
 
 def costes_reales(db: Session, project_ids: list) -> dict:
     """``{pid: coste interno en euros}`` de varios proyectos (ver `_base._costes_internos_sumados`)."""
+    # import tardío: ciclo con app.services.ai_modules._base
     from app.services.ai_modules._base import _costes_internos_sumados
     return {pid: c["cost_eur"] for pid, c in _costes_internos_sumados(db, project_ids).items()}
 
@@ -235,8 +239,6 @@ def carga_del_equipo_en_bloque(db: Session, proyectos: list, hasta: Optional[dat
 
     PENDIENTE 78 (13-12-2026): antes eran cuatro consultas por proyecto (equipo, horas, capacidad y ajuste).
     """
-    from datetime import timedelta
-    from app.models.user import User
 
     hasta = hasta or timeutil.today()
     desde = hasta - timedelta(weeks=semanas)

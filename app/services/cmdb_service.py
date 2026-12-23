@@ -23,6 +23,11 @@ from app.models.cmdb import (
 from app.models.sprints import SprintTask
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.core.periodo import filtro_de_periodo
+from app.models.service_desk import SLAPolicy, Ticket
+from app.models.settings import Holiday
+from app.services.sprint_service import add_tasks_to_sprint
+from app.services.textos_de_salida import texto as _tx
 
 logger = logging.getLogger(__name__)
 
@@ -155,8 +160,6 @@ def get_agent_dashboard(agent_id: str, p, db: Session) -> dict:
     tendencia va por ``p.granularidad`` en la zona del periodo (antes, siempre
     por dia). Los abiertos son siempre los de ahora.
     """
-    from app.core.periodo import filtro_de_periodo
-    from app.models.service_desk import Ticket
 
     abiertos = db.query(func.count(Ticket.id)).filter(
         Ticket.assigned_to_user_id == agent_id,
@@ -384,8 +387,8 @@ def generate_sprint_plan(
         key=lambda t: (PRIORITY_ORDER.get(t.priority or "low", 3), puntos[t.id])
     )
 
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     _id = idioma_de_salida(db, user_id=user_id)
     selected = []; total = 0; reasoning_parts = []
     must_include = {tid for tid in (priorities or [])}
@@ -480,7 +483,6 @@ def update_sprint_plan_status(plan_id: str, status: str, db: Session) -> dict:
         # Revisión 2026-11: aceptar mete las tareas del plan en su sprint (antes sólo cambiaba el estado).
         if not plan.sprint_id:
             raise error(400, "plan_sin_sprint")
-        from app.services.sprint_service import add_tasks_to_sprint
         anadidas = add_tasks_to_sprint(db, plan.sprint_id, plan.project_id, [pt.task_id for pt in plan.tasks])
     plan.status = status; db.commit()
     return {"id": plan.id, "status": plan.status, "tareas_anadidas": anadidas}
@@ -542,9 +544,8 @@ def delete_sla_calendar(cal_id: str, db: Session) -> dict:
     ).scalar() or 0
     if holiday_count > 0:
         raise error(400, "calendario_con_festivos", detail=f"No se puede eliminar: el calendario tiene {holiday_count} festivo(s) activos", n=holiday_count)
-    from app.models.service_desk import SLAPolicy
     en_uso = db.query(SLAPolicy.name).filter(
-        SLAPolicy.calendar_id == cal_id, SLAPolicy.is_active == True,  # noqa: E712
+        SLAPolicy.calendar_id == cal_id, SLAPolicy.is_active == True,
     ).all()
     if en_uso:
         nombres = ", ".join(n for (n,) in en_uso)
@@ -577,7 +578,6 @@ def add_sla_holiday(cal_id: str, holiday_date: str, name: Optional[str], db: Ses
 def _exigir_politica(db: Session, sla_policy_id: Optional[str]) -> None:
     if not sla_policy_id:
         return
-    from app.models.service_desk import SLAPolicy
     if db.query(SLAPolicy.id).filter(SLAPolicy.id == sla_policy_id).first() is None:
         _404("Política SLA")
 
@@ -634,7 +634,6 @@ def check_is_business_day(cal_id: str, check_date: str, db: Session) -> dict:
     # empresa (`holidays` de toda ella), los mismos que cuenta el motor SLA.
     es_de_empresa = False
     if not is_holiday and getattr(c, "cuenta_festivos_empresa", True) is not False and c.organization_id:
-        from app.models.settings import Holiday
         fest = db.query(Holiday).filter(Holiday.organization_id == c.organization_id, Holiday.date == d).all()
         fest = [h for h in fest if not (h.applies_to or "").strip() and not h.office_id]
         if fest:

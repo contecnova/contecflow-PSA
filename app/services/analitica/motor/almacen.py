@@ -26,6 +26,7 @@ leer ficheros ni red. Tiempo máximo con `interrupt()`.
 """
 from __future__ import annotations
 
+from app.core.resumen_de_error import resumen_de_error
 import logging
 import os
 import tempfile
@@ -39,6 +40,11 @@ from typing import Any, Optional
 from sqlalchemy import text
 
 from app.services.analitica.ajustes import ajuste, empresa_valida
+from app.core.comprobacion_de_produccion import es_entorno_real
+from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
+from app.services.analitica.catalogo.semilla import asegurar
+from app.services.analitica.catalogo.vistas import GUC_EMPRESA
+from app.services.analitica.sql.sesion import Resultado
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -75,7 +81,6 @@ def directorio() -> Path:
         except OSError:
             base = None
         if base is None:
-            from app.core.comprobacion_de_produccion import es_entorno_real
             base = Path(tempfile.gettempdir()) / "contecflow" / "analitica"
             (logger.error if es_entorno_real() else logger.warning)(
                 "Motor analítico: ANALITICA_ALMACEN_DIR vacío; uso %s, TEMPORAL", base)
@@ -91,19 +96,19 @@ def abrir_lectura(org_id: str):
     """Conexión de solo lectura al fichero de la empresa. `AlmacenNoDisponible` si no se puede."""
     if not disponible():
         raise AlmacenNoDisponible("duckdb no instalado")
+    # import tardío: duckdb no se carga al arrancar
     import duckdb
     fichero = ruta(org_id)
     if not fichero.exists():
         raise AlmacenNoDisponible("la empresa aún no tiene almacén")
     try:
         return duckdb.connect(str(fichero), read_only=True, config=dict(_CONFIG_LECTURA))
-    except Exception as exc:  # noqa: BLE001  bloqueado por una carga en curso, corrupto…
+    except Exception as exc:  # bloqueado por una carga en curso, corrupto…
         raise AlmacenNoDisponible(f"no se puede abrir: {type(exc).__name__}") from exc
 
 
 def ejecutar(org_id: str, sql: str, *, limite: int, tiempo_max_ms: int):
     """Ejecuta un SQL YA VALIDADO por la política (dialecto duckdb) en el almacén de la empresa."""
-    from app.services.analitica.sql.sesion import Resultado
     inicio = time.monotonic()
     conexion = abrir_lectura(org_id)
     temporizador = threading.Timer(max(0.1, tiempo_max_ms / 1000), conexion.interrupt)
@@ -137,7 +142,9 @@ def _normalizar(v: Any) -> Any:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _con_zona(v: Optional[datetime]) -> Optional[datetime]:
@@ -147,7 +154,6 @@ def _con_zona(v: Optional[datetime]) -> Optional[datetime]:
 
 
 def _columnas_tipadas(db, entidad) -> list[tuple[str, str]]:
-    from app.models.analitica import AnaliticaColumna
     cols = (db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == entidad.organization_id,
                                               AnaliticaColumna.entidad_id == entidad.id)
             .order_by(AnaliticaColumna.columna).all())
@@ -158,14 +164,13 @@ def _columnas_tipadas(db, entidad) -> list[tuple[str, str]]:
 def _leer_origen(db, entidad, columnas: list[str], org: str, desde: Optional[str]):
     """Filas de la vista de la empresa en la base principal, por lotes (generador)."""
     lista = ", ".join(columnas)
-    sql = f"SELECT {lista} FROM {entidad.vista} WHERE organization_id = :org"  # noqa: S608 (identificadores del catálogo)
+    sql = f"SELECT {lista} FROM {entidad.vista} WHERE organization_id = :org"  # identificadores del catálogo
     params: dict = {"org": org}
     if desde and entidad.columna_fecha:
         sql += f" AND {entidad.columna_fecha} >= :desde"
         params["desde"] = desde
     bind = db.get_bind()
     if bind.dialect.name == "postgresql":
-        from app.services.analitica.catalogo.vistas import GUC_EMPRESA
         with bind.connect() as c:
             t = c.begin()
             try:
@@ -206,6 +211,7 @@ def _asegurar_tabla(conexion, vista: str, columnas: list[tuple[str, str]]) -> bo
 def _insertar(conexion, vista: str, columnas: list[tuple[str, str]], filas: list[list]) -> int:
     if not filas:
         return 0
+    # import tardío: pandas no se carga al arrancar
     import pandas as pd
     nombres = [c for c, _ in columnas]
     marco = pd.DataFrame(filas, columns=nombres)
@@ -223,11 +229,10 @@ def cargar_empresa(db, org_id: Optional[str] = None, completa: bool = False) -> 
 
     `segundo_plano.encolar(cargar_empresa, _organizacion=org)` abre la sesión con la empresa.
     """
-    from app.models.analitica import AnaliticaEntidad
-    from app.services.analitica.catalogo.semilla import asegurar
     org = empresa_valida(org_id or (getattr(db, "info", {}) or {}).get("organization_id"))
     if not disponible():
         return {"status": "sin_duckdb"}
+    # import tardío: duckdb no se carga al arrancar
     import duckdb
     asegurar(db, org)
     entidades = (db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org,
@@ -238,9 +243,9 @@ def cargar_empresa(db, org_id: Optional[str] = None, completa: bool = False) -> 
     informe: dict = {"status": "ok", "entidades": {}}
     try:
         conexion = duckdb.connect(str(ruta(org)))
-    except Exception as exc:  # noqa: BLE001  otra carga en curso (bloqueo de escritura)
+    except Exception as exc:  # otra carga en curso (bloqueo de escritura
         logger.warning("cargar_empresa: excepcion ignorada", exc_info=True)
-        return {"status": "ocupado", "error": f"{type(exc).__name__}: {exc}"[:300]}
+        return {"status": "ocupado", **resumen_de_error(exc, codigo="analitica_ocupada")}
     try:
         for e in entidades:
             columnas = _columnas_tipadas(db, e)
@@ -270,10 +275,10 @@ def cargar_empresa(db, org_id: Optional[str] = None, completa: bool = False) -> 
                 e.almacen_marca = inicio_carga.date().isoformat()
                 e.almacen_filas = int(total)
                 informe["entidades"][e.clave] = {"modo": modo, "leidas": leidas, "filas": int(total)}
-            except Exception as exc:  # noqa: BLE001  una entidad no tumba las demás
+            except Exception as exc:  # una entidad no tumba las demás
                 try:
                     conexion.execute("ROLLBACK")
-                except Exception:  # noqa: BLE001
+                except Exception:  # motivo: sin transacción abierta no hay nada que deshacer; el error queda en la entidad
                     logger.debug("almacén: rollback sin transacción", exc_info=True)
                 e.almacen_estado, e.almacen_error = "error", f"{type(exc).__name__}: {exc}"[:500]
                 informe["entidades"][e.clave] = {"modo": "error", "error": e.almacen_error}
@@ -288,7 +293,6 @@ def cargar_empresa(db, org_id: Optional[str] = None, completa: bool = False) -> 
 
 def estado_empresa(db, org_id: str) -> dict:
     """Panel de frescura de la empresa: estado por entidad y del fichero."""
-    from app.models.analitica import AnaliticaEntidad
     org = empresa_valida(org_id)
     fichero = ruta(org) if disponible() else None
     entidades = (db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org)

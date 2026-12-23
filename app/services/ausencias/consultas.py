@@ -11,6 +11,19 @@ from app.models.ausencias import EventoDeAusencia
 from app.models.resources import Absence, AbsenceStatus
 from app.services.ausencias import cupos, documentos
 from app.core.codigos_de_error import error
+from app.core.memo_de_lectura import declarar_ambito, leyendo
+from app.models.ausencias import TipoDeAusencia
+from app.models.billing_reports import ApprovalRequest
+from app.models.user import User
+from app.services.absence_service import _idioma_de, serialize_absence
+from app.services.approval_engine import pasos as _pasos
+from app.services.approval_engine._base import responsable_de_nivel
+from app.services.approval_engine.requests import get_pending_for_user
+from app.services.ausencias import reglas, saldos, turnos
+from app.services.horario.efectivo import personas
+from app.services.politicas import servicio
+from sqlalchemy import and_, exists, or_
+from sqlalchemy.orm import defaultload, joinedload
 
 
 def _rol(u) -> str:
@@ -32,14 +45,11 @@ def visible(db: Session, usuario, absence_id: str) -> Absence:
 
 
 def _nombres(db: Session, ids) -> dict:
-    from app.models.user import User
     ids = {i for i in ids if i}
     return dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
 
 
 def _aprobacion(db: Session, a: Absence) -> Optional[dict]:
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine import pasos as _pasos
     req = db.query(ApprovalRequest).filter(ApprovalRequest.entity_type == "leave", ApprovalRequest.entity_id == a.id) \
         .order_by(ApprovalRequest.created_at.desc()).first()
     if req is None:
@@ -56,7 +66,6 @@ def _aprobacion(db: Session, a: Absence) -> Optional[dict]:
 
 
 def _explicacion(db: Session, usuario, a: Absence) -> Optional[dict]:
-    from app.services.politicas import servicio
     try:
         e = servicio.explicaciones(db, usuario, "ausencias", a.id)
     except ErrorDeDominio:
@@ -66,7 +75,6 @@ def _explicacion(db: Session, usuario, a: Absence) -> Optional[dict]:
 
 
 def detalle(db: Session, usuario, a: Absence) -> dict:
-    from app.services.absence_service import serialize_absence
     eventos = db.query(EventoDeAusencia).filter(EventoDeAusencia.absence_id == a.id) \
         .order_by(EventoDeAusencia.orden).all()
     nombres = _nombres(db, [e.actor_id for e in eventos])
@@ -97,8 +105,6 @@ def _sin_requisitos() -> tuple:
     """Opciones de carga de las ausencias de la bandeja (PENDIENTE 79): con su persona (la usan el horario y la
     serialización; antes, una consulta más) y sin precargar los requisitos documentales de su tipo (`selectin`: una
     consulta por cada lectura de ausencias; la bandeja no los usa y, si alguien los mira, se leen entonces)."""
-    from sqlalchemy.orm import defaultload, joinedload
-    from app.models.ausencias import TipoDeAusencia
     return (joinedload(Absence.user), defaultload(Absence.absence_type).lazyload(TipoDeAusencia.requisitos))
 
 
@@ -110,10 +116,6 @@ def _pendientes(db: Session, usuario) -> list[dict]:
     PENDIENTE 79: las ausencias de las solicitudes y las pendientes, en UNA consulta, cada una con «tiene alguna
     solicitud `leave`» (antes, tres: las de las solicitudes, las pendientes y cuáles tienen flujo; y antes de eso,
     una por solicitud y otra por pendiente, por el índice `ix_approval_requests_entity_type_entity_id`)."""
-    from sqlalchemy import and_, exists, or_
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine._base import responsable_de_nivel
-    from app.services.approval_engine.requests import get_pending_for_user
     pendientes = [(req, paso) for req, paso in get_pending_for_user(db, usuario, "leave")
                   if req.entity_type == "leave"]
     ids = {req.entity_id for req, _ in pendientes}
@@ -148,7 +150,6 @@ def _pendientes(db: Session, usuario) -> list[dict]:
 
 def _impacto_en_turnos(db: Session, a: Absence, ctx: dict) -> list[dict]:
     """Las celdas de cobertura de los turnos que la ausencia deja (si el rango cabe en un cuadrante)."""
-    from app.services.ausencias import turnos
     con_turno = [d for d in ctx["_ausencia"]["dias"] if d.get("turno")]
     if not con_turno:
         return []
@@ -165,7 +166,6 @@ def bandeja(db: Session, usuario) -> list[dict]:
     le toca el paso actual (motor de aprobaciones) y, sin flujo, las pendientes
     de quien depende de él. Con la explicación de las políticas y el impacto en
     la cobertura de los turnos afectados."""
-    from app.core.memo_de_lectura import leyendo
     with leyendo(db):
         salida = _pendientes(db, usuario)
         # Un cálculo de saldos compartido entre las filas (tipo que manda, fichas, ausencias y movimientos de todas
@@ -180,9 +180,6 @@ def _preparar_ambito(db: Session, ausencias: list, cache_de_saldos: dict) -> Non
     periodos de sus saldos, con los anteriores de los que arrastran) para que cuadrante, festivos, externos y
     personas se lean una vez para todas las filas, y precarga en UNA consulta las ausencias que necesitan los
     saldos (las de esas personas) y los compañeros ausentes (las de todos que solapan con alguna petición)."""
-    from sqlalchemy import and_, or_
-    from app.core.memo_de_lectura import declarar_ambito
-    from app.services.ausencias import reglas, saldos
     if not ausencias:
         return
     fechas = [f for a in ausencias for f in (a.start_date, a.end_date)]
@@ -209,11 +206,7 @@ def _preparar_ambito(db: Session, ausencias: list, cache_de_saldos: dict) -> Non
 
 
 def _bandeja(db: Session, usuario, salida: list, cache_de_saldos: dict) -> list[dict]:
-    from app.services.absence_service import _idioma_de, serialize_absence
-    from app.services.ausencias import reglas
-    from app.services.horario.efectivo import personas
     idioma = _idioma_de(usuario, db)  # PENDIENTE 79: una vez, no dos consultas por fila
-    from app.services.politicas import servicio
     personas(db, sorted({x["a"].user_id for x in salida}))  # todas de una vez (luego, del mapa de identidad)
     # Explicación y plazas de todas las filas en una consulta cada una (antes, tres por fila).
     explicaciones = servicio.ultimas_evaluaciones(db, usuario, "ausencias", [x["a"] for x in salida])

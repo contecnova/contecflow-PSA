@@ -28,10 +28,6 @@ def presupuestos_por_unidad(db: Session, unidades: list, year: int) -> dict[str,
     return salida
 
 
-def importe_presupuestado(db: Session, unidad, year: int) -> float:
-    return round(sum(float(b.total_amount or 0) for b in presupuestos(db, unidad, year)), 2)
-
-
 def estado(db: Session, unidad, year: Optional[int] = None, hasta: Optional[date] = None,
            extra: float = 0.0, consumido: Optional[float] = None, filas: Optional[list] = None) -> dict:
     """Presupuesto, consumo (+ `extra`), % y tono del año. `filas`: sus presupuestos, si ya se han leído."""

@@ -28,6 +28,8 @@ from typing import Any, Optional
 from app.services.politicas.catalogo import DOS_VALORES, LISTA, SIN_VALOR, Dominio
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+from app.models.politicas import FilaDeTablaDeReferencia, TablaDeReferencia
+from app.services.currency_rates_service import tipo_de_cambio
 
 
 class Indeterminado(Exception):
@@ -44,7 +46,6 @@ def _fecha(v) -> Optional[date]:
 
 def cargar_tablas(db, ids: list) -> dict:
     """Las tablas de referencia y sus filas (vive aquí y no en motor: motor importa este módulo)."""
-    from app.models.politicas import FilaDeTablaDeReferencia, TablaDeReferencia
     salida: dict = {}
     if not ids:
         return salida
@@ -79,7 +80,6 @@ class Evaluador:
         clave = (desde, hacia, fecha)
         if clave not in self._tipos:
             # Auditoría 22-11-2026 (A41): el resolutor único (también cruzado por EUR).
-            from app.services.currency_rates_service import tipo_de_cambio
             self._tipos[clave] = tipo_de_cambio(self.db, desde, hacia, fecha)
         if self._tipos[clave] is None:
             raise Indeterminado(texto("pol.eval.sin_tipo_de_cambio", desde=desde, hacia=hacia, fecha=fecha.isoformat()))

@@ -4,7 +4,8 @@ Determinista (mismo catálogo ⇒ mismo texto, bueno para la caché de prompts d
 recortado a lo que la persona PUEDE consultar:
 
 - **Métricas certificadas** (nombre, para qué sirve, dimensiones y grano; nunca la
-  expresión): `metricas.compilador.catalogo_para_prompt`.
+  expresión): `metricas.compilador.catalogo_para_prompt`, solo las pertinentes hasta
+  `ANALITICA_METRICAS_AL_MODELO` (`pregunta.pertinencia`, PENDIENTE 157).
 - **Esquema** (solo si la empresa permite SQL libre, D3): las vistas `ana_v_*` activas dentro
   del alcance y SOLO sus columnas visibles para esta persona (la política decide: sin
   columnas `personal`/`salarial` si no tiene la capacidad, sin ocultas), con tipo,
@@ -22,6 +23,14 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.services.analitica.ajustes import Limites, cargar, texto, volcar
+from app.models.analitica import AnaliticaColumna, AnaliticaEntidad, AnaliticaGlosario, AnaliticaMetrica
+from app.services.analitica.ajustes import limites
+from app.services.analitica.catalogo.repositorio import esquema_de
+from app.services.analitica.gobierno.alcance import alcance_de, capacidades
+from app.services.analitica.mejora import ejemplos
+from app.services.analitica.metricas.compilador import catalogo_para_prompt
+from app.services.analitica.pregunta import conversaciones, pertinencia
+from app.services.analitica.sql.politica import contexto_de
 
 
 @dataclass
@@ -45,7 +54,6 @@ class Contexto:
 
 
 def _metricas_certificadas(db: Session, org: str) -> list:
-    from app.models.analitica import AnaliticaMetrica
     return (db.query(AnaliticaMetrica)
             .filter(AnaliticaMetrica.organization_id == org, AnaliticaMetrica.estado == "certificada")
             .order_by(AnaliticaMetrica.clave).all())
@@ -84,7 +92,6 @@ def _lineas_de_vista(vista: str, permitida, e, columnas: dict, idioma: str) -> l
 
 
 def texto_del_esquema(db: Session, org: str, politica, idioma: str) -> str:
-    from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
     entidades = {e.clave: e for e in db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org)}
     columnas: dict[str, dict] = {}
     for c in db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org):
@@ -100,10 +107,13 @@ def texto_del_esquema(db: Session, org: str, politica, idioma: str) -> str:
     return "\n".join(lineas)
 
 
-def texto_del_glosario(db: Session, org: str, idioma: str) -> str:
-    from app.models.analitica import AnaliticaGlosario
-    filas = (db.query(AnaliticaGlosario).filter(AnaliticaGlosario.organization_id == org)
-             .order_by(AnaliticaGlosario.termino).limit(200).all())
+def _glosario(db: Session, org: str) -> list:
+    return (db.query(AnaliticaGlosario).filter(AnaliticaGlosario.organization_id == org)
+            .order_by(AnaliticaGlosario.termino).limit(200).all())
+
+
+def texto_del_glosario(db: Session, org: str, idioma: str, filas: Optional[list] = None) -> str:
+    filas = _glosario(db, org) if filas is None else filas
     if not filas:
         return ""
     lineas = ["## Glosario de la empresa"]
@@ -117,26 +127,44 @@ def texto_del_glosario(db: Session, org: str, idioma: str) -> str:
 
 def construir(db: Session, usuario, org: str, idioma: str, pregunta: str, conversacion_id: Optional[str],
               memoria_turnos: int) -> Contexto:
-    from app.services.analitica.ajustes import limites
-    from app.services.analitica.catalogo.repositorio import esquema_de
-    from app.services.analitica.gobierno.alcance import alcance_de, capacidades
-    from app.services.analitica.mejora import ejemplos
-    from app.services.analitica.metricas.compilador import catalogo_para_prompt
-    from app.services.analitica.pregunta import conversaciones
-    from app.services.analitica.sql.politica import contexto_de
 
     caps = capacidades(db, usuario)
     lim = limites(db, org)
     alcance = alcance_de(db, usuario, caps)
     esquema = esquema_de(db, org)
     politica = contexto_de(esquema, org, caps, alcance, lim.filas_max)
-    metricas = _metricas_certificadas(db, org) if "analitica.metricas" in caps else []
+    # PENDIENTE 102: con las de serie certificadas, el modelo no debe ver (ni elegir) las que exigen una
+    # capacidad que quien pregunta no tiene (salariales, personales, auditorías): misma regla que `listar`.
+    metricas = [m for m in _metricas_certificadas(db, org)
+                if not m.capacidad_requerida or m.capacidad_requerida in caps] if "analitica.metricas" in caps else []
     ctx = Contexto(org=org, idioma=idioma, caps=caps, alcance=alcance, limites=lim, esquema=esquema,
                    politica=politica, metricas=metricas)
-    ctx.texto_metricas = catalogo_para_prompt(metricas, idioma) if metricas else ""
     if lim.sql_libre and "analitica.preguntar" in caps:
         ctx.texto_esquema = texto_del_esquema(db, org, politica, idioma)
-    ctx.texto_glosario = texto_del_glosario(db, org, idioma)
+    glosario = _glosario(db, org)
+    ctx.texto_glosario = texto_del_glosario(db, org, idioma, glosario)
     ctx.ejemplos = ejemplos.parecidos(db, org, pregunta)
     ctx.memoria = conversaciones.memoria(db, org, conversacion_id, memoria_turnos)
+    ctx.texto_metricas = _texto_de_metricas(db, ctx, pregunta, glosario) if metricas else ""
     return ctx
+
+
+def _texto_de_metricas(db: Session, ctx: Contexto, pregunta: str, glosario: list) -> str:
+    """PENDIENTE 157: solo las pertinentes, hasta `ANALITICA_METRICAS_AL_MODELO` (0 = todas)."""
+    # import tardío: los tests sustituyen `ajuste`
+    from app.services.analitica.ajustes import ajuste
+    tope = max(0, int(ajuste(db, "ANALITICA_METRICAS_AL_MODELO", ctx.org) or 0))
+    claves = {m.clave for m in ctx.metricas}
+    obligadas = {t.get("metrica") for t in ctx.memoria if t.get("metrica")}
+    obligadas |= pertinencia.obligadas_del_glosario(glosario, pregunta)
+    for e in ctx.ejemplos:  # el plan validado nombra su métrica por la clave
+        plan = e.plan if isinstance(e.plan, str) else volcar(e.plan) or ""
+        obligadas |= {c for c in claves if c and f'"{c}"' in plan}
+    # La memoria entra en el parecido: «¿y por cliente?» sigue hablando de lo de antes.
+    contexto_de_pregunta = " ".join([pregunta, *(t.get("pregunta") or "" for t in ctx.memoria)])
+    elegidas = pertinencia.elegir(ctx.metricas, contexto_de_pregunta, tope, obligadas & claves)
+    texto_cat = catalogo_para_prompt(elegidas, ctx.idioma)
+    if len(elegidas) < len(ctx.metricas):
+        texto_cat += (f"\n(Se muestran las {len(elegidas)} más pertinentes de {len(ctx.metricas)}; si ninguna "
+                      "encaja, usa SQL si está permitido o pide aclaración.)")
+    return texto_cat

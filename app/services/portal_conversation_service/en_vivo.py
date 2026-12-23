@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional
 
 from sqlalchemy.orm import Session
+from app.models.client_portal import ClientUser
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,6 @@ def clave_de_cliente(client_user_id: str) -> str:
 
 def _clientes_de_la_conversacion(db: Session, conversation) -> set[str]:
     """Usuarios del portal que ven la conversación: los apuntados y los de su cliente."""
-    from app.models.client_portal import ClientUser
 
     ids: set[str] = set()
     orgs_cliente: set[str] = set()
@@ -60,7 +60,7 @@ def _clientes_de_la_conversacion(db: Session, conversation) -> set[str]:
         filas = db.query(ClientUser.id).filter(
             ClientUser.client_org_id.in_(orgs_cliente),
             ClientUser.organization_id == conversation.organization_id,
-            ClientUser.is_active == True,  # noqa: E712
+            ClientUser.is_active == True,
         ).all()
         ids.update(r[0] for r in filas)
     return ids
@@ -94,14 +94,16 @@ def avisar(db: Session, conversation, evento: str, datos: Optional[dict] = None,
                          excepto_usuario=excepto_usuario, excepto_cliente=excepto_cliente)
         _empujar(lista, {"type": TIPO, "event": evento, "conversation_id": conversation.id,
                          "ts": datetime.now(timezone.utc).isoformat(), **(datos or {})})
-    except Exception:
+    except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
         logger.debug("chat del portal: aviso en vivo no entregado", exc_info=True)
 
 
 # ── Lo que llega por los WebSocket ────────────────────────────────────────────
 
 def _escribiendo_operador(db: Session, usuario, conversation_id: str) -> None:
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
+    # import tardío: ciclo con app.services.portal_conversation_service._comun
     from app.services.portal_conversation_service._comun import _conversacion_del_equipo
     if not tiene(db, usuario, "clientes.gestionar"):
         return
@@ -113,6 +115,7 @@ def _escribiendo_operador(db: Session, usuario, conversation_id: str) -> None:
 
 
 def _escribiendo_cliente(db: Session, cliente, conversation_id: str) -> None:
+    # import tardío: ciclo con app.services.portal_conversation_service._comun
     from app.services.portal_conversation_service._comun import _conversacion_del_cliente
     try:
         conv = _conversacion_del_cliente(db, conversation_id, cliente)

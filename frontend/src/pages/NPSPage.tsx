@@ -31,6 +31,7 @@ import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo, type Granularidad } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import type { CSSProperties } from 'react'
 import { extractErr, fmtDateTime, formateadorDeFecha } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
@@ -171,7 +172,7 @@ function Respuestas({ clienteId, categoria, onCategoria }: {
 export default function NPSPage() {
   const t = useAppT()
   const colorDeSalud = useColorDeSalud()
-  const narrow = useMediaQuery('(max-width: 900px)')
+  const narrow = useMediaQuery(hasta('tabletaAncha'))
   const [clientId, setClientId] = useFichaEnUrl()
   const toast = useToast()
   const [categoria, setCategoria] = useState<RespuestaNps['category'] | null>(null)

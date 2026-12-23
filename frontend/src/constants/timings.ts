@@ -28,6 +28,9 @@ export const POLL_ACTIVE_CHAT_MS = 20_000    // mensajes de la conversación abi
 export const POLL_FREQUENT_MS = 30_000
 export const POLL_DEFAULT_MS = 60_000
 export const POLL_SLOW_MS = 5 * 60_000
+/** PENDIENTE 139 (22-12-2026): los contadores de la barra superior (avisos, alertas, aprobaciones, menciones, chat)
+ *  llegan por WebSocket (`contadores`); solo con el socket caído se sondean, y despacio. Antes, cada minuto siempre. */
+export const POLL_CONTADORES_RESPALDO_MS = 2 * 60_000
 export const CLOCK_TICK_MS = 1_000           // relojes / cronómetros / cuentas atrás de 1s
 
 // Refresco único diferido tras lanzar una operación asíncrona en el backend
@@ -52,6 +55,10 @@ export const STALE_1_HOUR_MS = 60 * 60_000
 // PENDIENTE 78 (13-12-2026): 5 → 15 min. Volver a una pantalla visitada hace unos minutos la pinta al instante desde
 // la caché (y la refresca detrás si ha caducado) en vez de arrancar en blanco.
 export const GC_DEFAULT_MS = 15 * 60_000
+// PENDIENTE 101 (22-12-2026): espera antes de reintentar una consulta fallida si el servidor no manda `Retry-After`
+// (la misma escala que react-query: 1 s, 2 s, 4 s… hasta 30 s). Con `Retry-After` (503 `servidor_ocupado`), la suya.
+export const REINTENTO_BASE_MS = 1_000
+export const REINTENTO_MAX_MS = 30_000
 
 // ── Sesión ──────────────────────────────────────────────────────────────
 // PENDIENTE 70: fuera IDLE_WARNING_MS/IDLE_LOGOUT_MS, TOAST_DEFAULT_MS, STALE_15_MIN_MS y

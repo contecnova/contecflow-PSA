@@ -133,6 +133,7 @@ def get_team_chat_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("clientes.gestionar")),
 ):
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     datos = _ajustes_salida(db, current_user.organization_id)
     datos["can_call"] = bool(datos["calls_enabled"] and tiene(db, current_user, "clientes.llamar"))

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.services.documentos import adjuntos as _adjuntos
 from app.services.documentos.adjuntos import Campo, Vista
+from app.models.documents import Document
 
 MODULO = "chat"
 
@@ -84,14 +85,12 @@ def de_mensajes(db: Session, message_ids: Iterable[str]) -> list:
     ids = [i for i in set(message_ids or []) if i]
     if not ids:
         return []
-    from app.models.documents import Document
     return AdjuntoDelChat.de(_adjuntos.consulta(db, MODULO).filter(_adjuntos.enlazado("collab_message", ids))
                              .order_by(Document.created_at, Document.id).all())
 
 
 def de_conversaciones(db: Session, conversation_ids, org: Optional[str] = None) -> list:
     """Los adjuntos de esas conversaciones (lista de ids o subconsulta)."""
-    from app.models.documents import Document
     return AdjuntoDelChat.de(_adjuntos.consulta(db, MODULO, org=org)
                              .filter(_adjuntos.enlazado("collab_conversation", conversation_ids))
                              .order_by(Document.created_at, Document.id).all())
@@ -102,7 +101,6 @@ def de_clientes(db: Session, org: str, client_ids: Iterable[str]) -> list:
     ids = [str(i) for i in set(client_ids or []) if i]
     if not ids:
         return []
-    from app.models.documents import Document
     return AdjuntoDelChat.de(_adjuntos.consulta(db, MODULO, org=org)
                              .filter(Document.metadatos["subido_por_cliente"].as_string().in_(ids))
                              .order_by(Document.created_at, Document.id).all())
@@ -116,7 +114,6 @@ def por_clave(db: Session, clave: str) -> Optional[AdjuntoDelChat]:
 
 def buscar(db: Session, org: str, texto: Optional[str], limite: int) -> list:
     """Los más recientes de la empresa cuyo nombre contiene `texto`."""
-    from app.models.documents import Document
     q = _adjuntos.consulta(db, MODULO, org=org)
     if texto:
         q = q.filter(contiene(Document.title, texto))

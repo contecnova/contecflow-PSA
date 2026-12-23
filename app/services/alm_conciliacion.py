@@ -31,6 +31,13 @@ from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.models.alm import ALMContract, ALMFacturaProveedor, ALMLicense
 from app.models.enterprise import Subcontractor
+from app.core.config import settings
+from app.core.paginacion import paginar
+from app.models.expenses import Expense
+from app.services.alm_ajustes import ajuste_float, ajuste_int, ajuste_lista
+from app.services.alm_renovaciones import MESES_POR_CICLO, sumar_meses
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.gastos_avanzados import COSTE
 
 CODIGOS = (
     "no_contract", "amount_mismatch", "outside_contract", "contract_not_active", "vendor_mismatch",
@@ -62,7 +69,6 @@ def _num(v, campo, obligatorio=False):
 
 
 def _tolerancia(db: Session, org) -> float:
-    from app.services.alm_ajustes import ajuste_float
     return max(0.0, ajuste_float(db, "ALM_RECONCILIATION_TOLERANCE_PCT", org)) / 100.0
 
 
@@ -205,12 +211,9 @@ def _cuota_anual(contrato: Optional[ALMContract], licencia: Optional[ALMLicense]
 def _problemas_del_gasto(db: Session, f: ALMFacturaProveedor, tol) -> list[str]:
     """El gasto enlazado existe y casa con la factura: importe (con o sin impuestos),
     moneda, categoría de ALM y aprobado."""
-    from app.models.expenses import Expense
-    from app.services.alm_ajustes import ajuste_lista
     if not f.expense_id:
         return ["no_expense"]
     g = db.get(Expense, f.expense_id)
-    from app.services.gastos_avanzados import COSTE
     if g is None:
         return ["no_expense"]
     problemas: list[str] = []
@@ -255,8 +258,6 @@ def conciliar(db: Session, f: ALMFacturaProveedor, actor=None, commit: bool = Tr
 def candidatos(db: Session, fid: str) -> list[dict]:
     """Gastos que pueden pagar la factura: categoría de ALM, importe dentro de la tolerancia,
     fecha cerca de la de la factura y sin enlazar a otra."""
-    from app.models.expenses import Expense
-    from app.services.alm_ajustes import ajuste_int, ajuste_lista
     f = factura(db, fid)
     tol = _tolerancia(db, f.organization_id)
     ventana = ajuste_int(db, "ALM_RECONCILIATION_EXPENSE_WINDOW_DAYS", f.organization_id)
@@ -283,7 +284,6 @@ def candidatos(db: Session, fid: str) -> list[dict]:
 
 
 def vincular_gasto(db: Session, actor, fid: str, expense_id: Optional[str]) -> dict:
-    from app.models.expenses import Expense
     f = factura(db, fid)
     if expense_id:
         if db.query(Expense.id).filter(Expense.id == expense_id).first() is None:
@@ -308,12 +308,12 @@ def aceptar(db: Session, actor, fid: str, nota: Optional[str]) -> dict:
     if not (nota or "").strip():
         raise ErrorDeDominio(422, "alm_motivo_obligatorio")
     # PENDIENTE 59 (09-12-2026, decisión del usuario): quien registró la factura no acepta su discrepancia.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, f.created_by, actor, "supplier_invoice", f.id)
     f.status = "accepted"
     f.notes = ((f.notes + "\n") if f.notes else "") + nota.strip()
     f.reconciled_by = getattr(actor, "id", None)
     f.reconciled_at = timeutil.utcnow()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "APPROVE", "alm_vendor_invoice", f.id, f.number, new_values={"status": "accepted", "note": nota})
     db.commit()
@@ -329,7 +329,6 @@ def serializar(db: Session, f: ALMFacturaProveedor) -> dict:
         problemas = []
     gasto = None
     if f.expense_id:
-        from app.models.expenses import Expense
         g = db.get(Expense, f.expense_id)
         if g is not None:
             gasto = {"id": g.id, "code": g.code, "amount": float(g.amount or 0), "currency": g.currency,
@@ -352,7 +351,6 @@ def serializar(db: Session, f: ALMFacturaProveedor) -> dict:
 
 
 def listar(db: Session, *, status=None, vendor_id=None, contract_id=None, pagina=None):
-    from app.core.paginacion import paginar
     q = db.query(ALMFacturaProveedor).filter(ALMFacturaProveedor.is_active.isnot(False))
     if status:
         q = q.filter(ALMFacturaProveedor.status == status)
@@ -366,7 +364,6 @@ def listar(db: Session, *, status=None, vendor_id=None, contract_id=None, pagina
 
 def periodos_sin_factura(db: Session, meses: int = 12) -> list[dict]:
     """Periodos de facturación de contratos activos de los últimos ``meses`` sin factura que los cubra."""
-    from app.services.alm_renovaciones import MESES_POR_CICLO, sumar_meses
     hoy = timeutil.today()
     inicio_ventana = sumar_meses(date(hoy.year, hoy.month, 1), -max(1, meses))
     salida = []
@@ -383,7 +380,7 @@ def periodos_sin_factura(db: Session, meses: int = 12) -> list[dict]:
             if c.end_date and p0 > c.end_date:
                 break
             if p1 >= inicio_ventana and p1 < hoy:
-                cubierto = any(d <= p0 + timedelta(days=15) and h >= p1 - timedelta(days=15) for d, h in facturas)
+                cubierto = any(d <= p0 + timedelta(days=settings.ALM_CONCILIACION_TOLERANCIA_DIAS) and h >= p1 - timedelta(days=settings.ALM_CONCILIACION_TOLERANCIA_DIAS) for d, h in facturas)
                 if not cubierto:
                     salida.append({"contract_id": c.id, "contract_title": c.title,
                                    "vendor_name": c.vendor.name if c.vendor else None, "period_from": p0.isoformat(),

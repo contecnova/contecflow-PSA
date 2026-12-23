@@ -10,6 +10,10 @@ from typing import Any, Optional
 
 from app.core.errores import ErrorDeDominio
 from app.services.textos_de_salida import texto
+from app.db.session import _miembros_de
+from app.models.alm import ALMAsset, ALMLicense
+from app.models.user import User
+from app.services.formato_regional import codigo_de_moneda
 
 #: Fiabilidades de una fuente, de más a menos. Orden para elegir la mejor evidencia.
 FIABILIDADES = ("alta", "media", "baja")
@@ -38,7 +42,9 @@ def volcar_json(v) -> Optional[str]:
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def aware(v: Optional[datetime]) -> Optional[datetime]:
@@ -133,7 +139,6 @@ def ajuste_bool(db, clave: str, org_id: Optional[str]) -> bool:
 
 
 def moneda_de_empresa(db, org_id: Optional[str]) -> str:
-    from app.services.formato_regional import codigo_de_moneda
     return codigo_de_moneda(db, org_id)
 
 
@@ -152,8 +157,6 @@ def moneda_de_licencia(db, lic, org_id: Optional[str]) -> str:
 
 def nombres_de_usuarios(db, org_id: str, ids) -> dict:
     """{user_id: nombre} de personas de la empresa (para pintar listas sin una consulta por fila)."""
-    from app.db.session import _miembros_de
-    from app.models.user import User
     ids = [i for i in set(ids or []) if i]
     if not ids:
         return {}
@@ -161,7 +164,6 @@ def nombres_de_usuarios(db, org_id: str, ids) -> dict:
 
 
 def nombres_de_activos(db, org_id: str, ids) -> dict:
-    from app.models.alm import ALMAsset
     ids = [i for i in set(ids or []) if i]
     if not ids:
         return {}
@@ -169,7 +171,6 @@ def nombres_de_activos(db, org_id: str, ids) -> dict:
 
 
 def nombres_de_licencias(db, org_id: str, ids) -> dict:
-    from app.models.alm import ALMLicense
     ids = [i for i in set(ids or []) if i]
     if not ids:
         return {}

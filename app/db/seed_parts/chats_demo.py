@@ -27,10 +27,35 @@ repositorio), guardado en el almacén de objetos con una clave fija.
 from __future__ import annotations
 import logging
 
-import hashlib
 import struct
 import zlib
 from datetime import datetime, timedelta, timezone
+from app.core.security import get_password_hash
+from app.db.seed_parts._sesion import SLUG_DEMO, sesion_de_siembra
+from app.models.client_portal import ClientUser
+from app.models.clients import Client
+from app.models.collaboration import (
+    CollaborationConversation,
+    CollaborationConversationMember,
+    CollaborationGroupConversation,
+    CollaborationMessage,
+    CollaborationMessageVersion,
+    CollaborationReaction,
+    CollaborationWorkspace,
+)
+from app.models.mfa import Organization
+from app.models.portal_conversations import (
+    PortalConversation,
+    PortalConversationMessage,
+    PortalConversationMessageVersion,
+    PortalConversationParticipant,
+    PortalConversationPolicy,
+    PortalConversationReaction,
+)
+from app.models.project import Project
+from app.models.service_desk import ChannelConversation, ChannelMessage
+from app.models.service_desk.mercado import ChannelMessageVersion, ChannelReaction
+from app.models.user import User
 
 #: Usuarios del portal de la demo (si la empresa no tiene ninguno). Los alinea
 #: `scripts/sincronizar_contrasenas_demo.py` con DEFAULT_USER_PASSWORD.
@@ -64,6 +89,7 @@ def _hace(dias: float, horas: float = 0) -> datetime:
 
 
 def _guardar_imagen(clave: str):
+    # import tardío: los tests sustituyen `storage`
     from app.services.collaboration._storage import storage
     return storage.save_bytes(clave, png_demo())
 
@@ -71,7 +97,6 @@ def _guardar_imagen(clave: str):
 # ── Personas ─────────────────────────────────────────────────────────────────
 
 def _equipo(db, org_id) -> dict:
-    from app.models.user import User
     filas = {u.username: u for u in db.query(User).filter(User.organization_id == org_id).all()}
     admin = filas.get("admin") or next(iter(filas.values()), None)
     return {"admin": admin, "ana": filas.get("ana.torres") or admin, "luis": filas.get("luis.vega") or admin}
@@ -80,10 +105,6 @@ def _equipo(db, org_id) -> dict:
 def clientes_del_portal(db, org_id) -> list:
     """Los usuarios del portal activos de la empresa; si no hay, los dos de la demo."""
     from app.core.config import settings
-    from app.core.security import get_password_hash
-    from app.models.client_portal import ClientUser
-    from app.models.clients import Client
-    from app.models.project import Project
     activos = db.query(ClientUser).filter(ClientUser.organization_id == org_id, ClientUser.is_active.is_(True),
                                           ClientUser.archived_at.is_(None)).order_by(ClientUser.created_at).all()
     if len(activos) >= 2:
@@ -113,7 +134,6 @@ def clientes_del_portal(db, org_id) -> list:
 # ── 1 y 2. Colaboración (chat interno y pestaña «Chat» del portal) ───────────
 
 def _espacio(db, org_id):
-    from app.models.collaboration import CollaborationWorkspace
     ws = db.query(CollaborationWorkspace).filter(CollaborationWorkspace.organization_id == org_id).first()
     if ws is None:
         ws = CollaborationWorkspace(organization_id=org_id, name="ContecFlow Demo")
@@ -125,10 +145,7 @@ def _espacio(db, org_id):
 def _grupo_de_colaboracion(db, org_id, titulo: str, miembros: list, clientes: list, guion: list,
                            creado_por) -> bool:
     """Crea el grupo con su guion si no existe. `guion`: dicts con autor, texto, hace, y extras."""
-    from app.models.collaboration import (
-        CollaborationConversation, CollaborationConversationMember, CollaborationGroupConversation,
-        CollaborationMessage, CollaborationMessageVersion, CollaborationReaction,
-    )
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.collaboration import adjuntos as adjuntos_del_chat
     if db.query(CollaborationGroupConversation).filter(CollaborationGroupConversation.organization_id == org_id,
                                                        CollaborationGroupConversation.title == titulo).first():
@@ -233,11 +250,8 @@ def _chat_del_portal(db, org_id, eq, clientes) -> bool:
 # ── 3. Conversación formal con supervisión ───────────────────────────────────
 
 def _conversacion_formal(db, org_id, eq, clientes) -> bool:
-    from app.models.portal_conversations import (
-        PortalConversation, PortalConversationMessage,
-        PortalConversationMessageVersion, PortalConversationParticipant, PortalConversationPolicy,
-        PortalConversationReaction,
-    )
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.documentos import adjuntos as gestor
     if db.query(PortalConversation).filter(PortalConversation.organization_id == org_id,
                                            PortalConversation.title == MARCA_FORMAL).first():
         return False
@@ -283,7 +297,6 @@ def _conversacion_formal(db, org_id, eq, clientes) -> bool:
     m3 = _msg("Os adjunto el borrador de la estimación (captura del plan).", (3, 5), tipo="attachment", padre=m2.id)
     g = _guardar_imagen(f"portal-chat/{org_id}/{conv.id}/demo_estimacion-cambio.png")
     # D-27 (migración 257): documento del gestor del módulo `chat_portal` con su versión 1.
-    from app.services.documentos import adjuntos as gestor
     adjunto = gestor.crear_de_conversacion(
         db, "chat_portal", org=org_id, conversacion=("portal_conversation", conv.id), mensaje=("portal_message", m3.id),
         nombre="estimacion-cambio.png", mime="image/png", guardado=g, user_id=ana.id, client_id=None,
@@ -307,13 +320,12 @@ def _conversacion_formal(db, org_id, eq, clientes) -> bool:
 # ── 4. Chat en vivo de Soporte con traspaso a agente y ticket ────────────────
 
 def _chat_en_vivo(db, org_id, eq, clientes) -> bool:
-    from app.models.service_desk import ChannelConversation, ChannelMessage
-    from app.models.service_desk.mercado import ChannelMessageVersion, ChannelReaction
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.documentos import adjuntos as gestor
+    from app.services.service_desk.conversaciones import _asegurar_ticket  # import tardío: ídem
     if db.query(ChannelConversation).filter(ChannelConversation.organization_id == org_id,
                                             ChannelConversation.external_id == MARCA_EN_VIVO).first():
         return False
-    from app.services.service_desk.conversaciones import _asegurar_ticket
     luis = eq["luis"]
     cli = clientes[1] if len(clientes) > 1 else clientes[0]
     conv = ChannelConversation(organization_id=org_id, channel="livechat", external_id=MARCA_EN_VIVO,
@@ -400,9 +412,6 @@ def resumen_de_siembra(hecho: dict) -> str:
 
 def seed_chats_demo() -> None:
     """`python -m app.db.seed` (modo demo de setup.bat/setup.sh): chats de ejemplo de la empresa demo."""
-    from app.db.seed_parts._sesion import sesion_de_siembra
-    from app.models.mfa import Organization
-    from app.db.seed_parts._sesion import SLUG_DEMO
     db = sesion_de_siembra()
     try:
         org = db.query(Organization).filter(Organization.slug == SLUG_DEMO).first()
@@ -411,13 +420,10 @@ def seed_chats_demo() -> None:
             return
         hecho = sembrar_chats(db, org.id)
         print(f"  Chats de ejemplo: {resumen_de_siembra(hecho)}")
-    except Exception as exc:  # noqa: BLE001 - un chat de ejemplo no tumba la siembra
+    except Exception as exc:  # un chat de ejemplo no tumba la siembra
         logging.getLogger(__name__).warning("seed_chats_demo: excepcion ignorada", exc_info=True)
         db.rollback()
         print(f"  Chats de ejemplo: no se pudieron sembrar ({exc})")
     finally:
         db.close()
 
-
-def huella_png() -> str:
-    return hashlib.sha256(png_demo()).hexdigest()

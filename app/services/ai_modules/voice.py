@@ -25,6 +25,17 @@ _log = logging.getLogger(__name__)
 from app.services.ai_modules._base import (
     call_ai_unified, log_action,
 )
+import base64
+import hashlib
+import hmac
+import re as _re
+from app.core.codigos_de_error import error
+from app.schemas.service_desk import TicketCreateIn
+from app.schemas.tasks import TaskCreate
+from app.services.project_service import contar_tareas, scope_projects_query
+from app.services.service_desk.ticket_creation_service import build_internal_ticket
+from app.services.task_service import create_task_record
+from app.services.textos_de_salida import texto
 
 def _voice_parse_intent(db, transcript: str, current_user) -> tuple:
     """Llama al LLM con el transcript y extrae (intent, entities, action_description).
@@ -32,7 +43,6 @@ def _voice_parse_intent(db, transcript: str, current_user) -> tuple:
     Devuelve siempre una tupla 3 — fallback a ("unknown", {}, "...") si el LLM
     falla o el JSON no parsea.
     """
-    import re as _re
     intent = "unknown"
     entities: dict = {}
     action_taken = ""
@@ -58,7 +68,7 @@ Responde SOLO con JSON: {{"intent": "...", "entities": {{...}}, "action_descript
                 entities = data.get("entities", {})
                 action_taken = data.get("action_description", "")
             # intentional: best-effort fallback, log noise outweighs diagnostic value
-            except json.JSONDecodeError:
+            except json.JSONDecodeError:  # motivo: texto no JSON: se trata como texto plano
                 pass
     except Exception as e:
         _log.warning(f"Voice command parsing failed: {e}")
@@ -74,7 +84,6 @@ def _voice_find_project_scoped(db, name_pattern: str, current_user):
     cualquier proyecto. Ahora pasa por `scope_projects_query`, la misma regla
     de organizacion + rol + permisos por proyecto que el listado.
     """
-    from app.services.project_service import scope_projects_query
     q = db.query(Project).filter(contiene(Project.name, name_pattern))
     return scope_projects_query(q, db, current_user).order_by(Project.name).first()
 
@@ -96,9 +105,6 @@ def _clave_de_firma() -> bytes:
 
 
 def _firmar_propuesta(accion: dict, user_id: str) -> str:
-    import base64
-    import hashlib
-    import hmac
     cuerpo = dict(accion, _u=user_id, _exp=int(time.time()) + _VIGENCIA_DE_LA_PROPUESTA_S)
     datos = base64.urlsafe_b64encode(json.dumps(cuerpo, sort_keys=True, default=str).encode()).decode()
     firma = hmac.new(_clave_de_firma(), datos.encode(), hashlib.sha256).hexdigest()
@@ -106,10 +112,6 @@ def _firmar_propuesta(accion: dict, user_id: str) -> str:
 
 
 def _verificar_propuesta(token: str, user_id: str) -> dict:
-    import base64
-    import hashlib
-    import hmac
-    from app.core.codigos_de_error import error
     try:
         datos, firma = (token or "").rsplit(".", 1)
         esperada = hmac.new(_clave_de_firma(), datos.encode(), hashlib.sha256).hexdigest()
@@ -125,8 +127,8 @@ def _verificar_propuesta(token: str, user_id: str) -> dict:
 
 def _t(db, current_user, clave: str, **params) -> str:
     """Texto `voz.<clave>` en el idioma de la persona (23-11-2026: antes castellano fijo)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, user_id=getattr(current_user, "id", None),
                               org_id=getattr(current_user, "organization_id", None))
     return texto(f"voz.{clave}", idioma, **params)
@@ -138,14 +140,13 @@ def _proponer(result: dict, accion: dict, current_user) -> None:
 
 def _ejecutar_propuesta(db, current_user, accion: dict, transcript: str) -> str:
     """Ejecuta la propuesta firmada con el servicio de su dominio. Devuelve el texto."""
-    from app.services.project_service import scope_projects_query
     tipo = accion.get("type")
     if tipo == "log_hours":
+        # import tardío: los tests sustituyen `crear_imputacion_validada`
         from app.services.imputation_service.alta import crear_imputacion_validada
         proyecto = scope_projects_query(db.query(Project).filter(Project.id == accion.get("project_id")),
                                         db, current_user).first()
         if not proyecto:
-            from app.core.codigos_de_error import error
             raise error(404, "no_encontrado", que="proyecto")
         crear_imputacion_validada(current_user, db, project_id=proyecto.id, fecha=timeutil.today_for_user(current_user),
                                   horas=float(accion.get("hours") or 0),
@@ -153,10 +154,7 @@ def _ejecutar_propuesta(db, current_user, accion: dict, transcript: str) -> str:
                                   is_billable=bool(proyecto.is_billable))
         return _t(db, current_user, "registradas", horas=accion.get("hours"), proyecto=proyecto.name)
     if tipo == "create_task":
-        from app.schemas.tasks import TaskCreate
-        from app.services.task_service import create_task_record
         if not accion.get("project_id"):
-            from app.core.codigos_de_error import error
             raise error(400, "elige_proyecto")
         prioridad = accion.get("priority") if accion.get("priority") in ("low", "medium", "high", "critical") else "medium"
         task = create_task_record(db, TaskCreate(title=str(accion.get("title") or "")[:255],
@@ -164,8 +162,6 @@ def _ejecutar_propuesta(db, current_user, accion: dict, transcript: str) -> str:
         return (_t(db, current_user, "tarea_creada_en", titulo=task.title, proyecto=accion["project_name"])
                 if accion.get("project_name") else _t(db, current_user, "tarea_creada", titulo=task.title))
     if tipo == "create_ticket":
-        from app.schemas.service_desk import TicketCreateIn
-        from app.services.service_desk.ticket_creation_service import build_internal_ticket
         urgencia = accion.get("priority") if accion.get("priority") in ("low", "medium", "high", "critical") else "medium"
         titulo = str(accion.get("title") or "")[:255]
         ticket = build_internal_ticket(db, TicketCreateIn(title=titulo, description=titulo, urgency=urgencia),
@@ -173,7 +169,6 @@ def _ejecutar_propuesta(db, current_user, accion: dict, transcript: str) -> str:
         db.add(ticket)
         db.flush()
         return _t(db, current_user, "ticket_creado", ticket=ticket.number or ticket.title)
-    from app.core.codigos_de_error import error
     raise error(400, "voz_propuesta_no_valida")
 
 
@@ -232,7 +227,6 @@ def _voice_handle_get_summary(db, current_user, entities: dict, result: dict) ->
     project = _voice_find_project_scoped(db, entities['project_name'], current_user)
     if project:
         # Punto 41 (09-12-2026, caso 5): contadas en SQL (antes, las tareas enteras con imputaciones y comentarios).
-        from app.services.project_service import contar_tareas
         c = contar_tareas(db, [project.id]).get(project.id, {})
         total, done = c.get("total", 0), c.get("hechas", 0)
         result["action"] = _t(db, current_user, "resumen_proyecto", proyecto=project.name,
@@ -296,7 +290,6 @@ def process_voice_core(transcript: str, db, current_user,
     if confirm:
         # A6: se ejecuta la propuesta firmada, tal cual, sin volver a llamar al LLM.
         if not accion_firmada:
-            from app.core.codigos_de_error import error
             raise error(400, "voz_propuesta_no_valida")
         accion = _verificar_propuesta(accion_firmada, current_user.id)
         intent = accion.get("type") or "unknown"

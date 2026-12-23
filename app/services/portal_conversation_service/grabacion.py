@@ -56,6 +56,15 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.grabacion_con_clientes import CANALES, PortalCallRecordingConsent
 from app.services.portal_conversation_service import ajustes as _ajustes
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.client_portal import ClientUser
+from app.models.collaboration import CollaborationCall, CollaborationRecording, CollaborationTranscript
+from app.models.portal_conversations import PortalConversation, PortalConversationCall
+from app.models.service_desk import ChannelConversation
+from app.models.service_desk.mercado import ChannelCall
+from app.services.collaboration._permissions import assert_conversation_access
+from app.services.documentos import adjuntos
+from app.services.portal_conversation_service._comun import _equipo_participa
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +79,9 @@ AVISO_POR_DEFECTO = (
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 # ── La llamada, sea del chat que sea ─────────────────────────────────────────
@@ -99,7 +110,7 @@ def cargar(db: Session, canal: str, call_id: str, organization_id: Optional[str]
     if canal not in CANALES:
         raise error(404, "portal_llamada_no_encontrada")
     if canal == "colaboracion":
-        from app.models.collaboration import CollaborationCall
+        # import tardío: ciclo con app.services.collaboration.portal_chat
         from app.services.collaboration.portal_chat import clientes_de
         c = db.query(CollaborationCall).filter(CollaborationCall.id == call_id,
                                                CollaborationCall.organization_id == organization_id).first()
@@ -109,7 +120,6 @@ def cargar(db: Session, canal: str, call_id: str, organization_id: Optional[str]
         return Llamada(canal, c.id, c.conversation_id, c.organization_id, estado == "active",
                        sorted(clientes_de(db, c.conversation_id)), c)
     if canal == "conversacion":
-        from app.models.portal_conversations import PortalConversation, PortalConversationCall
         c = db.query(PortalConversationCall).filter(PortalConversationCall.id == call_id,
                                                     PortalConversationCall.organization_id == organization_id).first()
         if c is None:
@@ -118,8 +128,6 @@ def cargar(db: Session, canal: str, call_id: str, organization_id: Optional[str]
         clientes = _clientes_de_conversacion_formal(conv) if conv is not None else []
         return Llamada(canal, c.id, c.conversation_id, c.organization_id, c.status in ("ringing", "active"),
                        clientes, c, conv)
-    from app.models.service_desk import ChannelConversation
-    from app.models.service_desk.mercado import ChannelCall
     c = db.query(ChannelCall).filter(ChannelCall.id == call_id, ChannelCall.organization_id == organization_id).first()
     if c is None:
         raise error(404, "portal_llamada_no_encontrada")
@@ -132,14 +140,13 @@ def cargar(db: Session, canal: str, call_id: str, organization_id: Optional[str]
 def exigir_acceso_del_operador(db: Session, usuario, llamada: Llamada) -> None:
     """El operador participa en la conversación de la llamada (misma empresa, ya filtrada en `cargar`)."""
     if llamada.canal == "colaboracion":
-        from app.services.collaboration._permissions import assert_conversation_access
         assert_conversation_access(db, usuario, llamada.conversation_id)
         return
     if llamada.canal == "conversacion":
-        from app.services.portal_conversation_service._comun import _equipo_participa
         if llamada.conversacion is None or not _equipo_participa(db, llamada.conversacion, usuario):
             raise error(403, "portal_llamada_sin_acceso")
         return
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     if not (getattr(usuario, "is_superadmin", False) or tiene(db, usuario, "sd.completo")):
         raise error(403, "portal_llamada_sin_acceso")
@@ -191,7 +198,7 @@ def _abierta(filas: list[PortalCallRecordingConsent]) -> bool:
 def grabando(db: Session, canal: str, call_id: str, organization_id: str) -> bool:
     try:
         llamada = cargar(db, canal, call_id, organization_id)
-    except Exception:  # noqa: BLE001 - sin llamada, no se graba
+    except Exception:  # sin llamada, no se graba
         log.debug("grabando: excepcion ignorada", exc_info=True)
         return False
     return _grabando(_ronda_actual(db, llamada)[1])
@@ -206,11 +213,12 @@ def texto_del_aviso(aj, transcribir: bool) -> str:
 
 def estado(db: Session, llamada: Llamada, *, cliente=None) -> dict:
     """Lo que pintan las dos pantallas: si se puede grabar, si se está grabando y quién ha respondido."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     aj = _ajustes.leer(db, llamada.organization_id)
     ronda, filas = _ronda_actual(db, llamada)
     mia = next((f for f in filas if cliente is not None and f.client_user_id == cliente.id), None)
     transcribir = bool(filas) and filas[0].purpose == "recording_transcript"
-    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     return {
         "channel": llamada.canal, "call_id": llamada.id, "conversation_id": llamada.conversation_id,
         "with_clients": bool(llamada.clientes),
@@ -236,6 +244,7 @@ def estado(db: Session, llamada: Llamada, *, cliente=None) -> dict:
 
 def _auditar(db: Session, llamada: Llamada, accion: str, *, usuario=None, cliente=None, datos: Optional[dict] = None,
              ip: Optional[str] = None, ua: Optional[str] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     meta = {"channel": llamada.canal, "call_id": llamada.id, "conversation_id": llamada.conversation_id,
             **(datos or {})}
@@ -260,7 +269,7 @@ def _avisar(db: Session, llamada: Llamada) -> None:
             from app.services.service_desk import canales_en_vivo
             canales_en_vivo._a_operadores(llamada.conversacion, "call_recording", datos)
             canales_en_vivo._al_cliente(llamada.conversacion, "call_recording", datos)
-    except Exception:  # noqa: BLE001 - el aviso es un extra; las pantallas consultan el estado
+    except Exception:  # el aviso es un extra; las pantallas consultan el estado
         log.debug("grabación del portal: aviso no enviado", exc_info=True)
 
 
@@ -268,7 +277,6 @@ def _avisar(db: Session, llamada: Llamada) -> None:
 
 def _exigir_clientes_sin_limitacion(db: Session, llamada: Llamada, usuario=None) -> None:
     """PENDIENTE 7b: un cliente con el tratamiento limitado no se graba (aunque hubiera consentido antes)."""
-    from app.models.client_portal import ClientUser
     from app.services import rgpd_tratamiento as rt
     if rt.exclusion(db, llamada.organization_id, rt.GRABACION).vacia:
         return
@@ -382,12 +390,13 @@ def retirar(db: Session, cliente, llamada: Llamada, *, ip: Optional[str] = None,
 def _iniciar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConsent]) -> None:
     # PENDIENTE 51: primero el servidor (409 `rgpd_grabacion_limitada` si un cliente tiene limitado el tratamiento:
     # no se graba nada y la respuesta no se guarda).
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     en_servidor = servidor.iniciar(db, llamada, filas)
     ahora = _ahora()
     grabacion_id = None
     if llamada.canal == "colaboracion":
-        from app.models.collaboration import CollaborationRecording
+        # import tardío: ciclo con app.services.collaboration.calls
         from app.services.collaboration.calls import EXTENSION_DE_GRABACION, PROVEEDOR_DE_GRABACION
         rec = CollaborationRecording(
             organization_id=llamada.organization_id, call_id=llamada.id, storage_provider=PROVEEDOR_DE_GRABACION,
@@ -408,16 +417,16 @@ def _iniciar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConse
 
 def _parar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConsent], *, motivo: str,
            usuario=None) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     ahora = _ahora()
     for f in filas:
         if f.recording_started_at is not None and f.recording_ended_at is None:
             f.recording_ended_at = ahora
     rec_id = next((f.recording_id for f in filas if f.recording_id), None)
-    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     servidor.parar(db, llamada, filas[0].round, motivo=motivo, usuario=usuario)
     if llamada.canal == "colaboracion":
         if rec_id:
-            from app.models.collaboration import CollaborationRecording
             rec = db.get(CollaborationRecording, rec_id)
             if rec is not None and rec.ended_at is None:
                 rec.ended_at = ahora
@@ -431,7 +440,7 @@ def _parar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConsent
             reunion = asistente.reunion_de(db, llamada.id)
             if reunion is not None and reunion.status == "grabando":
                 asistente._terminar(db, reunion, usuario)
-        except Exception:  # noqa: BLE001 - parar la grabación no depende del acta
+        except Exception:  # parar la grabación no depende del acta
             log.warning("grabación del portal: no se pudo cerrar el asistente de %s", llamada.id, exc_info=True)
     _auditar(db, llamada, "recording_stopped", usuario=usuario,
              datos={"round": filas[0].round, "reason": motivo, "recording_id": rec_id})
@@ -448,7 +457,7 @@ def al_terminar_llamada(db: Session, canal: str, call_id: str, organization_id: 
             for f in filas:
                 if f.status == "pending":
                     f.status = "cancelled"
-    except Exception:  # noqa: BLE001 - colgar no puede fallar por la grabación
+    except Exception:  # colgar no puede fallar por la grabación
         log.warning("grabación del portal: cierre al colgar %s/%s", canal, call_id, exc_info=True)
 
 
@@ -482,19 +491,18 @@ def exigir_consentimiento(db: Session, canal: str, call_id: str, organization_id
 
 def descargar_transcripcion(db: Session, usuario, llamada: Llamada) -> tuple[bytes, str]:
     """La transcripción de una llamada grabada con consentimiento (texto). Auditada."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     if not _filas(db, llamada):
         raise error(404, "no_encontrado", detail="Grabación no encontrada", que="grabacion")
     texto = ""
     if llamada.canal == "colaboracion":
-        from app.models.collaboration import CollaborationTranscript
         t = db.query(CollaborationTranscript).filter(CollaborationTranscript.call_id == llamada.id,
                                                      CollaborationTranscript.organization_id == llamada.organization_id
                                                      ).first()
         texto = t.text if t is not None else ""
     if not texto:
         # PENDIENTE 51: la transcripción en el servidor de la última ronda que la tenga.
-        from app.services.documentos import adjuntos
-        from app.services.portal_conversation_service import grabacion_en_servidor as servidor
         fila = next((f for f in reversed(servidor.de_la_llamada(db, llamada)) if f.transcript_document_id), None)
         doc = adjuntos.uno(db, servidor.MODULO, fila.transcript_document_id, llamada.organization_id) if fila else None
         version = adjuntos.cabeza(doc) if doc is not None else None
@@ -535,8 +543,8 @@ def purgar_caducadas(db: Session, organization_id: str) -> dict:
     - transcripciones de esas llamadas: `PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS`;
     - consentimientos (evidencia): lo que dure la mayor de las dos.
     """
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from app.models.collaboration import CollaborationRecording, CollaborationTranscript
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     aj = _ajustes.leer(db, organization_id)
     ahora = _ahora()
     bloqueos = bloqueos_activos(db, organization_id)
@@ -578,9 +586,9 @@ def purgar_caducadas(db: Session, organization_id: str) -> dict:
         db.delete(f)
         informe["consents"] += 1
     # PENDIENTE 51: audio y transcripción en el servidor (documentos del gestor), con el mismo bloqueo.
-    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     informe.update(servidor.vencidas(db, organization_id, aj, bloqueos))
     if any(informe.values()):
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         entrada = audit_log(db, None, "portal_recording.retention_purge", RECURSO, None, "retention",
                             metadata={"organization_id": organization_id, **informe, "active_holds": len(bloqueos)})
@@ -592,6 +600,7 @@ def purgar_caducadas(db: Session, organization_id: str) -> dict:
 # ── RGPD (copia y supresión del usuario del portal) ──────────────────────────
 
 def copia_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     if not client_ids:
         return {"portal_call_recordings": {"consents": [], "server_recordings": []}}
@@ -604,14 +613,13 @@ def copia_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
 
 def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: list[str], org: str) -> None:
     """409 si algún consentimiento suyo (o la grabación/transcripción de esa llamada) está bajo bloqueo legal."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from app.models.collaboration import CollaborationRecording, CollaborationTranscript
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     if not client_ids:
         return
     bloqueos = bloqueos_activos(db, org)
     if not bloqueos:
         return
-    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     servidor.exigir_sin_bloqueo_legal(db, client_ids, org)
     M = PortalCallRecordingConsent
     base = db.query(M).filter(M.organization_id == org, M.client_user_id.in_(client_ids))
@@ -634,7 +642,7 @@ def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
 
     Comprueba antes el bloqueo legal (409). No hace commit (lo hace la solicitud RGPD).
     """
-    from app.models.collaboration import CollaborationRecording, CollaborationTranscript
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     if not client_ids:
         return {"consents": 0, "recordings": 0, "transcripts": 0, "server_recordings": 0, "server_documents": 0}

@@ -14,6 +14,8 @@ from app.models.task import Task
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.project import Project
+from app.services.numbering import next_numbered_code
 
 
 TaskModel = Task
@@ -71,7 +73,6 @@ def list_recurring_tasks_payload(
     # PENDIENTE 90: el código y el nombre del proyecto van en la misma consulta y los nombres de las personas en otra
     # sola (la pantalla no pide nada por fila). Las personas aparte porque el filtro de empresa de la sesión sobre
     # `users` iría al WHERE y quitaría las reglas sin responsable de un OUTER JOIN.
-    from app.models.project import Project
     q = (db.query(RecurringTask, Project.code, Project.name)
          .join(Project, Project.id == RecurringTask.project_id))
     if project_id:
@@ -87,7 +88,6 @@ def list_recurring_tasks_payload(
 
 def _exigir_proyecto_y_persona(db: Session, project_id: Optional[str], assignee_id: Optional[str]) -> None:
     """PENDIENTE 90: el proyecto y la persona tienen que ser de la empresa (la sesión filtra; si no se ve, 404)."""
-    from app.models.project import Project
     if project_id and not db.query(Project.id).filter(Project.id == project_id).first():
         raise ErrorDeDominio(404)
     if assignee_id and not db.query(User.id).filter(User.id == assignee_id).first():
@@ -123,6 +123,7 @@ def create_recurring_task_record(db: Session, payload, current_user: User) -> di
     )
     db.add(rt)
     db.flush()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "CREATE", "recurring_tasks", rt.id, rt.title, new_values=_valores_de_auditoria(rt))
     db.commit()
@@ -152,6 +153,7 @@ def update_recurring_task_record(db: Session, rt_id: str, payload, current_user:
     antes = _valores_de_auditoria(rt)
     for k, v in cambios.items():
         setattr(rt, k, v)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "UPDATE", "recurring_tasks", rt.id, rt.title,
               old_values=antes, new_values=_valores_de_auditoria(rt))
@@ -163,6 +165,7 @@ def delete_recurring_task_record(db: Session, rt_id: str, current_user: Optional
     rt = db.query(RecurringTask).filter(RecurringTask.id == rt_id).first()
     if not rt:
         raise ErrorDeDominio(404)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "DELETE", "recurring_tasks", rt.id, rt.title, old_values=_valores_de_auditoria(rt))
     db.delete(rt)
@@ -234,11 +237,11 @@ def _siguiente_codigo_de_tarea(session) -> str:
     """
     # Auditoría 22-11-2026 (M37): la MISMA secuencia bloqueada que el alta de
     # tareas (`task_service.create_task_record`), no `max(code)` de texto.
-    from app.services.numbering import next_numbered_code
     return next_numbered_code(session, "task", prefix="TSK", padding=5)
 
 
 def _fecha_de_titulo(db: Session, rt, dia, current_user: User) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import formatear_fecha, idioma_de_salida
     org = getattr(rt, "organization_id", None) or getattr(current_user, "organization_id", None)
     return formatear_fecha(dia, idioma_de_salida(db, org_id=org))
@@ -287,6 +290,7 @@ def materialize_recurring_tasks_cmd(db: Session, dry_run: bool, current_user: Us
         # `RECURRING_TASKS_MAX_CATCHUP` más recientes (las anteriores se dan por
         # pasadas, como hacen Jira o Asana con las repeticiones atrasadas), y cada
         # recurrencia se confirma por separado.
+        # import tardío: los tests sustituyen `get_runtime_int`
         from app.services.settings_service import get_runtime_int
         tope = int(get_runtime_int(db, "RECURRING_TASKS_MAX_CATCHUP", getattr(rt, "organization_id", None)) or 0)
         pendientes = list(_ocurrencias_pendientes(rt, hoy))

@@ -26,6 +26,7 @@ import app.services.bi_tokens_service as _bi
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoCodigo, largo_de_columna
 from pydantic import Field
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION
 
 router = APIRouter()
 
@@ -105,7 +106,7 @@ def bi_data_timesheets(
     granularidad: Optional[str] = Query(None, description="day, week, month o auto: devuelve la serie agregada del periodo en vez de filas."),
     tz: Optional[str] = Query(None, description="Zona IANA; por defecto, la de la empresa del token."),
     page: int = Query(1, ge=1),
-    page_size: int = Query(500, ge=1, le=5000),
+    page_size: int = Query(500, ge=1, le=MAX_EXPORTACION_POR_PETICION),
     bi_token: Optional[str] = Depends(get_bi_token),
     db: Session = Depends(sesion_de_sistema("bi: token BI")),
 ):

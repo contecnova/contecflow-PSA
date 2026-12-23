@@ -19,7 +19,7 @@ import { usePeriodo } from '../../hooks/usePeriodo'
 import { useAppT } from '../../i18n/AppLangContext'
 import type { DesgloseDeMargen, FiltroDeMargen } from '../../services/api/tipos-analitica'
 import { SIN_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../../utils/periodo'
-import { extractErr, fmtCurrency } from '../../utils/helpers'
+import { extractErr, fmtCurrency, fmtFijo } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { LEYENDA_XS, TOOLTIP_SUPERFICIE_3_REDONDO_XS } from '../../constants/estilosGrafico'
@@ -27,7 +27,7 @@ import { LEYENDA_XS, TOOLTIP_SUPERFICIE_3_REDONDO_XS } from '../../constants/est
 type Por = 'proyecto' | 'cliente'
 const EJE = { fontSize: 'var(--text-2xs)', fill: 'var(--text-2)' }
 
-const pct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(1)}%`)
+const pct = (v: number | null | undefined) => (v == null ? '—' : `${fmtFijo(v, 1)}%`)
 
 export default function EvolucionDelMargen() {
   const t = useAppT()
@@ -106,7 +106,7 @@ export default function EvolucionDelMargen() {
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-4)" />
                 <XAxis dataKey="etiqueta" tick={EJE} />
                 <YAxis yAxisId="dinero" tick={EJE} tickFormatter={v => fmtCurrency(v as number, monedaEmpresa)} width={80} />
-                <YAxis yAxisId="pct" orientation="right" tick={EJE} tickFormatter={v => `${(v as number).toFixed(0)}%`} />
+                <YAxis yAxisId="pct" orientation="right" tick={EJE} tickFormatter={v => `${fmtFijo(v as number, 0)}%`} />
                 <YAxis yAxisId="proyectos" hide allowDecimals={false} />
                 <Tooltip contentStyle={TOOLTIP_SUPERFICIE_3_REDONDO_XS}
                   formatter={(v, nombre) => {

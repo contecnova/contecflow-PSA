@@ -80,6 +80,8 @@ Open [Search](app:/search) and type two letters or more. Projects, tasks, client
 |---|---|
 | {{documentos.sin_carpetas}} | You do not have access to any. Ask management |
 | It will not let you upload to a folder | You can only read it. Choose another or ask for write permission |
+| “The antivirus blocked the file” | The file contains something harmful and has not been saved. Do not forward it: tell support |
+| “The antivirus is not available right now” | It has not been saved. Try again in a few minutes; if it persists, tell support |
 | The document is checked out | Someone else is changing it. Wait or ask them to check it in |
 | The downloaded file carries your name | It is confidential: it is marked on purpose. Do not forward it |
 | {{documentos.ia_no_permitida_titulo}} | It is too sensitive for the AI. Read it yourself |

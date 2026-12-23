@@ -14,6 +14,7 @@ from app.models.project import Project
 from app.models.financial import ProjectMilestone
 from app.models.user import User
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.project_service import calculate_evm
 
 
 # ── EVM ───────────────────────────────────────────────────────────────────────
@@ -24,7 +25,6 @@ def get_evm_quick(db: Session, project_id: str) -> dict:
     Revisión 2026-11: tenía su copia sin respaldos de BAC y AC (proyectos sin
     `budget_amount` salían en gris) y otro semáforo.
     """
-    from app.services.project_service import calculate_evm
     d = calculate_evm(project_id, db)
     if not d:
         return {"cpi": None, "spi": None, "pct_complete": 0, "health": "grey", "ac": 0, "bac": 0, "ev": 0}

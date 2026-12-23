@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Optional
 from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
+from app.core.codigos_de_error import error
+from app.services.settings_service.por_empresa import ajuste_de_empresa
 
 #: Identificador de empresa admitido en el SQL reescrito y en el nombre del fichero del almacén.
 _ID_EMPRESA = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -17,14 +19,12 @@ _ID_EMPRESA = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 def empresa_valida(org_id: Optional[str]) -> str:
     """El id de empresa, comprobado (va como literal en el SQL y en una ruta de fichero)."""
-    from app.core.codigos_de_error import error
     if not org_id or not _ID_EMPRESA.match(str(org_id)):
         raise error(400, "analitica_campo_no_valido", campo="organization_id")
     return str(org_id)
 
 
 def ajuste(db, clave: str, org_id: Optional[str]) -> Any:
-    from app.services.settings_service.por_empresa import ajuste_de_empresa
     return ajuste_de_empresa(db, clave, org_id)
 
 

@@ -11,6 +11,8 @@ from app.models.performance import ReviewCycle, PerformanceReview, ReviewStatus
 from app.models.user import User
 from app.core.asignacion import es_asignable
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.proveedores.asignabilidad import exigir_desarrollo_permitido
+from sqlalchemy.orm import object_session
 
 
 # ── Eligible reviewers ────────────────────────────────────────────────────────
@@ -105,7 +107,6 @@ def _organizacion_del_ciclo(db: Session, cycle_id: str) -> "str | None":
 def create_review(db: Session, cycle_id: str, reviewee_id: str, reviewer_id: str,
                   review_type: str = "peer", *, validate_eligibility: bool = True) -> PerformanceReview:
     # Migracion 189: un externo solo se evalua si su proveedor lo activa (training_enabled).
-    from app.services.proveedores.asignabilidad import exigir_desarrollo_permitido
     exigir_desarrollo_permitido(db, reviewee_id, como_valor=True)
     if validate_eligibility:
         reviewee = db.query(User).filter(User.id == reviewee_id).first()
@@ -146,6 +147,7 @@ def save_review(db: Session, r: PerformanceReview, updates: dict) -> Performance
     F7 (30-11-2026): las respuestas son el envío del motor de formularios común (mismo id que la
     evaluación), evaluado con la evaluación común (`performance_service/motor.py`)."""
     if "answers" in updates:
+        # import tardío: ciclo con app.services.performance_service
         from app.services.performance_service import motor
         nuevas = updates.pop("answers") or {}
         motor.guardar_respuestas(db, r, nuevas)
@@ -155,7 +157,7 @@ def save_review(db: Session, r: PerformanceReview, updates: dict) -> Performance
                   "score_leadership", "score_innovation"):
             if k in merged:
                 try: setattr(r, k, float(merged[k]) if merged[k] is not None else None)
-                except (TypeError, ValueError): pass
+                except (TypeError, ValueError): pass  # motivo: valor no valido: se ignora
         for k in ("strengths", "improvements", "goals_next"):
             if k in merged:
                 setattr(r, k, merged[k])
@@ -170,6 +172,7 @@ def save_review(db: Session, r: PerformanceReview, updates: dict) -> Performance
 def submit_review(db: Session, r: PerformanceReview) -> PerformanceReview:
     # F7: el envío queda «enviado» con su evaluación común (lo obligatorio lo comprueba la pantalla con la
     # gemela de `evaluar`, como antes; el servidor no bloquea para no cambiar el comportamiento).
+    # import tardío: ciclo con app.services.performance_service
     from app.services.performance_service import motor
     motor.guardar_respuestas(db, r, {}, estado="enviado")
     r.status = ReviewStatus.submitted
@@ -215,7 +218,7 @@ def serialize_reviews(reviews) -> list[dict]:
     """Varias evaluaciones con respuestas y evaluación común leídas EN BLOQUE (cierre de F7, 01-12-2026): antes
     cada fila leía su envío y su definición una a una (N+1 en las listas del ciclo, «mis evaluaciones», el
     histórico y las de una campaña)."""
-    from sqlalchemy.orm import object_session
+    # import tardío: ciclo con app.services.performance_service
     from app.services.performance_service import motor
     reviews = [r for r in reviews or [] if r is not None]
     if not reviews:
@@ -245,7 +248,7 @@ def reservar_para_la_persona_evaluada(datos: dict, lector_id: str) -> dict:
 
 def serialize_review(r, respuestas: "dict | None" = None, resultado=_SIN_LEER) -> dict:
     """`respuestas` y `resultado`: los ya leídos en bloque (`serialize_reviews`); si no, se leen aquí."""
-    from sqlalchemy.orm import object_session
+    # import tardío: ciclo con app.services.performance_service
     from app.services.performance_service import motor
     db = object_session(r)
     answers = dict(respuestas if respuestas is not None else (motor.respuestas_de(db, r) if db is not None else {}))

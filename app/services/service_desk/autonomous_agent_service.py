@@ -45,6 +45,13 @@ from app.services.service_desk.incident_intelligence_service import (
     score_auto_resolution,
 )
 from app.core.codigos_de_error import error
+from app.core.resumen_de_error import resumen_de_error
+from app.models.service_desk import AgentGroupMember, AutonomousPlaybook, AutonomousPlaybookExecution
+from app.models.user import User
+from app.services.settings_service import update_setting
+from app.services.textos_de_salida import TEXTOS, texto
+from app.services.textos_guardados import diferido, pintar, por_clave
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +106,6 @@ def _playbooks_de_la_organizacion(db: Session, org_id) -> list[dict]:
 
     Auditoria 2026-11: se guardaban y nunca se usaban; solo valian los de serie.
     """
-    from app.models.service_desk import AutonomousPlaybook
     filas = db.query(AutonomousPlaybook).filter(
         AutonomousPlaybook.is_active.is_(True), AutonomousPlaybook.organization_id == org_id).all()
     salida = []
@@ -249,13 +255,13 @@ _BUILTIN_PLAYBOOKS = [
 # `publicar_texto_del_operador`) salen como se escribieron.
 
 def _idioma_de_la_empresa(db: Session, org_id, preferido: Optional[str] = None) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, org_id=org_id, preferido=preferido)
 
 
 def nombre_del_playbook(playbook: Optional[dict], idioma: Optional[str]) -> str:
     """Nombre del playbook en `idioma` (los de serie) o el que le puso la empresa."""
-    from app.services.textos_de_salida import TEXTOS, texto
     pb = playbook or {}
     clave = f"autonomo.pb.{pb.get('id')}"
     if clave in TEXTOS and any(p is pb or p.get("id") == pb.get("id") for p in _BUILTIN_PLAYBOOKS):
@@ -269,8 +275,6 @@ def nombre_diferido(playbook: Optional[dict]):
     Migracion 192: el motivo del registro se pinta al leer en el idioma de quien
     mira (`textos_guardados.pintar`), y el nombre de un playbook de serie tambien.
     """
-    from app.services.textos_de_salida import TEXTOS
-    from app.services.textos_guardados import diferido
     pb = playbook or {}
     clave = f"autonomo.pb.{pb.get('id')}"
     if clave in TEXTOS and any(p is pb or p.get("id") == pb.get("id") for p in _BUILTIN_PLAYBOOKS):
@@ -283,7 +287,6 @@ def nombre_diferido(playbook: Optional[dict]):
 def contenido_del_paso(paso: dict, idioma: Optional[str]) -> str:
     """Texto del paso: por su `clave` (pasos de serie) o el escrito (playbooks propios)."""
     if paso.get("clave"):
-        from app.services.textos_de_salida import texto
         return texto(paso["clave"], idioma)
     return paso.get("content", "") or ""
 
@@ -385,19 +388,17 @@ def match_playbook(ticket: Ticket, custom_playbooks: Optional[list[dict]] = None
 
 def _destinatarios_del_paso(db, ticket) -> list:
     """El agente del ticket y los responsables de su cola."""
-    from app.models.service_desk import AgentGroupMember
     ids = [ticket.assigned_to_user_id] if ticket.assigned_to_user_id else []
     if ticket.assigned_group_id:
         ids += [r[0] for r in db.query(AgentGroupMember.user_id).filter(
             AgentGroupMember.group_id == ticket.assigned_group_id,
-            AgentGroupMember.is_lead == True,  # noqa: E712
+            AgentGroupMember.is_lead == True,
         ).all()]
     return list(dict.fromkeys(ids))
 
 
 def _autor_del_agente(db: Session, ticket: Ticket) -> str:
     """«Agente autónomo» en el idioma de la empresa (antes «Autonomous Agent» fijo)."""
-    from app.services.textos_de_salida import texto
     return texto("autonomo.agente", _idioma_de_la_empresa(db, ticket.organization_id))
 
 
@@ -429,7 +430,7 @@ def _resolve_ticket(db: Session, ticket: Ticket, resolution: str, acting_user_id
 
     Antes escribia `status`/`resolved_at` a mano: sin SLA, sin encuesta, sin
     `audit_log` y con `str(enum)` («TicketStatus.new») en el historial."""
-    from app.models.user import User
+    # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
     from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
     actor = db.get(User, acting_user_id) if acting_user_id else None
     cambiar_estado_por_automatismo(db, ticket, TicketStatus.resolved.value, actor=actor,
@@ -497,7 +498,7 @@ def execute_playbook(
 
         except Exception as exc:
             logger.warning("Playbook step %s failed for ticket %s: %s", step_type, ticket.id, exc)
-            steps_executed.append({"type": step_type, "status": "error", "error": str(exc)})
+            steps_executed.append({"type": step_type, "status": "error", **resumen_de_error(exc)})
 
     db.flush()
     return {
@@ -522,7 +523,6 @@ def evaluate_ticket_for_autonomy(db: Session, ticket: Ticket, idioma: Optional[s
           "reason": str,   # en `idioma` (sin el, el de la empresa); clave en `reason_code`
         }
     """
-    from app.services.textos_de_salida import texto
     idioma = _idioma_de_la_empresa(db, ticket.organization_id, idioma)
     # Safety: never autonomously handle critical tickets without KB match
     priority_val = getattr(ticket.priority, "value", str(ticket.priority))
@@ -609,8 +609,6 @@ def _anotar(db: Session, ticket: Ticket, evaluation: dict, estado: str, origen: 
     """Fila del registro de ejecuciones: lo que leen las estadisticas, lo que
     impide que el barrido evalue dos veces el mismo ticket y, en modo
     `suggest`, la propuesta que un agente aplica o descarta."""
-    from app.models.service_desk import AutonomousPlaybookExecution
-    from app.services.textos_guardados import por_clave
     pb = evaluation.get("playbook") or {}
     # Migracion 192: el motivo tambien por clave, para leerlo en otro idioma.
     clave_nota, datos_nota = (por_clave(f"autonomo.motivo.{evaluation['reason_code']}",
@@ -720,7 +718,6 @@ def decidir_sugerencia(db: Session, execution_id: str, user, aplicar: bool) -> d
     sobre un ticket que siga abierto. Aplicar ejecuta el playbook en nombre de
     quien la aplica (sus comentarios y avisos llevan su usuario).
     """
-    from app.models.service_desk import AutonomousPlaybookExecution
     fila = db.query(AutonomousPlaybookExecution).filter(
         AutonomousPlaybookExecution.id == execution_id,
         AutonomousPlaybookExecution.organization_id == getattr(user, "organization_id", None),
@@ -760,7 +757,6 @@ def run_autonomous_scan(db: Session, org_id=None) -> dict:
     Llamado por Celery beat cada 5 minutos, empresa a empresa (`org_id`); sin
     `org_id`, todas. Cada ticket se evalua una sola vez.
     """
-    from app.models.service_desk import AutonomousPlaybookExecution
     ya_evaluados = db.query(AutonomousPlaybookExecution.ticket_id)
     q = db.query(Ticket).filter(
         Ticket.status.in_([TicketStatus.new, TicketStatus.assigned]),
@@ -812,7 +808,6 @@ def list_playbooks(db: Session, org_id=None, idioma: Optional[str] = None) -> li
 
     19-11-2026: el nombre de los de serie en `idioma` (sin el, el de la empresa)."""
     idioma = _idioma_de_la_empresa(db, org_id, idioma)
-    from app.models.service_desk import AutonomousPlaybook
 
     q = db.query(AutonomousPlaybook).filter(AutonomousPlaybook.is_active.is_(True))
     q = q.filter(AutonomousPlaybook.organization_id == org_id)
@@ -873,7 +868,6 @@ def _validar_pasos(pasos: list) -> list[dict]:
 
 def create_playbook(db: Session, data: dict, org_id=None) -> dict:
     """Playbook propio de la empresa."""
-    from app.models.service_desk import AutonomousPlaybook
 
     row = AutonomousPlaybook(
         organization_id=org_id,
@@ -892,7 +886,6 @@ def create_playbook(db: Session, data: dict, org_id=None) -> dict:
 
 
 def _playbook_propio(db: Session, playbook_id: str, org_id):
-    from app.models.service_desk import AutonomousPlaybook
     row = db.query(AutonomousPlaybook).filter(
         AutonomousPlaybook.id == playbook_id, AutonomousPlaybook.organization_id == org_id).first()
     if not row:
@@ -930,8 +923,6 @@ def deactivate_playbook(db: Session, playbook_id: str, org_id=None) -> dict:
 
 def get_execution_stats(db: Session, org_id=None) -> dict:
     """Totales del registro de la empresa: por estado y por playbook."""
-    from app.models.service_desk import AutonomousPlaybookExecution
-    from sqlalchemy import func
 
     base = db.query(AutonomousPlaybookExecution).filter(AutonomousPlaybookExecution.organization_id == org_id)
     por_estado = dict(
@@ -962,8 +953,6 @@ def get_execution_log(db: Session, page: int = 1, page_size: int = 25, org_id=No
 
     El motivo (`resolution_note`) sale en `idioma` si la fila tiene su clave
     (migracion 192); las de antes, con el texto guardado."""
-    from app.models.service_desk import AutonomousPlaybookExecution
-    from app.services.textos_guardados import pintar
 
     q = db.query(AutonomousPlaybookExecution).filter(AutonomousPlaybookExecution.organization_id == org_id)
     if estado:
@@ -1012,7 +1001,6 @@ def configuracion_del_agente(db: Session, org_id) -> dict:
 
 def guardar_configuracion_del_agente(db: Session, org_id, datos: dict) -> dict:
     """Escribe los ajustes del agente en la fila de la empresa (ajustes en caliente)."""
-    from app.services.settings_service import update_setting
     if "mode" in datos and datos["mode"] is not None:
         if datos["mode"] not in MODOS_DEL_AGENTE:
             raise error(422, "modo_no_valido")

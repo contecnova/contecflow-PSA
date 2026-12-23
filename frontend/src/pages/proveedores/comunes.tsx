@@ -21,7 +21,7 @@ import './Proveedores.css'
 export function useProyectosActivos() {
   const { data = [] } = useQuery({
     queryKey: ['projects', 'activos-proveedores'],
-    queryFn: () => projectsApi.list().then(r => r.data.filter(p => p.status === 'active')),
+    queryFn: () => projectsApi.opciones({ status: 'active' }),
     staleTime: STALE_REFERENCE_DATA_MS,
   })
   return data

@@ -53,14 +53,14 @@ class RedisBus(EventBus):
                 channel = message["channel"]
                 try:
                     event = json.loads(message["data"])
-                except Exception:  # noqa: S112
+                except Exception:
                     logger.debug("_listen: excepcion ignorada", exc_info=True)
                     continue
                 queues = list(self._channel_index.get(channel, ()))
                 for q in queues:
                     try:
                         q.put_nowait(event)
-                    except asyncio.QueueFull:
+                    except asyncio.QueueFull:  # motivo: cola llena o cierre: el mensaje en vivo se descarta (no es persistente)
                         pass
         except asyncio.CancelledError:
             return
@@ -92,7 +92,7 @@ class RedisBus(EventBus):
                 if not self._subs.get(ch):
                     await self._pubsub.unsubscribe(ch)
                     self._channel_index.pop(ch, None)
-        except Exception:
+        except Exception:  # motivo: cola llena o cierre: el mensaje en vivo se descarta (no es persistente)
             logger.debug("_unsubscribe: fallo best-effort ignorado", exc_info=True)
 
 

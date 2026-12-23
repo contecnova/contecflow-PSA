@@ -40,7 +40,7 @@ export interface EsqueletoProps {
 /** Una pieza de esqueleto del kit. */
 export function Esqueleto({ forma = 'linea', alto = forma === 'linea' ? 'texto' : 'control', ancho, retardo, tenue = false, className }: EsqueletoProps) {
   const estilo: Record<string, string> = {}
-  if (ancho !== undefined) estilo['--skeletons-width'] = typeof ancho === 'number' ? px(ancho) : ancho
+  if (ancho !== undefined) estilo['--skeletons-width'] = px(ancho) ?? ''
   if (retardo !== undefined) estilo['--skeletons-animation-delay'] = `${retardo}s`
   const clases = [
     forma === 'linea' ? 'skeleton-line' : 'skeleton-rect',

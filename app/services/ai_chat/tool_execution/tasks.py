@@ -3,12 +3,15 @@ from __future__ import annotations
 
 from app.models.task import Task
 from app.services.ai_chat.tool_execution.politica import buscar_persona
+from app.core.abac_enforce import enforce_abac
+from app.schemas import TaskCreate, TaskUpdate
+from app.services.task_service import create_task_record, update_task_record
+from app.services.tasks.queries import build_task_list_query
 
 
 def _get_overdue_tasks(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: el listado de `GET /tasks` (empleado y externo,
     # solo las suyas), con su filtro de vencidas.
-    from app.services.tasks.queries import build_task_list_query
     q = build_task_list_query(db, user, project_id=tool_input.get("project_id") or None, overdue_only=True)
     tasks = q.order_by(Task.due_date).limit(tool_input.get("limit", 20)).all()
     return {"overdue_tasks": [{
@@ -28,9 +31,6 @@ def _asignado(tool_input, db, user):
 def _create_task(tool_input, db, user, now, is_financial_role):
     # Como `POST /tasks`: ABAC `task/create` y el mismo servicio, que valida el
     # proyecto (`project_for_user`) y deja fuera a empleado y externo.
-    from app.core.abac_enforce import enforce_abac
-    from app.schemas import TaskCreate
-    from app.services.task_service import create_task_record
     enforce_abac(db, user, "task", action="create")
     assignee = _asignado(tool_input, db, user)
     datos = {k: tool_input[k] for k in ("title", "priority", "estimated_hours", "due_date") if tool_input.get(k)}
@@ -43,9 +43,6 @@ def _create_task(tool_input, db, user, now, is_financial_role):
 def _update_task(tool_input, db, user, now, is_financial_role):
     # Como `PATCH /tasks/{id}`: ABAC `task/update` y `update_task_record`, que
     # autoriza (admin, su PM o su asignado) y valida la transición.
-    from app.core.abac_enforce import enforce_abac
-    from app.schemas import TaskUpdate
-    from app.services.task_service import update_task_record
     enforce_abac(db, user, "task", tool_input["task_id"], action="update")
     datos = {k: tool_input[k] for k in ("status", "priority", "due_date") if tool_input.get(k)}
     assignee = _asignado(tool_input, db, user)

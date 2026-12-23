@@ -14,8 +14,10 @@ const { TAREAS, vacio, listar, crear } = vi.hoisted(() => ({ vacio: vi.fn().mock
 ] }))
 
 vi.mock('../services/api', () => ({
-  tasksApi: { list: listar, kanban: vi.fn(), update: vi.fn(), bulkUpdate: vi.fn(), create: crear, movementLog: vacio },
-  projectsApi: { list: vacio }, customFieldsApi: { list: vacio }, semanticApi: {}, projectWorkflowsApi: { get: vacio },
+  tasksApi: { list: listar, kanban: vi.fn(), update: vi.fn(), bulkUpdate: vi.fn(), create: crear, movementLog: vacio,
+    // PENDIENTE 138: los números de las columnas salen del resumen del servidor.
+    resumen: vi.fn().mockResolvedValue({ total: 4, vencidas: 0, por_estado: { todo: 1, in_progress: 1, backlog: 1, cancelled: 1 } }) },
+  projectsApi: { list: vacio, opciones: vi.fn().mockResolvedValue([]) }, customFieldsApi: { list: vacio }, semanticApi: {}, projectWorkflowsApi: { get: vacio },
   issueTypesApi: { list: vacio }, usersApi: { list: vacio }, sprintsApi: { list: vacio },
   cmdbApi: { kanbanConfig: vi.fn().mockResolvedValue({ data: { configured: true, swimlane_by: 'none',
     columns: [{ id: 'c1', status: 'in_progress', wip_limit: 1 }] } }), saveKanbanConfig: vi.fn(), addKanbanColumn: vi.fn(), updateKanbanColumn: vi.fn() },

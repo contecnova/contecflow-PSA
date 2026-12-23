@@ -52,6 +52,14 @@ from typing import Callable, Iterable, Optional
 
 from app.core.codigos_de_error import error
 from app.core.topes_de_texto import es_correo
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.core.encryption import decrypt_value
+from app.db.session import con_empresa, sin_filtro_de_tenant
+from app.models.cierres_multitenant import CodigoDeVerificacion, IdentificadorVerificado
+from app.models.settings import AppSetting, IntegrationCredential
+from app.models.user import User
+from app.models.white_label import OrgBranding
+from app.services.textos_de_salida import texto as _texto
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +88,7 @@ def _workspace(v: str) -> str:
 
 
 def _numero(v: str) -> str:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.sms_service import _normalizar_numero
     return _normalizar_numero(v)
 
@@ -140,15 +149,12 @@ def valores(espacio: Espacio, crudo: Optional[str], lista: bool = False) -> set[
 @contextmanager
 def _entre_empresas(db):
     """Lee las declaraciones de TODAS las empresas: es lo que hay que comparar."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         yield
 
 
 def declaraciones(db, espacio: Espacio) -> dict[str, set[str]]:
     """valor normalizado -> empresas que lo declaran (las filas globales no enrutan)."""
-    from app.models.settings import AppSetting, IntegrationCredential
-    from app.models.white_label import OrgBranding
     salida: dict[str, set[str]] = {}
     with _entre_empresas(db):
         for f in espacio.fuentes:
@@ -170,7 +176,6 @@ def declaraciones(db, espacio: Espacio) -> dict[str, set[str]]:
 
 def verificadas(db, espacio: Espacio, valor: str) -> set[str]:
     """Empresas que han probado la propiedad de `valor`."""
-    from app.models.cierres_multitenant import IdentificadorVerificado
     with _entre_empresas(db):
         return {o for (o,) in db.query(IdentificadorVerificado.organization_id).filter(
             IdentificadorVerificado.clave == espacio.nombre, IdentificadorVerificado.valor == valor).all()}
@@ -273,7 +278,9 @@ def nuevo_codigo(longitud: int = 8) -> str:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(d: Optional[datetime]) -> Optional[datetime]:
@@ -284,7 +291,6 @@ def _aware(d: Optional[datetime]) -> Optional[datetime]:
 
 def crear_codigo(db, usuario, proposito: str, *, clave: Optional[str] = None, valor: Optional[str] = None) -> str:
     """Un código de un solo uso; solo su huella va a la base. Anula los anteriores sin usar."""
-    from app.models.cierres_multitenant import CodigoDeVerificacion
     db.query(CodigoDeVerificacion).filter(
         CodigoDeVerificacion.organization_id == usuario.organization_id,
         CodigoDeVerificacion.user_id == usuario.id,
@@ -303,7 +309,6 @@ def crear_codigo(db, usuario, proposito: str, *, clave: Optional[str] = None, va
 def codigo_vigente(db, huella: str, proposito: str, clave: Optional[str] = None):
     """El código vigente con esa huella, en CUALQUIER empresa (quien lo teclea en el
     bot aún no tiene empresa: el código es lo que la dice)."""
-    from app.models.cierres_multitenant import CodigoDeVerificacion
     with _entre_empresas(db):
         q = db.query(CodigoDeVerificacion).filter(
             CodigoDeVerificacion.huella == huella, CodigoDeVerificacion.proposito == proposito,
@@ -317,8 +322,6 @@ def codigo_vigente(db, huella: str, proposito: str, clave: Optional[str] = None)
 
 
 def _marcar_verificado(db, org_id: str, espacio: Espacio, valor: str, metodo: str, usuario_id: Optional[str]) -> None:
-    from app.db.session import con_empresa
-    from app.models.cierres_multitenant import IdentificadorVerificado
     with con_empresa(db, org_id):
         ya = db.query(IdentificadorVerificado.id).filter(
             IdentificadorVerificado.organization_id == org_id, IdentificadorVerificado.clave == espacio.nombre,
@@ -330,6 +333,7 @@ def _marcar_verificado(db, org_id: str, espacio: Espacio, valor: str, metodo: st
 
 
 def _auditar(db, usuario, accion: str, espacio: Espacio, valor: str, **extra) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, "identificador_reclamable", espacio.nombre, espacio.nombre,
               new_values={"valor": valor, "metodo": espacio.metodo, **extra})
@@ -376,7 +380,6 @@ def iniciar_verificacion(db, usuario, nombre: str, valor: str) -> dict:
 
 def confirmar_codigo(db, usuario, nombre: str, codigo: str) -> dict:
     """Confirma el código recibido por correo (solo la empresa y la persona que lo pidieron)."""
-    from app.models.cierres_multitenant import CodigoDeVerificacion
     espacio = ESPACIOS.get(nombre)
     if espacio is None or espacio.metodo != "correo":
         raise error(404, "identificador_desconocido", espacio=str(nombre)[:40])
@@ -416,8 +419,6 @@ def confirmar_desde_el_bot(db, nombre: str, valor_firmado: Optional[str], codigo
     if fila is None or not v or fila.valor != v:
         logger.warning("%s: verificación desde el bot rechazada (código o valor no casan)", nombre)
         return None
-    from app.db.session import con_empresa
-    from app.models.user import User
     org = fila.organization_id
     with con_empresa(db, org):
         fila.consumed_at = _ahora()
@@ -464,15 +465,17 @@ def _enviar_codigo_por_correo(direccion: str, codigo: str) -> bool:
     """El código a la dirección que se verifica. `Auto-Submitted` y la cabecera
     propia hacen que el lector de buzones lo ignore (`inbound_mail.es_automatico`):
     si llegara como ticket, lo leería quien ocupa la dirección."""
-    from app.services.notification_service import ErrorDeCorreo, ServidorSmtp, construir_mensaje, entregar
-    from app.services.settings_service import outbound_http_timeout
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.notification_service import ErrorDeCorreo
+    from app.services.notification_service import ServidorSmtp  # import tardío: ídem
+    from app.services.notification_service import construir_mensaje  # import tardío: ídem
+    from app.services.notification_service import entregar  # import tardío: ídem
+    from app.services.settings_service import outbound_http_timeout  # import tardío: ídem
     servidor = ServidorSmtp.del_entorno(timeout=outbound_http_timeout(default=15.0))
     if not servidor.configurado:
         logger.warning("correo_soporte: SMTP sin configurar; no se envía el código")
         return False
     # 30-11-2026: del catálogo, en el idioma de quien lo pide (antes castellano + inglés fijos).
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
-    from app.services.textos_de_salida import texto as _texto
     texto = _texto("correo.verificar_soporte.cuerpo", producto=NOMBRE_DEL_PRODUCTO, codigo=codigo,
                    minutos=MINUTOS_DE_VALIDEZ)
     msg = construir_mensaje(remitente=servidor.remitente_efectivo(), para=direccion,
@@ -489,8 +492,6 @@ def _enviar_codigo_por_correo(direccion: str, codigo: str) -> bool:
 
 def _propio(db, proveedor: str, campo: str, org_id: str) -> Optional[str]:
     """El valor que declara ESA empresa (sin respaldo global ni del entorno)."""
-    from app.core.encryption import decrypt_value
-    from app.models.settings import IntegrationCredential
     fila = db.query(IntegrationCredential).filter(
         IntegrationCredential.provider == proveedor, IntegrationCredential.key == campo,
         IntegrationCredential.organization_id == org_id).first()

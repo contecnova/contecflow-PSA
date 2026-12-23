@@ -4,6 +4,7 @@ from app.models.service_desk import Ticket, TicketWatcher
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.service_desk.scoping import scope_ticket_query
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,6 @@ def watchers_para(db: Session, viewer, ticket_id: str) -> list[dict]:
     personas sigue la `politica_de_visibilidad` (el subcontratado no lo ve).
     """
     from app.services import politica_de_visibilidad
-    from app.services.service_desk.scoping import scope_ticket_query
     if not scope_ticket_query(db.query(Ticket.id), db, viewer).filter(Ticket.id == ticket_id).first():
         raise error(404, "no_encontrado", detail="Ticket no encontrado", que="ticket")
     filas = [serialize_ticket_watcher(w) for w in list_ticket_watchers(db, ticket_id)]

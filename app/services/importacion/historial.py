@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errores import ErrorDeDominio
 from app.services.textos_de_salida import texto
+from app.models.billing_reports import ImportJob, ImportStatus
 
 _logger = logging.getLogger(__name__)
 
@@ -47,7 +48,6 @@ def _errores_de_filas(definicion: Any, filas: list) -> list[dict]:
 
 
 def _trabajo(usuario, definicion: Any, totales: dict, **campos):
-    from app.models.billing_reports import ImportJob
     filas = sum(totales.values())
     return ImportJob(entity_type=definicion.tipo, total_rows=filas, processed=filas, created_by=usuario.id,
                      completed_at=datetime.now(timezone.utc), **campos)
@@ -55,7 +55,6 @@ def _trabajo(usuario, definicion: Any, totales: dict, **campos):
 
 def hecha(db: Session, usuario, definicion: Any, totales: dict, creados: dict) -> None:
     """El trabajo de una importación confirmada (dentro de su transacción)."""
-    from app.models.billing_reports import ImportStatus
     db.add(_trabajo(usuario, definicion, totales, status=ImportStatus.completed, succeeded=totales["nuevas"],
                     failed_rows=0, errors=_a_json([]),
                     result_data=_a_json({"creados": creados, "repetidas": totales["repetidas"]})))
@@ -66,7 +65,6 @@ def fallida(db: Session, usuario, definicion: Any, filas: list, totales: dict, e
     guardar, se anota y sale el error de la importación, no este."""
     if e.code in _SIN_TRABAJO:
         return
-    from app.models.billing_reports import ImportStatus
     errores = _errores_de_filas(definicion, filas) if totales["con_errores"] else [
         _error((e.params or {}).get("fila"), None, e.code or "importar_fila_fallida", dict(e.params or {}))]
     try:
@@ -74,6 +72,6 @@ def fallida(db: Session, usuario, definicion: Any, filas: list, totales: dict, e
                         failed_rows=totales["con_errores"] or 1, errors=_a_json(errores),
                         result_data=_a_json({"creados": {}, "repetidas": totales["repetidas"]})))
         db.commit()
-    except Exception:  # noqa: BLE001 — el historial no tapa el error de la importación
+    except Exception:  # el historial no tapa el error de la importación
         _logger.warning("No se pudo guardar el trabajo de la importación fallida (%s)", definicion.tipo, exc_info=True)
         db.rollback()

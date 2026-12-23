@@ -27,6 +27,9 @@ from app.core.codigos_de_error import error
 from app.models.certificaciones import CertAplicabilidad, CertControl, CertCorrespondencia, CertMarco, CertPrograma
 from app.services.auditorias.comun import auditar, org_de
 from app.services.formularios import esquema
+from app.models.formularios import EVIDENCIAS
+from app.services.certificaciones import catalogo, traduccion
+from app.services.formularios import plantillas
 
 DOMINIOS = Path(__file__).resolve().parents[2] / "data" / "formularios" / "dominios_de_norma.yaml"
 #: Tipos de pregunta que se pueden pedir para los controles.
@@ -54,14 +57,12 @@ def normas(db: Session, usuario) -> list[dict]:
 
     30-11-2026 (Biblioteca editable, docs/CERTIFICACIONES.md §3.1.1): salen también los marcos
     propios de la empresa (`sembrado = False`, `propio = True`) y nunca los desactivados."""
-    from app.services.certificaciones import catalogo
     return [{"clave": m["clave"], "nombre": m["nombre"], "version": m["version"],
              "controles": m.get("controles_activos", m["controles"]), "propio": not m.get("sembrado", True)}
             for m in catalogo.marcos(db, usuario) if m.get("activo", True)]
 
 
 def _textos(texto: Optional[str], ident: Optional[str]) -> dict:
-    from app.services.certificaciones import traduccion
     salida = {}
     for idioma in esquema.IDIOMAS:
         t = texto if idioma == "es" else traduccion.texto(texto, idioma)
@@ -113,9 +114,6 @@ def contenido(db: Session, org: str, marco: CertMarco, *, programa_id: Optional[
 
 def generar(db: Session, usuario, datos: dict) -> dict:
     """Plantilla nueva en borrador desde la norma `datos["norma"]` (opcional: `programa_id`, `tipo`, `evidencia`)."""
-    from app.models.formularios import EVIDENCIAS
-    from app.services.certificaciones import catalogo
-    from app.services.formularios import plantillas
     org = org_de(usuario)
     catalogo.asegurar_sembrado(db, org)
     marco = db.query(CertMarco).filter(CertMarco.organization_id == org, CertMarco.clave == datos.get("norma"),

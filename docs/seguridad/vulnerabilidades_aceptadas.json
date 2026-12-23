@@ -1,0 +1,15 @@
+{
+  "_que_es": "Vulnerabilidades de dependencias aceptadas con motivo (PENDIENTE 103). Solo entra una si el código vulnerable no se usa o hay mitigación comprobable. Cada una caduca en 'revisar_antes' (máx. 90 días): pasado ese día vuelve a bloquear la publicación hasta que se revise. 'sin_uso' son nombres que NO pueden aparecer en app/ ni scripts/ (lo comprueba tests/test_vulnerabilidades_aceptadas_103.py); si alguien los empieza a usar, la aceptación deja de valer.",
+  "vulnerabilidades": [
+    {
+      "id": "CVE-2026-137940",
+      "paquete": "pillow",
+      "version": "13.0.0",
+      "resumen": "ImageMath: división o módulo INT32_MIN / -1 en imágenes de modo I (TIFF manipulado) provoca SIGFPE y tumba el proceso.",
+      "motivo": "contecflow no usa ImageMath en ningún sitio (búsqueda en app/ y scripts/ el 22-12-2026: 0 usos). No hay versión corregida publicada.",
+      "sin_uso": ["ImageMath"],
+      "aceptada_el": "2026-12-22",
+      "revisar_antes": "2027-03-22"
+    }
+  ]
+}

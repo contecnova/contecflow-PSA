@@ -51,6 +51,8 @@ from app.services.alm_service import (
     add_install_record, remove_install_record,
     get_compliance_report,
 )
+from app.core.uploads import read_and_validate_upload_sync, safe_filename
+from app.services.alm_ajustes import ajuste_bool, ajuste_float, ajuste_int, ajuste_str
 
 router = APIRouter()
 
@@ -78,7 +80,6 @@ def alm_dashboard(db: Session = Depends(get_db), _=Depends(requiere_capacidad("a
 
 @router.get("/config", summary="Ajustes de ALM que necesita la interfaz (checklist, días de préstamo)")
 def alm_config(db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.consultar"))):
-    from app.services.alm_ajustes import ajuste_bool, ajuste_float, ajuste_int, ajuste_str
     org = getattr(cu, "organization_id", None)
     return APIResponse.ok(data={
         "checklist": alm_actas.checklist_de(db, org),
@@ -308,7 +309,6 @@ def list_asset_attachments(aid: str, db: Session = Depends(get_db), _=Depends(re
 @router.post("/assets/{aid}/attachments", summary="Subir una foto o documento del activo")
 def add_asset_attachment(aid: str, file: UploadFile = File(...), kind: str = Form("photo"),
                          db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.gestionar"))):
-    from app.core.uploads import read_and_validate_upload_sync, safe_filename
     activo_o_404(db, aid)
     contenido = read_and_validate_upload_sync(file)
     adj = alm_actas.adjuntar(db, cu, contenido, safe_filename(file.filename), file.content_type or "application/octet-stream",
@@ -348,7 +348,6 @@ def void_act(act_id: str, data: dict = Body(default={}), db: Session = Depends(g
 @router.post("/acts/{act_id}/attachments", summary="Subir una foto del estado al acta")
 def add_act_attachment(act_id: str, file: UploadFile = File(...), kind: str = Form("photo"),
                        db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.gestionar"))):
-    from app.core.uploads import read_and_validate_upload_sync, safe_filename
     contenido = read_and_validate_upload_sync(file)
     adj = alm_actas.adjuntar(db, cu, contenido, safe_filename(file.filename), file.content_type or "application/octet-stream",
                              kind=kind, act_id=act_id)
@@ -497,7 +496,6 @@ def accept_invoice(fid: str, data: dict = Body(...), db: Session = Depends(get_d
 @router.post("/invoices/{fid}/attachments", summary="Adjuntar el PDF de la factura")
 def add_invoice_attachment(fid: str, file: UploadFile = File(...), db: Session = Depends(get_db),
                            cu=Depends(requiere_capacidad("alm.gestionar"))):
-    from app.core.uploads import read_and_validate_upload_sync, safe_filename
     alm_conciliacion.factura(db, fid)
     contenido = read_and_validate_upload_sync(file)
     adj = alm_actas.adjuntar(db, cu, contenido, safe_filename(file.filename), file.content_type or "application/octet-stream",

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
+from app.services.bi_intelligence_service import _month_series
 
 
 logger = logging.getLogger("app.services.bi_smart_alerts.metrics")
@@ -66,7 +67,6 @@ class _Ctx:
 
 def _construir_contexto(db: Session, metric_key: str, organization_id: Optional[str]) -> _Ctx:
     """Prepara la rejilla de meses. Era el prologo de la funcion original."""
-    from app.services.bi_intelligence_service import _month_series
 
     try:
         series = _month_series(db, organization_id, months_history=24)

@@ -22,6 +22,9 @@ from sqlalchemy.orm import Session
 
 from app.services.alm_uso._comun import a_fecha_hora, ahora, ajuste_bool
 from app.services.alm_uso.proveedores.base import AppInstalada, Dispositivo, ResultadoDeLectura
+from app.services.alm_uso import conexiones as cx
+from app.services.alm_uso.conciliacion import conciliar
+from app.services.alm_uso.proveedores import proveedor
 
 logger = logging.getLogger(__name__)
 
@@ -56,9 +59,6 @@ def procesar_checkin(db: Session, organization_id: Optional[str], agente_id: str
     """Concilia el inventario de un check-in. No hace commit (lo hace el endpoint del check-in)."""
     if not organization_id:
         return {"inventario": "sin_empresa"}
-    from app.services.alm_uso import conexiones as cx
-    from app.services.alm_uso.conciliacion import conciliar
-    from app.services.alm_uso.proveedores import proveedor
     d = dispositivo_de_checkin(payload, agente_id)
     if d is None:
         return {"inventario": "sin_identificador"}

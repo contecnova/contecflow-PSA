@@ -1,0 +1,34 @@
+{
+ "codigos": {
+  "servicio_externo_fallido": {
+   "es": "{servicio} no ha respondido bien. Consta en el registro; inténtalo más tarde y, si se repite, avisa al administrador",
+   "en": "{servicio} did not respond correctly. It has been logged; try again later and, if it happens again, tell the administrator",
+   "zh": "{servicio} 未正确响应。已记录到日志；请稍后重试，如再次出现请通知管理员"
+  },
+  "servicio_externo_http": {
+   "es": "{servicio} ha respondido con el estado HTTP {estado}. Consta en el registro; revisa la configuración de la integración o inténtalo más tarde",
+   "en": "{servicio} responded with HTTP status {estado}. It has been logged; check the integration settings or try again later",
+   "zh": "{servicio} 返回了 HTTP 状态 {estado}。已记录到日志；请检查集成配置或稍后重试"
+  },
+  "etl_entidad_no_soportada": {
+   "es": "{conector} no admite la entidad «{entidad}». Admite: {admitidas}",
+   "en": "{conector} does not support the entity «{entidad}». Supported: {admitidas}",
+   "zh": "{conector} 不支持实体「{entidad}」。支持：{admitidas}"
+  },
+  "etl_falta_url": {
+   "es": "Falta la URL del servicio (endpoint_url)",
+   "en": "The service URL (endpoint_url) is missing",
+   "zh": "缺少服务 URL（endpoint_url）"
+  },
+  "etl_ruta_de_datos_sin_campo": {
+   "es": "Ruta de datos «{ruta}»: la respuesta no tiene «{campo}»",
+   "en": "Data path «{ruta}»: the response has no «{campo}»",
+   "zh": "数据路径「{ruta}」：响应中没有「{campo}」"
+  },
+  "etl_conector_desconocido": {
+   "es": "Conector desconocido: {conector}",
+   "en": "Unknown connector: {conector}",
+   "zh": "未知连接器：{conector}"
+  }
+ }
+}

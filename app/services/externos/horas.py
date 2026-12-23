@@ -22,6 +22,17 @@ from typing import Iterable, Optional
 
 from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import Session
+from app.models.enterprise import (
+    SubcontractorAssignment as A,
+    SubcontractorTimeLog,
+    SubcontractorTimeLog as TL,
+    SubcontractorWorker as W,
+)
+from app.models.imputation import Imputation, Imputation as I
+from app.models.project import Project
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from app.services.texto_para_usuario import texto_para
+from sqlalchemy import func, inspect as _inspect, tuple_
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +40,6 @@ logger = logging.getLogger(__name__)
 def partes_sin_duplicar(db: Session, q):
     """Filtra una consulta de `SubcontractorTimeLog` quitando los partes de una
     persona que ya imputo en ese proyecto y dia (la imputacion manda)."""
-    from app.models.enterprise import SubcontractorTimeLog as TL, SubcontractorWorker as W
-    from app.models.imputation import Imputation as I
     duplicado = exists().where(and_(
         W.id == TL.worker_id, W.user_id.isnot(None), I.user_id == W.user_id,
         I.project_id == TL.project_id, I.date == TL.log_date,
@@ -46,9 +55,6 @@ def partes_netos(db: Session, filas) -> list[tuple]:
     misma proporción que las horas. `filas`: partes o tuplas cuyo primer
     elemento es el parte. Una consulta para todas las imputaciones del solape.
     """
-    from sqlalchemy import func, tuple_
-    from app.models.enterprise import SubcontractorWorker as W
-    from app.models.imputation import Imputation as I
     filas = list(filas)
     if not filas:
         return []
@@ -79,7 +85,6 @@ def partes_netos(db: Session, filas) -> list[tuple]:
 
 
 def _imputaciones_de(db: Session, a):
-    from app.models.imputation import Imputation as I
     w = a.worker
     if w is None or not w.user_id:
         return None
@@ -94,9 +99,6 @@ def _imputaciones_de(db: Session, a):
 
 def consumo(db: Session, a) -> dict:
     """Horas y coste de una asignacion (imputado + parte manual sin duplicar)."""
-    from sqlalchemy import func
-    from app.models.enterprise import SubcontractorTimeLog as TL
-    from app.models.imputation import Imputation as I
     h_imp = c_imp = 0.0
     q = _imputaciones_de(db, a)
     if q is not None:
@@ -123,8 +125,8 @@ def consumo(db: Session, a) -> dict:
 
 def _a_moneda_del_proveedor(db: Session, a, importe: float) -> float:
     from app.core import timeutil
+    # import tardío: los tests sustituyen `tipo_o_aviso`
     from app.services.currency_rates_service import tipo_o_aviso
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     if not importe:
         return 0.0
     sub = getattr(a, "subcontractor", None)
@@ -136,18 +138,18 @@ def _a_moneda_del_proveedor(db: Session, a, importe: float) -> float:
 
 
 def umbral(db: Session, org_id: Optional[str]) -> float:
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     return float(get_runtime_float(db, "EXTERNOS_UMBRAL_CONSUMO_PCT", org_id) or 80.0)
 
 
 def _avisar(db: Session, a, pct: float, nivel: float) -> None:
-    from app.models.project import Project
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     project = db.get(Project, a.project_id)
     w = a.worker
     quien = w.name if w else (a.subcontractor.name if a.subcontractor else "")
     destinatarios = {x for x in ((w.internal_owner_id if w else None), project.pm_id if project else None) if x}
-    from app.services.texto_para_usuario import texto_para
     for uid in destinatarios:
         titulo = texto_para(db, uid, "externos.consumo.titulo" if nivel < 100 else "externos.consumo.titulo_agotado",
                             quien=quien, pct=round(pct))
@@ -179,7 +181,6 @@ def recalcular(db: Session, asignaciones: Iterable) -> None:
 def asignaciones_afectadas(db: Session, pares: set, ids_asignacion: set) -> list:
     """Asignaciones de externos tocadas por cambios de imputaciones (`pares` de
     (user_id, project_id)) o de partes (`ids_asignacion`)."""
-    from app.models.enterprise import SubcontractorAssignment as A, SubcontractorWorker as W
     conds = []
     if pares:
         usuarios = {u for u, _ in pares if u}
@@ -201,14 +202,11 @@ _CLAVE = "externos_horas_pendientes"
 
 def anotar_cambios(session) -> None:
     """before_flush: apunta que imputaciones/partes cambian (sin consultar)."""
-    from app.models.enterprise import SubcontractorTimeLog
-    from app.models.imputation import Imputation
     pend = session.info.setdefault(_CLAVE, (set(), set()))
     for obj in list(session.new) + list(session.dirty) + list(session.deleted):
         if isinstance(obj, Imputation):
             pend[0].add((obj.user_id, obj.project_id))
             # Si cambia de proyecto, el de antes tambien se recalcula.
-            from sqlalchemy import inspect as _inspect
             for antes in _inspect(obj).attrs.project_id.history.deleted or ():
                 pend[0].add((obj.user_id, antes))
         elif isinstance(obj, SubcontractorTimeLog) and obj.assignment_id:
@@ -247,7 +245,7 @@ def aplicar_pendientes(session) -> None:
 
 # Registro de los ganchos en la sesion base (antes en `app/models/enterprise.py`;
 # un modelo no importa servicios). Lo importan `app/main.py` y `app/worker.py`.
-from sqlalchemy import event as _sa_event  # noqa: E402
+from sqlalchemy import event as _sa_event
 
 
 @_sa_event.listens_for(Session, "before_flush")

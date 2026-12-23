@@ -1432,6 +1432,7 @@ class _Auditorias:
     """Ámbitos, programas anuales, planes y auditorías con respuestas, hallazgos, acciones y evidencias."""
 
     def __init__(self, db, ctx, r, b, d):
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.auditorias import catalogo
         self.db, self.ctx, self.rng, self.r, self.b, self.d = db, ctx, ctx.rng, r, b, d
         org = ctx.org_id
@@ -1839,6 +1840,7 @@ TIPOS_EVIDENCIA_GRC = {"policy": "Política", "report": "Informe", "audit_log": 
 
 
 def _grc(db, ctx, r, b, d) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.grc_sod import sembrar_reglas_por_defecto
     org = ctx.org_id
     rng = ctx.rng

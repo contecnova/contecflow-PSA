@@ -20,8 +20,13 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.services import branding_service as svc
 from app.services import logotipo_de_empresa as logotipo
+from app.api.descargas import respuesta_entera
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoLargo, TextoNombre
+from app.core.async_db import run_db
+from app.core.tenancy import assert_org_id_is_own
+from app.core.uploads import read_upload_within_limit
+from app.models.white_label import OrgBranding
 
 router = APIRouter()
 
@@ -154,7 +159,6 @@ def _defecto_declarado(nombre_de_columna: str):
     atributo, asi que un `OrgBranding()` recien construido los tiene todos a
     `None` y no sirve para esto.
     """
-    from app.models.white_label import OrgBranding
 
     columna = OrgBranding.__table__.columns.get(nombre_de_columna)
     defecto = getattr(columna, "default", None) if columna is not None else None
@@ -229,7 +233,7 @@ def ver_logotipo(
     current_user: User = Depends(get_current_user),
 ):
     # Con sesión de la empresa (`assert_org_id_is_own` dentro): otra empresa recibe 404, igual que sin logotipo.
-    return logotipo.respuesta(logotipo.de_mi_empresa(db, current_user, org_id))
+    return respuesta_entera(logotipo.descarga(logotipo.de_mi_empresa(db, current_user, org_id)))
 
 
 @router.post("/orgs/{org_id}/branding/logotipo", summary="Subir el logotipo de la empresa (admin)")
@@ -239,9 +243,6 @@ async def subir_logotipo(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("org.administrar")),
 ):
-    from app.core.async_db import run_db
-    from app.core.tenancy import assert_org_id_is_own
-    from app.core.uploads import read_upload_within_limit
     # La empresa antes de leer el fichero: a otra empresa ni se le lee la subida.
     assert_org_id_is_own(current_user, org_id, detail="Organization not found")
     tope = await run_db(logotipo.tope_en_bytes, db, org_id)

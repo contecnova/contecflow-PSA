@@ -237,6 +237,131 @@ siguientes salen de la caché mientras nada cambie («Caché hasta que cambie»,
 
 Pruebas (las consultas no crecen con las filas y el lote da lo mismo que uno a uno): `tests/test_rendimiento_86_*.py`.
 
+## 8. Tiempos límite en la base y control de admisión (PENDIENTE 100 y 101, 22-12-2026)
+
+**Por qué** (medido en la auditoría completa del 22-12-2026):
+
+- `SHOW statement_timeout` y `SHOW idle_in_transaction_session_timeout` daban `0` en la base de Docker y nada en
+  `app/db`, `app/core` ni `docker-compose.yml` los fijaba. Solo la analítica ponía el suyo por transacción
+  (`app/services/analitica/sql/sesion.py`). Una consulta desbocada o una transacción olvidada retenían su conexión del
+  pool **para siempre**: con el pool por proceso, cada una es un hueco menos para todas las peticiones.
+- Sin control de admisión: con **60 peticiones a la vez contra un worker de uvicorn** (pool 10 + 20,
+  `DB_POOL_TIMEOUT` 10 s) el **p95 fue de 19 s** y salían **500** por
+  `sqlalchemy.exc.TimeoutError: QueuePool limit ... reached`. Cada petición de más entraba, ocupaba un hilo esperando
+  conexión hasta 10 s y acababa en error: la API se hundía en vez de degradar.
+
+**Qué se hizo**
+
+| Pieza | Dónde | Valor por defecto |
+|---|---|---|
+| `statement_timeout` e `idle_in_transaction_session_timeout` en el arranque de cada conexión (`options` de libpq, evento `do_connect`: sin consulta de más) de los motores principal, analítica y réplica | `app/db/tiempos_limite.py`, `app/db/session.py`, `app/db/lectura.py` | API: 30 s y 5 min (`DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`) |
+| Perfil «tareas» para el worker de Celery (señal `worker_init`: cambia el perfil y descarta las conexiones abiertas antes de crear los hijos) | `app/worker.py` | 15 min y 1 h (`DB_TAREAS_*`) |
+| Tareas y `worker_db_session` que corren dentro de la API: `set_config(..., true)` con los tiempos de tareas en cada transacción (una consulta más por transacción, solo ahí) | `app/db/tiempos_limite.py` (`en_transaccion`, `como_tareas`) | los de tareas |
+| La analítica sigue mandando con su `set_config('statement_timeout', ..., true)` por transacción | sin cambios | `ANALITICA_TIEMPO_MAX_MS` |
+| Migraciones sin límite: Alembic (`alembic/env.py`, `scripts/migrar.py`) crea su propio motor; el servicio `migrate` pone además 0 para lo que corre tras migrar | `docker-compose.yml` | sin límite |
+| Consulta cortada (SQLSTATE 57014) o sesión cerrada por transacción inactiva (25P03) → 503 `operacion_demasiado_larga` traducible, sin texto de la base | `app/core/admision.py` (`operacion_de_base`), `app/main.py` | — |
+| Control de admisión: middleware ASGI puro con un semáforo por proceso; espera corta y si no hay hueco 503 `servidor_ocupado` + `Retry-After`. El hueco se suelta al empezar la respuesta (un SSE o una descarga lenta no lo retienen). Fuera: WebSocket, `/health`, `/ready`, `/metrics`, `/static/` | `app/core/admision.py` (`ControlDeAdmision`) | `DB_POOL_SIZE + DB_MAX_OVERFLOW` a la vez (Docker: 20 por worker), 2 s de espera, `Retry-After: 2` |
+| Pool agotado pese a todo (`sqlalchemy.exc.TimeoutError`) → el mismo 503 con `Retry-After`, no un 500 | `app/core/admision.py` (`pool_agotado`) | — |
+| Hilos del threadpool de anyio coherentes con el límite (se fija en el `lifespan`) | `app/core/admision.py` (`ajustar_hilos`) | el mayor entre 40 y el límite (`API_HILOS`) |
+| Métrica `contecflow_peticiones_rechazadas_por_carga_total{motivo=admision\|pool\|tiempo_limite}` y aviso en el log agrupado (uno cada `ADMISION_AVISO_CADA_S` por motivo) | `app/core/metrics.py`, `app/core/admision.py` | 10 s |
+| Pantallas: el reintento de react-query espera el `Retry-After` del 503 `servidor_ocupado` y no repite una `operacion_demasiado_larga` | `frontend/src/lib/opcionesDeConsultas.ts` | 1 reintento |
+| `--limit-concurrency` de uvicorn como red de seguridad, **apagado** por defecto (`API_LIMITE_CONCURRENCIA`) | `docker-compose.yml` | 0 = no se pasa |
+
+**Decisiones**
+
+- **30 s por sentencia en la API**: el presupuesto de una pantalla es < 300 ms; una sentencia de 30 s ya es un fallo, y
+  cortarla devuelve la conexión al pool. Lo largo de verdad (informes, exportaciones, retención, resúmenes) va al worker
+  con 15 min.
+- **5 min de transacción inactiva en la API**, no menos: hay peticiones que abren transacción y luego llaman a un
+  modelo de IA (`AI_LOCAL_HTTP_TIMEOUT_SECONDS` 120 s). Un valor más corto cortaría la sesión a mitad de la petición.
+- **Límite de admisión = conexiones del pool**: dejar entrar más peticiones que conexiones solo crea cola dentro
+  (hilos esperando `DB_POOL_TIMEOUT`); fuera, la cola es del cliente y con `Retry-After`.
+- **`--limit-concurrency` apagado**: uvicorn cuenta conexiones abiertas, incluidas las keep-alive de nginx y los
+  WebSocket, no peticiones en curso; con un valor ajustado rechazaría WebSocket legítimos y su 503 no lleva código ni
+  `Retry-After`. Si se activa, holgado (p. ej. 500 por worker).
+- **PgBouncer** (modo transaction) no admite `options` en el arranque: con él, los cuatro `DB_*_TIMEOUT_MS` a 0 y
+  `ALTER ROLE <rol_app> SET statement_timeout = '30s'` (y el resto) en la base.
+
+**Pendiente de medir**: repetir la carga de la auditoría (60 a la vez, 1 worker, pool 10 + 20) con esto: lo esperado es
+503 rápidos con `Retry-After` en vez de 500 y un p95 de las que entran del orden de las de sin carga. No está medido
+todavía (lo mide la prueba final, no este cambio).
+
+Pruebas: `tests/test_tiempos_y_admision_100_101.py`.
+
+## 9. Prueba de carga reproducible (PENDIENTE 104, 22-12-2026)
+
+Hasta ahora las medidas eran de una persona a la vez (barridos, `medir_experiencia.py`) y la de concurrencia del 55
+se hizo con scripts sueltos. `scripts/prueba_de_carga.py` la deja en el repo, con la configuración en
+`docs/rendimiento/carga.json` (rutas con su peso, un 10 % de escrituras —comentario en una tarea: pasa por la cadena de
+auditoría—, niveles de concurrencia y umbrales). Sale con código 1 si algún nivel no cumple.
+
+- **Aislada** (`make carga`, o `preparar` / `medir --workers N` / `limpiar`): PostgreSQL y Redis propios en los puertos
+  55591/55592, migrada, rol de aplicación con RLS y datos de `datos_de_volumen.py`. Comprueba antes de empezar que los
+  destinos son los suyos; nunca la base del `.env`. `limpiar` borra contenedores y volúmenes (`docker rm -fv`).
+- **Contra una instalación** (`contra https://staging…`, con `CARGA_USUARIO`/`CARGA_CLAVE`): solo lectura salvo
+  `--escritura`.
+- Cuenta aparte los **503 del control de admisión** (rechazo ordenado, PENDIENTE 101): no son fallo, pero tienen tope.
+- **Medida de partida** (auditoría del 22-12, Windows, 1 worker, sin el 100/101): 1 → 6,3 pet/s p95 407 ms;
+  10 → 9,0 pet/s p95 1.685 ms; 30 → 7,9 pet/s p95 4.957 ms; 60 → 6,3 pet/s p95 19.094 ms y 3 errores 500 por pool
+  agotado. Unos 10 pet/s por worker: el cuello es la CPU de Python, no la base. Con los umbrales actuales
+  (p95 ≤ 1.500 ms) **no cumple** a partir de 30 a la vez con un worker; la cifra para dimensionar es la de Linux con
+  varios workers (PENDIENTE 127) y la mejora vendrá del 119 (memoria por worker), 120 (coste fijo por petición) y 128
+  (candado de la cadena de auditoría).
+
+## 10. Coste fijo por petición: índice de rutas y middlewares ASGI puros (PENDIENTE 120, 22-12-2026)
+
+La API tiene 3 501 rutas. Antes de esta entrega cada petición buscaba su ruta hasta tres veces recorriendo la lista:
+el límite de peticiones (slowapi, que recorre SIEMPRE la lista entera porque se queda con la última que casa), las
+métricas y el router. Las cachés de PENDIENTE 72 usan la URL concreta como clave: con ids en la URL casi nunca
+aciertan. `app/core/indice_de_rutas.py` clasifica las rutas por sus 3 primeros tramos literales (154 claves; la mayor,
+432 rutas; 7 rutas «siempre») y las tres búsquedas recorren solo las candidatas, en el orden original.
+
+| Búsqueda (una, como slowapi; Windows) | Lista entera | Índice |
+|---|---|---|
+| `/api/v1/tasks/{id}` | 9,7 ms | 0,08 ms |
+| `/health` | 8,9 ms | 0,02 ms |
+| Ruta inexistente | 10,9 ms | 0,02 ms |
+
+Equivalencia: 2 004 casos (una de cada 7 rutas, con y sin barra final, GET y DELETE), 0 diferencias en la primera
+que casa, la parcial (405) y la última. Además, `ExceptionHandlerMiddleware`, las cabeceras de seguridad y el registro
+de peticiones dejan de ser `BaseHTTPMiddleware` (una tarea y un canal de memoria menos por petición cada uno). El
+«rollback de más» que citaba la auditoría no existe: medido con eventos de SQLAlchemy 2.0.36, una lectura hace un
+`ROLLBACK` (al cerrar) y el `reset` del pool no repite; tras un commit, psycopg2 no envía nada.
+
+## 11. Resúmenes precalculados de presupuestos, rentabilidad y cumplimiento (PENDIENTE 147, 22-12-2026)
+
+**Por qué** (cifras ya medidas en este documento, §7 y «Caché hasta que cambie»): la primera apertura tras un cambio
+seguía en 1,1-1,3 s (`/budgets?year`, `/budgets/summary`), 6,2-9,3 s (`/budgets` sin año), 1,3-1,5 s
+(`/profitability/summary` y `/projects`) y 2,8 s con 161 consultas (`/governance/compliance/controls/status`). La caché
+del panel solo ayuda a la segunda visita y, pasados 60 s, cualquier imputación (que se escriben sin parar) obligaba a
+recalcular.
+
+**Qué se hizo** (`app/services/resumenes_precalculados.py`, tabla `resumenes_precalculados`, migración 385):
+
+| Pieza | Cómo |
+|---|---|
+| Lo guardado | La respuesta entera, por empresa, tipo (`presupuestos.lista`, `.resumen`, `.cuadro`, `rentabilidad.cartera`, `cumplimiento.informe`) y huella de los parámetros; con `calculado_en` (inicio del cálculo), `dia`, `version` del cálculo, `tablas` leídas y `duracion_ms` |
+| La ruta (`servir`) | 1 `SELECT` por clave primaria + 1 `HMGET` en Redis. Vale si es del día, de la misma versión, de menos de `RESUMENES_PRECALCULADOS_MAX_EDAD_S` (1800) y nadie ha escrito en sus tablas desde el cálculo. Si no, en vivo (el cálculo de siempre) y `INSERT … ON CONFLICT DO UPDATE` |
+| Qué invalida | Las marcas por tabla y empresa que deja cada `COMMIT` (`cf:cambios:<empresa>`, §«Caché hasta que cambie»), sobre las tablas que el cálculo leyó de verdad (se apuntan solas), menos las continuas (`RESUMENES_PRECALCULADOS_TABLAS_CONTINUAS`: imputaciones y su resumen, tareas, partes, auditoría, avisos…) |
+| La tarea (`recalcular_empresa`) | Cola pesada, cada `RESUMENES_PRECALCULADOS_CADA_MIN` (10): por empresa, rehace solo lo que ya no vale o tiene más de `REFRESCO_S` (900); siembra los de por defecto; borra los no leídos en `SIN_USO_DIAS` (7). Un fallo no para a los demás (`FalloParcial`) |
+| Coherencia | Cabecera `X-Calculado-En`; `calculado_en` en el estado de controles; el informe firmado, siempre en vivo; las evidencias subidas, en vivo |
+| Sin Redis / apagado / vista de plataforma | La caché del panel de siempre (sin marcas no se puede saber si vale) |
+
+**Decisiones**
+
+- Se guarda la respuesta, no agregados intermedios: las cifras salen del mismo código que antes (comparación exacta
+  posible) y no hay una segunda forma de calcular un presupuesto o un margen.
+- Las tablas continuas no invalidan: si lo hicieran, en horario laboral el resumen no valdría nunca (lo que pasaba
+  con la caché del panel). Su retraso tiene tope (`MAX_EDAD_S`) y la tarea lo rehace antes (`REFRESCO_S`).
+- La escritura de `leido_en` es como mucho una al día por resumen (la ruta no escribe en cada lectura).
+
+**Sin medir**: los tiempos de las rutas leyendo el resumen, el coste de la tarea por empresa en la demo de 10 años y
+la comparación de respuestas antes y después. Lo esperado (de las piezas: una consulta por clave primaria y un
+`HMGET`) es del orden de la caché del panel ya medida (50-165 ms), pero no está medido; va con la prueba final (62).
+`/dashboard/profitability` (0,9 s) no está incluido.
+
+Prueba: `tests/test_resumenes_precalculados_147.py`.
+
 ## Pendiente medido (fuera de la plataforma)
 
 - `GET /approvals/requests/pending-my-action` (6,9 s, 4 612 consultas de `users`; resuelto: 0,3-0,6 s, ver CHANGELOG) y `GET /dashboard/projects-health`
@@ -549,6 +674,32 @@ idas y vueltas (una con filas en 2027 y en la partición por defecto, que la baj
 recoloca) con **recuento y suma de comprobación idénticos** (`security_events` 201 285 ·
 115967859596148098729943; `ai_usage_logs` 93 260 · 53458106228132805720540). `scripts/paridad_postgres.py` sobre la
 base migrada: 0 diferencias reales (las particiones quedan fuera de la comparación; la madre coincide con el modelo).
+
+### Particionado de audit_logs, notifications e imputations (PENDIENTE 148, 22-12-2026)
+
+La auditoría completa del 22-12-2026 pidió particionar también las tres tablas que la tabla de arriba dejó fuera. Cada
+motivo del «no» del 14-12-2026 tiene ahora respuesta (migración `386_particionar_tablas_grandes`, `app/db/particiones.py`):
+
+| Motivo del «no» (14-12-2026) | Ahora |
+|---|---|
+| `audit_logs`: la cabeza de la cadena se busca por `(organization_id, seq)` en cada escritura y no poda por fecha (0,20-0,35 ms + 1,2-1,5 ms de planificación con 23 particiones) | La cabeza vive en `audit_log_chain_heads` (una fila por cadena, la mantiene un disparador en la misma transacción y con el mismo candado). Medido con 1 M de filas y 13 particiones: **0,07 ms + 0,03 ms** (antes de particionar 0,16 + 0,05; recorriendo las particiones 0,8 + 0,31). |
+| `audit_logs`: `ux_audit_logs_cadena` es único sin la fecha | El mismo disparador niega un `seq` que no sea mayor que la cabeza: más fuerte que el índice (tampoco admite huecos hacia atrás). |
+| `audit_logs`: el `TRUNCATE` de sentencia no se hereda | Se pone en cada partición al crearla (`auditoria_inmutable.proteger_particion`), con DELETE/TRUNCATE revocados al rol de la aplicación. |
+| `audit_logs`: sin retención | Sigue sin ella: sus particiones solo se crean. Lo que se gana es mantenimiento acotado (vacío, índices, reindexado por partición) y poda en las lecturas por fecha. |
+| `notifications`: la clave única de deduplicación tendría que llevar la fecha | Disparador con candado por clave que da el mismo `unique_violation` (con el nombre de la restricción) y un índice normal para buscarla. |
+| `notifications`: la bandeja lee sin fecha | El índice parcial de no leídos (373) está en cada partición y es diminuto en las viejas: contar los no leídos de una persona, 5,7 ms → 6,8 ms (mismo orden; el coste son las 30 000 filas sin leer sintéticas, no las particiones). Retención por años enteros. |
+| `imputations` (no estaba en la tabla): dos claves ajenas apuntan a ella | Disparadores con la misma semántica (`FOR KEY SHARE`, `ON DELETE SET NULL`; el cambio de fecha mueve la fila y no cuenta como borrado). |
+
+**Anual, no mensual** (medido, 1 M de imputaciones de 2016 a 2027 → 14 particiones, caché caliente): buscar por `id`
+(`db.get`, sin fecha) 0,16-0,34 ms de planificación + 0,11 ms → 1,1-1,35 ms + 0,31-0,35 ms; con mensual serían 12
+veces más particiones que mirar. Lo que lleva fecha gana: un proyecto en un mes 0,16 + 3,7 ms → 0,31 + 1,4 ms.
+
+**Migración**: copia por periodos (un `INSERT ... SELECT` por partición), recuento y `sum(hashtext(id))` comprobados
+antes de borrar la vieja, en la misma transacción. Medido en PostgreSQL 16 (Docker, configuración por defecto) con
+datos sintéticos (1 000 001 auditoría, 300 000 avisos, 1 000 000 imputaciones): subida 45 s y 59 s en dos pasadas
+(auditoría 14,7/25,2 s, avisos 8,1/11,8 s, imputaciones 22,4/21,9 s), bajada 33 s y 42 s (13,5/17,0 + 5,4/7,0 + 13,7/17,5 s). Ida, vuelta,
+ida y vuelta con recuento, suma de `id`, suma de `seq`, `md5` de las huellas, fechas y horas **idénticos**. Las escrituras
+quedan bloqueadas mientras dura: ventana de mantenimiento (docs/DESPLIEGUE.md §B.2).
 
 ### Migraciones seguras con volumen y mantenimiento de la base (PENDIENTE 79, piezas 6 y 7, 14-12-2026)
 
@@ -905,3 +1056,44 @@ varían un céntimo: son empates exactos de medio céntimo, que ya dependían de
 enseñar «midiendo» la primera vez en lugar de hacer esperar. Lo que falta para bajar de 300 ms pide guardar resúmenes
 (horas facturables por mes y real mensual de cada presupuesto) y va en el PENDIENTE 87.
 Prueba: `tests/test_rendimiento_89_finanzas.py`.
+
+### Listas por páginas, cifras agregadas y contadores en vivo (PENDIENTE 138, 139 y 154, 22-12-2026)
+
+**Cómo se ha medido:** contando peticiones, filas y consultas en el código con las cifras ya medidas en la demo de este
+documento (366 proyectos de la empresa principal; `/projects?page_size=200` = 17 consultas; `/tasks?page_size=500` =
+25 consultas y 1 702 kB sin comprimir). **No se han medido tiempos** de las rutas nuevas: queda para la pasada del 62.
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Abrir `/projects` | 2 peticiones de 200 (366 filas enriquecidas, ~34 consultas) y cifras contadas en el navegador | 1 de 50 (17 consultas, ~¼ del JSON) + `/projects/summary` (3 consultas propias: recuento por estado y riesgo, proyectos con presupuesto e imputaciones agrupadas) |
+| Selectores de proyecto (`useListaDeProyectos`, `ProjectSelect`, 7 pantallas) | 2 peticiones × 17 consultas, con coste, avance y equipo de cada proyecto | 1 petición a `/projects/opciones`: 2 consultas (recuento y lista con su responsable), 13 columnas por fila sin enriquecer |
+| Vista «Lista» de `/tasks` | 1 petición de 500 (25 consultas, ~1,7 MB sin comprimir) ordenada en el navegador | 1 de 50 (~1/10 del JSON; mismas consultas fijas) + `/tasks/summary` (2 consultas); el resto, al bajar |
+| Números de las columnas del tablero | los de las ≤ 500 cargadas | los reales (`/tasks/summary`, `count` agrupado) |
+| Orden de `GET /tasks` | sin `ORDER BY` (páginas inestables) | `ORDER BY` pedido + id; el total se cuenta sin ordenar |
+| Personas y saldos (Ausencias) | saldos de hasta 500 personas por apertura | los de una página de 50 (+1 consulta de recuento) |
+| Contadores por pestaña con el WebSocket abierto | 5 peticiones/min (4 contadores + chat) | 0; una petición por contador cuando cambia de verdad |
+| Ídem con el WebSocket caído | 5/min | 2,5/min (`POLL_CONTADORES_RESPALDO_MS` = 2 min) |
+
+Coste en el servidor del aviso en vivo: el oyente `after_flush` recorre los objetos de cada escritura (como el del
+cronómetro) y solo consulta la base cuando cambia una aprobación (paso, aprobadores y delegados: 2-3 consultas) o una
+alerta de empresa (personas con alertas: 1 consulta). Un mensaje por persona y transacción.
+Pruebas: `tests/test_listas_paginadas_138.py`, `tests/test_contadores_en_vivo_139.py` y los vitest
+`listasPaginadas138`, `listasVirtualizadas154` y `contadoresEnVivo139`.
+
+### Índices sin uso: revalidar con el uso real (PENDIENTE 151, 22-12-2026)
+
+La auditoría contó 2.636 índices sin uso de 3.417, pero en una base de demostración, que no tiene el uso de producción:
+retirar índices con ese dato puede romper un cierre de mes o un informe trimestral. Por eso no se retira ninguno sin el
+informe de una instalación real.
+
+- **Herramienta:** `python scripts/indices_sin_uso.py --url <postgres de producción> [--dias-minimos 30] [--csv f.csv]`.
+  Solo lee (transacción de solo lectura). Lista los índices con `idx_scan = 0` que no son clave primaria, únicos, de
+  exclusión, respaldo de una restricción ni de una partición, y **aparte** los que empiezan por una clave ajena (no se
+  proponen: sin ellos, borrar el padre barre la tabla hija). Con menos de `--dias-minimos` de estadísticas avisa y sale
+  con 2. Con réplica de lectura hay que sumar su informe.
+- **Medido el 22-12-2026:** base de la demo del usuario (12,5 h de estadísticas, solo lectura): 3.417 índices, 2.607 sin
+  uso, 2.013 sin contar únicos ni primarias (109 MB de 1.137 MB). Copia de la demo en la 386 (ventana 0 días, sale con
+  2): 4.096 índices (las particiones suman), 462 candidatos (30 MB) y 1.963 de claves ajenas sin uso que no se proponen.
+- **Proceso:** tras ≥30 días en producción (90 si hay cierres trimestrales), revisar el CSV, retirar en una migración
+  con `DROP INDEX CONCURRENTLY` y `downgrade` que los recree, y quitar su `index=True` del modelo (si no, la paridad lo
+  marca).

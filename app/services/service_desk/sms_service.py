@@ -13,6 +13,11 @@ from __future__ import annotations
 import logging
 from typing import Optional
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.core.network import url_publica
+from app.db.session import sin_filtro_de_tenant
+from app.models.settings import AppSetting, IntegrationCredential
+from app.services.textos_de_salida import texto
+from app.services.webhooks_entrantes.firma import hmac_b64, iguales
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +43,7 @@ def _get_twilio_config(db=None, org_id: Optional[str] = None) -> tuple[Optional[
             cfg = get_provider_config(db, "twilio", org_id=org_id)
             if cfg.get("account_sid") and cfg.get("auth_token") and cfg.get("from_number"):
                 return str(cfg["account_sid"]), str(cfg["auth_token"]), str(cfg["from_number"])
-        except Exception:
+        except Exception:  # motivo: credencial de empresa ilegible: se usa la global
             logger.debug("_get_twilio_config: credencial de empresa no leída", exc_info=True)
     try:
         from app.core.config import settings
@@ -120,8 +125,6 @@ def organizacion_del_numero_de_twilio(db, numero: Optional[str]) -> Optional[str
     que declaran DOS organizaciones no es de ninguna: se registra el error y se
     devuelve `None`, igual que un numero desconocido — nunca se elige una.
     """
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import AppSetting, IntegrationCredential
 
     buscado = _normalizar_numero(numero)
     if not buscado:
@@ -137,6 +140,7 @@ def organizacion_del_numero_de_twilio(db, numero: Optional[str]) -> Optional[str
     orgs |= {org for org, valor in credenciales if _normalizar_numero(valor) == buscado}
     if len(orgs) > 1:
         # 29-11-2026 (multitenant §6.1): la ÚNICA que lo ha verificado con su cuenta de Twilio.
+        # import tardío: ciclo con app.services.identificadores_reclamables
         from app.services.identificadores_reclamables import organizacion_unica
         elegida = organizacion_unica(db, "twilio_numero", buscado, orgs)
         if elegida:
@@ -152,6 +156,7 @@ def twilio_auth_token_de_la_organizacion(db, org_id: Optional[str]) -> Optional[
     _, global_token, _ = _get_twilio_config()
     if db is None or not org_id:
         return global_token
+    # import tardío: ciclo con app.services.integration_credentials_service
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
 
     propio = secreto_propio_de_la_organizacion(db, "twilio", "auth_token", "TWILIO_AUTH_TOKEN", org_id)
@@ -181,7 +186,6 @@ def urls_de_firma_de_twilio(request) -> list[str]:
     que la exponen con otro nombre. Las dos son la MISMA ruta y consulta: aceptar
     cualquiera no deja reutilizar una firma en otro endpoint.
     """
-    from app.core.network import url_publica
 
     return list(dict.fromkeys([url_publica(request), str(request.url)]))
 
@@ -197,7 +201,6 @@ def firma_de_twilio_valida(url, params: dict, signature: Optional[str], token: O
     sufijo = "".join(f"{k}{params[k]}" for k in sorted(params))
     candidatas = [url] if isinstance(url, str) else list(url)
     # D-17: la verificación común de webhooks entrantes (sin cortocircuito: mismo tiempo).
-    from app.services.webhooks_entrantes.firma import hmac_b64, iguales
     valida = False
     for candidata in candidatas:
         valida |= iguales(hmac_b64(token, candidata + sufijo, "sha1"), signature)
@@ -220,6 +223,5 @@ def validate_twilio_signature(url, params: dict, signature: Optional[str], db=No
 
 def build_sms_ticket_notification(ticket_number: str, title: str, status: str, idioma: Optional[str] = None) -> str:
     """SMS corto de cambio de estado de un ticket, en `idioma` (el del solicitante; 30-11-2026: antes castellano)."""
-    from app.services.textos_de_salida import texto
     return texto("sms.ticket", idioma, producto=NOMBRE_DEL_PRODUCTO, numero=ticket_number, titulo=title[:60],
                  estado=status)

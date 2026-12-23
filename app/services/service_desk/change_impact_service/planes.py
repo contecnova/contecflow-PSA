@@ -28,6 +28,7 @@ from app.services.service_desk.change_impact_service.textos import (
     tiene_textos,
     traducir_anterior,
 )
+from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer, guardar_ajuste_propio
 
 #: Tipo de plan -> prefijo de su clave en `AppSetting` (`<prefijo>.<change_id>`).
 CLAVES_DE_PLAN = {
@@ -62,7 +63,6 @@ def plan_guardado(db: Session, tipo: str, change_id: str, idioma: Optional[str] 
 
 def _get_json_setting(db: Session, key: str) -> dict:
     # 29-11-2026 (revisión multitenant): la propia antes que la global.
-    from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
     row = fila_de_ajuste_para_leer(db, key)
     if not row or not row.value:
         return {}
@@ -74,7 +74,6 @@ def _get_json_setting(db: Session, key: str) -> dict:
 
 def _set_json_setting(db: Session, key: str, data: dict) -> None:
     # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
-    from app.services.settings_service.por_empresa import guardar_ajuste_propio
     guardar_ajuste_propio(db, key, json.dumps(data, ensure_ascii=False), f"Change impact: {key}")
     db.flush()
 

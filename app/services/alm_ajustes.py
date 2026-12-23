@@ -14,12 +14,14 @@ from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 
 def ajuste_str(db: Session, clave: str, org: Optional[str]) -> str:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     valor = get_runtime_str(db, clave, org)
     return str(valor if valor is not None else getattr(settings, clave, "") or "")
 
 
 def ajuste_int(db: Session, clave: str, org: Optional[str]) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     try:
         valor = get_runtime_int(db, clave, org)
@@ -29,6 +31,7 @@ def ajuste_int(db: Session, clave: str, org: Optional[str]) -> int:
 
 
 def ajuste_float(db: Session, clave: str, org: Optional[str]) -> float:
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     try:
         valor = get_runtime_float(db, clave, org)
@@ -38,6 +41,7 @@ def ajuste_float(db: Session, clave: str, org: Optional[str]) -> float:
 
 
 def ajuste_bool(db: Session, clave: str, org: Optional[str]) -> bool:
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
     valor = get_runtime_bool(db, clave, org)
     return bool(valor if valor is not None else getattr(settings, clave, False))

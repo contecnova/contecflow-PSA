@@ -22,6 +22,15 @@ Compatibilidad: sin ``page``/``page_size`` la respuesta tiene la misma forma y
 los mismos elementos que antes, salvo que pase de ``LIST_MAX_ROWS`` filas. En
 ese caso no se corta en silencio: ``X-Truncated: true``, ``meta.has_more`` y un
 aviso en el log con el listado y el total.
+
+Forma única (PENDIENTE 149, 22-12-2026). Medido recorriendo `app.routes`: 110 rutas con ``page``/``page_size``,
+61 con solo ``limit``, 6 con ``offset``/``limit``, 1 con ``skip``/``limit``, 2 con cursor y 1 con ``page`` suelto.
+Toda ruta nueva pagina con ``page``/``page_size`` (``Depends(paginacion)``) y responde con el sobre
+``APIListResponse`` (``items`` + ``meta.total/page/page_size/has_more``) y ``X-Total-Count``. Una ruta antigua que se
+pase a la forma única usa ``Depends(paginacion_compatible)``: acepta además ``skip``/``offset``/``limit``/``per_page``
+y los traduce, así sus clientes no se rompen. ``limit`` solo, como «las N primeras» de un desplegable, no es paginar
+y sigue permitido. Vigilante: ``tests/test_response_model_149.py`` (ninguna forma nueva, ninguna ruta más con las
+viejas).
 """
 from __future__ import annotations
 
@@ -47,6 +56,8 @@ class Paginacion:
 
     page: int = 1
     page_size: Optional[int] = None
+    #: Desplazamiento exacto pedido con los parámetros antiguos (``skip``/``offset``) cuando no cae en una página.
+    inicio: Optional[int] = None
 
     @property
     def pide_pagina(self) -> bool:
@@ -58,6 +69,8 @@ class Paginacion:
 
     @property
     def offset(self) -> int:
+        if self.inicio is not None:
+            return self.inicio
         return (self.page - 1) * self.page_size if self.page_size is not None else 0
 
 
@@ -74,6 +87,39 @@ def paginacion(
 ) -> Paginacion:
     """Dependencia FastAPI con los parametros de paginacion de un listado."""
     return Paginacion(page=page or 1, page_size=page_size)
+
+
+def paginacion_compatible(
+    page: Optional[int] = Query(None, ge=1, description="Pagina (desde 1). Forma unica de la API."),
+    page_size: Optional[int] = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA, description="Filas por pagina."),
+    skip: Optional[int] = Query(None, ge=0, description="Antiguo: filas a saltar. Usar page/page_size."),
+    offset: Optional[int] = Query(None, ge=0, description="Antiguo: filas a saltar. Usar page/page_size."),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA, description="Antiguo: filas. Usar page_size."),
+    per_page: Optional[int] = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA, description="Antiguo: usar page_size."),
+) -> Paginacion:
+    """La forma única con un adaptador para los parámetros viejos (PENDIENTE 149).
+
+    ``page``/``page_size`` mandan si vienen. Si no, ``limit``/``per_page`` hacen de ``page_size`` y
+    ``skip``/``offset`` de desplazamiento: si cae justo en una página se expresa como ``page``; si no, se respeta el
+    desplazamiento exacto (``inicio``), que es lo que pedía el cliente antiguo.
+    """
+    return traducir_paginacion(page=page, page_size=page_size, skip=skip, offset=offset,
+                               limit=limit, per_page=per_page)
+
+
+def traducir_paginacion(page: Optional[int] = None, page_size: Optional[int] = None, skip: Optional[int] = None,
+                        offset: Optional[int] = None, limit: Optional[int] = None,
+                        per_page: Optional[int] = None) -> Paginacion:
+    """La traducción de `paginacion_compatible`, sin FastAPI (para servicios y para probarla)."""
+    tamano = page_size or limit or per_page
+    if page is not None or page_size is not None:
+        return Paginacion(page=page or 1, page_size=tamano)
+    salto = skip if skip is not None else offset
+    if not salto:
+        return Paginacion(page=1, page_size=tamano)
+    if tamano and salto % tamano == 0:
+        return Paginacion(page=salto // tamano + 1, page_size=tamano)
+    return Paginacion(page=1, page_size=tamano, inicio=salto)
 
 
 @dataclass
@@ -105,6 +151,15 @@ def _avisar_si_truncada(pagina: Pagina, origen: str) -> None:
             "listado truncado por LIST_MAX_ROWS=%s: %s devuelve %s de %s filas",
             settings.LIST_MAX_ROWS, origen, len(pagina.items), pagina.total,
         )
+
+
+def avisar_si_tope(filas, tope: int, origen: str):
+    """Devuelve `filas` tal cual; si llegan al `limit` de la consulta, avisa en el log de que se cortó.
+
+    Para listas simples que no pueden cambiar de forma (sin cabeceras ni `has_more`): el corte no queda en silencio."""
+    if len(filas) >= tope:
+        logger.warning("lista cortada en el tope de %s filas: %s puede tener más", tope, origen)
+    return filas
 
 
 def paginar(query, pagina: Optional[Paginacion] = None, origen: str = "") -> Pagina:
@@ -163,8 +218,9 @@ def paginar_y_exponer(query, page: int, page_size: int, response: Optional[ConCa
 
 def lista_paginada(response: Optional[Response], pagina: Pagina):
     """Atajo para endpoints con el sobre ``APIListResponse``: cabeceras + meta."""
-    from app.core.responses import APIListResponse
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.core.responses import APIListResponse
     exponer(response, pagina)
     return APIListResponse.ok(
         items=pagina.items, total=pagina.total,

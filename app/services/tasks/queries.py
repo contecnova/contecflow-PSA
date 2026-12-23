@@ -20,6 +20,11 @@ from sqlalchemy.orm import Session, joinedload, lazyload, selectinload
 from app.models.project import Project
 from app.models.task import Task, TaskStatus
 from app.core import timeutil
+from app.models.epics import ThreadedComment
+from app.models.imputation import Imputation
+from app.models.project import ProjectMember
+from app.models.sprints import SprintTask
+from app.models.user import User, UserRole
 
 if TYPE_CHECKING:
     pass
@@ -29,7 +34,6 @@ def con_empresas(ruta) -> tuple:
     """Opciones para una persona que se serializa como `UserPublic` (`organizations`, `organization_ids` y
     `manager_name`): sus empresas, pertenencias y responsable en lote. Sin ellas, dos consultas por persona
     distinta (PENDIENTE 60) y otra más por su responsable (PENDIENTE 78: 17 en una página de /tasks)."""
-    from app.models.user import User
     return (ruta.selectinload(User.organizations), ruta.selectinload(User.organization_memberships),
             ruta.selectinload(User.manager))
 
@@ -38,7 +42,6 @@ def opciones_de_listado(ruta=None) -> list:
     """Lo que serializa `TaskOut` en un listado, en lote: responsable, autor y comentarios con su autor
     (con sus empresas); las imputaciones NO (`lazyload`): `real_hours` llega con `anotar_horas_reales`.
     `ruta`: la de la tarea desde otro modelo (p. ej. `joinedload(Imputation.task)`)."""
-    from app.models.epics import ThreadedComment
     base = (lambda rel: ruta.joinedload(rel)) if ruta is not None else joinedload
     sel = (lambda rel: ruta.selectinload(rel)) if ruta is not None else selectinload
     perezosa = ruta.lazyload(Task.imputations) if ruta is not None else lazyload(Task.imputations)
@@ -49,7 +52,6 @@ def opciones_de_listado(ruta=None) -> list:
 def anotar_horas_reales(db: Session, tareas) -> None:
     """`Task.real_hours` de una página de tareas con una consulta de dos columnas (antes, todas las
     imputaciones enteras de cada tarea por `selectin`). Misma suma y mismo filtro de empresa (la sesión)."""
-    from app.models.imputation import Imputation
     ids = list({t.id for t in tareas if t is not None and "imputations" not in t.__dict__})
     if not ids:
         return
@@ -119,7 +121,6 @@ def get_task_by_id(db: Session, task_id: str, org_id: Optional[str] = None) -> O
 
 def get_tasks_for_project(db: Session, project_id: str) -> list:
     """Return all non-cancelled top-level tasks for a project."""
-    from app.models.task import TaskStatus
     return (
         db.query(Task)
         .options(joinedload(Task.assignee))
@@ -139,7 +140,6 @@ def get_project_member_ids(db: Session, project_id: str) -> list:
     con la firma al reves y `semantic_engine_service`), y solo la de
     `task_service` descartaba a los miembros dados de baja. Queda una, con ese
     filtro: un miembro inactivo no es candidato a nada."""
-    from app.models.project import ProjectMember
     members = db.query(ProjectMember).filter(
         ProjectMember.project_id == project_id,
         ProjectMember.is_active.is_(True),
@@ -153,7 +153,6 @@ def _filtrar_por_asignado(q, current_user, assigned_to_me: bool, assignee_id):
     Empleados y subcontratistas ven **sólo las suyas**, pidan lo que pidan: el
     `assignee_id` de la petición no puede ampliar lo que uno ve, sólo acotarlo.
     """
-    from app.models.user import UserRole
 
     if assigned_to_me or getattr(current_user, "role", None) in (
         UserRole.employee, UserRole.subcontractor,
@@ -170,7 +169,6 @@ def _filtrar_por_sprint(q, db: Session, sprint_id: str):
     Auditoría 2026-08: `Task.sprint_id` **no existe**; el enlace es la tabla
     `sprint_tasks`. Ver `task_service.get_tasks_for_sprint`.
     """
-    from app.models.sprints import SprintTask
 
     return q.filter(Task.id.in_(
         db.query(SprintTask.task_id)

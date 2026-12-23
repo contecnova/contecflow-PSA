@@ -23,6 +23,12 @@ from app.models.user import User, UserRole
 from app.services.service_desk.ticket_events import registrar
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+import logging
+from app.models.billing_reports import ApprovalWorkflow
+from app.schemas.approvals import ApprovalRequestIn
+from app.schemas.service_desk import TicketUpdateIn
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.approval_engine.requests import create_approval_request
 
 PENDIENTE, APROBADO, RECHAZADO = "pending", "approved", "rejected"
 
@@ -36,7 +42,7 @@ def exigir_aprobador(db: Session, requires_approval: Optional[bool], approval_us
         return
     if not approval_user_id:
         raise error(422, "catalogo_servicio_sin_aprobador")
-    u = db.query(User).filter(User.id == approval_user_id, User.is_active == True).first()  # noqa: E712
+    u = db.query(User).filter(User.id == approval_user_id, User.is_active == True).first()
     if u is None:
         raise error(422, "aprobador_no_valido")
 
@@ -47,7 +53,6 @@ TIPO_EN_EL_MOTOR = "catalog_request"
 def exigir_flujo(db: Session, workflow_id: Optional[str]) -> None:
     """Modo `engine`: el flujo elegido existe y esta activo, o hay uno por
     defecto activo para `catalog_request` (o politicas que pidan niveles)."""
-    from app.models.billing_reports import ApprovalWorkflow
     if workflow_id:
         if db.query(ApprovalWorkflow.id).filter(ApprovalWorkflow.id == workflow_id,
                                                 ApprovalWorkflow.is_active.is_(True)).first() is None:
@@ -65,9 +70,6 @@ def _abrir_en_el_motor(db: Session, ticket: Ticket, item: ServiceItem) -> str:
     Se abre dentro de un punto de guardado: si el motor falla, el ticket se
     crea igual y la aprobacion cae en el aprobador del servicio.
     """
-    import logging
-    from app.schemas.approvals import ApprovalRequestIn
-    from app.services.approval_engine.requests import create_approval_request
 
     solicitante = db.get(User, ticket.requester_user_id or ticket.created_by_user_id or "") \
         if (ticket.requester_user_id or ticket.created_by_user_id) else None
@@ -155,9 +157,10 @@ def exigir_aprobado(ticket: Ticket, nuevo_estado: Optional[str]) -> None:
 
 def decidir(db: Session, ticket: Ticket, usuario: User, decision: str, comentario: Optional[str]) -> TicketApproval:
     """Aprueba o rechaza. Solo el aprobador o un administrador."""
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.service_desk.ticket_update_service import apply_ticket_update
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.fulfillment_service import crear_tareas
+    from app.services.service_desk.ticket_update_service import apply_ticket_update  # import tardío: ídem
     if decision not in (APROBADO, RECHAZADO):
         raise error(422, "decision_aprobada_o_rechazada", detail="La decisión es approved o rejected")
     aprobacion = pendiente(db, ticket.id)
@@ -168,7 +171,6 @@ def decidir(db: Session, ticket: Ticket, usuario: User, decision: str, comentari
         raise error(403, "solo_aprobador_decide")
     # Segunda auditoría 2026-11: quien pide el servicio no se lo aprueba (SoD),
     # tampoco un administrador.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, ticket.requester_user_id, usuario, "catalog_request", ticket.id)
     if decision == RECHAZADO and not (comentario or "").strip():
         raise error(422, "motivo_de_rechazo_obligatorio", detail="Rechazar pide el motivo: es lo que recibe el solicitante")
@@ -186,7 +188,6 @@ def decidir(db: Session, ticket: Ticket, usuario: User, decision: str, comentari
     registrar(db, ticket, "approval_decided", {"decision": decision, "note": aprobacion.comment},
               actor_user_id=usuario.id)
     if decision == APROBADO:
-        from app.services.service_desk.fulfillment_service import crear_tareas
         crear_tareas(db, ticket, db.get(ServiceItem, ticket.service_item_id) if ticket.service_item_id else None)
     return aprobacion
 
@@ -230,9 +231,10 @@ def aplicar_decision_del_motor(db: Session, ticket_id: str, decision: str, actor
     Aprobada: se libera y nacen sus tareas. Rechazada: se cancela con el motivo.
     Solo si sigue pendiente (si se cancelo antes, no se toca).
     """
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.service_desk.ticket_update_service import apply_ticket_update
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.fulfillment_service import crear_tareas
+    from app.services.service_desk.ticket_update_service import apply_ticket_update  # import tardío: ídem
     ticket = db.get(Ticket, ticket_id)
     if ticket is None or ticket.approval_status != PENDIENTE:
         return
@@ -246,6 +248,5 @@ def aplicar_decision_del_motor(db: Session, ticket_id: str, decision: str, actor
     registrar(db, ticket, "approval_decided", {"decision": ticket.approval_status, "note": nota, "engine": True},
               actor_user_id=getattr(actor, "id", None))
     if aprobado:
-        from app.services.service_desk.fulfillment_service import crear_tareas
         crear_tareas(db, ticket, db.get(ServiceItem, ticket.service_item_id) if ticket.service_item_id else None)
     db.commit()

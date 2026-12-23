@@ -1,9 +1,11 @@
 /**
  * Listado de tareas: tarjetas en pantallas compactas y tabla virtualizada en el resto.
  * Troceado de TasksPage.tsx sin cambio de comportamiento (23-11-2026).
+ * PENDIENTE 138/154 (22-12-2026): llegan ya ordenadas por el servidor y por páginas; la tabla pide la siguiente al
+ * acercarse al final y las tarjetas con el pie «Cargar más» (`pie`).
  */
-import { Badge, Checkbox, EmptyState, SortableTH } from '../../components/ui'
-import VirtualList from '../../components/ui/VirtualList'
+import type { ReactNode } from 'react'
+import { Badge, CabeceraSinOrden, Checkbox, EmptyState, SortableTH, VirtualList } from '../../components/ui'
 import { Search } from 'lucide-react'
 import { fmtNumber } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -23,9 +25,13 @@ interface ListaDeTareasProps {
   orden: PropsOrden['sort']
   onOrden: PropsOrden['onSort']
   onAbrir: (tarea: Task) => void
+  /** Pedir la página siguiente (la tabla lo llama al acercarse al final). */
+  onFinal?: () => void
+  /** Pie de la lista (`CargarMas`: «se muestran N de M» y «Cargar más»). */
+  pie?: ReactNode
 }
 
-export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccion, onAlternar, onAlternarTodas, orden, onOrden, onAbrir }: ListaDeTareasProps) {
+export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccion, onAlternar, onAlternarTodas, orden, onOrden, onAbrir, onFinal, pie }: ListaDeTareasProps) {
   const t = useAppT()
   const nombreDeEstado = useNombreDeEstado()
   return (
@@ -66,6 +72,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
             </div>
           )
         })}
+        {pie}
       </div>
     ) : (
       <div data-export-table="tasks-list" className="ds-card tsk-list">
@@ -75,7 +82,8 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
           <SortableTH col="project_id" sort={orden} onSort={onOrden}>{t('tasks.col_project')}</SortableTH>
           <SortableTH col="assignee.full_name" sort={orden} onSort={onOrden}>{t('tasks.col_assignee')}</SortableTH>
           <SortableTH col="estimated_hours" sort={orden} onSort={onOrden}>{t('tasks.col_est')}</SortableTH>
-          <SortableTH col="real_hours" sort={orden} onSort={onOrden}>{t('tasks.col_real')}</SortableTH>
+          {/* Las horas reales se suman por página: no se ordenan en el servidor. */}
+          <CabeceraSinOrden>{t('tasks.col_real')}</CabeceraSinOrden>
           <SortableTH col="status" sort={orden} onSort={onOrden}>{t('common.status')}</SortableTH>
           <SortableTH col="priority" sort={orden} onSort={onOrden}>{t('common.priority')}</SortableTH>
         </div>
@@ -83,6 +91,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
           items={ordenadas}
           rowHeight={52}
           height={Math.min(tareas.length * 52, 600)}
+          onFinal={onFinal}
           renderRow={(t: Task) => (
             <div
               onClick={e => { if (!desdeCasilla(e)) onAbrir(t) }}
@@ -107,6 +116,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
             </div>
           )}
         />
+        {pie}
       </div>
     )
   )

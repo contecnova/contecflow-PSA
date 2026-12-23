@@ -15,7 +15,9 @@ logger = logging.getLogger(__name__)
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(d):
@@ -63,7 +65,7 @@ def desbloquear(db, user) -> None:
                 for clave in list(r.scan_iter(f"{ee.LOGIN_FAIL_PREFIX}{n}|*")) + list(r.scan_iter(f"{ee.LOGIN_LOCK_PREFIX}{n}|*")):
                     r.delete(clave)
             except Exception:
-                logger.debug("desbloquear: Redis no disponible", exc_info=True)
+                logger.warning("desbloquear: Redis no disponible; pueden quedar contadores de fallo sin borrar", exc_info=True)
         with ee._sso_states_lock:
             for clave in [k for k in ee._login_fail_fallback if k.startswith(f"{n}|")]:
                 ee._login_fail_fallback.pop(clave, None)

@@ -26,6 +26,13 @@ from typing import Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import texto
+from app.core.grc_catalog import action_for, module_for_path
+from app.core.grc_enforce import decidir
+from app.models.project import Project
+from app.models.user import User
+from app.services.project_service import scope_projects_query
+from app.services.user_service import scope_users_query
 
 
 
@@ -151,7 +158,6 @@ def codigo_de_denegacion_del_portal(db: Session, cliente, herramienta: str) -> O
 def denegacion_del_portal(db: Session, cliente, herramienta: str) -> Optional[str]:
     """Motivo (texto en castellano) por el que el cliente del portal no puede usar
     la herramienta, o None. El codigo, en `codigo_de_denegacion_del_portal`."""
-    from app.core.codigos_de_error import texto
     motivo = codigo_de_denegacion_del_portal(db, cliente, herramienta)
     return texto(*motivo) if motivo else None
 
@@ -168,8 +174,6 @@ def codigo_de_denegacion(db: Session, user, herramienta: str) -> Optional[tuple[
         from app.core import capacidades as _capacidades
         if not _capacidades.tiene(db, user, politica.capacidad):
             return "politica.herramienta_rol", {"herramienta": herramienta}
-    from app.core.grc_catalog import action_for, module_for_path
-    from app.core.grc_enforce import decidir
     ruta = "/api/v1" + politica.ruta
     modulo, accion = module_for_path(ruta), action_for(politica.metodo, ruta)
     if modulo and accion and decidir(db, user, modulo, accion, getattr(user, "organization_id", None))["denied"]:
@@ -186,6 +190,7 @@ def denegacion(db: Session, user, herramienta: str) -> Optional[str]:
     motivo = codigo_de_denegacion(db, user, herramienta)
     if not motivo:
         return None
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, user_id=getattr(user, "id", None),
@@ -197,16 +202,12 @@ def denegacion(db: Session, user, herramienta: str) -> Optional[str]:
 
 def proyectos_visibles(db: Session, user):
     """Subconsulta de ids de los proyectos que ve `user` (`scope_projects_query`)."""
-    from app.models.project import Project
-    from app.services.project_service import scope_projects_query
     sub = scope_projects_query(db.query(Project.id), db, user).subquery()
     return db.query(sub.c.id)
 
 
 def buscar_proyecto(db: Session, user, texto: str, limite: int = 1):
     """Proyecto(s) por id, nombre o código, entre los que ve `user`."""
-    from app.models.project import Project
-    from app.services.project_service import scope_projects_query
     if not texto:
         return [] if limite > 1 else None
     q = scope_projects_query(db.query(Project), db, user).filter(
@@ -229,9 +230,7 @@ def por_proyecto_visible(q, columna, tool_input: dict, db: Session, user):
 
 def buscar_persona(db: Session, user, nombre: str):
     """Persona por nombre, entre las que ve `user` (`politica_de_visibilidad`)."""
-    from app.models.user import User
     from app.services import politica_de_visibilidad
-    from app.services.user_service import scope_users_query
     q = scope_users_query(db.query(User), user).filter(contiene(User.full_name, nombre))
     from app.services import rgpd_tratamiento as rt
     q = politica_de_visibilidad.acotar_personas(q, db, user)

@@ -11,6 +11,26 @@ from app.models.enterprise import SSOConfig
 from app.services.audit import audit_log
 from typing import TYPE_CHECKING
 from app.core.codigos_de_error import error
+import json
+import json as _json
+from app.core.encryption import decrypt_value
+from app.models.clients import Client
+from app.models.enterprise import SSOProvider
+from app.models.user import UserRole
+from app.services.auth_service.entra import (
+    AMBITOS,
+    huella_del_certificado,
+    lista,
+    usa_certificado,
+    validar_par_de_certificado,
+)
+from app.services.auth_service.saml import ErrorSaml, certificado_pem
+from app.services.integration_credentials_service import (
+    CONEXION_SSO,
+    borrar_secretos_de_conexion,
+    guardar_secreto_de_conexion,
+    mover_secretos_de_conexion,
+)
 if TYPE_CHECKING:
     from app.models.enterprise import (
         SSOConfig,
@@ -18,12 +38,10 @@ if TYPE_CHECKING:
 
 
 def _huella(pem):
-    from app.services.auth_service.entra import huella_del_certificado
     return huella_del_certificado(pem)
 
 
 def serialize_sso(s) -> dict:
-    import json
     return {
         "id": s.id, "provider": s.provider, "name": s.name, "groups_claim": s.groups_claim,
         "is_active": s.is_active, "is_default": s.is_default,
@@ -65,7 +83,6 @@ def validate_sso_config(config) -> dict:
         if not config.saml_certificate: issues.append(texto("sso.falta.certificado"))
     elif config.provider in ["oidc", "google", "azure_ad", "okta"]:
         if not config.oidc_client_id:     issues.append(texto("sso.falta.client_id"))
-        from app.services.auth_service.entra import usa_certificado
         if not (config.oidc_client_secret or usa_certificado(config)):
             issues.append(texto("sso.falta.client_secret"))
         if config.provider == "oidc" and not config.oidc_discovery_url:
@@ -109,7 +126,6 @@ _CERTIFICADOS = ("saml_certificate", "oidc_client_certificate")
 
 def _proveedor(valor):
     """El miembro de `SSOProvider` (acepta el miembro, su valor `azure_ad` o su nombre `azure`)."""
-    from app.models.enterprise import SSOProvider
     if isinstance(valor, SSOProvider):
         return valor
     texto = str(valor or "").strip()
@@ -122,7 +138,6 @@ def _proveedor(valor):
 
 
 def _roles_validos() -> set:
-    from app.models.user import UserRole
     return {r.value for r in UserRole}
 
 
@@ -133,8 +148,6 @@ _CAMPOS_DE_TEXTO_SSO = ("oidc_client_id", "oidc_discovery_url", "name", "allowed
 
 def _validar_discovery(data: dict, proveedor) -> None:
     """HTTPS, sin marcadores por rellenar y, en Entra ID, host de Microsoft con el inquilino en la ruta."""
-    from urllib.parse import urlparse
-    from app.models.enterprise import SSOProvider
     url = data.get("oidc_discovery_url")
     if not url:
         if "oidc_discovery_url" in data:
@@ -151,7 +164,6 @@ def _validar_discovery(data: dict, proveedor) -> None:
 
 def _validar_cliente(data: dict, proveedor) -> None:
     """Client id (GUID en Entra ID) y longitud del secreto."""
-    from app.models.enterprise import SSOProvider
     client_id = data.get("oidc_client_id")
     if client_id and (len(client_id) > 500 or (proveedor == SSOProvider.azure and not _GUID.fullmatch(client_id))):
         raise error(422, "sso_client_id_no_valido")
@@ -202,7 +214,6 @@ def _validar_roles(data: dict) -> None:
 
 def _validar_saml(data: dict) -> None:
     """SAML (23-11-2026): URLs HTTPS y un certificado X.509 que se pueda leer."""
-    from urllib.parse import urlparse
     for campo in ("saml_sso_url", "saml_slo_url"):
         if data.get(campo):
             partes = urlparse(data[campo])
@@ -211,8 +222,8 @@ def _validar_saml(data: dict) -> None:
         elif campo in data:
             data[campo] = None
     if data.get("saml_certificate"):
+        # import tardío: cryptography no se carga al arrancar
         from cryptography import x509
-        from app.services.auth_service.saml import ErrorSaml, certificado_pem
         try:
             x509.load_pem_x509_certificate(certificado_pem(data["saml_certificate"]).encode())
         except (ValueError, ErrorSaml):
@@ -228,7 +239,6 @@ def _dato(data: dict, actual, campo: str):
 
 def _exigir_minimo_para_activar(data: dict, proveedor, actual) -> None:
     """Activo = usable en el login: tiene que tener lo mínimo."""
-    from app.models.enterprise import SSOProvider
     activo = data.get("is_active") if "is_active" in data else getattr(actual, "is_active", False)
     if not activo:
         return
@@ -296,7 +306,6 @@ def _validar_asignacion(mapa) -> dict:
 
 def _validar_entra(data: dict, actual) -> None:
     """PENDIENTE 63 [M4]: ámbito, inquilinos (GUID), certificado y su clave, y asignación del portal."""
-    from app.services.auth_service.entra import AMBITOS, lista, validar_par_de_certificado
     if data.get("ambito") is not None and data["ambito"] not in AMBITOS:
         raise error(422, "sso_ambito_no_valido")
     if data.get("entra_tenant_ids") is not None:
@@ -308,7 +317,6 @@ def _validar_entra(data: dict, actual) -> None:
         if isinstance(data.get(campo), str):
             data[campo] = data[campo].strip() or None
     if data.get("oidc_client_certificate") or data.get("oidc_client_private_key"):
-        from app.core.encryption import decrypt_value
         cert = _dato(data, actual, "oidc_client_certificate")
         clave = data.get("oidc_client_private_key")
         if clave is None and getattr(actual, "oidc_client_private_key", None):
@@ -320,8 +328,6 @@ def _validar_entra(data: dict, actual) -> None:
 
 def _comprobar_clientes_asignados(db: Session, config) -> None:
     """Cada cliente de la asignación del portal es de la empresa del proveedor (si no, 422)."""
-    import json as _json
-    from app.models.clients import Client
     mapa = _json.loads(config.asignacion_de_clientes) if config.asignacion_de_clientes else {}
     ids = set((mapa.get("grupos") or {}).values()) | set((mapa.get("dominios") or {}).values())
     if not ids:
@@ -338,7 +344,6 @@ def _guardar_secreto(db: Session, config, secreto, *, actor_id=None, clave: str 
     """El secreto OIDC (o la clave privada del certificado), en el almacén común cifrado (D-16). No confirma."""
     if not secreto:
         return
-    from app.services.integration_credentials_service import CONEXION_SSO, guardar_secreto_de_conexion
     guardar_secreto_de_conexion(db, proveedor=CONEXION_SSO, conexion_id=config.id, clave=clave,
                                 valor=str(secreto), organization_id=config.organization_id, actor_id=actor_id)
 
@@ -348,7 +353,6 @@ def list_sso_configs(db: Session) -> list:
 
 
 def create_sso_config(payload, current_user, db: Session) -> dict:
-    import json as _json
     data = payload.model_dump()
     # Incidencia 9 (23-11-2026): el proveedor como miembro del enum (`azure_ad` -> `azure`).
     data["provider"] = _proveedor(data.get("provider"))
@@ -400,7 +404,6 @@ def _guardar_secretos_de_edicion(db: Session, config, data: dict, actor_id) -> l
 
 
 def update_sso_config(config_id: str, payload, current_user, db: Session) -> dict:
-    import json as _json
     config = db.query(SSOConfig).filter(SSOConfig.id == config_id, SSOConfig.is_deleted == False).first()
     if not config:
         raise ValueError("not_found")
@@ -416,7 +419,6 @@ def update_sso_config(config_id: str, payload, current_user, db: Session) -> dic
     for k, v in data.items():
         setattr(config, k, v)
     if "organization_id" in data:
-        from app.services.integration_credentials_service import CONEXION_SSO, mover_secretos_de_conexion
         mover_secretos_de_conexion(db, CONEXION_SSO, config.id, config.organization_id)
     _comprobar_clientes_asignados(db, config)
     data.update({k: "***" for k in cambiados})   # solo para la auditoría de abajo
@@ -436,7 +438,6 @@ def delete_sso_config(config_id: str, db: Session, current_user=None) -> dict:
     config.is_active = False
     config.is_deleted = True
     # D-16 (migración 258): el borrado no tiene vuelta atrás; su secreto no se guarda más.
-    from app.services.integration_credentials_service import CONEXION_SSO, borrar_secretos_de_conexion
     borrar_secretos_de_conexion(db, CONEXION_SSO, config.id, organization_id=config.organization_id,
                                 actor_id=getattr(current_user, "id", None))
     audit_log(db, current_user, "DELETE", "sso_configs", config.id, config.provider)

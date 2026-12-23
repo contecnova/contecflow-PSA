@@ -95,35 +95,41 @@ def test_user(db, organization):
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestECBRateServiceUnit:
-    """Tests the exchange_rate_service helper functions directly with the in-memory DB."""
+    """Tests the exchange_rate_service helper functions directly with the in-memory DB.
+
+    PENDIENTE 129 (22-12-2026): `exchange_rate_service.get_rate` se retiró; se lee con el resolutor único
+    (`currency_rates_service.tipo_de_cambio`), tras `flush` (lo escrito por `_upsert_pair` aún no está en la base)."""
 
     def test_get_rate_returns_none_when_no_data(self, db):
-        from app.services.exchange_rate_service import get_rate
-        result = get_rate(db, "USD", "EUR")
-        assert result is None
+        from app.core import timeutil
+        from app.services.currency_rates_service import tipo_de_cambio
+        assert tipo_de_cambio(db, "USD", "EUR", timeutil.today()) is None
 
     def test_upsert_pair_and_get_rate(self, db):
         from app.core import timeutil
-        # El «hoy» de la app (UTC fuera de petición), que es el que usa get_rate; con date.today() fallaba de 0 a 1 h.
-        from app.services.exchange_rate_service import _upsert_pair, get_rate
+        # El «hoy» de la app (UTC fuera de petición); con date.today() fallaba de 0 a 1 h.
+        from app.services.currency_rates_service import tipo_de_cambio
+        from app.services.exchange_rate_service import _upsert_pair
         _upsert_pair(db, "EUR", "USD", 1.08, timeutil.today())
-        rate = get_rate(db, "EUR", "USD")
-        assert rate == pytest.approx(1.08, rel=1e-4)
+        db.flush()
+        assert tipo_de_cambio(db, "EUR", "USD", timeutil.today()) == pytest.approx(1.08, rel=1e-4)
 
     def test_upsert_pair_is_idempotent(self, db):
         from app.core import timeutil
-        from app.services.exchange_rate_service import _upsert_pair, get_rate
+        from app.services.currency_rates_service import tipo_de_cambio
+        from app.services.exchange_rate_service import _upsert_pair
         _upsert_pair(db, "EUR", "GBP", 0.86, timeutil.today())
         _upsert_pair(db, "EUR", "GBP", 0.865, timeutil.today())  # re-upsert same date
-        rate = get_rate(db, "EUR", "GBP")
-        assert rate == pytest.approx(0.865, rel=1e-4)
+        db.flush()
+        assert tipo_de_cambio(db, "EUR", "GBP", timeutil.today()) == pytest.approx(0.865, rel=1e-4)
 
     def test_get_rate_historical(self, db):
-        from app.services.exchange_rate_service import _upsert_pair, get_rate
+        from app.services.currency_rates_service import tipo_de_cambio
+        from app.services.exchange_rate_service import _upsert_pair
         yesterday = date.today() - timedelta(days=1)
         _upsert_pair(db, "EUR", "JPY", 162.5, yesterday)
-        rate = get_rate(db, "EUR", "JPY", as_of=yesterday)
-        assert rate == pytest.approx(162.5, rel=1e-3)
+        db.flush()
+        assert tipo_de_cambio(db, "EUR", "JPY", yesterday) == pytest.approx(162.5, rel=1e-3)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

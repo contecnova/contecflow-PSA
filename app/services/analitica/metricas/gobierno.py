@@ -10,7 +10,9 @@ Ciclo: `borrador` → (ensayo) → `certificada` → `retirada`.
   versión ensayada.
 - Certificar (D9): solo `analitica.certificar` (administración) y NUNCA quien la creó
   (separación de funciones); exige que la versión actual sea la ensayada. Las métricas
-  de semilla no tienen autor: las certifica cualquier administrador.
+  de semilla no tienen autor: con la definición de fábrica tal cual las certifica el producto
+  al sembrarlas (`catalogo/semilla.py`, PENDIENTE 102, `certificada_por` vacío); la que no se
+  pudo servir así la certifica cualquier administrador. Editarla la pasa a `origen='empresa'`.
 - Retirar: `analitica.certificar`. Una retirada no se consulta.
 Cada paso confirma (la transacción la decide el servicio) y deja auditoría encadenada (`analitica.certificar`, `analitica.retirar`,
 `analitica.catalogo.cambiar`).
@@ -30,13 +32,24 @@ from app.services.analitica.metricas.modelo import GRAFICOS, GRANOS, definicion_
 from app.services.analitica.metricas.version import campos_versionados, version_de
 from app.services.textos_de_salida import texto as texto_de_salida
 from app.services.formato_regional import idioma_en_curso
+from app.core.codigos_de_error import error
+from app.services.analitica.ajustes import limites
+from app.services.analitica.catalogo.repositorio import esquema_de
+from app.services.analitica.catalogo.semilla import asegurar
+from app.services.analitica.gobierno.alcance import alcance_de
+from app.services.analitica.metricas.calculadas import existe
+from app.services.analitica.metricas.compilador import compilar
+from app.services.analitica.metricas.modelo import MetricQuery
+from app.services.analitica.motor.ejecutar import dialecto_principal
+from app.services.analitica.salida import legible
+from app.services.analitica.sql.politica import aplicar, contexto_de
+from app.services.analitica.sql.sesion import ejecutar_principal
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{1,79}$")
 _VERSIONADOS = ("tipo", "expresion", "entidad_base", "dimensiones", "filtros_defecto", "grano", "handler")
 
 
 def _error(status: int, codigo: str, **datos):
-    from app.core.codigos_de_error import error
     return error(status, codigo, **datos)
 
 
@@ -63,7 +76,6 @@ def serializar(m: AnaliticaMetrica, idioma: Optional[str] = None, detalle: bool 
 def listar(db: Session, org: str, caps: set, idioma: Optional[str] = None, estado: Optional[str] = None,
            categoria: Optional[str] = None) -> list[dict]:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.catalogo.semilla import asegurar
     asegurar(db, org)
     q = db.query(AnaliticaMetrica).filter(AnaliticaMetrica.organization_id == org)
     if "analitica.catalogo" not in caps:
@@ -81,11 +93,10 @@ def listar(db: Session, org: str, caps: set, idioma: Optional[str] = None, estad
 def con_etiquetas_de_dimension(db: Session, org: str, idioma: str, metricas: list[dict]) -> list[dict]:
     """§18.7: cada dimensión con su etiqueta de negocio (`dimensiones_etiquetas`), para que ninguna pantalla
     enseñe `usuario_id` ni `proyectos.nombre`. Misma capa que la salida (`salida/legible`). Nunca lanza."""
-    from app.services.analitica.salida import legible
     try:
         from app.services.analitica.catalogo.repositorio import esquema_de
         cat = legible.catalogo(db, org, idioma, esquema_de(db, org))
-    except Exception:  # noqa: BLE001  sin catálogo: nombres humanizados
+    except Exception:  # sin catálogo: nombres humanizados
         logging.getLogger(__name__).debug("con_etiquetas_de_dimension: excepcion ignorada", exc_info=True)
         cat = legible.Catalogo(idioma=idioma)
     for m in metricas:
@@ -119,7 +130,6 @@ def _no_valido(campo: str):
 def _v_entidad_base(db: Session, org: str, valor, tipo: str, campo: str):
     if tipo != "declarativa":
         return _OMITIR
-    from app.services.analitica.catalogo.repositorio import esquema_de
     if esquema_de(db, org).entidad(valor or "") is None:
         raise _no_valido(campo)
     return valor
@@ -158,7 +168,6 @@ def _v_de_lista(admitidos: tuple):
 
 
 def _v_handler(db: Session, org: str, valor, tipo: str, campo: str):
-    from app.services.analitica.metricas.calculadas import existe
     if tipo == "calculada" and not existe(valor):
         raise _no_valido(campo)
     return valor if tipo == "calculada" else None
@@ -201,6 +210,7 @@ def _validar_campos(db: Session, org: str, datos: dict, tipo: str) -> dict:
 
 
 def _auditar(db: Session, usuario, accion: str, m: AnaliticaMetrica, evento: str, antes=None, despues=None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, "analitica_metricas", m.id, m.clave, old_values=antes, new_values=despues,
               metadata={"evento": evento, "version": m.version})
@@ -252,18 +262,9 @@ def editar(db: Session, usuario, org: str, clave: str, datos: dict) -> dict:
 
 def ensayar(db: Session, usuario, org: str, clave: str, caps: set) -> dict:
     """Compila con WHERE 1=0 y lo ejecuta en la base principal (sin leer datos)."""
-    from app.services.analitica.ajustes import limites
-    from app.services.analitica.catalogo.repositorio import esquema_de
-    from app.services.analitica.gobierno.alcance import alcance_de
-    from app.services.analitica.metricas.compilador import compilar
-    from app.services.analitica.metricas.modelo import MetricQuery
-    from app.services.analitica.motor.ejecutar import dialecto_principal
-    from app.services.analitica.sql.politica import aplicar, contexto_de
-    from app.services.analitica.sql.sesion import ejecutar_principal
     m = cargar_metrica(db, org, clave)
     definicion = definicion_de_fila(m)
     if m.tipo == "calculada":
-        from app.services.analitica.metricas.calculadas import existe
         if not existe(m.handler):
             raise _error(422, "analitica_metrica_no_valida", motivo=texto_de_salida("metrica.calculo_no_registrado", calculo=m.handler))
         sql = None

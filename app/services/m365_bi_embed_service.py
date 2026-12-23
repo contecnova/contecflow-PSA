@@ -38,6 +38,7 @@ from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.services.analitica.salida.exportar import HojaDeLibro, libro_xlsx
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ def _frontend_base(db=None, org_id=None) -> str:
             v = get_runtime_str(db, "FRONTEND_EMBED_BASE_URL", org_id)
             if v:
                 return v
-        except Exception:
+        except Exception:  # motivo: URL base opcional: se usa la de respaldo
             logger.debug("_frontend_base: fallo best-effort ignorado", exc_info=True)
     return _FRONTEND_BASE_ENV
 
@@ -248,7 +249,9 @@ def webhook_de_teams_de_la_empresa(db: Session, org_id: Optional[str]) -> Option
     `ms_graph.teams_webhook` de la empresa o, si no, su ajuste `TEAMS_WEBHOOK_URL`;
     sin ninguno, no hay webhook (nunca el global).
     """
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
+    # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
     url = secreto_propio_de_la_organizacion(db, "ms_graph", "teams_webhook", "TEAMS_WEBHOOK_URL", org_id)
     return validate_outbound_url(url, "TEAMS_WEBHOOK_URL", require_https=True) if url else None
@@ -343,6 +346,7 @@ def post_bi_card_to_teams_channel(
             }
         ],
     }
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
     # Cliente que comprueba la IP en la conexion (DNS rebinding), no solo al validar.
     with cliente_httpx(timeout=outbound_http_timeout(db, default=15)) as client:
@@ -489,7 +493,6 @@ def export_dashboard_excel(
     D-22 (30-11-2026): el libro lo escribe el exportador único (`libro_xlsx`): una hoja es una
     hoja, y la cabecera, los anchos y la neutralización de fórmulas son los de todo el producto.
     """
-    from app.services.analitica.salida.exportar import HojaDeLibro, libro_xlsx
 
     ahora = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     forecast_data = bi_svc.ml_forecast_revenue(db, organization_id=org_id, months_ahead=6)

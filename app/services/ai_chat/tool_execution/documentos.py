@@ -26,6 +26,8 @@ import logging
 import re
 
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.services.conocimiento.buscar import buscar_auditado
+from app.services.conocimiento.preguntar import preguntar as _preguntar
 
 logger = logging.getLogger("contecflow.nexus.documentos")
 
@@ -73,12 +75,12 @@ def renumerar(db, salida: dict) -> dict:
 
 
 def _fallo(exc: Exception) -> dict:
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.analitica
     from app.services.ai_chat.tool_execution.analitica import _fallo as fallo_comun
     return fallo_comun(exc)
 
 
 def buscar(db, user, entrada: dict, canal: str) -> dict:
-    from app.services.conocimiento.buscar import buscar_auditado
     limite = entrada.get("limite") or entrada.get("limit")
     r = buscar_auditado(db, user, str(entrada.get("consulta") or entrada.get("query") or ""), canal=canal,
                         limite=min(int(limite), MAXIMO_AL_MODELO) if limite else MAXIMO_AL_MODELO,
@@ -88,7 +90,6 @@ def buscar(db, user, entrada: dict, canal: str) -> dict:
 
 
 def preguntar(db, user, entrada: dict, canal: str) -> dict:
-    from app.services.conocimiento.preguntar import preguntar as _preguntar
     r = _preguntar(db, user, str(entrada.get("pregunta") or entrada.get("question") or ""), canal=canal,
                    documento_ids=entrada.get("documento_ids") or None, carpeta_id=entrada.get("carpeta_id") or None)
     return {k: r.get(k) for k in ("pregunta_id", "respuesta", "respuesta_retenida", "modo", "abstencion", "citas",
@@ -98,7 +99,7 @@ def preguntar(db, user, entrada: dict, canal: str) -> dict:
 def _como_herramienta(funcion, tool_input, db, user) -> dict:
     try:
         return funcion(db, user, tool_input, CANAL)
-    except Exception as exc:  # noqa: BLE001  el fallo vuelve como resultado, con su código
+    except Exception as exc:  # el fallo vuelve como resultado, con su código
         logger.debug("_como_herramienta: excepcion ignorada", exc_info=True)
         db.rollback()
         return _fallo(exc)

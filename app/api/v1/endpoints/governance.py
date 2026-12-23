@@ -23,7 +23,9 @@ router = APIRouter(prefix="/governance", tags=["Governance"])
 
 # Revisión GRC 16-11-2026: el catálogo de controles y los paquetes viven en
 # app/core/marcos_de_cumplimiento.py (una fuente, edición ISO 27001:2022).
-from app.core import marcos_de_cumplimiento as marcos  # noqa: E402
+from app.core import marcos_de_cumplimiento as marcos
+from app.core.constantes import MAX_LISTA_LARGA
+from app.services.informe_de_cumplimiento import generar
 DEFAULT_POLICY_PACKS = marcos.PAQUETES
 
 
@@ -192,14 +194,20 @@ def compliance_control_status(
     framework: str = Query(default="SOC2", max_length=30),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
+    response: Response = None,
 ):
-    from app.services.informe_de_cumplimiento import generar
+    from app.services import resumenes_precalculados as resumenes
     organization_id = _org_id(current_user)
     fw = _marco(framework)
     evidencias: dict[str, int] = {}
     for cid, n in _gsvc.count_evidences_by_control(db, organization_id=organization_id, framework=fw).items():
         evidencias[marcos.canonico(cid)] = evidencias.get(marcos.canonico(cid), 0) + n
-    informe = generar(db, organization_id)
+    # PENDIENTE 147: el informe medido (2,8 s y 161 consultas) sale del resumen precalculado si vale; las evidencias
+    # subidas, en vivo (una consulta). Sin resumen, se mide ahora como antes.
+    informe, calculado_en = resumenes.servir(db, "cumplimiento.informe", {}, lambda: generar(db, organization_id),
+                                             empresa=organization_id)
+    if response is not None:
+        response.headers.update(resumenes.cabecera(calculado_en))
     medidos = _medidos_por_control(informe)
 
     # Revisión GRC 16-11-2026: antes «pass» era «hay al menos una evidencia
@@ -228,6 +236,8 @@ def compliance_control_status(
         "framework": fw,
         "organization_id": organization_id,
         "generated_at": datetime.now(timezone.utc),
+        # PENDIENTE 147: cuándo se midió el informe (None = ahora mismo, sin resumen guardado).
+        "calculado_en": calculado_en,
         # Revisión 2026-11: antes `mfa_enforced` y `audit_log_enabled` eran
         # `True` escritos a mano. Ahora salen del informe medido.
         "platform_security_baseline": _linea_base_medida(informe),
@@ -358,7 +368,7 @@ def get_ai_governance_stats(
 
 @router.get("/logs", summary="Historial de llamadas a módulos de IA gobernados")
 def get_ai_governance_logs(
-    limit: int = Query(default=100, le=500),
+    limit: int = Query(default=100, le=MAX_LISTA_LARGA),
     module: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),

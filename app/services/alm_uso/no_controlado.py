@@ -30,6 +30,13 @@ from app.services.alm_uso._comun import (
     ajuste_int, cargar_json, exigir_org, moneda_de_empresa, normalizar, volcar_json,
 )
 from app.services.textos_de_salida import texto
+from app.models.alm import ALMLicense
+from app.models.alm_uso import ALMSoftwareNoControlado as M
+from app.models.enterprise import Subcontractor
+from app.models.expenses import Expense, ExpenseCategory, ExpenseStatus
+from app.services.alm_service import create_license_record
+from app.services.profitability_service import get_fx_rate
+from app.services.proveedores.terceros import filtro_de_rol
 
 #: Palabras de trámite que se quitan de la descripción de un gasto para quedarse
 #: con el nombre del producto. Vocabulario (es/en), no un umbral.
@@ -51,9 +58,6 @@ def clave_de_gasto(descripcion: str) -> str:
 
 
 def _nombres_de_alm(db: Session, org: str) -> list[str]:
-    from app.models.alm import ALMLicense
-    from app.models.enterprise import Subcontractor
-    from app.services.proveedores.terceros import filtro_de_rol
     nombres = set()
     for n, p in db.query(ALMLicense.name, ALMLicense.product_name).filter(ALMLicense.organization_id == org,
                                                                           ALMLicense.is_active.is_(True)):
@@ -149,7 +153,6 @@ def registrar_de_lectura(db: Session, org: str, fuente: str, idx, r, apps_sin_li
     grupos = _agrupar_lectura(db, org, fuente, idx, r, apps_sin_licencia)
     if not grupos:
         return 0
-    from app.models.alm_uso import ALMSoftwareNoControlado as M
     existentes = {c.clave: c for c in db.query(M).filter(M.organization_id == org, M.clave.in_(list(grupos)))}
     for clave, g in grupos.items():
         c = existentes.get(clave) or _candidato(db, org, clave[:255], g["nombre"])
@@ -164,8 +167,6 @@ def registrar_de_lectura(db: Session, org: str, fuente: str, idx, r, apps_sin_li
 
 def detectar_gastos(db: Session, org: str) -> int:
     """Candidatos de los gastos de software. Devuelve cuántos candidatos tocó."""
-    from app.models.expenses import Expense, ExpenseCategory, ExpenseStatus
-    from app.services.profitability_service import get_fx_rate
     exigir_org(org)
     dias = ajuste_int(db, "ALM_UNMANAGED_LOOKBACK_DAYS", org, minimo=1)
     desde = timeutil.today() - timedelta(days=dias)
@@ -262,7 +263,7 @@ def _mapear_origenes(db: Session, org: str, c: ALMSoftwareNoControlado, usuario,
 
 def dar_de_alta(db: Session, usuario, cid: str, datos: dict) -> dict:
     """Crea la licencia (con la propuesta, corregida por la persona) y mapea sus productos de origen."""
-    from app.models.alm import ALMLicense
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     c = _candidato_o_404(db, org, cid)
@@ -273,7 +274,6 @@ def dar_de_alta(db: Session, usuario, cid: str, datos: dict) -> dict:
         raise ErrorDeDominio(422, {"code": "ALM_USAGE_NAME_REQUIRED", "message": texto("alm_uso.error.ALM_USAGE_NAME_REQUIRED")})
     permitidos = {"name", "product_name", "metric", "type", "total_seats", "annual_cost", "notes", "vendor_id",
                   "edition", "sku", "cost_center_id", "expiry_date"}
-    from app.services.alm_service import create_license_record
     creada = create_license_record({k: v for k, v in p.items() if k in permitidos}, db)
     lic = db.query(ALMLicense).filter(ALMLicense.id == creada["id"], ALMLicense.organization_id == org).one()
     c.estado, c.license_id, c.revisado_por, c.revisado_at = "dado_de_alta", lic.id, usuario.id, timeutil.utcnow()
@@ -291,6 +291,7 @@ def dar_de_alta(db: Session, usuario, cid: str, datos: dict) -> dict:
 
 
 def descartar(db: Session, usuario, cid: str, motivo: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     c = _candidato_o_404(db, org, cid)
@@ -303,6 +304,7 @@ def descartar(db: Session, usuario, cid: str, motivo: Optional[str] = None) -> d
 
 
 def reabrir(db: Session, usuario, cid: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     c = _candidato_o_404(db, org, cid)

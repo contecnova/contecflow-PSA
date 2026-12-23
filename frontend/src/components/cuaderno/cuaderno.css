@@ -40,13 +40,7 @@ svg.cdn-color--teal, svg.cdn-color--pink, svg.cdn-color--gray, svg.cdn-color--or
 .cdn-arbol__nueva { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); color: var(--accent); font-size: var(--text-sm); }
 
 /* ── Menú pequeño ────────────────────────────────────────────────────────── */
-.cdn-menu { position: relative; display: inline-flex; }
-.cdn-menu__lista { position: fixed; z-index: calc(var(--z-modal) + 1); /* en portal: también sobre un panel o un modal */ min-width: 220px; max-height: 360px; overflow: auto; padding: var(--space-1);
-  background: var(--surface-1); border: 1px solid var(--surface-4); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); display: flex; flex-direction: column; }
-.cdn-menu__item { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-sm); text-align: left; color: var(--text-1); font-size: var(--text-sm); }
-.cdn-menu__item:hover, .cdn-menu__item:focus-visible { background: var(--surface-2); }
-.cdn-menu__item--peligro { color: var(--danger); }
-.cdn-menu__item:disabled { color: var(--text-3); }
+/* El menú desplegable es del kit desde el 22-12-2026: `MenuDeAcciones` (components/ui/MenuDeAcciones.css). */
 
 /* ── Editor ──────────────────────────────────────────────────────────────── */
 .cdn-editor { min-height: 420px; }
@@ -154,4 +148,4 @@ svg.cdn-color--teal, svg.cdn-color--pink, svg.cdn-color--gray, svg.cdn-color--or
 .cdn-config { display: flex; flex-direction: column; gap: var(--space-4); }
 .cdn-seccion { display: inline-flex; align-items: center; gap: var(--space-2); }
 .cdn-config__etiqueta { display: grid; grid-template-columns: auto minmax(100px, 160px) minmax(140px, 1fr) auto auto auto; }
-@media (width <= 760px) { .cdn-config__etiqueta { grid-template-columns: auto 1fr; } }
+@media (width <= 640px) { .cdn-config__etiqueta { grid-template-columns: auto 1fr; } }

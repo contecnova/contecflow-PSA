@@ -5,6 +5,8 @@ from app.models.service_desk import Ticket, TicketComment, TicketLink, TicketMer
 from app.services.sla_service import log_history, next_ticket_number
 import logging
 from app.core.codigos_de_error import error
+from app.models.user import User
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +38,8 @@ def ensure_same_customer(primary: Ticket, duplicate: Ticket) -> None:
 
 def apply_duplicate_closure(db: Session, primary: Ticket, duplicate: Ticket, actor=None) -> None:
     """PENDIENTE 55 [A2]: el cierre del duplicado pasa por la máquina de estados (historial, SLA y auditoría)."""
+    # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
     from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
-    from app.services.textos_de_salida import texto_para
     resolucion = texto_para(db, "ticket.duplicado_fusionado", org_id=duplicate.organization_id, numero=primary.number)
     if not cambiar_estado_por_automatismo(db, duplicate, TicketStatus.closed.value, actor=actor, origen="fusion",
                                           resolucion=resolucion, metadatos={"fusionado_en": primary.number}):
@@ -65,7 +67,6 @@ def merge_ticket_record(db: Session, ticket_id: str, merged_ticket_id: str, reas
     ensure_distinct_tickets(primary, duplicate)
     ensure_same_customer(primary, duplicate)
 
-    from app.models.user import User
     apply_duplicate_closure(db, primary, duplicate, actor=db.get(User, merged_by_user) if merged_by_user else None)
     transfer_ticket_comments(db, duplicate.id, primary.id)
     merge_log = build_merge_log(primary.id, duplicate.id, reason, merged_by_user)

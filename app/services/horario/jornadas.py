@@ -24,6 +24,14 @@ from app.core.codigos_de_error import error as error_con_codigo
 from app.models.horario import AsignacionDeJornada, JornadaLaboral
 from app.services.horario import tramos as tr
 from app.services.horario.efectivo import AMBITOS
+from app.models.advanced_config import Office
+from app.models.billing_reports import ApprovalGroup
+from app.models.resources import Absence
+from app.services.absence_service import puede_ver_tipo
+from app.services.ausencias import turnos as turnos_srv
+from app.services.horario import efectivo as hor
+from app.services.politica_de_visibilidad import ids_de_personas_visibles
+from app.services.texto_para_usuario import texto_para
 
 IDIOMAS = ("es", "en", "zh")
 MAX_DIAS_REJILLA = 93
@@ -52,6 +60,7 @@ def _fecha(v, nombre: str) -> Optional[date]:
 
 
 def _auditar(db: Session, usuario, accion: str, recurso: str, rid: str, nombre: Optional[str] = None, **valores):
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, recurso, rid, nombre, new_values=valores or None)
 
@@ -132,7 +141,6 @@ def guardar_jornada(db: Session, usuario, datos: dict, jornada_id: Optional[str]
     nombre = (datos.get("nombre") or "").strip() or nombres.get("es") or next(iter(nombres.values()), "")
     if not nombre:
         raise error_con_codigo(422, "jornada_sin_nombre")
-    from app.services.texto_para_usuario import texto_para
     _t = lambda clave, **p: texto_para(db, getattr(usuario, "id", None), clave, org_id=_org(db, usuario), **p)  # noqa: E731
     errores = []
     semana = _semana_validada(datos, _t, errores)
@@ -177,8 +185,6 @@ def asignacion_dict(a: AsignacionDeJornada) -> dict:
 
 
 def guardar_asignacion(db: Session, usuario, datos: dict, asignacion_id: Optional[str] = None) -> dict:
-    from app.models.advanced_config import Office
-    from app.models.billing_reports import ApprovalGroup
     from app.models.user import User
     a = db.query(AsignacionDeJornada).filter(AsignacionDeJornada.id == asignacion_id).first() if asignacion_id else None
     if asignacion_id and a is None:
@@ -237,7 +243,6 @@ def fichas(db: Session) -> list[dict]:
 
 
 def guardar_ficha(db: Session, usuario, user_id: str, datos: dict) -> dict:
-    from app.models.advanced_config import Office
     from app.models.user import User
     u = db.query(User).filter(User.id == user_id).first()
     if u is None:
@@ -252,6 +257,7 @@ def guardar_ficha(db: Session, usuario, user_id: str, datos: dict) -> dict:
         u.hire_date = _fecha(datos.get("hire_date"), "fecha de alta")
     if "employment_type" in datos:
         u.employment_type = (str(datos.get("employment_type") or "").strip() or None) and str(datos["employment_type"]).strip()[:40]
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "UPDATE", "user_work_profile", u.id, u.full_name, old_values=antes, new_values=ficha_dict(u))
     db.commit()
@@ -281,12 +287,7 @@ def rejilla(db: Session, viewer, desde: date, hasta: date, *, equipo: Optional[s
     nombre y color, tramos, horas teóricas y disponibles, festivo, fuera de
     contrato y ausencias (aprobadas y, si se pide, pendientes) con sus horas.
     """
-    from app.models.resources import Absence
     from app.models.user import User
-    from app.services.absence_service import puede_ver_tipo
-    from app.services.ausencias import turnos as turnos_srv
-    from app.services.horario import efectivo as hor
-    from app.services.politica_de_visibilidad import ids_de_personas_visibles
     if hasta < desde:
         raise error_con_codigo(422, "fecha_final_anterior")
     if (hasta - desde).days + 1 > MAX_DIAS_REJILLA:

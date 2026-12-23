@@ -22,12 +22,12 @@ from typing import Optional
 
 from app.core import timeutil
 from app.services.analitica.metricas.modelo import GRAFICOS, GRANOS
+from app.services.formato_regional import instruccion_de_idioma
 
 ACCIONES = ("aclarar", "metrica", "sql", "explicar", "fuera_de_alcance")
 
 
 def _idioma(idioma: str) -> str:
-    from app.services.formato_regional import instruccion_de_idioma
     return instruccion_de_idioma(idioma)
 
 

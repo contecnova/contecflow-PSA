@@ -27,6 +27,8 @@ from typing import Annotated, Optional
 from pydantic import StringConstraints
 
 from app.core.config import settings
+import app.models  # noqa: F401 (registra todos los modelos)
+from app.db.base import Base
 
 #: Identificadores (UUID de 36, o claves externas de otros sistemas) que no se guardan en una columna propia.
 TOPE_ID = 64
@@ -77,8 +79,6 @@ TextoDocumento = Annotated[str, StringConstraints(max_length=TOPE_DOCUMENTO)]
 def largo_de_columna(ruta: str) -> int:
     """Longitud de la columna ``"tabla.columna"`` (``String(n)``). Falla al importar si no existe o no tiene longitud:
     así un esquema nunca promete un tope que la base no respeta."""
-    import app.models  # noqa: F401  (registra todas las tablas en los metadatos)
-    from app.db.base import Base
 
     tabla, _, nombre = ruta.partition(".")
     t = Base.metadata.tables.get(tabla)

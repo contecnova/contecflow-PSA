@@ -10,7 +10,7 @@
 }
 .fde-datos dt { color: var(--text-3); }
 .fde-datos dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .fde-datos { grid-template-columns: minmax(0, 1fr); }
   .fde-datos dd { margin-bottom: var(--space-1); }
 }

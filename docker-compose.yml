@@ -83,6 +83,8 @@ x-app: &app
     DATABASE_URL: postgresql+psycopg2://${APP_DB_USER:-contecflow_app}:${APP_DB_PASSWORD:-}@postgres:5432/${POSTGRES_DB:?define POSTGRES_DB}
     DATABASE_MIGRATIONS_URL: postgresql+psycopg2://${POSTGRES_USER:?define POSTGRES_USER}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?define POSTGRES_DB}
     REDIS_URL: redis://redis:6379/0
+    # PENDIENTE 130: la caché en su Redis (allkeys-lru); si no está, la app usa la memoria del proceso.
+    REDIS_CACHE_URL: redis://redis-cache:6379/0
     AWS_S3_ENDPOINT_URL: http://s3:9000
     AWS_ACCESS_KEY: ${MINIO_ROOT_USER:?define MINIO_ROOT_USER}
     AWS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?define MINIO_ROOT_PASSWORD}
@@ -160,6 +162,82 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # ── Redis de caché (PENDIENTE 130, 22-12-2026) ──────────────────────────────
+  # El Redis principal es broker de Celery con `noeviction` (256 MB compartidos con la caché): una caché grande lo
+  # llenaba y las escrituras de la cola fallaban. Aquí solo caché: expulsa lo menos usado y no persiste nada.
+  redis-cache:
+    image: redis:7-alpine
+    container_name: contecflow-redis-cache
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_CACHE_MAXMEMORY: ${REDIS_CACHE_MAXMEMORY:-256mb}
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --save "" --appendonly no --maxmemory "$${REDIS_CACHE_MAXMEMORY}"
+        --maxmemory-policy allkeys-lru
+        $${REDIS_PASSWORD:+--requirepass "$$REDIS_PASSWORD"}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+--no-auth-warning -a \"$$REDIS_PASSWORD\"} ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── PgBouncer en modo transaction delante de la API (PENDIENTE 118, 22-12-2026) ──
+  # Cada worker de la API tiene su pool (API_DB_POOL_SIZE + API_DB_MAX_OVERFLOW): con 4 workers y 2 réplicas eran
+  # hasta 200 conexiones al servidor, casi todas ociosas. PgBouncer las reparte: el servidor ve como mucho
+  # PGBOUNCER_POOL por base y usuario. Opcional (perfil `pgbouncer`); para usarlo, en el .env:
+  #   COMPOSE_PROFILES=app,pgbouncer
+  #   API_DB_DIRECCION=pgbouncer:6432
+  #   DB_A_TRAVES_DE_PGBOUNCER=1
+  # Los tiempos del perfil «api» (DB_STATEMENT_TIMEOUT_MS, DB_IDLE_IN_TRANSACTION_TIMEOUT_MS) los fija PgBouncer al
+  # abrir cada conexión al servidor (`connect_query`): no admite `options` en el arranque. La app solo usa
+  # `set_config(..., true)` (vive lo que la transacción) y cerrojos de transacción; el cerrojo de arranque
+  # (`solo_uno`) va directo por DATABASE_DIRECT_URL. Worker, beat y migrate conectan directos.
+  pgbouncer:
+    image: edoburu/pgbouncer:latest@sha256:60da975e9d47dd4785df5f855ee803dd54a185cc9509a6c81497b18756cabc08
+    profiles: ["pgbouncer"]
+    container_name: contecflow-pgbouncer
+    restart: unless-stopped
+    environment:
+      PGB_USUARIO: ${APP_DB_USER:-contecflow_app}
+      PGB_CLAVE: ${APP_DB_PASSWORD:-}
+      PGB_BASE: ${POSTGRES_DB:?define POSTGRES_DB}
+      PGB_POOL: ${PGBOUNCER_POOL:-40}
+      PGB_MAX_CLIENTES: ${PGBOUNCER_MAX_CLIENTES:-1000}
+      PGB_SENTENCIA_MS: ${DB_STATEMENT_TIMEOUT_MS:-30000}
+      PGB_OCIOSA_MS: ${DB_IDLE_IN_TRANSACTION_TIMEOUT_MS:-300000}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        umask 077 &&
+        printf '"%s" "%s"\n' "$$PGB_USUARIO" "$$PGB_CLAVE" > /tmp/userlist.txt &&
+        printf '%s\n'
+        '[databases]'
+        "$$PGB_BASE = host=postgres port=5432 dbname=$$PGB_BASE connect_query='SET statement_timeout = $$PGB_SENTENCIA_MS; SET idle_in_transaction_session_timeout = $$PGB_OCIOSA_MS'"
+        '[pgbouncer]'
+        'listen_addr = 0.0.0.0'
+        'listen_port = 6432'
+        'auth_type = scram-sha-256'
+        'auth_file = /tmp/userlist.txt'
+        'pool_mode = transaction'
+        "default_pool_size = $$PGB_POOL"
+        "max_client_conn = $$PGB_MAX_CLIENTES"
+        'ignore_startup_parameters = extra_float_digits'
+        'server_reset_query ='
+        'admin_users ='
+        > /tmp/pgbouncer.ini &&
+        exec pgbouncer /tmp/pgbouncer.ini
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6432"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      postgres: {condition: service_healthy}
 
   # ── Redis: rate limiting compartido, tickets de WebSocket y cola de Celery ──
   # No es opcional en producción: sin él cada worker de uvicorn mantiene sus
@@ -279,6 +357,12 @@ services:
     # 01-12-2026: el mismo script que setup.bat y setup.sh (base vacía: esquema de los modelos + stamp).
     # PENDIENTE 79: tras migrar, el resumen mensual de imputaciones (incremental; si falla, avisa y sigue).
     command: ["sh", "-c", "python scripts/migrar.py && python -m app.db.rls && (python -m app.services.resumen_de_imputaciones actualizar || echo 'AVISO: resumen de imputaciones sin rehacer')"]
+    # PENDIENTE 100: Alembic ya crea su propio motor sin tiempos límite (un CREATE INDEX CONCURRENTLY largo no
+    # hereda los 30 s de la API); lo que corre después con el motor de la app (RLS, resumen) tampoco los lleva.
+    environment:
+      <<: *app-env
+      DB_STATEMENT_TIMEOUT_MS: "0"
+      DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: "0"
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -308,6 +392,10 @@ services:
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
       # PENDIENTE 55: pool POR WORKER de uvicorn (API_WORKERS de ellos) y nombre en pg_stat_activity.
       DB_APPLICATION_NAME: contecflow-api
+      # PENDIENTE 118: con PgBouncer, API_DB_DIRECCION=pgbouncer:6432 (y DB_A_TRAVES_DE_PGBOUNCER=1); el cerrojo de
+      # arranque va siempre directo.
+      DATABASE_URL: postgresql+psycopg2://${APP_DB_USER:-contecflow_app}:${APP_DB_PASSWORD:-}@${API_DB_DIRECCION:-postgres:5432}/${POSTGRES_DB:?define POSTGRES_DB}
+      DATABASE_DIRECT_URL: postgresql+psycopg2://${APP_DB_USER:-contecflow_app}:${APP_DB_PASSWORD:-}@postgres:5432/${POSTGRES_DB:?define POSTGRES_DB}
       DB_POOL_SIZE: ${API_DB_POOL_SIZE:-5}
       DB_MAX_OVERFLOW: ${API_DB_MAX_OVERFLOW:-15}
       ANALITICA_POOL_SIZE: ${API_ANALITICA_POOL_SIZE:-2}
@@ -346,15 +434,25 @@ services:
     # (una recolección completa del GC costaba 1,5-2 s en reposo) y un worker recién lanzado que
     # aún importa la app (60-100 s aquí; uno murió a los 5 s del arranque de las 05:30:18). El
     # vigía del bucle vuelca las pilas a los VIGIA_BUCLE_VOLCADO_S (3 s), antes de este plazo.
+    # PENDIENTE 119 (22-12-2026): API_SERVIDOR=gunicorn arranca gunicorn con `--preload` (deploy/gunicorn_conf.py): la
+    # app se importa una vez en el maestro y los workers nacen con fork compartiendo memoria. Por defecto uvicorn
+    # hasta medirlo con `make carga` (docs/RENDIMIENTO.md §9).
+    # PENDIENTE 101 (22-12-2026): `--limit-concurrency` de uvicorn solo si API_LIMITE_CONCURRENCIA > 0 (por defecto no).
+    # Red de seguridad por debajo del control de admisión de la app (ADMISION_*): uvicorn cuenta conexiones abiertas
+    # (también las keep-alive de nginx y los WebSocket) más tareas y contesta 503 sin Retry-After ni código; si se usa,
+    # holgado: por encima de ADMISION_MAX_PETICIONES + WebSocket abiertos + conexiones de nginx, por worker.
     command:
       - sh
       - -c
       - >-
         rm -rf "$$PROMETHEUS_MULTIPROC_DIR" &&
         mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" &&
+        if [ "${API_SERVIDOR:-uvicorn}" = gunicorn ]; then
+        exec python -m gunicorn app.main:app -c deploy/gunicorn_conf.py; fi &&
         exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
         --workers "${API_WORKERS:-4}" --no-proxy-headers
         --timeout-worker-healthcheck "${API_TIMEOUT_LATIDO_WORKER:-30}"
+        $$( [ "${API_LIMITE_CONCURRENCIA:-0}" -gt 0 ] && echo "--limit-concurrency ${API_LIMITE_CONCURRENCIA:-0}" )
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -404,10 +502,42 @@ services:
         rm -rf "$$PROMETHEUS_MULTIPROC_DIR" &&
         mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" &&
         exec python -m celery -A app.worker.celery_app worker --loglevel=info
-        -Q "celery,${CELERY_COLA_DOCUMENTOS:-documentos}"
+        -Q celery
         --concurrency="${WORKER_CONCURRENCY:-4}"
     expose:
       - "9808"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      s3: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # ── Worker de lo pesado (PENDIENTE 117, 22-12-2026) ─────────────────────────
+  # Documentos (indexar, OCR, transcribir) y tareas largas (reindexar, purgar, entrenar, cargar almacenes) en su
+  # propio proceso: un reentreno de una hora ya no deja sin hueco a los avisos, el correo ni los webhooks.
+  worker-pesadas:
+    <<: *app
+    profiles: ["app"]
+    container_name: contecflow-worker-pesadas
+    volumes:
+      - analitica_data:/var/contecflow/analitica
+      - uploads_data:/app/uploads
+    environment:
+      <<: *app-env
+      ANALITICA_ALMACEN_DIR: /var/contecflow/analitica
+      DB_APPLICATION_NAME: contecflow-worker-pesadas
+      DB_POOL_SIZE: ${WORKER_DB_POOL_SIZE:-2}
+      DB_MAX_OVERFLOW: ${WORKER_DB_MAX_OVERFLOW:-3}
+      ANALITICA_POOL_SIZE: ${WORKER_ANALITICA_POOL_SIZE:-1}
+      ANALITICA_MAX_OVERFLOW: ${WORKER_ANALITICA_MAX_OVERFLOW:-1}
+    command:
+      - sh
+      - -c
+      - >-
+        exec python -m celery -A app.worker.celery_app worker --loglevel=info
+        -n pesadas@%h
+        -Q "${CELERY_COLA_DOCUMENTOS:-documentos},${CELERY_COLA_PESADAS:-pesadas}"
+        --concurrency="${WORKER_PESADAS_CONCURRENCY:-2}"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -612,8 +742,10 @@ services:
     container_name: contecflow-postgres-exporter
     restart: unless-stopped
     command: ["--collector.stat_statements"]   # PENDIENTE 13: pg_stat_statements_* para Grafana
+    # PENDIENTE 130 (22-12-2026): rol `pg_monitor` con topes (statement_timeout y temp_file_limit en el rol, los pone
+    # `python -m app.db.rls` en `migrate`) en vez del superusuario: medido, 95 s y 3,4 GB temporales en 1h14.
     environment:
-      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:?define POSTGRES_USER}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?define POSTGRES_DB}?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://${MONITOR_DB_USER:-contecflow_monitor}:${MONITOR_DB_PASSWORD:-}@postgres:5432/${POSTGRES_DB:?define POSTGRES_DB}?sslmode=disable
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -720,6 +852,28 @@ services:
       retries: 30
       start_period: 60s
 
+  # ── Antivirus de las subidas (PENDIENTE 121) ────────────────────────────────
+  # clamd oficial. Perfil propio para no obligar a nadie: `docker compose --profile antivirus up -d` y en el
+  # .env `CLAMAV_ENABLED=true`, `CLAMAV_HOST=127.0.0.1` (la app en local) o `CLAMAV_HOST=clamav` (la app en
+  # Docker), `CLAMAV_PORT=3310`. La primera vez descarga las firmas (varios minutos; el healthcheck lo espera) y
+  # pide ~1,5 GB de RAM. Con clamd caído manda `CLAMAV_SI_NO_RESPONDE` (por defecto se rechaza la subida).
+  # Firmas en volumen regenerable: un `down -v` solo obliga a descargarlas de nuevo. docs/DESPLIEGUE.md.
+  clamav:
+    profiles: ["antivirus"]
+    image: clamav/clamav:${CLAMAV_IMAGE_TAG:-1.5@sha256:8681c5ff4167d092926bf9a677d55a52d495850b64284407292f75b81d79c78e}
+    container_name: contecflow-clamav
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CLAMAV_PORT:-3310}:3310"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+
 # Raíces de confianza del equipo que construye (las exporta scripts/docker_stack.py a
 # deploy/ca/equipo.pem, fuera de git). Sirven para que npm/pip funcionen detrás de un proxy
 # corporativo que inspecciona TLS. docs/DESPLIEGUE.md §Docker detrás de un proxy.
@@ -760,6 +914,9 @@ volumes:
   # Réplica de lectura (perfil `replica`): regenerable, se vuelve a copiar de la principal si falta.
   postgres_replica_data:
     name: contecflow_postgres_replica_data
+  # Firmas del antivirus (perfil `antivirus`): regenerable, se descargan de nuevo al arrancar.
+  clamav_data:
+    name: contecflow_clamav_data
   prometheus_data:
     name: contecflow_prometheus_data
   alertmanager_data:

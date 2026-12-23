@@ -17,6 +17,12 @@ from app.models.user import User, UserRole, UserStatus
 from app.core import timeutil
 from app.services.formato_regional import formatear_importe, simbolo_de_moneda
 from app.services.textos_de_salida import texto as _texto_plano
+from app.models.advanced_config import AlertConfig
+from app.models.mfa import Budget
+from app.services.advanced_config_service import DEFAULT_ALERT_CONFIGS
+from app.services.presupuestos_seguir import revisar_alertas
+from app.services.textos_guardados import diferido, por_clave_json
+from sqlalchemy.orm import selectinload
 
 
 class _TextoPorClave(str):
@@ -27,7 +33,6 @@ class _TextoPorClave(str):
 
 
 def texto(clave, idioma=None, **params):
-    from app.services.textos_guardados import diferido
     t = _TextoPorClave(_texto_plano(clave, idioma, **params))
     t.clave = clave
     t.params = {k: (diferido(v.clave, **v.params) if isinstance(v, _TextoPorClave) else v)
@@ -88,8 +93,6 @@ class AlertEngine:
         """(encendida, umbral, severidad) de un tipo de alerta para una empresa."""
         clave = (alert_type.value, org_id)
         if clave not in self._configs:
-            from app.models.advanced_config import AlertConfig
-            from app.services.advanced_config_service import DEFAULT_ALERT_CONFIGS
             filas = self.db.query(AlertConfig).filter(
                 AlertConfig.alert_type == alert_type.value,
                 or_(AlertConfig.organization_id == org_id, AlertConfig.organization_id.is_(None)),
@@ -106,17 +109,17 @@ class AlertEngine:
 
     def run_all(self) -> int:
         """Run all alert checks. Returns count of new alerts created."""
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+        from app.services.fde.salud import revisar_alertas as revisar_cuentas_fde
         generated = 0
         generated += self._check_overload()
         generated += self._check_budget()
-        from app.services.presupuestos_seguir import revisar_alertas
         generated += revisar_alertas(self)
         generated += self._check_blocked_tasks()
         generated += self._check_no_imputation()
         generated += self._check_deadline()
         generated += self._check_project_risk()
         # PENDIENTE 75 (docs/FDE.md §3): cuentas FDE que pasan a rojo (servicio de salud de la cuenta).
-        from app.services.fde.salud import revisar_alertas as revisar_cuentas_fde
         generated += revisar_cuentas_fde(self)
         return generated
 
@@ -139,13 +142,14 @@ class AlertEngine:
 
         try:
             q = q.with_for_update(read=True)
-        except Exception:
+        except Exception:  # motivo: dialecto sin FOR UPDATE: se continua sin bloqueo
             logger.debug("with_for_update not supported on this DB dialect; skipping")
 
         return q.first()
 
     def _idioma(self, org_id) -> str:
         """Idioma en que se escribe la alerta (el de la empresa; 23-11-2026)."""
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
         return idioma_de_salida(self.db, org_id=org_id)
 
@@ -154,7 +158,6 @@ class AlertEngine:
                       value=None, threshold=None, dedup_key=None):
         # PENDIENTE 75: `dedup_key` propia para situaciones sin proyecto ni tarea (la cuenta FDE de un cliente).
         dedup_key = (dedup_key or f"{alert_type}:{user_id or ''}:{project_id or ''}:{task_id or ''}")[:200]
-        from app.services.textos_guardados import por_clave_json
         t_clave, t_params = por_clave_json(title.clave, **title.params) if isinstance(title, _TextoPorClave) else (None, None)
         d_clave, d_params = (por_clave_json(description.clave, **description.params)
                              if isinstance(description, _TextoPorClave) else (None, None))
@@ -237,7 +240,6 @@ class AlertEngine:
         cost_by_pid = {r.project_id: float(r.total_cost or 0) for r in cost_rows}
 
         # Un proyecto con presupuesto aprobado lo vigila su presupuesto (real + comprometido), no esto.
-        from app.models.mfa import Budget
         con_presupuesto = {pid for (pid,) in self.db.query(Budget.project_id).filter(
             Budget.estado == "aprobado", Budget.escenario == "base", Budget.project_id.in_(project_ids)).all()}
         for p in projects:
@@ -415,7 +417,6 @@ class AlertEngine:
 
     def _poner_al_dia(self, alerta, severidad, titulo, descripcion, *, valor, umbral) -> None:
         """La MISMA alerta abierta con el valor, la gravedad y los textos de ahora (no se duplica)."""
-        from app.services.textos_guardados import por_clave_json
         alerta.title_key, alerta.title_params = por_clave_json(titulo.clave, **titulo.params)
         alerta.description_key, alerta.description_params = por_clave_json(descripcion.clave, **descripcion.params)
         alerta.title = titulo
@@ -443,7 +444,6 @@ def get_alerts_query(db: Session, resolved: bool, severity, current_user: User):
     """Return a filtered, ordered Alert query scoped to the current user's permissions."""
     # PENDIENTE 72 (11-12-2026): `AlertOut.user` (UserPublic, con sus empresas) y `project` se cargaban uno a uno:
     # 3 consultas por alerta (usuario, pertenencias, empresas). Medido: 29 consultas por página con 5 alertas.
-    from sqlalchemy.orm import selectinload
     q = db.query(Alert).filter(Alert.is_resolved == resolved).options(
         selectinload(Alert.user).selectinload(User.organizations),
         selectinload(Alert.user).selectinload(User.organization_memberships),
@@ -535,8 +535,6 @@ def resolve_alert(db: Session, alert_id: str, resolved_by_id, current_user: User
 
 def unidades_por_tipo(db) -> dict:
     """Unidad del umbral de cada tipo de alerta: la configurada o la de fabrica."""
-    from app.models.advanced_config import AlertConfig
-    from app.services.advanced_config_service import DEFAULT_ALERT_CONFIGS
     unidades = {d[0]: d[4] for d in DEFAULT_ALERT_CONFIGS}
     unidades.update({c.alert_type: c.threshold_unit for c in db.query(AlertConfig).all() if c.threshold_unit})
     return unidades

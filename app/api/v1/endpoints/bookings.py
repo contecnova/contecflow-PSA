@@ -30,9 +30,10 @@ from app.services import bookings_service as svc
 # versión. Los conflictos de reserva y el nivelado del Gantt son planificación de
 # capacidad y viven en su propio módulo.
 from app.services import capacity_planning_service
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_LISTA_COMPLETA, MAX_TAMANO_DE_PAGINA
 
 from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
+from app.services.resource_analytics import semanas_del_periodo
 
 router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 
@@ -71,14 +72,14 @@ def list_bookings(
     date_from: Optional[date] = Query(None, description="Solo reservas que acaban en o despues de esta fecha"),
     date_to: Optional[date] = Query(None, description="Solo reservas que empiezan en o antes de esta fecha"),
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=1000),
+    page_size: int | None = Query(None, ge=1, le=MAX_LISTA_COMPLETA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("reservas.gestionar")),
 ):
     items = svc.list_bookings_records(user_id, project_id, start_date, end_date,
                                       booking_type, current_user.organization_id, db,
                                       date_from=date_from, date_to=date_to)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.get("/heatmap")
@@ -91,7 +92,6 @@ def bookings_heatmap(weeks: Optional[int] = Query(None, ge=1, le=52, description
     """Mapa de reservas por persona y semana. Periodo libre (16-11-2026):
     horizonte hacia delante con ``desde``/``hasta`` (por semanas, máx. 52);
     sin ellos, las próximas ``weeks`` semanas como antes."""
-    from app.services.resource_analytics import semanas_del_periodo
     semanas = semanas_del_periodo(p) if p.origen != "defecto" else None
     datos = svc.get_bookings_heatmap(weeks or 12, current_user.organization_id, db, semanas=semanas)
     datos["periodo"] = p.a_dict() if semanas else None
@@ -126,7 +126,7 @@ def delete_booking(booking_id: str, db: Session = Depends(get_db),
 @router.get("/api-keys", response_model=APIListResponse[dict])
 def list_api_keys(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -134,7 +134,7 @@ def list_api_keys(
     # rol `admin` contaba como superadmin y un admin de empresa veía las ajenas.
     is_superadmin = bool(getattr(current_user, "is_superadmin", False))
     items = svc.list_api_keys_records(current_user.id, is_superadmin, db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/api-keys")
@@ -168,12 +168,12 @@ def recurring_options(db: Session = Depends(get_db), current_user: User = Depend
 @router.get("/recurring", response_model=APIListResponse[dict])
 def list_recurring(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
 ):
     items = svc.list_recurring_records(db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/recurring")
@@ -257,6 +257,7 @@ def process_workflow_queue(db: Session = Depends(get_db),
                            current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
     # Segunda auditoria 2026-11 (n.º 20): cada elemento puede mandar correos o
     # llamar webhooks; la pasada va al worker. Con cola: 202 `{status: "queued"}`.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     resultado = encolar(svc.process_workflow_queue_record, _sesion=db)
     if resultado is EN_COLA:

@@ -17,6 +17,36 @@ from app.services.audit import audit_log
 from app.core import timeutil
 from app.core.paginacion import Pagina, Paginacion, paginar
 from app.core.codigos_de_error import error
+from app.core.encryption import decrypt_value, encrypt_value
+from app.db.session import _miembros_de
+from app.models.cab import RgpdLimitacion
+from app.models.service_desk.tickets import Ticket
+from app.models.user import UserPreference
+from app.services.analitica.gobierno import rgpd as rgpd_analitica
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.auditorias import externos as externos_aud, rgpd as rgpd_auditorias
+from app.services.bi_collaboration_service import rgpd as rgpd_paneles
+from app.services.certificaciones import rgpd as rgpd_cert
+from app.services.collaboration import portal_chat as chat_colaboracion
+from app.services.conectores_marketplace import rgpd as rgpd_conectores
+from app.services.conocimiento import portal as conocimiento_portal, rgpd as rgpd_conocimiento
+from app.services.cuaderno import rgpd as rgpd_cuaderno
+from app.services.documentos import rgpd as rgpd_documentos
+from app.services.documentos.rgpd import suprimir_concesiones
+from app.services.etiquetas_legibles import etiquetas
+from app.services.horas_extra.consultas import mis_datos as horas_extra_de
+from app.services.pir import rgpd as rgpd_pir
+from app.services.portal_conversation_service import grabacion as grabaciones_del_portal, rgpd as rgpd_chat_portal
+from app.services.portal_servicio import rgpd as rgpd_portal_servicio
+from app.services.portal_valor import asistente_unico as asistente_del_portal
+from app.services.proveedores.grc import datos_personales, suprimir as suprimir_ficha_de_proveedor
+from app.services.reuniones import rgpd as rgpd_reuniones
+from app.services.rgpd_cobertura import copia_generica
+from app.services.rgpd_tratamiento import olvidar
+from app.services.seguridad_de_cuentas.rgpd import copia
+from app.services.service_desk.voice_agent_service import copia_rgpd
+from app.services.supresion_service import exigir_sin_bloqueo_legal, suprimir_persona
+from sqlalchemy import or_
 
 
 # ─── GDPR ─────────────────────────────────────────────────────────────────────
@@ -64,6 +94,7 @@ def list_gdpr_requests(db: Session, pagina: Optional[Paginacion] = None, org: Op
 
 def _ttl_de_copia(db: Session, org) -> int:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, "COMPLIANCE_GDPR_EXPORT_TTL_DAYS", org)
                or settings.COMPLIANCE_GDPR_EXPORT_TTL_DAYS)
@@ -77,12 +108,10 @@ def _copia_caducada(db: Session, req) -> bool:
 
 
 def _guardar_copia(req, datos: dict) -> None:
-    from app.core.encryption import encrypt_value
     req.export_data = encrypt_value(json.dumps(datos, default=str))
 
 
 def _leer_copia(req) -> dict:
-    from app.core.encryption import decrypt_value
     crudo = req.export_data or ""
     if not crudo.lstrip().startswith("{"):
         crudo = decrypt_value(crudo) or "{}"
@@ -115,7 +144,6 @@ def _tipo(req) -> GDPRRequestType:
 
 def _sujeto(db: Session, user_id: Optional[str], org: Optional[str]):
     """La persona, si es de la empresa (o None)."""
-    from app.db.session import _miembros_de
     if not user_id:
         return None
     q = db.query(UserModel).filter(UserModel.id == user_id)
@@ -125,6 +153,7 @@ def _sujeto(db: Session, user_id: Optional[str], org: Optional[str]):
 def _plazo(db: Session, org) -> int:
     """Plazo legal en días: `COMPLIANCE_GDPR_MAX_DAYS` (el mismo que mide el informe)."""
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, "COMPLIANCE_GDPR_MAX_DAYS", org) or settings.COMPLIANCE_GDPR_MAX_DAYS)
 
@@ -162,14 +191,11 @@ def create_gdpr_request(payload, current_user, db: Session) -> dict:
 
 def _gdpr_erase_user(db: Session, user) -> dict:
     """Supresión de una persona (el mismo borrado que Gobierno del dato). No guarda su correo original."""
-    from app.services.supresion_service import suprimir_persona
     detalle = suprimir_persona(db, user)
     # Migracion 189: su ficha de persona externa (y la de proveedor si es freelance).
-    from app.services.proveedores.grc import suprimir as suprimir_ficha_de_proveedor
     detalle["tablas"]["proveedor"] = suprimir_ficha_de_proveedor(db, user)
     # Gestor documental F1 (docs/DOCUMENTOS.md §11): fuera sus concesiones personales de documento
     # y de carpeta (los documentos son de la empresa y se conservan).
-    from app.services.documentos.rgpd import suprimir_concesiones
     detalle["tablas"]["concesiones_documentales"] = suprimir_concesiones(db, user.id)
     return {"anonymised": True, "tablas": detalle["tablas"], "credenciales": detalle["credenciales"],
             "almacen": detalle["almacen"], "meetings": detalle.get("reuniones"),
@@ -184,50 +210,38 @@ def _gdpr_portability_export(db: Session, user) -> dict:
     cuando quien procesa la solicitud ES el administrador. Ahora lleva sus
     imputaciones y los tickets que abrió, y se descarga desde la solicitud.
     """
-    from app.models.service_desk.tickets import Ticket
     imputaciones = db.query(Imp).filter(Imp.user_id == user.id).order_by(Imp.date, Imp.id).all()
     tickets = db.query(Ticket).filter(Ticket.requester_user_id == user.id).order_by(Ticket.created_at).all()
     # 18-11-2026: sus horas extra (pedidas, declaradas, decididas, compensadas) con su línea de tiempo.
-    from app.services.horas_extra.consultas import mis_datos as horas_extra_de
     horas_extra = horas_extra_de(db, user.id)
     # 19-11-2026: sus reuniones (como asistente o hablante): lo que dijo, su
     # consentimiento y sus acciones (`app/services/reuniones/rgpd.py`).
-    from app.services.reuniones import rgpd as rgpd_reuniones
     reuniones = rgpd_reuniones.copia(db, None, user_id=user.id, email=user.email)
     # Migracion 202: sus cuadernos («Mi cuaderno»), cada página en Markdown (docs/CUADERNO.md).
-    from app.services.cuaderno import rgpd as rgpd_cuaderno
     cuadernos = rgpd_cuaderno.copia(db, None, user.id)
     # Migracion 204: procesos BPM que arrancó y pasos que completó, con lo que aportó (docs/BPM.md §GRC).
     from app.services import bpmn_gobierno
     procesos = bpmn_gobierno.copia(db, user.id)
     # Migracion 206: las PIR donde es responsable, participante, autora o aprobadora (docs/PIR.md §5).
-    from app.services.pir import rgpd as rgpd_pir
     pir = rgpd_pir.copia(db, user.id)
     # Migracion 212: sus papeles en Certificaciones (responsable, implanta, evalúa, prueba, corrige, cierra).
-    from app.services.certificaciones import rgpd as rgpd_cert
     certificaciones = rgpd_cert.copia_de_usuario(db, user.id)
     # Migracion 215: sus conversaciones, preguntas y valoraciones del motor analitico (docs/MOTOR_ANALITICO.md §7).
-    from app.services.analitica.gobierno import rgpd as rgpd_analitica
     analitica = rgpd_analitica.copia(db, user.id)
     # Migracion 222: gestor documental (documentos que creó, versiones que subió, concesiones y accesos).
-    from app.services.documentos import rgpd as rgpd_documentos
     documentos = rgpd_documentos.copia(db, user.id)
     # Migracion 224: sus preguntas a los documentos con sus citas y dónde están indexados sus documentos.
-    from app.services.conocimiento import rgpd as rgpd_conocimiento
     conocimiento = rgpd_conocimiento.copia(db, user.id)
     # Migracion 225: sus papeles en el modulo Auditorias (auditor, auditado, respuestas, evidencias,
     # hallazgos y acciones; lo de Certificaciones va en `certificaciones`) (docs/AUDITORIAS.md §6).
-    from app.services.auditorias import rgpd as rgpd_auditorias
     auditorias = rgpd_auditorias.copia(db, user.id)
     # 30-11-2026 (F5b): sus comentarios y reacciones en paneles de BI (docs/MOTOR_ANALITICO.md §17.6).
-    from app.services.bi_collaboration_service import rgpd as rgpd_paneles
     paneles = rgpd_paneles.copia(db, user.id)
     # PENDIENTE 25 (06-12-2026): lo suyo en los bloques JSON de BI (`app_settings` `bi.*`).
     from app.services import bi_datos_personales
     bloques_bi = bi_datos_personales.copia(db, user)
     # 10-12-2026 (PENDIENTE 64, hueco GRC): sus preferencias (idioma elegido, tema, densidad, panel). Antes no salían
     # en la copia; la supresión ya las borra en cascada con el usuario (`user_preferences.user_id` ON DELETE CASCADE).
-    from app.models.user import UserPreference
     pref = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
     preferencias = None if pref is None else {
         "language": pref.language, "theme_mode": pref.theme_mode, "accent_color": pref.accent_color,
@@ -280,22 +294,18 @@ def _gdpr_portability_export(db: Session, user) -> dict:
 
 
 def _copia_generica(db: Session, user):
-    from app.services.rgpd_cobertura import copia_generica
     return copia_generica(db, user)
 
 
 def _sesiones_de_voz(db: Session, user):
-    from app.services.service_desk.voice_agent_service import copia_rgpd
     return copia_rgpd(db, getattr(user, "phone", None), getattr(user, "organization_id", None))
 
 
 def _seguridad_de_cuenta(db: Session, user):
-    from app.services.seguridad_de_cuentas.rgpd import copia
     return copia(db, user)
 
 
 def _datos_de_proveedor(db: Session, user):
-    from app.services.proveedores.grc import datos_personales
     return datos_personales(db, user)
 
 
@@ -324,13 +334,10 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
     email = (user.email if user else None) or req.subject_email
     es_contacto = bool(contactos_rgpd.contactos_de(db, email, org) or contactos_rgpd.usuarios_del_portal_de(db, email, org))
     # 19-11-2026: también quien solo fue asistente o hablante de una reunión (sin cuenta).
-    from app.services.reuniones import rgpd as rgpd_reuniones
     en_reuniones = bool(user is None and email and rgpd_reuniones.hay_datos(db, org, None, email))
     # 24-11-2026 (migración 212): o auditor/consultor externo de Certificaciones (sin cuenta).
-    from app.services.certificaciones import rgpd as rgpd_cert
     es_auditor = bool(email and rgpd_cert.auditores_por_email(db, email, org))
     # 09-12-2026 (PENDIENTE 42): o persona traída por un conector del marketplace (p. ej. candidato).
-    from app.services.conectores_marketplace import rgpd as rgpd_conectores
     en_conectores = rgpd_conectores.hay_datos(db, email, org)
     if tipo in _CON_COPIA and user is None and not es_contacto and not en_reuniones and not es_auditor \
             and not en_conectores and not req.subject_ref:
@@ -340,17 +347,14 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
         if es_auditor:
             rgpd_cert.exigir_sin_bloqueo_legal(db, rgpd_cert.auditores_por_email(db, email, org))
         if user:
-            from app.services.supresion_service import exigir_sin_bloqueo_legal
             exigir_sin_bloqueo_legal(db, user)
         if en_conectores:
             rgpd_conectores.exigir_sin_bloqueo_legal(db, email, org)
         if es_contacto:
             contactos_rgpd.exigir_sin_bloqueo_legal(db, email, org)
             # 24-11-2026: también sus adjuntos del chat del portal.
-            from app.services.portal_conversation_service import rgpd as rgpd_chat_portal
             rgpd_chat_portal.exigir_sin_bloqueo_legal(
                 db, [u.id for u in contactos_rgpd.usuarios_del_portal_de(db, email, org)], org)
-            from app.services.collaboration import portal_chat as chat_colaboracion
             chat_colaboracion.exigir_sin_bloqueo_legal_rgpd(
                 db, [u.id for u in contactos_rgpd.usuarios_del_portal_de(db, email, org)], org)
             # 24-11-2026 (migracion 211): y sus adjuntos del chat en vivo de Soporte.
@@ -358,7 +362,6 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
             chat_de_soporte.exigir_sin_bloqueo_legal_rgpd(
                 db, [u.id for u in contactos_rgpd.usuarios_del_portal_de(db, email, org)], org)
             # 24-11-2026 (migración 214): y sus consentimientos, grabaciones y transcripciones.
-            from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
             grabaciones_del_portal.exigir_sin_bloqueo_legal_rgpd(
                 db, [u.id for u in contactos_rgpd.usuarios_del_portal_de(db, email, org)], org)
 
@@ -386,7 +389,6 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
 
 def _como_externo_de_auditorias(db: Session, tipo, org, cuentas_del_portal: list, email, export_data: dict) -> dict:
     """Lo que respondió y subió como externo de Auditorías (cliente del portal o auditor por enlace)."""
-    from app.services.auditorias import externos as externos_aud
     prefijos = externos_aud.prefijos_de(db, org, cuentas_del_portal=cuentas_del_portal, email=email) if org else []
     if not prefijos:
         return export_data
@@ -399,7 +401,6 @@ def _como_externo_de_auditorias(db: Session, tipo, org, cuentas_del_portal: list
 
 def _traido_por_conectores(db: Session, tipo, org, email, export_data: dict) -> dict:
     """PENDIENTE 42: copia o supresión de lo que los conectores del marketplace trajeron de la persona."""
-    from app.services.conectores_marketplace import rgpd as rgpd_conectores
     if not rgpd_conectores.hay_datos(db, email, org):
         return export_data
     if tipo == GDPRRequestType.erasure:
@@ -426,21 +427,15 @@ def _suprimir_del_portal(db: Session, cuentas_del_portal: list, org) -> dict:
     sus cuentas del portal; y (30-11-2026, gestor documental F5) sus preguntas a la documentación desde el portal."""
     if not cuentas_del_portal:
         return {}
-    from app.services.portal_conversation_service import rgpd as rgpd_chat_portal
     chat_portal_suprimido = rgpd_chat_portal.suprimir(db, cuentas_del_portal, org)
-    from app.services.collaboration import portal_chat as chat_colaboracion
     chat_colab_suprimido = chat_colaboracion.suprimir_rgpd(db, cuentas_del_portal, org)
     from app.services.service_desk import chat_en_vivo as chat_de_soporte
     chat_soporte_suprimido = chat_de_soporte.suprimir_rgpd(db, cuentas_del_portal, org)
-    from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
     grabaciones_suprimidas = grabaciones_del_portal.suprimir_rgpd(db, cuentas_del_portal, org)
-    from app.services.conocimiento import portal as conocimiento_portal
     preguntas_suprimidas = sum(conocimiento_portal.portal_rgpd_suprimir(db, c) for c in cuentas_del_portal)
     # 18-12-2026 (PENDIENTE 91): conversaciones con el asistente único del portal.
-    from app.services.portal_valor import asistente_unico as asistente_del_portal
     asistente_suprimido = asistente_del_portal.rgpd_suprimir(db, cuentas_del_portal, org)
     # 13-12-2026 (PENDIENTE 76, bloques 5-7): acuses, formación, certificados, comentarios, reservas, papeles y push.
-    from app.services.portal_servicio import rgpd as rgpd_portal_servicio
     servicio_suprimido = rgpd_portal_servicio.suprimir(db, cuentas_del_portal, org)
     suprimido = {"portal_chat": chat_portal_suprimido, "portal_collaboration_chat": chat_colab_suprimido,
                  "livechat": chat_soporte_suprimido, "portal_call_recordings": grabaciones_suprimidas,
@@ -455,7 +450,6 @@ def _suprimir_titular(db: Session, user, email, es_contacto: bool, en_reuniones:
     """Supresión (art. 17): lo del portal, luego sus fichas de contacto (con el email original) y por último la
     cuenta."""
     from app.services import datos_personales_de_contactos as contactos_rgpd
-    from app.services.reuniones import rgpd as rgpd_reuniones
     del_portal = _suprimir_del_portal(db, cuentas_del_portal, org)
     contactos_suprimidos = contactos_rgpd.anonimizar(db, email, org) if es_contacto else None
     reuniones_suprimidas = rgpd_reuniones.suprimir(db, org, email=email) if en_reuniones else None
@@ -470,22 +464,16 @@ def _suprimir_titular(db: Session, user, email, es_contacto: bool, en_reuniones:
 
 def _copia_del_portal(db: Session, cuentas_del_portal: list, org, export_data: dict) -> None:
     """Copia de lo suyo en el chat del portal, colaboración, soporte, grabaciones y preguntas a la documentación."""
-    from app.services.portal_conversation_service import rgpd as rgpd_chat_portal
     export_data.update(rgpd_chat_portal.copia(db, cuentas_del_portal, org))
-    from app.services.collaboration import portal_chat as chat_colaboracion
     export_data.update(chat_colaboracion.copia_rgpd(db, cuentas_del_portal, org))
     from app.services.service_desk import chat_en_vivo as chat_de_soporte
     export_data.update(chat_de_soporte.copia_rgpd(db, cuentas_del_portal, org))
-    from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
     export_data.update(grabaciones_del_portal.copia_rgpd(db, cuentas_del_portal, org))
-    from app.services.conocimiento import portal as conocimiento_portal
     export_data["portal_knowledge_questions"] = [
         p for c in cuentas_del_portal for p in conocimiento_portal.portal_rgpd_copia(db, c)]
     # 18-12-2026 (PENDIENTE 91): conversaciones con el asistente único del portal.
-    from app.services.portal_valor import asistente_unico as asistente_del_portal
     export_data.update(asistente_del_portal.rgpd_copia(db, cuentas_del_portal, org))
     # 13-12-2026 (PENDIENTE 76, bloques 5-7): alertas leídas, formación, certificados, peticiones, reservas...
-    from app.services.portal_servicio import rgpd as rgpd_portal_servicio
     servicio = rgpd_portal_servicio.copia(db, cuentas_del_portal, org)
     if servicio:
         export_data["portal_service"] = servicio
@@ -496,7 +484,6 @@ def _copia_del_titular(db: Session, user, email, es_contacto: bool, en_reuniones
     """Acceso (art. 15) y portabilidad (art. 20). Revisión GRC 16-11-2026: «acceso» se marcaba completada sin
     entregar nada; da la misma copia que la portabilidad."""
     from app.services import datos_personales_de_contactos as contactos_rgpd
-    from app.services.reuniones import rgpd as rgpd_reuniones
     export_data = _gdpr_portability_export(db, user) if user else {
         "export_date": str(timeutil.today()), "format": "JSON"}
     if es_contacto:
@@ -510,7 +497,6 @@ def _copia_del_titular(db: Session, user, email, es_contacto: bool, en_reuniones
 
 def _como_auditor_de_certificaciones(db: Session, tipo, email, org, export_data):
     """24-11-2026 (migración 212): su ficha de auditor externo de Certificaciones (por su correo)."""
-    from app.services.certificaciones import rgpd as rgpd_cert
     if tipo == GDPRRequestType.erasure and email:
         auditor_suprimido = rgpd_cert.suprimir_por_email(db, email, org)
         if auditor_suprimido is not None:
@@ -553,7 +539,6 @@ def reject_gdpr_request(request_id: str, motivo: str, current_user, db: Session)
         raise error(409, "solicitud_ya_cerrada")
     # PENDIENTE 59 (09-12-2026, decisión del usuario): nadie rechaza una solicitud sobre sus propios datos ni la que
     # registró él mismo; la tramita otra persona (403 `sod_no_puedes_aprobar_lo_tuyo`, infracción en la cadena).
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, req.subject_user_id, current_user, "gdpr_request", req.id)
     exigir_que_no_sea_suyo(db, req.requestor_id, current_user, "gdpr_request", req.id)
     req.status = GDPRRequestStatus.rejected
@@ -585,7 +570,6 @@ def export_of_gdpr_request(request_id: str, current_user, db: Session) -> dict:
 
 def _limitar(db: Session, req, user, email, org) -> dict:
     """Abre la limitación del interesado (si no tiene ya una vigente) y la deja como resultado."""
-    from app.models.cab import RgpdLimitacion
     vigente = limitacion_vigente(db, org, user_id=getattr(user, "id", None), email=email, ref=req.subject_ref)
     if vigente is None:
         vigente = RgpdLimitacion(organization_id=org, request_id=req.id, subject_user_id=getattr(user, "id", None),
@@ -593,7 +577,6 @@ def _limitar(db: Session, req, user, email, org) -> dict:
                                  motivo=req.notes)
         db.add(vigente)
         db.flush()
-        from app.services.rgpd_tratamiento import olvidar
         olvidar(db)   # PENDIENTE 7b: desde ya, fuera de los tratamientos
     return {"restriction": "active", "since": str(vigente.desde or datetime.now(timezone.utc))[:19]}
 
@@ -601,8 +584,6 @@ def _limitar(db: Session, req, user, email, org) -> dict:
 def limitacion_vigente(db: Session, org, *, user_id: Optional[str] = None, email: Optional[str] = None,
                        ref: Optional[str] = None):
     """La limitación vigente del interesado (por persona, correo o identificador de BI), o None."""
-    from sqlalchemy import or_
-    from app.models.cab import RgpdLimitacion
     condiciones = []
     if user_id:
         condiciones.append(RgpdLimitacion.subject_user_id == user_id)
@@ -624,8 +605,6 @@ def esta_limitado(db: Session, org, *, user_id: Optional[str] = None, email: Opt
 
 def listar_limitaciones(db: Session, org, vigentes: bool = True) -> list[dict]:
     """Las limitaciones de la empresa, con el nombre o correo del interesado (nunca su id)."""
-    from app.models.cab import RgpdLimitacion
-    from app.services.etiquetas_legibles import etiquetas
     q = db.query(RgpdLimitacion).filter(RgpdLimitacion.organization_id == org)
     if vigentes:
         q = q.filter(RgpdLimitacion.levantada_at.is_(None))
@@ -640,7 +619,6 @@ def listar_limitaciones(db: Session, org, vigentes: bool = True) -> list[dict]:
 
 def levantar_limitacion(db: Session, limitacion_id: str, motivo: str, current_user) -> dict:
     """Levanta la limitación (art. 18.3: el responsable avisa antes al interesado; el motivo queda escrito)."""
-    from app.models.cab import RgpdLimitacion
     org = current_user.organization_id
     fila = db.query(RgpdLimitacion).filter(RgpdLimitacion.id == limitacion_id,
                                            RgpdLimitacion.organization_id == org).first()
@@ -651,7 +629,6 @@ def levantar_limitacion(db: Session, limitacion_id: str, motivo: str, current_us
     fila.levantada_at = datetime.now(timezone.utc)
     fila.levantada_por = current_user.id
     fila.motivo_levantamiento = motivo
-    from app.services.rgpd_tratamiento import olvidar
     olvidar(db)
     audit_log(db, current_user, "GDPR_RESTRICTION_LIFTED", "users", fila.subject_user_id or "unknown", "",
               new_values={"reason": motivo})

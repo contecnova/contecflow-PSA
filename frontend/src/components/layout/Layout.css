@@ -75,7 +75,9 @@
 .layo-contador {
   font-size: var(--text-3xs);
   background: var(--surface-4);
-  color: var(--text-4);
+  /* PENDIENTE 111: era --text-4 (1:1 en slate). --text-2 es el único texto que pasa AA (>=4,5) sobre --surface-4 en
+     los 6 temas; lo vigila __tests__/contrasteDeTemas111.test.ts. */
+  color: var(--text-2);
   border-radius: var(--radius-md);
   padding: 1px var(--space-1-5);
   font-weight: 600;
@@ -562,3 +564,18 @@
 .layout-accion-cabecera-grupo:hover { border-color: var(--surface-5); color: var(--text-2); }
 .layout-boton-atajos:hover { color: var(--text-2); }
 body.layout-sin-desplazamiento { overflow: hidden; }
+
+/* PENDIENTE 144 (22-12-2026): «Lo esencial» del rol arriba y el resto de categorías dentro de «Más». */
+.nav-esencial {
+  padding-bottom: var(--space-1);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--surface-4);
+}
+.nav-esencial__titulo {
+  padding: var(--space-1) var(--space-1-5) 0;
+}
+.nav-mas {
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--surface-4);
+  margin-inline-start: var(--space-2);
+}

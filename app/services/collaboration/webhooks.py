@@ -32,6 +32,11 @@ from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org
 from app.services.traffic_control_service import consume_quota
 from app.core.codigos_de_error import error
+from app.db.session import exigir_organizacion_activa, publicar_empresa
+from app.models.user import User
+from app.services.collaboration.messages import send_message
+from app.services.collaboration.workspaces import get_or_create_workspace
+from app.services.webhooks_entrantes.firma import huella
 
 #: Ventana del tope del webhook entrante, en segundos.
 VENTANA_DE_CUOTA_SEGUNDOS = 60
@@ -71,7 +76,6 @@ def list_integrations(db: Session, user) -> list[CollaborationIntegration]:
 
 
 def create_integration(db: Session, user, *, kind: str, name: str, config: dict | None) -> CollaborationIntegration:
-    from app.services.collaboration.workspaces import get_or_create_workspace
 
     ws = get_or_create_workspace(db, user)
     fila = CollaborationIntegration(
@@ -213,7 +217,6 @@ def create_webhook(
       Webhooks, `enterprise_service.webhooks`, con reintentos y cortacircuitos);
     - el canal destino tiene que ser de la empresa (antes no se comprobaba).
     """
-    from app.services.collaboration.workspaces import get_or_create_workspace
 
     if direction != "incoming":
         raise error(422, "webhook_saliente_no_disponible")
@@ -236,7 +239,6 @@ def huella_del_secreto(token: str) -> str:
     """SHA-256 del secreto del webhook (migración 196, A23). La entrega busca
     por la huella; desde el 23-11-2026 el secreto en claro ya no se guarda (solo
     se enseña al crearlo). D-17: la huella común de `webhooks_entrantes.firma`."""
-    from app.services.webhooks_entrantes.firma import huella
     return huella(token)
 
 
@@ -273,18 +275,16 @@ def deliver_incoming(db: Session, token: str, payload: dict, *, cabeceras=None, 
             or_(WebhookEntrante.secret_token_hash == huella_del_secreto(token),
                 and_(WebhookEntrante.secret_token_hash.is_(None),
                      WebhookEntrante.secret_token == token)),
-            WebhookEntrante.is_active == True,  # noqa: E712
+            WebhookEntrante.is_active == True,
         )
         .first()
     )
     if not fila or fila.direction != "incoming" or not fila.target_channel_id:
         raise error(404, "webhook_no_autorizado", detail="Webhook inválido")
     # Segunda auditoría 2026-11 (#10): organización desactivada → 403.
-    from app.db.session import exigir_organizacion_activa
     exigir_organizacion_activa(db, fila.organization_id)
     # 24-11-2026 (migración 208): ruta anónima; desde aquí, la empresa del
     # webhook (filtro y sellado del mensaje, sus avisos y su índice).
-    from app.db.session import publicar_empresa
     publicar_empresa(db, fila.organization_id)
 
     cuota = consume_quota(
@@ -315,8 +315,6 @@ def deliver_incoming(db: Session, token: str, payload: dict, *, cabeceras=None, 
 
 def publicar_mensaje_del_webhook(db: Session, fila: WebhookEntrante, payload: dict) -> None:
     """Publica el mensaje en el canal destino (procesador «chat» del sitio común; también reintentos)."""
-    from app.models.user import User
-    from app.services.collaboration.messages import send_message
 
     canal = _canal_del_webhook(db, fila)
     bot = (

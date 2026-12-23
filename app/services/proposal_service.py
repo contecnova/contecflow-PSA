@@ -25,7 +25,9 @@ from app.core.codigos_de_error import error
 
 # 01-12-2026 (cierre del 12d): la misma tabla que `contract_service` (estaba copiada, con un texto distinto),
 # del catálogo (`etiqueta.contrato_tipo.*`) en el idioma de quien genera la propuesta.
-from app.services.contract_service import CONTRACT_TYPE_LABELS  # noqa: E402,F401
+from app.services.contract_service import CONTRACT_TYPE_LABELS
+from app.models.user import User
+from sqlalchemy.orm import object_session
 
 # ASC 606 method mapping for RevenueContract creation on convert
 CONTRACT_TYPE_TO_ASC_METHOD = {
@@ -72,7 +74,7 @@ Las condiciones definitivas se recogerán en el contrato de prestación de servi
 
 def _build_vars(opp: Opportunity) -> dict:
     """Build the variable substitution map from an Opportunity."""
-    from sqlalchemy.orm import object_session
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import formatear_importe, simbolo_de_moneda
     simbolo = simbolo_de_moneda(object_session(opp), getattr(opp, "organization_id", None),
                                 moneda=getattr(opp, "currency", None))
@@ -188,7 +190,6 @@ def generate_proposal(
 
     # Make sure the relationship is loaded for variable substitution
     if opp.owner_id and opp.owner is None:
-        from app.models.user import User
         opp.owner = db.query(User).filter(User.id == opp.owner_id).first()
 
     opp.proposal_content      = render_proposal(content, opp, extra_vars)

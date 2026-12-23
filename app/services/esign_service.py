@@ -17,6 +17,18 @@ from app.core.comprobacion_de_produccion import adobe_sign_base_url, docusign_ap
 from app.models.settings import AppSetting
 from app.core.config import settings
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.codigos_de_error import error
+from app.core.encryption import decrypt_value, encrypt_value
+from app.models.documents import DocumentVersion
+from app.services.esign_providers import (
+    adobe_sign_create_agreement as _ab_create,
+    adobe_sign_get_agreement_status,
+    adobe_sign_refresh_token as _ab_refresh,
+    docusign_create_envelope as _ds_create,
+    docusign_refresh_token as _ds_refresh,
+)
+from app.services.settings_service import es_sensible
+from app.services.webhooks_entrantes.firma import alguna_igual, hmac_b64, verificar_token
 
 _log = logging.getLogger(__name__)
 
@@ -35,7 +47,6 @@ def verify_docusign_signature(body: bytes, signature_headers: List[str]) -> bool
     comparison. Returns False when no key is configured (fail-closed).
     """
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import alguna_igual, hmac_b64
 
     secret = settings.DOCUSIGN_CONNECT_HMAC_KEY
     if not secret:
@@ -51,7 +62,6 @@ def verify_adobe_client_id(client_id_header: Optional[str]) -> bool:
     in constant time against ``ADOBE_SIGN_CLIENT_ID``. Returns False when the
     client id is not configured (fail-closed).
     """
-    from app.services.webhooks_entrantes.firma import verificar_token
 
     expected = settings.ADOBE_SIGN_CLIENT_ID
     if not expected:
@@ -69,6 +79,13 @@ def list_envelopes(
     status: Optional[str] = None,
     limit: int = 50,
 ) -> List[ESignEnvelope]:
+    return consulta_de_envelopes(db, created_by_id=created_by_id, document_id=document_id,
+                                 status=status).limit(limit).all()
+
+
+def consulta_de_envelopes(db: Session, *, created_by_id: Optional[str] = None, document_id: Optional[str] = None,
+                          status: Optional[str] = None):
+    """La consulta filtrada y ordenada del listado (PENDIENTE 116: para paginarla en SQL con su total)."""
     q = db.query(ESignEnvelope)
     if created_by_id is not None:
         q = q.filter(ESignEnvelope.created_by_id == created_by_id)
@@ -79,7 +96,7 @@ def list_envelopes(
     elif status:
         q = q.filter(ESignEnvelope.status == status)
     q = q.options(joinedload(ESignEnvelope.document), selectinload(ESignEnvelope.signers))
-    return q.order_by(ESignEnvelope.created_at.desc()).limit(limit).all()
+    return q.order_by(ESignEnvelope.created_at.desc(), ESignEnvelope.id)
 
 
 def get_envelope(db: Session, envelope_id: str) -> Optional[ESignEnvelope]:
@@ -209,7 +226,6 @@ def mark_signer_signed(
     """
     estado = getattr(envelope.status, "value", envelope.status)
     if estado in _FINALES:
-        from app.core.codigos_de_error import error
         raise error(409, "estado_no_valido_valor", estado=estado)
     signer.signed = True
     signer.signed_at = utcnow()
@@ -226,6 +242,7 @@ def mark_signer_signed(
     meta = dict(envelope.provider_meta or {})
     meta.setdefault("manual_evidence", []).append(prueba)
     envelope.provider_meta = meta
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "ESIGN_MANUAL_SIGN", "esign_envelopes", envelope.id, signer.email, new_values=prueba)
 
@@ -280,16 +297,12 @@ def update_envelope_from_webhook(
 # quedan porque las importa la migración 117 (y una migración no se reescribe).
 
 def cifrar_si_es_secreto(clave: str, valor: Optional[str]) -> Optional[str]:
-    from app.core.encryption import encrypt_value
-    from app.services.settings_service import es_sensible
-    if not valor or not es_sensible(clave) or valor.startswith(("v2:", "kmsv1:")):
+    if not valor or not es_sensible(clave) or valor.startswith(("v3:", "v2:", "kmsv1:")):
         return valor
     return encrypt_value(valor)
 
 
 def descifrar_si_es_secreto(clave: str, valor: Optional[str]) -> Optional[str]:
-    from app.core.encryption import decrypt_value
-    from app.services.settings_service import es_sensible
     if not valor or not es_sensible(clave):
         return valor
     return decrypt_value(valor)
@@ -349,7 +362,6 @@ def _get_adobe_config(db: Optional[Session]) -> dict:
 
 def _ensure_docusign_token(db: Session, cfg: dict) -> Optional[str]:
     """Return a valid DocuSign access token, refreshing if needed."""
-    from app.services.esign_providers import docusign_refresh_token as _ds_refresh
 
     token = cfg.get("access_token")
     if token:
@@ -374,7 +386,6 @@ def _ensure_docusign_token(db: Session, cfg: dict) -> Optional[str]:
 
 def _ensure_adobe_token(db: Session, cfg: dict) -> Optional[str]:
     """Return a valid Adobe Sign access token, refreshing if needed."""
-    from app.services.esign_providers import adobe_sign_refresh_token as _ab_refresh
 
     token = cfg.get("access_token")
     if token:
@@ -408,7 +419,6 @@ def _read_document_bytes(doc: Document, db: Optional[Session]) -> tuple[bytes, s
     if doc.versions:
         latest_version = sorted(doc.versions, key=lambda v: v.version_num, reverse=True)[0]
     elif db is not None:
-        from app.models.documents import DocumentVersion
         latest_version = (
             db.query(DocumentVersion)
             .filter(DocumentVersion.document_id == doc.id)
@@ -437,7 +447,7 @@ def _read_document_bytes(doc: Document, db: Optional[Session]) -> tuple[bytes, s
         if file_key:
             return (file_storage.get_file_bytes(file_key),
                     file_name, ext)
-    except Exception as exc:
+    except Exception as exc:  # motivo: lectura en S3 fallida: se prueba el almacenamiento local
         _log.debug("[eSign] S3 read failed, trying local: %s", exc)
 
     # Try local filesystem
@@ -474,7 +484,6 @@ def adobe_agreement_status(db: Session, agreement_id: str) -> Optional[str]:
     un sobre como firmado. El estado ya no se toma del cuerpo: se pregunta a
     Adobe con nuestras credenciales.
     """
-    from app.services.esign_providers import adobe_sign_get_agreement_status
 
     cfg = _get_adobe_config(db)
     token = _ensure_adobe_token(db, cfg)
@@ -554,10 +563,6 @@ def create_provider_envelope(envelope, doc, db: Optional[Session] = None) -> dic
     está configurado —o no se reconoce— cae a modo manual, que es un estado
     válido y no un error: el documento se firma fuera de la aplicación.
     """
-    from app.services.esign_providers import (
-        docusign_create_envelope as _ds_create,
-        adobe_sign_create_agreement as _ab_create,
-    )
 
     if envelope.provider == ESignProvider.docusign:
         return _enviar_a_proveedor(

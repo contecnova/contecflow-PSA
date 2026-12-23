@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 
 from sqlalchemy.orm import Session
+from app.models.settings import AppSetting
+from sqlalchemy import or_
 
 # Funciones de la aplicacion que llaman a la IA (el `module` de `call_ai`).
 MODULOS_DE_IA = {
@@ -46,8 +48,6 @@ _CLAVE_RUTAS = "ai_routing"
 
 def rutas_por_modulo(db: Session, organization_id) -> dict:
     """{modulo: {"provider_id", "model"}} de la empresa (o las globales)."""
-    from sqlalchemy import or_
-    from app.models.settings import AppSetting
     # 10-12-2026: la de la empresa y la global en UNA consulta (antes dos en cada llamada a la IA sin ruta propia);
     # gana la de la empresa, como antes.
     q = db.query(AppSetting.organization_id, AppSetting.value).filter(AppSetting.key == _CLAVE_RUTAS)
@@ -63,7 +63,6 @@ def rutas_por_modulo(db: Session, organization_id) -> dict:
 
 
 def guardar_rutas(db: Session, organization_id, rutas: dict) -> dict:
-    from app.models.settings import AppSetting
     limpias = {k: {"provider_id": v.get("provider_id") or None, "model": (v.get("model") or "").strip() or None}
                for k, v in (rutas or {}).items() if k in MODULOS_DE_IA and (v.get("provider_id") or v.get("model"))}
     fila = db.query(AppSetting).filter(AppSetting.key == _CLAVE_RUTAS,

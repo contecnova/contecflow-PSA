@@ -27,8 +27,9 @@ router = APIRouter()
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 # D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/portfolio.py`.
-from app.schemas.portfolio import PortfolioIn, PortfolioProjectIn  # noqa: E402,F401
+from app.schemas.portfolio import PortfolioIn, PortfolioProjectIn
 from app.services.textos_de_salida import texto
+from app.services.clientes_internos.unidades import del_tipo as _del_tipo, ids_de_clientes_internos
 
 
 # ── CRUD ──────────────────────────────────────────────────────────────────────
@@ -155,7 +156,6 @@ def portfolio_dashboard(portfolio_id: str, db: Session = Depends(get_db),
     if not port:
         raise error_http(404, "no_encontrado", detail="Cartera no encontrada", que="cartera")
 
-    from app.services.clientes_internos.unidades import del_tipo as _del_tipo, ids_de_clientes_internos
     _internos = ids_de_clientes_internos(db) if client_kind else set()
     projects_data = []
     total_budget  = 0.0

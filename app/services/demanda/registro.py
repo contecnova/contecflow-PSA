@@ -9,17 +9,21 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor
+from app.db.bloqueo_de_fila import bloquear_fila
+from app.models.demanda import DemandTransition
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def jload(texto, defecto):
@@ -49,12 +53,11 @@ def registrar(db: Session, req, actor: Actor, decision: str, *, desde: Optional[
               hacia: Optional[str] = None, paso: Optional[str] = None, justificacion: Optional[str] = None,
               estado_previo: Optional[str] = None, bypass: bool = False, datos: Optional[dict] = None):
     """Añade una transición al log del expediente (y al registro de auditoría)."""
-    from app.models.demanda import DemandTransition
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     # M92 (auditoría 22-11-2026): el expediente se bloquea hasta el commit antes
     # de leer la última transición: dos decisiones a la vez ya no encadenan las
     # dos sobre el mismo `prev_hash` (cadena bifurcada).
-    from app.db.bloqueo_de_fila import bloquear_fila
     bloquear_fila(db, req)
     ultima = db.query(DemandTransition).filter(DemandTransition.request_id == req.id) \
         .order_by(DemandTransition.seq.desc()).first()

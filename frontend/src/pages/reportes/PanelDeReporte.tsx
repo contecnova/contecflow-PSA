@@ -13,6 +13,7 @@ import { COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
 import { useAppT } from '../../i18n/AppLangContext'
 import { descripcionMetrica, etiquetaMetrica } from '../../i18n/catalogoMetricas'
 import useMediaQuery from '../../hooks/useMediaQuery'
+import { hasta } from '../../components/ui/puntosDeCorte'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo, isoConDesfase } from '../../utils/periodo'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
@@ -37,7 +38,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
   const fmtMoneda = useFormatoMoneda()
   const idCampo = useId()
   const traducir = useAppT()
-  const narrow = useMediaQuery('(max-width: 900px)')
+  const narrow = useMediaQuery(hasta('tabletaAncha'))
 
   const toast = useToast()
   const [metric, setMetric] = useState(inicial?.metric || '')

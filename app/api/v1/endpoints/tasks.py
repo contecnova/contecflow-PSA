@@ -46,7 +46,9 @@ from app.services.task_service import (
 )
 from app.services.semantic_engine_service import enrich_suggestion
 from app.services.baselines_service import anotar_linea_base
+from app.services.tasks import listado as listado_de_tareas
 from app.services.semantic_classifier import SemanticAssigner
+from app.services.tasks.queries import anotar_horas_reales, opciones_de_listado
 
 router = APIRouter()
 
@@ -110,6 +112,56 @@ def _filtrar_fechas(q, *, vence_desde, vence_hasta, ventana_desde, ventana_hasta
     return q
 
 
+def _tareas_filtradas(db: Session, current_user: User, *, project_id=None, phase_id=None, assignee_id=None,
+                      status=None, priority=None, search=None, overdue_only=False, assigned_to_me=False,
+                      sprint_id=None, archivo=None, due_date_from=None, due_date_to=None, ventana_desde=None,
+                      ventana_hasta=None, con_fechas=False):
+    """Tareas visibles con los filtros de la lista: la misma consulta para la lista y su resumen (PENDIENTE 138)."""
+    q = build_task_list_query(
+        db, current_user,
+        assigned_to_me=assigned_to_me,
+        assignee_id=assignee_id,
+        project_id=project_id,
+        phase_id=phase_id,
+        status=status,
+        priority=priority,
+        search=search,
+        overdue_only=overdue_only,
+        sprint_id=sprint_id,
+    )
+    q = _filtrar_fechas(q, vence_desde=due_date_from, vence_hasta=due_date_to, ventana_desde=ventana_desde,
+                        ventana_hasta=ventana_hasta, con_fechas=con_fechas)
+    # PENDIENTE 79 (pieza 4): sin `archivo`, las terminadas hace más de N años salen de la lista general; con proyecto,
+    # fase, sprint, búsqueda o ventana de fechas la petición ya está acotada y se incluyen.
+    return filtrar_archivo(q, Task, archivo, acotada=bool(project_id or phase_id or sprint_id or search
+                                                          or due_date_from or due_date_to
+                                                          or ventana_desde or ventana_hasta))
+
+
+@router.get("/summary", response_model=APIResponse[dict], summary="Cifras de la lista de tareas (total, por estado, vencidas)")
+def resumen_de_tareas(
+    project_id: Optional[str] = None,
+    phase_id: Optional[str] = None,
+    assignee_id: Optional[str] = None,
+    status: Optional[str] = None,
+    priority: Optional[TaskPriority] = None,
+    search: Optional[str] = None,
+    overdue_only: bool = False,
+    assigned_to_me: bool = False,
+    sprint_id: Optional[str] = None,
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """PENDIENTE 138: los recuentos del tablero y de la lista sobre TODAS las tareas con esos filtros (antes, sobre
+    las cargadas en el navegador). Mismos filtros que `GET /tasks`; dos consultas agregadas."""
+    enforce_abac(db, current_user, "task", action="read")
+    q = _tareas_filtradas(db, current_user, project_id=project_id, phase_id=phase_id, assignee_id=assignee_id,
+                          status=status, priority=priority, search=search, overdue_only=overdue_only,
+                          assigned_to_me=assigned_to_me, sprint_id=sprint_id, archivo=archivo)
+    return APIResponse.ok(data=listado_de_tareas.resumen(q))
+
+
 @router.get("", response_model=APIListResponse[TaskOut], summary="Listar tareas con filtros")
 def list_tasks(
     project_id: Optional[str] = None,
@@ -133,6 +185,9 @@ def list_tasks(
     # endpoint no lo dejaba pedir y el Kanban comparaba un `task.sprint_id` inexistente.
     sprint_id: Optional[str] = None,
     archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
+    # PENDIENTE 138: orden en el servidor (antes el navegador ordenaba solo lo cargado; sin orden, páginas inestables).
+    sort: Optional[str] = Query(None, pattern=listado_de_tareas.PATRON_DE_ORDEN,
+                                description="Clave de orden; con «-» delante, descendente"),
     limit: Optional[int] = Query(None, ge=1, le=MAX_TAREAS_POR_PAGINA),  # alias de page_size para compatibilidad
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=MAX_TAREAS_POR_PAGINA),
@@ -145,29 +200,16 @@ def list_tasks(
     # limit como alias de page_size
     effective_page_size = limit if limit and limit < page_size else page_size
 
-    q = build_task_list_query(
-        db, current_user,
-        assigned_to_me=assigned_to_me,
-        assignee_id=assignee_id,
-        project_id=project_id,
-        phase_id=phase_id,
-        status=status,
-        priority=priority,
-        search=search,
-        overdue_only=overdue_only,
-        sprint_id=sprint_id,
-    )
-    q = _filtrar_fechas(q, vence_desde=due_date_from, vence_hasta=due_date_to, ventana_desde=ventana_desde,
-                        ventana_hasta=ventana_hasta, con_fechas=con_fechas)
-    # PENDIENTE 79 (pieza 4): sin `archivo`, las terminadas hace más de N años salen de la lista general; con proyecto,
-    # fase, sprint, búsqueda o ventana de fechas la petición ya está acotada y se incluyen.
-    q = filtrar_archivo(q, Task, archivo, acotada=bool(project_id or phase_id or sprint_id or search
-                                                       or due_date_from or due_date_to
-                                                       or ventana_desde or ventana_hasta))
-
-    total = q.count()
+    q = _tareas_filtradas(db, current_user, project_id=project_id, phase_id=phase_id, assignee_id=assignee_id,
+                          status=status, priority=priority, search=search, overdue_only=overdue_only,
+                          assigned_to_me=assigned_to_me, sprint_id=sprint_id, archivo=archivo,
+                          due_date_from=due_date_from, due_date_to=due_date_to, ventana_desde=ventana_desde,
+                          ventana_hasta=ventana_hasta, con_fechas=con_fechas)
+    total = q.order_by(None).count()
+    # La línea temporal (`con_fechas`) trae su propio orden; el resto, el pedido o el de siempre, estable.
+    if sort or not con_fechas:
+        q = listado_de_tareas.ordenar(q, sort)
     # PENDIENTE 60 (caso 6): personas, comentarios y horas en lote (antes 64 consultas y 927 objetos por página).
-    from app.services.tasks.queries import anotar_horas_reales, opciones_de_listado
     tasks = q.options(*opciones_de_listado()).offset((page - 1) * effective_page_size).limit(effective_page_size).all()
     anotar_horas_reales(db, tasks)
     # Rev. 173: fechas de la línea base vigente para el Gantt (dos consultas por página).
@@ -179,7 +221,7 @@ def list_tasks(
     return APIListResponse.ok(items=tasks, total=total, page=page, page_size=effective_page_size)
 
 
-@router.get("/kanban/{project_id}", summary="Vista kanban de tareas por estado")
+@router.get("/kanban/{project_id}", response_model=APIResponse[dict], summary="Vista kanban de tareas por estado")
 def get_kanban(
     project_id: str,
     db: Session = Depends(get_db),

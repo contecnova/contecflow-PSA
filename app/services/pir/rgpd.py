@@ -22,6 +22,8 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.pir import PirAccion, PirRevision
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
 
 BORRADO = "[ERASED]"
 
@@ -35,7 +37,6 @@ def _json(raw, defecto):
 
 
 def _suyas(db: Session, user_id: str, org: Optional[str] = None):
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         q = db.query(PirRevision).filter(or_(
             PirRevision.responsable_id == user_id, PirRevision.participantes.like(f'%"{user_id}"%'),
@@ -48,7 +49,6 @@ def _suyas(db: Session, user_id: str, org: Optional[str] = None):
 
 def copia(db: Session, user_id: str, org: Optional[str] = None) -> dict:
     """Las PIR donde participa (con su papel) y sus acciones de mejora."""
-    from app.db.session import sin_filtro_de_tenant
     revisiones = []
     for p in _suyas(db, user_id, org):
         papeles = [n for n, v in (("responsable", p.responsable_id), ("autor", p.creado_por),
@@ -72,8 +72,6 @@ def copia(db: Session, user_id: str, org: Optional[str] = None) -> dict:
 
 def suprimir(db: Session, user) -> dict:
     """Quita a la persona de participantes y satisfacción de sus PIR. No hace commit."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.db.session import sin_filtro_de_tenant
     nombres = {str(v).strip().lower() for v in (user.full_name, user.username, user.email)
                if v and len(str(v).strip()) >= 3}
     informe = {"participantes": 0, "satisfaccion": 0, "held": 0}

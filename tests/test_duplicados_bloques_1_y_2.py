@@ -257,7 +257,10 @@ def test_d09_los_endpoints_usan_los_esquemas_de_app_schemas(endpoint, esquema, n
 def test_d07_semantic_engine_no_tiene_su_copia_de_miembros():
     s = _fuente("app/services/semantic_engine_service.py")
     cuerpo = s[s.index("def get_project_member_ids"):s.index("def list_profiles_with_users")]
-    assert "tasks.queries" in cuerpo and "ProjectMember" not in cuerpo
+    # Desde la 156 el import está en la cabecera: la función delega en la consulta común de `tasks.queries`.
+    from app.services import semantic_engine_service as sem
+    from app.services.tasks import queries
+    assert sem._comun is queries.get_project_member_ids and "_comun(" in cuerpo and "ProjectMember" not in cuerpo
 
 
 # ═══ D-08 y D-11: un prefijo por router; obsoletas fuera de OpenAPI ═════════

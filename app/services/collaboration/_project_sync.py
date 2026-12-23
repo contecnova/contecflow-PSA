@@ -12,6 +12,16 @@ import logging
 import re
 
 from sqlalchemy.orm import Session
+from app.models.collaboration import (
+    CollaborationChannel,
+    CollaborationChannelMember,
+    CollaborationConversation,
+    CollaborationTeam,
+    CollaborationTeamMember,
+)
+from app.services.collaboration import audit_log
+from app.services.collaboration._permissions import invalidate_membership
+from app.services.collaboration.workspaces import get_or_create_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +34,6 @@ def _slug(text: str) -> str:
 def on_project_created(db: Session, project, creator) -> None:
     if not creator or not getattr(project, "id", None):
         return
-    from app.models.collaboration import (
-        CollaborationChannel, CollaborationChannelMember, CollaborationConversation,
-        CollaborationTeam, CollaborationTeamMember,
-    )
-    from app.services.collaboration import audit_log
-    from app.services.collaboration._permissions import invalidate_membership
-    from app.services.collaboration.workspaces import get_or_create_workspace
 
     ws = get_or_create_workspace(db, creator)
     org_id = getattr(creator, "organization_id", None) or getattr(project, "organization_id", None)

@@ -40,6 +40,12 @@ from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo, TextoSecreto, TextoUrl, largo_de_columna
 from pydantic import Field
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.async_db import run_db
+from app.db.session import publicar_empresa
+from app.models.task import Task as TaskModel
+from app.services.audit import auditar_y_confirmar
+from app.services.webhooks_entrantes import procesar_de_proveedor
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Jira Integration"])
@@ -118,7 +124,7 @@ def test_jira_connection(
 @router.get("/issues", summary="Listar issues Jira (proxy)")
 def list_jira_issues(
     project_key: Optional[str] = Query(None),
-    max_results: int = Query(50, le=200),
+    max_results: int = Query(50, le=MAX_TAMANO_DE_PAGINA),
     jql: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
@@ -222,6 +228,7 @@ def push_nexus_to_jira(
     # iba dentro de la peticion. Ahora va al worker; con cola: 202
     # `{status: "queued"}`. `dry_run` no llama a Jira y sigue siendo sincrono
     # (es la vista previa). Sin cola, como siempre.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     argumentos = dict(project_id=payload.project_id, statuses=list(payload.statuses),
                       jira_project_key=proj_key, org_id=current_user.organization_id)
@@ -243,7 +250,6 @@ def rotate_jira_webhook_secret(
     secreto = jira_service.generar_secreto_de_webhook(db, current_user.organization_id)
     # Revisión GRC 2026-11b: rotar el secreto invalida el webhook en curso y no
     # dejaba rastro. El valor nunca se registra.
-    from app.services.audit import auditar_y_confirmar
     auditar_y_confirmar(db, current_user, "SECRET_ROTATED", "jira_webhook_secret", current_user.organization_id)
     return APIResponse.ok(data={
         "secret": secreto,
@@ -270,7 +276,6 @@ async def jira_webhook(
     organizacion (`POST /jira/webhook-secret`), y solo toca tareas de esa
     organizacion. El `JIRA_WEBHOOK_SECRET` global ya no autentica.
     """
-    from app.core.async_db import run_db
 
     body = await request.body()
     org_id = await run_db(jira_service.organizacion_del_webhook, db, body,
@@ -279,7 +284,6 @@ async def jira_webhook(
         logger.warning("Jira webhook rejected: invalid/missing authentication token")
         raise error_http(403, "webhook_auth_no_valida", detail="Invalid Jira webhook authentication", servicio="Jira")
     # Auditoría 22-11-2026 (M8): el secreto ya dice la empresa; desde aquí filtra.
-    from app.db.session import publicar_empresa
     await run_db(publicar_empresa, db, org_id)
 
     try:
@@ -298,7 +302,6 @@ async def jira_webhook(
 
     # Async handler (awaits raw body for auth) → offload blocking ORM to threadpool.
     # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     resultado = await run_db(lambda: procesar_de_proveedor(
         db, proveedor="jira", organization_id=org_id, evento=event,
         id_externo=request.headers.get("X-Atlassian-Webhook-Identifier"), cuerpo=body, cabeceras=request.headers,
@@ -326,12 +329,11 @@ def _process_legacy_jira_webhook_sync(db: Session, issue: dict, jira_key: str, e
 def get_linked_tasks(
     project_id: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
     q = jira_service.get_linked_tasks_query(db, project_id, org_id=current_user.organization_id)
-    from app.models.task import Task as TaskModel
     tasks = paginar_y_exponer(q.order_by(TaskModel.updated_at.desc()), page, page_size, None, "jira.linked").items
     jira_url = jira_service.get_jira_config(db, current_user.organization_id)["jira_url"]
     items = [

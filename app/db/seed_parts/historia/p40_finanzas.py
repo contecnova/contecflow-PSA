@@ -21,6 +21,10 @@ from datetime import date, timedelta
 from sqlalchemy import bindparam, select, update
 
 from app.db.seed_parts.historia._util_b import M, Recuento, fin_de_mes, ipc, js, meses, plantilla, usuario_admin, utc
+import uuid
+from app.models.cierre_de_periodos import AMBITOS
+from decimal import Decimal
+from sqlalchemy import func
 
 ORDEN = 40
 
@@ -89,7 +93,6 @@ class _Facturacion:
         self._recurrentes()
 
     def _por_horas(self) -> None:
-        from sqlalchemy import func
         I = M("imputations")
         mes = func.date_trunc("month", I.date)
         filas = self.db.execute(select(I.project_id, mes.label("mes"), func.sum(I.hours).label("horas"))
@@ -155,7 +158,7 @@ class _Facturacion:
 
     def _cobros(self, fid: str, numero: str, total: float, plazos: list, domiciliada: bool) -> float:
         """Filas de `cobros` de la factura; devuelve lo cobrado."""
-        from decimal import Decimal
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.cobros_service import dinero
         rng, hoy = self.rng, self.ctx.hoy
         cobrado = Decimal(0)
@@ -175,6 +178,8 @@ class _Facturacion:
         return float(cobrado)
 
     def _factura(self, p, emitida: date, base: float, desde: date, hasta: date) -> str | None:
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+        from app.services.cobros_service import estado_de_cobro
         if emitida is None or base <= 0:
             return None
         hoy = self.ctx.hoy
@@ -184,8 +189,6 @@ class _Facturacion:
             else self._cobro(emitida, vence)
         iva = 21.0 if (p.country or "ES") == "ES" else (23.0 if p.country == "PT" else 0.0)
         anio = emitida.year
-        import uuid
-        from app.services.cobros_service import estado_de_cobro
         fid = str(uuid.uuid4())
         numero = f"FV-{anio}-{self.ctx.siguiente('fv' + str(anio)):05d}"
         total = round(base * (1 + iva / 100), 2)
@@ -278,6 +281,7 @@ def _proveedores(db, ctx, r: Recuento, personas) -> None:
 def _pagos(ctx, r: Recuento, facturas: list[dict], tesoreria: str) -> None:
     """Facturas de proveedor con sus pagos (`pagos`): las pagadas, por su total (alguna en dos veces); de las
     aprobadas y vencidas, algunas pagadas en parte. Conciliados con el banco salvo los últimos días."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cobros_service import dinero
     rng, hoy = ctx.rng, ctx.hoy
     plazos = []
@@ -310,7 +314,6 @@ def _pagos(ctx, r: Recuento, facturas: list[dict], tesoreria: str) -> None:
 
 
 def _id() -> str:
-    import uuid
     return str(uuid.uuid4())
 
 
@@ -461,7 +464,6 @@ def _presupuesto(ctx, anio, campana, d, gente, presupuestos, lineas) -> None:
 
 
 def _cargos_internos(db, ctx, r: Recuento, admin) -> None:
-    from sqlalchemy import func
     C, P, I = M("clients"), M("projects"), M("imputations")
     internos = db.execute(select(C.id, C.name, C.finance_mode).where(C.organization_id == ctx.org_id, C.kind == "interno",
                                                                     C.finance_mode != "showback")).all()
@@ -493,7 +495,6 @@ def _cargos_internos(db, ctx, r: Recuento, admin) -> None:
 
 
 def _cierres(db, ctx, r: Recuento, admin) -> None:
-    from app.models.cierre_de_periodos import AMBITOS
     rng, quien = ctx.rng, (admin.id if admin else None)
     PC = M("periodos_cerrados")
     hay = {(a, y, m) for a, y, m in db.execute(select(PC.ambito, PC.anio, PC.mes).where(PC.organization_id == ctx.org_id))}

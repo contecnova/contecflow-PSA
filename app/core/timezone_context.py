@@ -53,6 +53,9 @@ from sqlalchemy.orm import Session
 
 from app.core.timeutil import UTC, set_current_zone, zone_for_user
 from app.db.session import get_db
+from app.db.contexto_de_tenant import contexto_de_sistema
+from app.models.mfa import Organization
+from app.models.user import User
 
 logger = logging.getLogger("contecflow.timezone")
 
@@ -105,7 +108,7 @@ async def bind_request_timezone(
         from starlette.concurrency import run_in_threadpool
         zona = await run_in_threadpool(_zona_del_usuario, db, user_id)
         set_current_zone(zona)
-    except Exception:  # noqa: BLE001 — degradar, nunca tumbar la petición
+    except Exception:  # degradar, nunca tumbar la petición
         # Una zona mal configurada o un token raro no pueden ser un 500. UTC es
         # el comportamiento anterior, así que degradar no rompe nada.
         logger.warning("No se pudo resolver la zona de la petición; se usa UTC", exc_info=True)
@@ -114,12 +117,9 @@ async def bind_request_timezone(
 
 def _zona_del_usuario(db: Session, user_id: str):
     """La zona del usuario (o de su empresa); UTC si no existe. Lee la base: se llama en el threadpool."""
-    from app.models.user import User
     # Auditoría 22-11-2026: corre antes de publicar la empresa; lectura de
     # identidad declarada (si no, con TENANT_SESION_SIN_CONTEXTO=cerrar
     # fallaría y la zona caería a UTC).
-    from app.db.contexto_de_tenant import contexto_de_sistema
-    from app.models.mfa import Organization
     organization = None
     # PENDIENTE 14 (06-12-2026): usuario y empresa en el mismo contexto de identidad (antes la empresa se leía
     # fuera, sin contexto: dos `set_config` más por petición). El mapa de identidad de la sesión guarda

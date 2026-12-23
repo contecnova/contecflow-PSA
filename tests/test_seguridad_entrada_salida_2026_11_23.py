@@ -46,42 +46,8 @@ def test_no_hay_otro_validador_ssrf():
     assert propios == []
 
 
-#: Ficheros que aún llaman a httpx directamente, con por qué es seguro
-#: (docs/seguridad/entrada_y_salida.md, «Salidas que quedan»).
-_SALIDAS_REVISADAS = {
-    "core/outbound_url.py",                      # el propio guardia
-    "services/bi_o365_service.py", "services/m365_bi_embed_service.py", "services/m365_service.py",
-    "services/collaboration/_integrations.py", "services/collaboration/_integrations_clients.py",
-    "services/collaboration/_transcription.py", "services/exchange_rate_service.py",
-    "services/stripe_service.py", "services/stt/google_stt.py", "services/stt/openai_stt.py",
-    "services/stt/azure_stt.py", "services/reuniones/bots/recall.py",
-    "services/reuniones/conectores/__init__.py", "services/teams_bot.py",
-    "services/service_desk/canal_slack.py", "services/service_desk/buzones.py",
-    "services/cab_service/integraciones.py",
-    # Host acotado: el servidor de transcripción LOCAL; solo se llama si su dirección es local
-    # (`conocimiento.proveedores._host_local`), justo lo que el guardia de salidas prohíbe.
-    "services/conocimiento/medios.py",
-    # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 53): el actualizador es solo biblioteca estándar porque corre
-    # también con la aplicación parada. `origen.py` consulta y descarga del origen de versiones que fija la plataforma
-    # en `.env` (`ACTUALIZACIONES_ORIGEN`, nunca un usuario de empresa; paquete verificado con firma SSHSIG y huella);
-    # `ejecutor.py` sondea la salud de la PROPIA instalación (`ACTUALIZACIONES_URL_SALUD` o `BACKEND_URL/health`),
-    # un host local que el guardia de salidas rechazaría por diseño. Solo los lanza el superadmin.
-    "services/actualizaciones/origen.py",
-    "services/actualizaciones/ejecutor.py",
-}
-
-
-def test_nadie_nuevo_llama_a_httpx_sin_el_guardia():
-    nuevos = []
-    for f in APP.rglob("*.py"):
-        rel = f.relative_to(APP).as_posix()
-        if rel in _SALIDAS_REVISADAS:
-            continue
-        if re.search(r"\bhttpx\.(get|post|put|patch|delete|request|stream|Client|AsyncClient)\(|urlopen\(",
-                     f.read_text(encoding="utf-8")):
-            nuevos.append(rel)
-    assert nuevos == [], ("Llamada saliente sin `cliente_httpx`/`peticion` de app/core/outbound_url.py; "
-                          "si el host es fijo de plataforma, añádelo a _SALIDAS_REVISADAS con su motivo")
+# 22-12-2026 (PENDIENTE 134): la lista de salidas revisadas y su vigilante pasan a `tests/test_ssrf_validador_unico.py`
+# (por AST, con el motivo de cada fichero y aviso de las que sobran), que es el que cita `app/core/outbound_url.py`.
 
 
 def test_la_ip_conectada_se_comprueba_aunque_la_url_haya_pasado(monkeypatch):

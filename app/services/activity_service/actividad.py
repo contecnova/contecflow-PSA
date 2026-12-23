@@ -15,6 +15,8 @@ from app.models.enterprise import NotificationType
 from app.models.epics import Mention, ThreadedComment
 from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
+from app.services.etiquetas_legibles import anotar
+from app.services.notifications import texto_de_aviso
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -88,7 +90,6 @@ def parse_and_store_mentions(
 
         snippet = content[:120] + ("…" if len(content) > 120 else "")
         # 18-11-2026: en el idioma de quien recibe la mencion.
-        from app.services.notifications import texto_de_aviso
         titulo, _ = texto_de_aviso(db, user.id, {"titulo": "aviso.mencion.titulo",
                                                  "params": {"autor": actor.full_name or actor.email}},
                                    f"{actor.full_name or actor.email} te ha mencionado", None)
@@ -161,7 +162,6 @@ def my_mentions_payload(
     actor_ids = {m.mentioned_by for m in resultado.items if m.mentioned_by}
     actors = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(actor_ids)).all()}
 
-    from app.services.etiquetas_legibles import anotar
     paginas = paginas_de_comentarios_wiki(db, [m.entity_id for m in resultado.items if m.entity_type == "wiki_comment"])
     fichas = {m.id: {"tipo": "wiki_page" if m.entity_id in paginas else m.entity_type,
                      "ficha_id": paginas.get(m.entity_id, m.entity_id)} for m in resultado.items}

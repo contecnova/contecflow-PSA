@@ -123,7 +123,7 @@ def _vigilar_longitudes(session, _contexto, _instancias):
                 continue
             try:
                 clave = mapper.get_property_by_column(col).key
-            except Exception:  # noqa: BLE001 — columnas sin propiedad mapeada
+            except Exception:  # noqa: BLE001, S112 — columnas sin propiedad mapeada
                 continue
             valor = getattr(obj, clave, None)
             if isinstance(valor, str) and len(valor) > n:
@@ -902,3 +902,42 @@ def seed_multitenant(db):
     db.add_all([task_a, task_b])
     db.commit()
     yield
+
+
+class RelojFijo:
+    """La hora de `app/core/timeutil.py` fijada (PENDIENTE 155). `reloj.ahora` es UTC con zona."""
+
+    def __init__(self, ahora):
+        self.ahora = ahora
+
+    def fijar(self, ahora) -> None:
+        self.ahora = ahora
+
+    def avanzar(self, **delta) -> None:
+        from datetime import timedelta
+        self.ahora = self.ahora + timedelta(**delta)
+
+
+@pytest.fixture
+def reloj_fijo(monkeypatch):
+    """Fija «ahora» para todo lo que pasa por `app/core/timeutil.py` (utcnow, utcnow_aware, today, now_local…).
+
+    Desde el PENDIENTE 146 las funciones locales de «ahora en UTC» de los servicios llaman a timeutil, así que
+    también quedan fijadas. Lo que aún llame a `datetime.now()` directamente NO: para eso, este reloj no sirve.
+    Úsese en los tests que dependen del día, del mes o de la hora (cierres de mes, SLA, caducidades) en vez de
+    `date.today()`/`datetime.now()`, que hacen fallar un test según el día en que se pasa.
+    """
+    from datetime import UTC
+    from datetime import datetime as _dt
+
+    from app.core import timeutil
+
+    reloj = RelojFijo(_dt(2026, 6, 15, 10, 30, tzinfo=UTC))
+
+    class _Reloj(_dt):
+        @classmethod
+        def now(cls, tz=None):
+            return reloj.ahora.replace(tzinfo=None) if tz is None else reloj.ahora.astimezone(tz)
+
+    monkeypatch.setattr(timeutil, "datetime", _Reloj)
+    return reloj

@@ -13,12 +13,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core import dinero as _dinero
 from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.db.session import is_postgres
@@ -26,8 +27,9 @@ from app.models.billing_reports import Invoice
 from app.models.cobros import MEDIOS, Cobro, Pago
 from app.models.enterprise import SubcontractorInvoice
 from app.services.audit import audit_log
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from app.models.user import User
 
-CENTIMO = Decimal("0.01")
 #: Estados de factura emitida en los que se puede registrar un cobro.
 COBRABLES = ("sent", "overdue", "paid")
 #: Estados de factura de proveedor en los que se puede registrar un pago.
@@ -35,11 +37,17 @@ PAGABLES = ("approved", "paid")
 
 
 def dinero(valor) -> Decimal:
-    """Un importe como `Decimal` redondeado al céntimo (acepta float, str, int o Decimal)."""
+    """Un importe como `Decimal` redondeado al céntimo (acepta float, str, int o Decimal): `app/core/dinero.py`;
+    lo que no es un importe, 422 en vez de 500."""
     try:
-        return Decimal(str(valor if valor is not None else 0)).quantize(CENTIMO, rounding=ROUND_HALF_UP)
-    except (InvalidOperation, ValueError):
+        return _dinero.redondear(valor)
+    except ValueError:
         raise error(422, "cobro_importe_no_valido")
+
+
+def _moneda(db: Session, inv) -> str:
+    """La moneda de la factura o, si no la trae, la de su empresa (PENDIENTE 114: antes «EUR» fijo)."""
+    return (inv.currency or moneda_de_empresa(db, registro=inv))[:3]
 
 
 def _estado(inv) -> str:
@@ -71,6 +79,7 @@ def _bloquear(q):
 # ── Facturas emitidas: cobros ────────────────────────────────────────────────
 
 def _factura(db: Session, invoice_id: str, bloquear: bool = False) -> Invoice:
+    # import tardío: ciclo con app.services.billing_reports_service._comun
     from app.services.billing_reports_service._comun import _scope_invoice_query
     q = _scope_invoice_query(db).filter(Invoice.id == invoice_id)
     inv = (_bloquear(q) if bloquear else q).first()
@@ -86,12 +95,13 @@ def recalcular_factura(db: Session, inv: Invoice, hoy: Optional[date] = None) ->
         .filter(Cobro.invoice_id == inv.id).one()
     cobrado = dinero(cobrado)
     hoy = hoy or timeutil.today()
-    inv.importe_cobrado = float(cobrado)
+    inv.importe_cobrado = cobrado   # MoneyExact: Decimal (PENDIENTE 105)
     estado = _estado(inv)
     if estado in ("draft", "cancelled"):
         inv.estado_cobro = None
         return
     inv.estado_cobro = estado_de_cobro(inv.total, cobrado, inv.due_date, hoy)
+    # import tardío: ciclo con app.services.billing_reports_service.facturas
     from app.services.billing_reports_service.facturas import _poner_estado
     if inv.estado_cobro == "cobrada":
         if estado != "paid":
@@ -103,7 +113,7 @@ def recalcular_factura(db: Session, inv: Invoice, hoy: Optional[date] = None) ->
 
 
 def _cobro_out(c: Cobro, nombres: dict) -> dict:
-    return {"id": c.id, "fecha": c.fecha, "importe": float(c.importe), "moneda": c.moneda, "medio": c.medio,
+    return {"id": c.id, "fecha": c.fecha, "importe": _dinero.a_float(c.importe), "moneda": c.moneda, "medio": c.medio,
             "referencia": c.referencia, "conciliado": bool(c.conciliado), "conciliado_en": c.conciliado_en,
             "conciliado_por": nombres.get(c.conciliado_por), "registrado_por": nombres.get(c.registrado_por),
             "nota": c.nota, "created_at": c.created_at,
@@ -111,7 +121,6 @@ def _cobro_out(c: Cobro, nombres: dict) -> dict:
 
 
 def _nombres(db: Session, ids) -> dict:
-    from app.models.user import User
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -123,7 +132,7 @@ def _resumen(inv, movimientos: list, cobrado: Decimal, clave: str = "cobros") ->
     total = dinero(inv.total)
     saldo = total - cobrado
     saldo = min(saldo, Decimal(0)) if total < 0 else max(saldo, Decimal(0))   # rectificativa: por devolver, negativo
-    return {"total": float(total), "cobrado": float(cobrado), "saldo": float(saldo),
+    return {"total": _dinero.a_float(total), "cobrado": _dinero.a_float(cobrado), "saldo": _dinero.a_float(saldo),
             "moneda": inv.currency, clave: movimientos}
 
 
@@ -171,15 +180,15 @@ def registrar_cobro(db: Session, user, invoice_id: str, datos: dict, *, confirma
     importe, fecha, medio = _validar(datos, signo * (dinero(inv.total) - cobrado), inv.issue_date, "cobro_supera_saldo")
     importe *= signo
     c = Cobro(organization_id=inv.organization_id, invoice_id=inv.id, fecha=fecha, importe=importe,
-              moneda=(inv.currency or "EUR")[:3], medio=medio, referencia=(datos.get("referencia") or None),
+              moneda=_moneda(db, inv), medio=medio, referencia=(datos.get("referencia") or None),
               nota=(datos.get("nota") or None), registrado_por=getattr(user, "id", None))
     db.add(c)
-    antes = {"estado": _estado(inv), "cobrado": float(cobrado)}
+    antes = {"estado": _estado(inv), "cobrado": _dinero.a_float(cobrado)}
     recalcular_factura(db, inv)
     audit_log(db, user, "CREATE", "cobros", c.id, inv.number, old_values=antes,
-              new_values={"factura": inv.number, "importe": float(importe), "moneda": c.moneda, "fecha": str(fecha),
-                          "medio": medio, "referencia": c.referencia, "estado": _estado(inv),
-                          "estado_cobro": inv.estado_cobro, "cobrado": inv.importe_cobrado},
+              new_values={"factura": inv.number, "importe": _dinero.a_float(importe), "moneda": c.moneda,
+                          "fecha": str(fecha), "medio": medio, "referencia": c.referencia, "estado": _estado(inv),
+                          "estado_cobro": inv.estado_cobro, "cobrado": _dinero.a_float(inv.importe_cobrado)},
               organization_id=inv.organization_id)
     if confirmar:
         _confirmar(db)
@@ -197,12 +206,12 @@ def cobro_de_sistema(db: Session, inv: Invoice, *, medio: str, referencia: Optio
         recalcular_factura(db, inv)
         return None
     c = Cobro(organization_id=inv.organization_id, invoice_id=inv.id, fecha=fecha or timeutil.today(), importe=saldo,
-              moneda=(inv.currency or "EUR")[:3], medio=medio if medio in MEDIOS else "otro", referencia=referencia,
+              moneda=_moneda(db, inv), medio=medio if medio in MEDIOS else "otro", referencia=referencia,
               registrado_por=getattr(user, "id", None))
     db.add(c)
     recalcular_factura(db, inv)
     audit_log(db, user, "CREATE", "cobros", c.id, inv.number,
-              new_values={"factura": inv.number, "importe": float(saldo), "moneda": c.moneda, "medio": c.medio,
+              new_values={"factura": inv.number, "importe": _dinero.a_float(saldo), "moneda": c.moneda, "medio": c.medio,
                           "referencia": referencia, "automatico": True},
               organization_id=inv.organization_id)
     return c
@@ -226,7 +235,7 @@ def conciliar_cobro(db: Session, user, invoice_id: str, cobro_id: str, conciliad
         c.conciliado_en = datetime.now(timezone.utc) if conciliado else None
         c.conciliado_por = getattr(user, "id", None) if conciliado else None
         audit_log(db, user, "UPDATE", "cobros", c.id, inv.number, old_values={"conciliado": not conciliado},
-                  new_values={"conciliado": conciliado, "importe": float(c.importe), "fecha": str(c.fecha)},
+                  new_values={"conciliado": conciliado, "importe": _dinero.a_float(c.importe), "fecha": str(c.fecha)},
                   organization_id=inv.organization_id)
         _confirmar(db)
     return listar_cobros(db, inv.id)
@@ -245,14 +254,15 @@ def quitar_cobro(db: Session, user, invoice_id: str, cobro_id: str, al_recalcula
         raise error(409, "cobro_de_rectificativa")
     if c.conciliado:
         raise error(409, "cobro_conciliado_no_se_quita")
-    antes = {"factura": inv.number, "importe": float(c.importe), "fecha": str(c.fecha), "medio": c.medio,
+    antes = {"factura": inv.number, "importe": _dinero.a_float(c.importe), "fecha": str(c.fecha), "medio": c.medio,
              "referencia": c.referencia}
     db.delete(c)
     recalcular_factura(db, inv)
     if al_recalcular:
         al_recalcular(db, inv, user)
     audit_log(db, user, "DELETE", "cobros", cobro_id, inv.number, old_values=antes,
-              new_values={"estado": _estado(inv), "estado_cobro": inv.estado_cobro, "cobrado": inv.importe_cobrado},
+              new_values={"estado": _estado(inv), "estado_cobro": inv.estado_cobro,
+                          "cobrado": _dinero.a_float(inv.importe_cobrado)},
               organization_id=inv.organization_id)
     _confirmar(db)
     return listar_cobros(db, inv.id)
@@ -274,7 +284,7 @@ def recalcular_factura_proveedor(db: Session, inv: SubcontractorInvoice) -> None
     pagado, ultimo = db.query(func.coalesce(func.sum(Pago.importe), 0), func.max(Pago.fecha)) \
         .filter(Pago.subcontractor_invoice_id == inv.id).one()
     pagado = dinero(pagado)
-    inv.importe_pagado = float(pagado)
+    inv.importe_pagado = _dinero.a_float(pagado)   # columna Money (float) de la factura de proveedor
     if dinero(inv.total) > 0 and pagado >= dinero(inv.total):
         inv.status, inv.paid_date = "paid", ultimo
     elif inv.status == "paid":
@@ -306,13 +316,13 @@ def registrar_pago(db: Session, user, sub_id: str, inv_id: str, datos: dict) -> 
                     .filter(Pago.subcontractor_invoice_id == inv.id).scalar())
     importe, fecha, medio = _validar(datos, dinero(inv.total) - pagado, inv.issue_date, "pago_supera_saldo")
     p = Pago(organization_id=inv.organization_id, subcontractor_invoice_id=inv.id, fecha=fecha, importe=importe,
-             moneda=(inv.currency or "EUR")[:3], medio=medio, referencia=(datos.get("referencia") or None),
+             moneda=_moneda(db, inv), medio=medio, referencia=(datos.get("referencia") or None),
              nota=(datos.get("nota") or None), registrado_por=getattr(user, "id", None))
     db.add(p)
-    antes = {"estado": inv.status, "pagado": float(pagado)}
+    antes = {"estado": inv.status, "pagado": _dinero.a_float(pagado)}
     recalcular_factura_proveedor(db, inv)
     audit_log(db, user, "CREATE", "pagos", p.id, inv.invoice_number, old_values=antes,
-              new_values={"factura": inv.invoice_number, "importe": float(importe), "moneda": p.moneda,
+              new_values={"factura": inv.invoice_number, "importe": _dinero.a_float(importe), "moneda": p.moneda,
                           "fecha": str(fecha), "medio": medio, "referencia": p.referencia, "estado": inv.status,
                           "pagado": inv.importe_pagado},
               organization_id=inv.organization_id)
@@ -335,7 +345,7 @@ def conciliar_pago(db: Session, user, sub_id: str, inv_id: str, pago_id: str, co
         p.conciliado_en = datetime.now(timezone.utc) if conciliado else None
         p.conciliado_por = getattr(user, "id", None) if conciliado else None
         audit_log(db, user, "UPDATE", "pagos", p.id, inv.invoice_number, old_values={"conciliado": not conciliado},
-                  new_values={"conciliado": conciliado, "importe": float(p.importe), "fecha": str(p.fecha)},
+                  new_values={"conciliado": conciliado, "importe": _dinero.a_float(p.importe), "fecha": str(p.fecha)},
                   organization_id=inv.organization_id)
         _confirmar(db)
     return listar_pagos(db, sub_id, inv_id)
@@ -346,7 +356,7 @@ def quitar_pago(db: Session, user, sub_id: str, inv_id: str, pago_id: str) -> di
     p = _pago(db, inv, pago_id)
     if p.conciliado:
         raise error(409, "cobro_conciliado_no_se_quita")
-    antes = {"factura": inv.invoice_number, "importe": float(p.importe), "fecha": str(p.fecha), "medio": p.medio}
+    antes = {"factura": inv.invoice_number, "importe": _dinero.a_float(p.importe), "fecha": str(p.fecha), "medio": p.medio}
     db.delete(p)
     recalcular_factura_proveedor(db, inv)
     audit_log(db, user, "DELETE", "pagos", pago_id, inv.invoice_number, old_values=antes,
@@ -356,5 +366,6 @@ def quitar_pago(db: Session, user, sub_id: str, inv_id: str, pago_id: str) -> di
 
 
 def _confirmar(db: Session) -> None:
+    # import tardío: ciclo con app.services.billing_reports_service.facturas
     from app.services.billing_reports_service.facturas import _commit_financiero
     _commit_financiero(db)

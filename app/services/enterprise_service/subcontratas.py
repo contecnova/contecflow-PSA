@@ -20,6 +20,25 @@ from sqlalchemy import func as _func
 from sqlalchemy.orm import joinedload
 from typing import TYPE_CHECKING, Optional
 from app.services.textos_de_salida import texto
+import uuid as _uuid
+from app.core.codigos_de_error import error
+from app.core.errores import ErrorDeDominio
+from app.models.cobros import Pago
+from app.models.project import ProjectMember
+from app.models.resources import SkillLevel, UserSkill
+from app.services.cobros_service import dinero as _a_centimos
+from app.services.externos import ciclo
+from app.services.externos.ciclo import arrancar_proceso
+from app.services.externos.conciliacion import conciliar
+from app.services.externos.horas import consumo, umbral
+from app.services.externos.tarifas import tarifa_de_asignacion
+from app.services.numbering import maximo_numerico, siguiente_codigo
+from app.services.proveedores.serializar import clasificacion
+from datetime import date as _date, datetime as _dt, timezone as _tz
+from decimal import Decimal
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import object_session
 if TYPE_CHECKING:
     from app.models.enterprise import (
         Subcontractor,
@@ -47,7 +66,6 @@ def serialize_subcontractor(s) -> dict:
 
 
 def _clasificacion(s) -> dict:
-    from app.services.proveedores.serializar import clasificacion
     return clasificacion(s)
 
 
@@ -83,8 +101,6 @@ def serialize_worker(w) -> dict:
 
 
 def _habilidades_del_usuario(w) -> list:
-    from sqlalchemy.orm import object_session
-    from app.models.resources import UserSkill
     db = object_session(w)
     if not w.user_id or db is None:
         return []
@@ -109,7 +125,6 @@ def next_sub_code(db: Session, org_id: Optional[str] = None) -> str:
     altas a la vez repetia codigo y con «SUB-999» > «SUB-1000» se atascaba.
     """
     from app.models.enterprise import Subcontractor as _Subcontractor  # local import to avoid circular dependency
-    from app.services.numbering import maximo_numerico, siguiente_codigo
 
     # PENDIENTE 57 (09-12-2026): con la empresa, filtro explícito; la siembra (`sesion_de_siembra`,
     # sesión libre) leía los códigos SUB-* de todas las empresas.
@@ -138,7 +153,6 @@ def create_worker_with_user(sub, payload, current_user, db: Session) -> dict:
     Despues: kit de alta de ALM y, si esta publicado, el proceso BPM
     `subcontractor_onboarding`.
     """
-    from app.services.externos import ciclo
     datos = payload.model_dump()
     ciclo.exigir_responsable(db, datos.get("internal_owner_id"))
     con_acceso = datos.pop("has_access", True)
@@ -171,6 +185,9 @@ def create_worker_with_user(sub, payload, current_user, db: Session) -> dict:
 
 def list_subcontractors(is_active, db: Session, role: str | None = None) -> list:
     """Terceros de la ficha única (D-19); `role` filtra por uno de `proveedores.tipos.ROLES`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.proveedores.terceros import filtro_de_rol
+    from app.services.proveedores.terceros import validar_roles  # import tardío: ídem
     q = db.query(Subcontractor).options(
         joinedload(Subcontractor.rates),
         joinedload(Subcontractor.assignments),
@@ -179,12 +196,12 @@ def list_subcontractors(is_active, db: Session, role: str | None = None) -> list
     if is_active is not None:
         q = q.filter(Subcontractor.is_active == is_active)
     if role:
-        from app.services.proveedores.terceros import filtro_de_rol, validar_roles
         q = q.filter(filtro_de_rol(validar_roles([role])[0]))
     return [serialize_subcontractor(s) for s in q.order_by(Subcontractor.name).all()]
 
 
 def create_subcontractor(payload, current_user, db: Session) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.proveedores.terceros import validar_roles
     datos = payload.model_dump()
     # D-19: ficha única de tercero; sin roles, es una subcontrata (como siempre en esta pantalla).
@@ -199,12 +216,13 @@ def create_subcontractor(payload, current_user, db: Session) -> dict:
 
 
 def update_subcontractor(sub_id: str, payload, db: Session) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.proveedores.terceros import validar_roles
     sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
     if not sub:
         raise ValueError("not_found")
     cambios = payload.model_dump(exclude_unset=True)
     if cambios.get("roles") is not None:
-        from app.services.proveedores.terceros import validar_roles
         cambios["roles"] = validar_roles(cambios["roles"])
     elif "roles" in cambios:
         cambios.pop("roles")
@@ -289,8 +307,6 @@ def delete_subcontractor_rate(sub_id: str, rate_id: str, db: Session) -> dict:
 
 
 def get_subcontractor_assignments(sub_id: str, db: Session) -> list:
-    from app.models.project import ProjectMember
-    from app.services.externos.horas import consumo, umbral
     assignments = db.query(SubcontractorAssignment).options(
         joinedload(SubcontractorAssignment.project),
         joinedload(SubcontractorAssignment.rate),
@@ -330,6 +346,7 @@ def get_subcontractor_assignments(sub_id: str, db: Session) -> list:
 
 def create_subcontractor_assignment(sub_id: str, payload, current_user, db: Session) -> dict:
     """Asignar a proyecto = ProjectMember con persona, fechas y tarifa (`externos.asignaciones`)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.externos import asignaciones
     sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
     if not sub:
@@ -338,17 +355,18 @@ def create_subcontractor_assignment(sub_id: str, payload, current_user, db: Sess
 
 
 def update_subcontractor_assignment(assignment_id: str, payload, current_user, db: Session) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.externos import asignaciones
     return asignaciones.editar(db, assignment_id, payload.model_dump(exclude_unset=True), current_user)
 
 
 def end_subcontractor_assignment(sub_id, assignment_id: str, end_date, current_user, db: Session) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.externos import asignaciones
     return asignaciones.terminar_por_id(db, sub_id, assignment_id, end_date, current_user)
 
 
 def reconcile_invoices(sub_id: str, db: Session) -> list:
-    from app.services.externos.conciliacion import conciliar
     return conciliar(db, sub_id)
 
 
@@ -363,7 +381,6 @@ def list_all_workers(skill_id, is_active, db: Session) -> list:
     if is_active is not None:
         q = q.filter(SubcontractorWorker.is_active == is_active)
     if skill_id:
-        from app.models.resources import UserSkill
         q = q.join(UserSkill, UserSkill.user_id == SubcontractorWorker.user_id).filter(UserSkill.skill_id == skill_id)
     result = []
     for w in q.order_by(SubcontractorWorker.name).all():
@@ -443,7 +460,6 @@ def _sincronizar_usuario_enlazado(db: Session, worker, cambios: dict) -> None:
 def _cambiar_correo_si_libre(db: Session, usuario, nuevo_correo: str) -> None:
     """Las demás empresas no se ven (RLS): si el correo es de otra, el índice único lo
     frena y el trabajador se queda con el suyo, igual que si fuera de esta (PENDIENTE 99)."""
-    from sqlalchemy.exc import IntegrityError
     anterior = usuario.email
     try:
         with db.begin_nested():
@@ -455,7 +471,6 @@ def _cambiar_correo_si_libre(db: Session, usuario, nuevo_correo: str) -> None:
 
 def _ajustar_acceso(db: Session, worker, acceso_antes: bool):
     """Dar acceso genera contraseña temporal (se devuelve); quitarlo revoca sus sesiones."""
-    from app.services.externos import ciclo
     if not (worker.is_active and worker.user_id):
         return None
     if worker.has_access and not acceso_antes:
@@ -472,13 +487,12 @@ def update_worker(worker_id: str, payload, db: Session, current_user=None) -> di
     devuelve una vez); quitarlo revoca sus sesiones. Desactivar (`is_active`
     false) es la baja completa (`externos.ciclo.dar_de_baja`).
     """
-    from app.services.externos import ciclo
     worker = db.query(SubcontractorWorker).options(
         joinedload(SubcontractorWorker.assignments),
         joinedload(SubcontractorWorker.user),
     ).filter(
         SubcontractorWorker.id == worker_id,
-        SubcontractorWorker.is_active == True,  # noqa: E712
+        SubcontractorWorker.is_active == True,
     ).first()
     if not worker:
         raise ValueError("not_found")
@@ -512,7 +526,6 @@ def update_worker(worker_id: str, payload, db: Session, current_user=None) -> di
 def delete_worker(worker_id: str, db: Session, current_user=None) -> dict:
     """Baja del trabajador: termina sus asignaciones (deja de ser miembro), abre
     la baja de ALM (licencias y equipos), desactiva su usuario y sus sesiones."""
-    from app.services.externos import ciclo
     worker = db.query(SubcontractorWorker).filter(
         SubcontractorWorker.id == worker_id,
         SubcontractorWorker.is_active == True,
@@ -541,7 +554,6 @@ _NIVELES = {"basic": "basic", "beginner": "basic", "intermediate": "intermediate
 def add_worker_skill(worker_id: str, payload, db: Session) -> dict:
     """Habilidad del externo = habilidad de su usuario (`user_skills`, migracion
     178): SmartMatch, analisis y prevision la ven como la de cualquiera."""
-    from app.models.resources import SkillLevel, UserSkill
     user_id = _usuario_del_trabajador(worker_id, db)
     datos = payload.model_dump(exclude_unset=True)
     nivel = str(datos.pop("level", "intermediate") or "intermediate").lower()
@@ -559,7 +571,6 @@ def add_worker_skill(worker_id: str, payload, db: Session) -> dict:
 
 
 def remove_worker_skill(worker_id: str, skill_id: str, db: Session) -> dict:
-    from app.models.resources import UserSkill
     user_id = _usuario_del_trabajador(worker_id, db)
     us = db.query(UserSkill).filter(UserSkill.user_id == user_id, UserSkill.skill_id == skill_id).first()
     if not us:
@@ -601,10 +612,6 @@ def create_timelog(sub_id: str, payload: dict, db: Session) -> dict:
     asignacion lo recalcula `externos.horas` al confirmar; el coste sale de la
     tarifa vigente en la fecha.
     """
-    import uuid as _uuid
-    from datetime import date as _date
-    from app.core.errores import ErrorDeDominio
-    from app.services.externos.tarifas import tarifa_de_asignacion
     sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
     if not sub:
         raise ValueError("not_found")
@@ -633,14 +640,11 @@ def create_timelog(sub_id: str, payload: dict, db: Session) -> dict:
     # del cliente (incluso negativo) o quedaba NULL sin tarifa y desaparecía
     # del margen y del EVM sin aviso.
     if not (0 < horas <= _HORAS_MAX_POR_PARTE):
-        from app.core.codigos_de_error import error
         raise error(422, "horas_fuera_de_rango", minimo=0, maximo=_HORAS_MAX_POR_PARTE)
     if assignment is None:
-        from app.core.codigos_de_error import error
         raise error(422, "campo_obligatorio", campo="assignment_id")
     t = tarifa_de_asignacion(db, assignment, fecha or _date.today())
     if not t:
-        from app.core.codigos_de_error import error
         raise error(422, "externo_sin_tarifa")
     cost_amount = round(horas * t[0], 2)
     source = payload.get("source") if payload.get("source") in ("manual", "import") else "manual"
@@ -660,8 +664,6 @@ def create_timelog(sub_id: str, payload: dict, db: Session) -> dict:
 
 def update_timelog(sub_id: str, log_id: str, payload, current_user, db: Session) -> dict:
     """Corrige un parte manual sin facturar; el coste sale otra vez de la tarifa vigente en su fecha (A43)."""
-    from app.core.codigos_de_error import error
-    from app.services.externos.tarifas import tarifa_de_asignacion
     log = db.query(SubcontractorTimeLog).filter(
         SubcontractorTimeLog.id == log_id, SubcontractorTimeLog.subcontractor_id == sub_id,
         SubcontractorTimeLog.is_active == True).first()
@@ -721,7 +723,6 @@ def get_sub_invoices(sub_id: str, db: Session) -> list:
 
 
 def create_sub_invoice(sub_id: str, payload: dict, current_user, db: Session) -> dict:
-    import uuid as _uuid
     sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
     if not sub:
         raise ValueError("not_found")
@@ -750,7 +751,6 @@ def create_sub_invoice(sub_id: str, payload: dict, current_user, db: Session) ->
     db.commit()
     audit_log(db, current_user, "CREATE", "subcontractor_invoices", inv.id, sub.name)
     db.commit()  # segunda auditoría 2026-11: el servicio ya había confirmado y la entrada se perdía
-    from app.services.externos.ciclo import arrancar_proceso
     instancia = arrancar_proceso(db, "subcontractor_invoice", current_user, {
         "invoice_id": inv.id, "invoice_number": inv.invoice_number, "subcontractor": sub.name,
         "amount": amount, "total": total})
@@ -770,7 +770,6 @@ TRANSICIONES_DE_FACTURA = {
 
 def _cambiar_estado_de_factura(inv, nuevo: str, payload: dict, current_user) -> None:
     """Transición válida, segregación (quien la registró no la aprueba ni la paga) y fecha de pago."""
-    from app.core.codigos_de_error import error
     actual = inv.status or "received"
     if nuevo not in TRANSICIONES_DE_FACTURA.get(actual, set()):
         raise error(409, "factura_subcontrata_transicion_no_valida", desde=actual, hasta=nuevo)
@@ -781,7 +780,6 @@ def _cambiar_estado_de_factura(inv, nuevo: str, payload: dict, current_user) -> 
         raise error(422, "campo_obligatorio", campo="paid_date")
     if nuevo == "approved":
         # Migracion 200: queda quien la aprobo y cuando (evidencia de la segregacion).
-        from datetime import datetime as _dt, timezone as _tz
         inv.approved_by = getattr(current_user, "id", None)
         inv.approved_at = _dt.now(_tz.utc)
     elif nuevo in ("rejected", "received"):
@@ -792,17 +790,15 @@ def _cambiar_estado_de_factura(inv, nuevo: str, payload: dict, current_user) -> 
 
 
 def _pago_por_lo_pendiente(db: Session, inv, current_user) -> None:
-    from decimal import Decimal
-    from app.models.cobros import Pago
-    from app.services.cobros_service import dinero
-    pagado = dinero(db.query(func.coalesce(func.sum(Pago.importe), 0))
+    from app.core import dinero
+    pagado = _a_centimos(db.query(func.coalesce(func.sum(Pago.importe), 0))
                     .filter(Pago.subcontractor_invoice_id == inv.id).scalar())
-    saldo = dinero(inv.total) - pagado
+    saldo = _a_centimos(inv.total) - pagado
     if saldo > Decimal(0):
         db.add(Pago(organization_id=inv.organization_id, subcontractor_invoice_id=inv.id, fecha=inv.paid_date,
-                    importe=saldo, moneda=(inv.currency or "EUR")[:3], medio="otro",
+                    importe=saldo, moneda=(inv.currency or moneda_de_empresa(db, registro=inv))[:3], medio="otro",
                     registrado_por=getattr(current_user, "id", None)))
-    inv.importe_pagado = float(pagado + max(saldo, Decimal(0)))
+    inv.importe_pagado = dinero.a_float(pagado + max(saldo, Decimal(0)))   # columna Money (float)
 
 
 def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, current_user=None) -> dict:
@@ -812,7 +808,6 @@ def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, cur
     funciones: quien registró la factura no la aprueba ni la paga; pagar exige
     fecha de pago; cada cambio queda en `audit_log` con quién lo hizo.
     """
-    from app.core.codigos_de_error import error
     inv = db.query(SubcontractorInvoice).filter(
         SubcontractorInvoice.id == inv_id, SubcontractorInvoice.subcontractor_id == sub_id
     ).first()
@@ -845,7 +840,6 @@ def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, cur
 # ── Subcontractor Dashboard ───────────────────────────────────────────────────
 
 def get_subcontractors_dashboard(db: Session) -> dict:
-    from sqlalchemy import or_
     from app.core import timeutil
     hoy = timeutil.today()
     total_subs   = db.query(func.count(Subcontractor.id)).filter(Subcontractor.is_active == True).scalar()

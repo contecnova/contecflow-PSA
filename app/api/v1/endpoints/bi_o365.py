@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -35,6 +36,8 @@ from app.core.codigos_de_error import error_http, desde_valor
 
 from app.api.v1.ruta_rgpd import RutaConRgpd
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoNombre
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.services.audit import auditar_y_confirmar
 router = APIRouter(prefix="/bi/o365", tags=["BI Office 365"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 
@@ -52,7 +55,7 @@ class SyncRequest(BaseModel):
 
 
 @router.get("/config", summary="Configuración del conector O365 BI")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def o365_get_config(
     request: Request,
     db: Session = Depends(get_db),
@@ -63,7 +66,7 @@ def o365_get_config(
 
 
 @router.put("/config", summary="Actualizar configuración del conector O365")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def o365_save_config(
     request: Request,
     body: O365ConfigUpdate,
@@ -78,7 +81,6 @@ def o365_save_config(
     # Informes de Microsoft 365): el cambio de credenciales queda en la
     # auditoría; antes no dejaba rastro. `get_config` nunca devuelve el secreto
     # (solo `secret_puesto`), y del secreto nuevo solo se anota que cambió.
-    from app.services.audit import auditar_y_confirmar
     antes = get_config(db, org)
     try:
         despues = save_config(db, org, datos, actor_id=current_user.id)
@@ -91,7 +93,7 @@ def o365_save_config(
 
 
 @router.post("/sync", summary="Sincronizar datos de uso O365 desde Graph API")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_PROCESO_PESADO)
 def o365_sync(
     request: Request,
     body: Optional[SyncRequest] = None,
@@ -110,7 +112,7 @@ def o365_sync(
 
 
 @router.get("/reports/{report_name}", summary="Datos de un informe O365 específico")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def o365_report_data(
     request: Request,
     report_name: str,
@@ -124,7 +126,7 @@ def o365_report_data(
 
 
 @router.get("/adoption", summary="Resumen de adopción de productos O365")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def o365_adoption(
     request: Request,
     db: Session = Depends(get_db),
@@ -135,10 +137,10 @@ def o365_adoption(
 
 
 @router.get("/sync-log", summary="Historial de sincronizaciones O365")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def o365_sync_log(
     request: Request,
-    limit: int = Query(20, ge=1, le=100),
+    limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("bi.administrar")),
 ):

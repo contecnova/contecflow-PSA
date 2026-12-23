@@ -18,18 +18,20 @@ portada lleve a donde hay algo que hacer.
 from __future__ import annotations
 
 from app.services.portal_valor import comun
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.fde import AsignacionFde as A, ValorResultado as R
+from app.services.fde import valor as v
+from app.services.portal_valor import estado
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from sqlalchemy import func
 
 
 def _resultados(db, org: str, client_id: str) -> list:
-    from app.models.fde import ValorResultado as R
     return (db.query(R).filter(R.organization_id == org, R.client_id == client_id, R.publicado_en_portal.is_(True))
             .order_by(R.codigo).all())
 
 
 def _indicadores(db, org: str, client_id: str, filas: list, med: dict, ve_dinero: bool) -> dict:
-    from sqlalchemy import func
-    from app.models.fde import AsignacionFde as A
-    from app.services.fde import valor as v
     vivos = [r for r in filas if r.estado in v.VIVOS]
     conseguidos = [r for r in vivos if r.estado == "conseguido"]
     primera = None
@@ -49,7 +51,6 @@ def _indicadores(db, org: str, client_id: str, filas: list, med: dict, ve_dinero
     if ve_dinero:
         ahorro = round(sum(float(r.ahorro_anual or 0) for r in conseguidos), 2)
         coste = v._coste_de_cliente(db, org, client_id)
-        from app.services.settings_service.por_empresa import moneda_de_empresa
         salida.update({"moneda": moneda_de_empresa(db, org), "ahorro_anual": ahorro, "roi_pct": round((ahorro - coste) / coste * 100, 1) if coste and ahorro else None})
     return salida
 
@@ -58,7 +59,6 @@ def valor(db, cliente, *, con_pendiente: bool = True, con_dinero: bool = True) -
     """La portada. PENDIENTE 93: la herramienta `cuenta_valor` del asistente pide solo resultados e indicadores
     (`con_pendiente=False`: ni aprobaciones, ni facturas, ni semáforo, ni informe) y sin dinero (`con_dinero=False`:
     ni ahorro ni ROI, que su tarjeta no enseña); la pantalla, todo como siempre."""
-    from app.services.fde import valor as v
     org = cliente.organization_id
     client_id = comun.cliente_de(db, cliente)
     filas = _resultados(db, org, client_id)
@@ -84,9 +84,7 @@ def valor(db, cliente, *, con_pendiente: bool = True, con_dinero: bool = True) -
 
 
 def _pendiente(db, cliente, client_id: str) -> dict:
-    from app.models.billing_reports import Invoice, InvoiceStatus
     from app.models.portal_valor import AprobacionDelCliente as A, InformeEjecutivo as I
-    from app.services.portal_valor import estado
     org = cliente.organization_id
     aprobaciones = db.query(A.id).filter(A.organization_id == org, A.client_id == client_id,
                                          A.estado == "pendiente").count()

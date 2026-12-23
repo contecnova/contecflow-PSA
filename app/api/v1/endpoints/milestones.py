@@ -54,13 +54,13 @@ _ms_out = serialize_milestone
 def list_milestones(
     project_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     ms = svc_list_milestones_by_project(db, project_id)
     items = [_ms_out(m, db) for m in ms]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/project/{project_id}", summary="Crear milestone")
@@ -177,7 +177,7 @@ def generate_invoice(
 @router.get("/dashboard/pending", response_model=APIListResponse[dict], summary="Milestones pendientes de acción en todos los proyectos")
 def pending_milestones_dashboard(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("proyectos.responsables")),
 ):
@@ -196,4 +196,4 @@ def pending_milestones_dashboard(
                 "approved":          "generate-invoice",
             }.get(m.billing_status, "—"),
         })
-    return APIListResponse.ok(items=result, page=page, page_size=page_size)
+    return APIListResponse.pagina(result, page, page_size)

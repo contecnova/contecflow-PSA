@@ -13,7 +13,7 @@ voice            — Voice Interface
 (portal-ai se retiró el 18-12-2026, PENDIENTE 91: el portal usa POST /portal/asistente)
 governance       — AI Governance Dashboard
 """
-from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.core.constantes import MAX_TAMANO_DE_PAGINA, NOMBRE_DEL_PRODUCTO
 from app.services.formato_regional import instruccion_de_idioma_para
 from app.core.config import settings
 from fastapi import APIRouter, Depends, Query
@@ -62,6 +62,13 @@ from app.services.ai_chat import tool_execution_service
 import app.services.ai_tools as _herr
 from app.core.encryption import decrypt_value
 from app.services.textos_de_salida import texto
+from app.services.ai_chat.agent_execution_service import decidir_paso, guardar_ejecucion_en_streaming
+from app.services.ai_chat.agente_en_segundo_plano import encolar_ejecucion
+from app.services.ai_chat.conversation_service import anotar_mensaje_de_usuario, get_or_create_conversation
+from app.services.ai_chat.tool_execution.analitica import respuesta_para_el_chat
+from app.services.ai_chat.tool_execution.documentos import abrir_serie
+from app.services.ai_chat.tool_execution_service import WRITE_ACTION_TOOLS
+from app.services.valoracion_de_respuestas import valorar_del_asistente
 
 
 def _log_action(db: Session, user_id: str, module: str, action_type: str,
@@ -87,6 +94,7 @@ def _exigir_uso_de_ia(db: Session, user_id: str, module: str) -> None:
     Antes un 429 genérico (`ia_uso_no_permitido`) para todo; ahora el código dice
     qué pasa y la pantalla lo pinta en el idioma de quien lo lee (`err_srv`).
     """
+    # import tardío: los tests sustituyen `limite_de_uso`
     from app.services.ai_chat.rate_limit_service import limite_de_uso
     limite = limite_de_uso(db, user_id, module)
     if limite:
@@ -195,8 +203,6 @@ def transformar_texto(
 
 def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, mensaje: str, t0: float):
     """Turno de NexusAssist respondido por el motor analítico (docs/MOTOR_ANALITICO.md §13)."""
-    from app.services.ai_chat.conversation_service import anotar_mensaje_de_usuario, get_or_create_conversation
-    from app.services.ai_chat.tool_execution.analitica import respuesta_para_el_chat
     texto, datos = respuesta_para_el_chat(db, current_user, mensaje, conversacion_id=payload.context_id)
     latency = int((time.time() - t0) * 1000)
     conv_id, message_id = None, None
@@ -209,7 +215,7 @@ def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, me
         anotar_mensaje_de_usuario(db, conv.id, mensaje)
         message_id = core_service.persist_chat_response(db, conv.id, current_user.id, payload.message, texto, latency)
         conv_id = conv.id
-    except Exception as e:  # noqa: BLE001  la respuesta del motor ya está auditada en su tabla
+    except Exception as e:  # la respuesta del motor ya está auditada en su tabla
         db.rollback()
         _logger.error("chat analitica: no se pudo guardar el turno (no bloquea): %s", e, exc_info=True)
     return APIResponse.ok(data={"conversation_id": conv_id, "message": texto, "tokens_used": 0,
@@ -380,7 +386,6 @@ class ValoracionIn(BaseModel):
 def valorar_respuesta(message_id: str, payload: ValoracionIn, db: Session = Depends(get_db),
                       current_user: User = Depends(get_current_user),
                       _rol: User = Depends(requiere_capacidad("ia.usar"))):
-    from app.services.valoracion_de_respuestas import valorar_del_asistente
     try:
         return APIResponse.ok(data=valorar_del_asistente(db, current_user, message_id, payload.helpful, payload.comment))
     except LookupError:
@@ -440,7 +445,6 @@ def run_agent(
     # Create execution record immediately and return; worker runs the loop async
     execution = agent_execution_service.create_agent_execution(db, current_user.id, payload.instruction)
 
-    from app.services.ai_chat.agente_en_segundo_plano import encolar_ejecucion
     encolar_ejecucion(db, execution, payload.instruction, current_user.id, payload.auto_approve)
 
     return APIResponse.ok(data={
@@ -456,7 +460,6 @@ def approve_agent_step(
     current_user: User = Depends(requiere_capacidad("ia.gestionar")),
 ):
     """Auditoría 22-11-2026 (A7): la aprobación humana que el agente anunciaba y no existía."""
-    from app.services.ai_chat.agent_execution_service import decidir_paso
     return APIResponse.ok(data=decidir_paso(db, current_user, exec_id, step_id, True))
 
 
@@ -466,7 +469,6 @@ def reject_agent_step(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ia.gestionar")),
 ):
-    from app.services.ai_chat.agent_execution_service import decidir_paso
     return APIResponse.ok(data=decidir_paso(db, current_user, exec_id, step_id, False))
 
 
@@ -531,7 +533,6 @@ def _resolver_una_herramienta(llamada, auto_approve: bool, _db, usuario):
     `auto_approve` **no se ejecutan** y se devuelve el motivo, que el agente ve
     como resultado de la herramienta y puede explicar.
     """
-    from app.services.ai_chat.tool_execution_service import WRITE_ACTION_TOOLS
 
     nombre = llamada.nombre
     entrada = llamada.argumentos
@@ -598,7 +599,6 @@ def _emitir_bucle_del_agente(_db, instruccion: str, system: str, auto_approve: b
     MAX_PASOS = 20
     # F5 del gestor documental (docs/DOCUMENTOS.md §27.4): las citas de documentos de toda la
     # ejecución en una sola serie (se guarda en la sesión, que vive lo que dura el flujo SSE).
-    from app.services.ai_chat.tool_execution.documentos import abrir_serie
     abrir_serie(_db)
 
     while paso < MAX_PASOS:
@@ -645,9 +645,8 @@ def _guardando_ejecucion(instruccion: str, usuario, eventos):
                     final = ev
                 elif ev.get("type") == "error":
                     error = ev.get("message")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError):  # motivo: valor no numerico: se ignora y se usa el valor por defecto
             pass
-    from app.services.ai_chat.agent_execution_service import guardar_ejecucion_en_streaming
     guardar_ejecucion_en_streaming(usuario, instruccion, final, error)
 
 
@@ -663,6 +662,7 @@ def _emitir_eventos_de_agente(*, instruccion: str, auto_approve: bool, usuario, 
     un generador de eventos con su propia sesión de base de datos y su propio
     ciclo de vida no es un detalle del endpoint, y aquí se puede probar solo.
     """
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal, publicar_contexto_de_tenant
 
     _db = SessionLocal()
@@ -787,7 +787,7 @@ Contexto inicial del sistema: {json.dumps(_tenant_context(db, current_user))}"""
 
 @router.get("/ai/agent/history", summary="Historial de ejecuciones del agente")
 def agent_history(
-    limit: int = Query(20, le=100),
+    limit: int = Query(20, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

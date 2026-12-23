@@ -602,6 +602,7 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("ANALITICA_MEMORIA_TURNOS", "int", "Analytics engine — previous conversation turns the model sees"),
         ("ANALITICA_FILAS_A_LA_IA", "int", "Analytics engine — result rows the model sees to write the answer; 0 = none"),
         ("ANALITICA_TOKENS_MAX", "int", "Analytics engine — maximum output tokens per model call"),
+        ("ANALITICA_METRICAS_AL_MODELO", "int", "Analytics engine — certified metrics sent to the model per question (most relevant); 0 = all"),
         ("ANALITICA_ALMACEN_ACTIVO", "bool", "Analytics engine — use the company's DuckDB store for heavy historical questions"),
         ("ANALITICA_FRESCURA_RECIENTE_MIN", "int", "Analytics engine — maximum store age (min) to answer recent data from it"),
         ("ANALITICA_FRESCURA_HISTORICO_HORAS", "int", "Analytics engine — maximum age (h) of the last full store load for historical questions"),

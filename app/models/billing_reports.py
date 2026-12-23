@@ -14,7 +14,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import false, func
-from app.models.money import Money, Rate
+from app.models.money import MoneyExact, Rate
 import enum
 import uuid
 from app.db.base import Base
@@ -202,10 +202,10 @@ class Invoice(Base):
     client_email   = Column(String(255), nullable=True)
 
     # Amounts
-    subtotal    = Column(Money, default=0)
+    subtotal    = Column(MoneyExact, default=0)   # PENDIENTE 105: Decimal (app/core/dinero.py)
     tax_rate    = Column(Rate, default=settings.DEFAULT_TAX_RATE)     # % IVA; migracion 200: Numeric (A-MOD2)
-    tax_amount  = Column(Money, default=0)
-    total       = Column(Money, default=0)
+    tax_amount  = Column(MoneyExact, default=0)
+    total       = Column(MoneyExact, default=0)
     currency    = Column(String(3), default=settings.DEFAULT_CURRENCY)
 
     # Dates
@@ -221,14 +221,14 @@ class Invoice(Base):
     internal_notes = Column(Text, nullable=True)
     # PENDIENTE 74 (migración 350): lo cobrado (suma de `cobros`) y el estado de cobro
     # (pendiente | parcial | cobrada | vencida); los mantiene `app/services/cobros_service.py`.
-    importe_cobrado = Column(Money, nullable=False, default=0, server_default="0")
+    importe_cobrado = Column(MoneyExact, nullable=False, default=0, server_default="0")
     estado_cobro = Column(String(12), nullable=True, index=True)
     # PENDIENTE 85 (migración 377): una rectificativa es una factura con importes negativos que apunta a la
     # original; `importe_rectificado` es lo que la original lleva ya rectificado (`rectificativas_service`).
     rectifica_id = Column(String(36), ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True, index=True)
     motivo_rectificacion = Column(String(40), nullable=True)
     rectificacion_libera = Column(Boolean, nullable=False, default=False, server_default=false())
-    importe_rectificado = Column(Money, nullable=False, default=0, server_default="0")
+    importe_rectificado = Column(MoneyExact, nullable=False, default=0, server_default="0")
     # Decision del cliente en el portal: None, approved o rejected (auditoria 2026-11).
     client_approval_status = Column(String(20), nullable=True)
     po_reference = Column(String(100), nullable=True)
@@ -266,9 +266,9 @@ class InvoiceLine(Base):
     description = Column(String(500), nullable=False)
     quantity    = Column(Float, default=1)  # count, not money
     unit        = Column(String(20), default="h")   # h, día, unidad, servicio
-    unit_price  = Column(Money, nullable=False)
+    unit_price  = Column(MoneyExact, nullable=False)
     discount_pct = Column(Float, default=0)  # % ratio, not money
-    amount      = Column(Money, nullable=False)     # qty * price * (1 - discount)
+    amount      = Column(MoneyExact, nullable=False)     # dinero.importe_de_linea: qty * price * (1 - discount)
 
     # Source reference
     source_type  = Column(String(20), nullable=True)   # timesheet | expense | milestone | manual

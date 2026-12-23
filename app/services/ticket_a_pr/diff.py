@@ -252,21 +252,6 @@ def lineas_anadidas(antes: Arbol, cambio: Cambio) -> list[str]:
             if linea.startswith("+") and not linea.startswith("+++")]
 
 
-def diff_unificado(antes: Arbol, cambios: list[Cambio], max_bytes: int = 200_000) -> str:
-    """El diff para leer (descripción del PR y pantalla), recortado."""
-    trozos, total = [], 0
-    for c in cambios:
-        viejo = _texto(antes.ficheros[c.ruta].contenido) if c.ruta in antes.ficheros else []
-        nuevo = _texto(c.contenido) if c.accion != "delete" else []
-        texto = "\n".join(difflib.unified_diff(viejo, nuevo, f"a/{c.ruta}", f"b/{c.ruta}", lineterm=""))
-        total += len(texto)
-        if total > max_bytes:
-            trozos.append("… (diff recortado)")
-            break
-        trozos.append(texto)
-    return "\n".join(trozos)
-
-
 def resumen(antes: Arbol, cambios: list[Cambio]) -> dict:
     """Ficheros con su acción y líneas añadidas/quitadas (para el ticket y el PR)."""
     ficheros, anadidas, quitadas = [], 0, 0

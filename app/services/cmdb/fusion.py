@@ -12,6 +12,9 @@ from app.core.codigos_de_error import error
 from app.db.base import Base
 from app.models.service_desk import CIRelation, CIStatus, ConfigurationItem
 from app.services.service_desk.historial_del_ci import anotar
+from app.models.service_desk import ITSMChangeRequest, KnownError, Problem
+from app.models.service_desk.changes import StandardChangeModel
+from app.services.service_desk.cmdb_service import get_scoped_ci_or_404
 
 _CI = f"{ConfigurationItem.__tablename__}.id"
 
@@ -28,8 +31,6 @@ def _referencias():
 
 def _listas_de_cis():
     """Las columnas de texto que guardan una lista de CIs."""
-    from app.models.service_desk import ITSMChangeRequest, KnownError, Problem
-    from app.models.service_desk.changes import StandardChangeModel
     return ((ITSMChangeRequest, "affected_cis"), (StandardChangeModel, "applies_to_ci_ids"),
             (Problem, "affected_services_json"), (KnownError, "affects_json"))
 
@@ -75,7 +76,6 @@ def fusionar(db: Session, queda: ConfigurationItem, sobra: ConfigurationItem, us
 
 
 def fusionar_por_id(db: Session, usuario, queda_id: str, sobra_id: str) -> dict:
-    from app.services.service_desk.cmdb_service import get_scoped_ci_or_404
     queda, sobra = (get_scoped_ci_or_404(db, usuario, i) for i in (queda_id, sobra_id))
     fusionar(db, queda, sobra, usuario)
     db.commit()

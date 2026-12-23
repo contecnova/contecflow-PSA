@@ -20,10 +20,13 @@ _log = logging.getLogger(__name__)
 from app.services.ai_modules._base import (
     log_action, map_reduce_analysis,
 )
+import re
+from app.core.codigos_de_error import error
+from app.models.clients import Client
+from app.models.pipeline import Contract
 
 def _enlaces(db: Session, c: AIContract) -> dict:
     """Proyecto del análisis y su cliente; sin proyecto, el cliente que se llama exactamente igual en su empresa."""
-    from app.models.clients import Client
     p = c.project
     cliente_id = p.client_id if p else None
     if cliente_id is None and c.client_name:
@@ -40,8 +43,7 @@ def enlazar_con_contrato(db: Session, analisis_id: str, contrato_id, current_use
 
     `None` si el análisis no existe o no se ve (como el detalle); 422 si el contrato no es de la empresa.
     """
-    from app.core.codigos_de_error import error
-    from app.models.pipeline import Contract
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if get_ai_contract(db, analisis_id, current_user=current_user) is None:
         return None
@@ -175,7 +177,6 @@ def extract_pdf_text(pdf_bytes: bytes, max_paginas: int | None = None) -> str:
         return ""
 
 def analyze_contract(db: Session, payload, current_user) -> dict:
-    import re
 
     t0 = time.time()
     # Item #69: registramos truncación. El LLM analiza ``contract_text``

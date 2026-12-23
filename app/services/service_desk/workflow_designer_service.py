@@ -20,6 +20,9 @@ from app.models.workflow_designer import (
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error, desde_valor
 from app.services.textos_de_salida import texto
+from app.models.workflow_designer import WorkflowRunStatus
+from app.services.flujos_comunes import en_bpmn, retirada
+from app.services.service_desk.workflow_engine import TIPOS_EJECUTABLES
 
 
 # ── Catálogo de nodos ─────────────────────────────────────────────────────────
@@ -277,7 +280,6 @@ def _avisar_tipos_que_el_motor_no_ejecuta(nodes: list, warnings: list[str]) -> N
     El import es diferido para no acoplar el orden de carga de los dos modulos,
     que hasta ahora no se importaban entre si.
     """
-    from app.services.service_desk.workflow_engine import TIPOS_EJECUTABLES
 
     sin_motor = sorted({
         str(n.get("type")) for n in nodes
@@ -570,7 +572,7 @@ def list_blueprints(
     if process_type:
         q = q.filter(WorkflowBlueprint.process_type == process_type)
     if not include_archived:
-        q = q.filter(WorkflowBlueprint.is_active == True)  # noqa: E712
+        q = q.filter(WorkflowBlueprint.is_active == True)
     return q.all()
 
 
@@ -637,7 +639,6 @@ def list_runs(
     FLUJOS_EN_BPM P4 (30-11-2026): las nuevas son instancias BPMN (vistas con la forma de un
     `WorkflowRun`, `flujos_comunes.en_bpmn.VistaEjecucionSd`); mientras el motor viejo no se retira
     (P6) se mezclan con las suyas."""
-    from app.services.flujos_comunes import en_bpmn, retirada
     vistas = en_bpmn.sd_listar(db, _org_de(user), blueprint_id=blueprint_id, status=status, limit=limit)
     if retirada.retirado(db, "M5"):
         return vistas
@@ -673,7 +674,6 @@ def run_propio(db: Session, user, run_id: str) -> WorkflowRun:
     FLUJOS_EN_BPM P4: primero la instancia BPMN con ese id (las nuevas y, tras la retirada, las
     copiadas del motor viejo con su mismo id); si no, la del motor viejo mientras no se retire.
     """
-    from app.services.flujos_comunes import en_bpmn, retirada
     vista = en_bpmn.sd_vista(db, run_id, _org_de(user))
     if vista is not None:
         return vista
@@ -771,7 +771,6 @@ def iniciar_ejecucion(db: Session, user, blueprint_id: str, *,
     ejecutar el blueprint de otro cliente era el filtro implicito.
     """
     from app.services.service_desk import workflow_engine as engine
-    from app.services.flujos_comunes import en_bpmn
 
     bp = blueprint_propio(db, user, blueprint_id)
     if en_bpmn.usa_bpmn(db, getattr(user, "organization_id", None), "M5"):
@@ -804,13 +803,11 @@ def iniciar_ejecucion(db: Session, user, blueprint_id: str, *,
 
 
 def reanudar_ejecucion(db: Session, user, run_id: str, *, branch: Optional[str], payload: Optional[dict]):
-    from app.models.workflow_designer import WorkflowRunStatus
     from app.services.service_desk import workflow_engine as engine
 
     run = run_propio(db, user, run_id)
     if run.status != WorkflowRunStatus.waiting:
         raise error(400, "ejecucion_no_en_espera", detail=f"run no está en waiting (estado actual: {run.status.value if hasattr(run.status,'value') else run.status})", estado=run.status.value if hasattr(run.status,'value') else run.status)
-    from app.services.flujos_comunes import en_bpmn
     if isinstance(run, en_bpmn.VistaEjecucionSd):
         try:
             en_bpmn.sd_reanudar(db, run, branch=branch, payload=payload, user=user)
@@ -831,7 +828,6 @@ def cancelar_ejecucion(db: Session, user, run_id: str, reason: Optional[str]):
     from app.services.service_desk import workflow_engine as engine
 
     run = run_propio(db, user, run_id)
-    from app.services.flujos_comunes import en_bpmn
     if isinstance(run, en_bpmn.VistaEjecucionSd):
         en_bpmn.sd_cancelar(db, run, reason=reason, user=user)
         db.commit()

@@ -22,6 +22,14 @@ from sqlalchemy.orm import Session
 
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import DINAMICOS, Actor, es_responsable, puede_gestionar
+from app.models.billing_reports import ApprovalDecision
+from app.models.clients import Client
+from app.models.demanda import DemandRequest as R, DemandStepState
+from app.models.enterprise import SubcontractorWorker
+from app.models.project import Project
+from app.models.settings import Department
+from app.models.user import User
+from app.services.approval_engine.requests import get_pending_for_user
 
 #: Tipos de responsable cuya respuesta no depende del expediente (se recuerda por tipo y valor).
 _FIJOS = ("role", "group", "committee", "user", "department")
@@ -56,22 +64,17 @@ class _Responsabilidades:
         return self._dinamicos[tipo]
 
     def _consulta(self, tipo: str):
-        from app.models.user import User
         db, yo = self.db, self.actor.id
         if tipo == "project_manager":
-            from app.models.project import Project
             return db.query(Project.id).filter(Project.pm_id == yo)
         if tipo == "client_manager":
-            from app.models.clients import Client
             return db.query(Client.id).filter(Client.account_manager_id == yo)
         if tipo == "requester_manager":
             return db.query(User.id).filter(User.manager_id == yo)
         if tipo == "department_head":
-            from app.models.settings import Department
             return db.query(User.id).join(Department, (Department.name == User.department)
                                           & (Department.organization_id == User.organization_id)).filter(
                 Department.manager_id == yo)
-        from app.models.enterprise import SubcontractorWorker
         return db.query(SubcontractorWorker.subcontractor_id).filter(SubcontractorWorker.user_id == yo)
 
 
@@ -88,9 +91,6 @@ def _responsables_del_flujo(foto: Optional[str]) -> tuple[list, list]:
 
 def _en_las_que_intervine(db: Session, actor: Actor) -> set:
     """Expedientes con un paso que decidí, voté o me toca (o decidí) en la bandeja de aprobaciones."""
-    from app.models.billing_reports import ApprovalDecision
-    from app.models.demanda import DemandStepState
-    from app.services.approval_engine.requests import get_pending_for_user
     de_la_bandeja = {req.entity_id for req, _ in get_pending_for_user(db, actor.user, entity_type="demand_step")}
     decididas = db.query(ApprovalDecision.request_id).filter(ApprovalDecision.approver_id == actor.id)
     return {i for (i,) in db.query(DemandStepState.request_id).filter(or_(
@@ -102,7 +102,6 @@ def _en_las_que_intervine(db: Session, actor: Actor) -> set:
 
 def ids_visibles(db: Session, actor: Actor, org_id: Optional[str], req_id: Optional[str] = None) -> Optional[set]:
     """Ids que ve `actor` (solo el de `req_id` si se da); `None` = todos (gestiona la demanda)."""
-    from app.models.demanda import DemandRequest as R
     if puede_gestionar(actor):
         return None
     if actor.kind != "user":

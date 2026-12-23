@@ -17,6 +17,8 @@ from app.models.security_observability import (
 
 from app.services.security_observability._comun import _UTC, _utcnow, logger
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.config import settings
+from app.services.etiquetas_legibles import etiqueta_persona
 
 
 def _trunc_hour(dt: datetime) -> datetime:
@@ -356,7 +358,7 @@ class SecurityEventService:
                     SecurityEvent.org_id     == self.org_id,
                     SecurityEvent.user_id    == ev.user_id,
                     SecurityEvent.event_type == "login_success",
-                    SecurityEvent.occurred_at >= _utcnow() - timedelta(days=30),
+                    SecurityEvent.occurred_at >= _utcnow() - timedelta(days=settings.SEC_PAIS_HABITUAL_DIAS),
                     SecurityEvent.id         != ev.id,
                 ).all()
                 if row.country
@@ -386,7 +388,7 @@ class SecurityEventService:
         """MFA bypass spray: repeated MFA failures."""
         if not ev.user_id:
             return
-        window_start = _utcnow() - timedelta(minutes=15)
+        window_start = _utcnow() - timedelta(minutes=settings.SEC_MFA_FALLOS_VENTANA_MIN)
         fail_count = self.db.query(func.count(SecurityEvent.id)).filter(
             SecurityEvent.org_id     == self.org_id,
             SecurityEvent.event_type == "mfa_failed",
@@ -415,7 +417,7 @@ class SecurityEventService:
         """Repeated ABAC denials may indicate privilege escalation probing."""
         if not ev.user_id:
             return
-        window_start = _utcnow() - timedelta(minutes=30)
+        window_start = _utcnow() - timedelta(minutes=settings.SEC_ABAC_DENEGACIONES_VENTANA_MIN)
         deny_count = self.db.query(func.count(SecurityEvent.id)).filter(
             SecurityEvent.org_id     == self.org_id,
             SecurityEvent.event_type == "abac_access_denied",
@@ -438,7 +440,7 @@ class SecurityEventService:
 
     def _detect_api_abuse(self, ev: SecurityEvent) -> None:
         """Sustained rate-limit hits signal scanner / abuse."""
-        window_start = _utcnow() - timedelta(minutes=5)
+        window_start = _utcnow() - timedelta(minutes=settings.SEC_ABUSO_API_VENTANA_MIN)
         hits = self.db.query(func.count(SecurityEvent.id)).filter(
             SecurityEvent.org_id     == self.org_id,
             SecurityEvent.event_type == "rate_limit_exceeded",
@@ -464,7 +466,6 @@ class SecurityEventService:
 
     def _quien(self, user_id) -> str:
         """Sin ids a la vista (30-11-2026): la persona por su nombre (o correo) en el título de la detección."""
-        from app.services.etiquetas_legibles import etiqueta_persona
         return etiqueta_persona(self.db, self.org_id, user_id) or "?"
 
     def _upsert_detection(
@@ -485,7 +486,7 @@ class SecurityEventService:
         Create detection if no open one exists for same title+user/ip within 24h.
         Otherwise increment event_count on the existing open detection.
         """
-        window = _utcnow() - timedelta(hours=24)
+        window = _utcnow() - timedelta(hours=settings.SEC_DETECCION_AGRUPAR_HORAS)
         existing = self.db.query(SecurityDetection).filter(
             SecurityDetection.org_id   == self.org_id,
             SecurityDetection.title    == title,

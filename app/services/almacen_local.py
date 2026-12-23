@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.core.config import settings
+from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ _hilo: Optional[threading.Thread] = None
 
 
 def raiz() -> Path:
+    # import tardío: los tests sustituyen `_LOCAL_UPLOAD_ROOT`
     from app.services.s3_service import _LOCAL_UPLOAD_ROOT
     return _LOCAL_UPLOAD_ROOT
 
@@ -132,7 +134,6 @@ def sumar(tam: int) -> None:
 
 def comprobar(tam: int, nombre: Optional[str]) -> None:
     """Antes de escribir `tam` bytes en local: límite del tipo y cuota total (errores con código)."""
-    from app.core.codigos_de_error import error
     tipo = tipo_de(nombre)
     max_mb = limites().get(tipo, limites().get("otro", 0))
     if max_mb and tam > max_mb * _MB:
@@ -147,6 +148,7 @@ def estado() -> dict:
     """Lo que enseña Configuración → Almacenamiento: si se está en local, cuánto ocupa y si avisar.
 
     `usado_mb` es `None` mientras se mide por primera vez (la pantalla lo dice en vez de esperar)."""
+    # import tardío: los tests sustituyen `almacen_de_plataforma`
     from app.services.s3_service import LocalFileStorage, almacen_de_plataforma
     local = isinstance(almacen_de_plataforma, LocalFileStorage)
     cuota_mb = int(settings.ALMACEN_LOCAL_CUOTA_MB or 0)

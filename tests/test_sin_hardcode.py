@@ -129,11 +129,11 @@ def test_sin_correo_literal():
 
 
 # ── 5. Tope de pagina ─────────────────────────────────────────────────────────
-_TOPE = re.compile(r"(Query|Field)\([^)]*\ble=200\b")
-_TOPE_PERMITIDO = {
-    "app/api/v1/endpoints/jira.py": "pendiente: fichero de otro frente (jira*) — usar MAX_TAMANO_DE_PAGINA",
-    "app/api/v1/endpoints/jira_integration.py": "pendiente: fichero de otro frente (jira*) — usar MAX_TAMANO_DE_PAGINA",
-}
+# PENDIENTE 115 (22-12-2026): cualquier tope numérico de un parámetro de página (`limit`, `limite`, `page_size`,
+# `per_page`, `top`, `top_n`, `max_results`), no solo `le=200`. Los topes con nombre están en app/core/constantes.py.
+_TOPE = re.compile(r"(Query|Field)\([^)]*\ble=200\b"
+                   r"|\b(limit|limite|page_size|per_page|top|top_n|max_results)\s*:[^=\n]*=\s*Query\([^)\n]*\ble=\d+\b")
+_TOPE_PERMITIDO: dict[str, str] = {}
 
 
 def test_tope_de_pagina_centralizado():
@@ -307,3 +307,108 @@ def test_las_excepciones_siguen_existiendo():
     for tabla in (_ZONA_PERMITIDA, _LOCALE_PERMITIDO, _CORREO_PERMITIDO, _TOPE_PERMITIDO, _ESTADOS_PERMITIDOS):
         for rel in tabla:
             assert (RAIZ / rel).exists(), f"excepcion obsoleta: {rel}"
+
+
+# ── PENDIENTE 112 (22-12-2026): el texto crudo de una excepción no sale ───────
+# `{"error": str(exc)}` llevaba a la API, la pantalla, la IA o un historial el texto interno de la excepción (en
+# inglés, con URLs o cuerpos de terceros). Se usa `app.core.resumen_de_error.resumen_de_error(exc)`. `str(x.detail)`
+# de un error con código sí vale: es el texto del catálogo.
+_ERROR_CRUDO = re.compile(r"[\"']error[\"']\s*:\s*(str\((e|ex|exc|err|error|_e|_exc)\)|f[\"'][^\"']*\{(e|ex|exc|err)\})")
+
+
+def test_sin_error_con_texto_de_excepcion():
+    malos = [f"{rel}:{i}" for rel, src in _ficheros()
+             for i, linea in enumerate(src.splitlines(), 1) if _ERROR_CRUDO.search(linea)]
+    assert not malos, "Texto crudo de excepción en un resultado; usa resumen_de_error(exc):\n" + "\n".join(malos)
+
+
+# ── PENDIENTE 114 (22-12-2026): moneda y «ahora» sin valores del servidor ─────
+_EUR = re.compile(r"""\bor\s+["']EUR["']""")
+#: Último respaldo cuando `DEFAULT_CURRENCY` del entorno está vacío (su valor por defecto en config.py es el mismo).
+_EUR_PERMITIDO = {
+    "app/services/formato_regional.py": "respaldo tras settings.DEFAULT_CURRENCY si el .env lo deja vacío",
+    "app/services/settings_service/por_empresa.py": "respaldo tras el ajuste de la empresa y settings.DEFAULT_CURRENCY",
+}
+
+
+def test_sin_moneda_eur_de_respaldo():
+    """La moneda que falta es la de la empresa (`moneda_de_empresa`), nunca «EUR» escrito en el código."""
+    malos = [f"{rel}:{i}" for rel, src in _ficheros() if rel not in _EUR_PERMITIDO
+             for i, linea in enumerate(src.splitlines(), 1) if _EUR.search(linea)]
+    assert not malos, "Moneda en duro; usa moneda_de_empresa(db, registro=...):\n" + "\n".join(malos)
+    for rel in _EUR_PERMITIDO:
+        assert _EUR.search((RAIZ / rel).read_text(encoding="utf-8")), f"excepción que sobra: {rel}"
+
+
+_RECEPTOR_DE_DATETIME = re.compile(r"(^|\.)(datetime|_?dt|dt_mod|_datetime)$")
+
+
+def test_sin_datetime_now_sin_zona():
+    """`datetime.now()` sin zona es la hora del servidor: `timeutil.today()`/`now_local()`/`utcnow_aware()`."""
+    malos = []
+    for rel, src in _ficheros():
+        for n in ast.walk(ast.parse(src)):
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "now"
+                    and not n.args and not n.keywords
+                    and _RECEPTOR_DE_DATETIME.search(ast.get_source_segment(src, n.func.value) or "")):
+                malos.append(f"{rel}:{n.lineno}")
+    assert not malos, "datetime.now() sin zona; usa app/core/timeutil:\n" + "\n".join(malos)
+
+
+#: Cuota de `timedelta(<unidad>=<número>)` con literal en `app/services` y `app/api` (PENDIENTE 122, 22-12-2026).
+#: Medido con este mismo recuento (AST) el 22-12-2026: 192; antes de pasar a ajustes 37 plazos de negocio (caducidades,
+#: ventanas de detección, recordatorios, márgenes de refresco) había 234. Lo que queda es aritmética de calendario
+#: (mañana, una semana, fin de mes, extremos de un informe, backoff). Un plazo de negocio nuevo va a un ajuste de
+#: `app/core/config_groups/plazos_de_negocio_config.py`; la cuota solo baja: si se quita uno, bájala.
+#: 23-12-2026: 193. La salud del FDE (`fde/salud._cuentas_vigentes`) busca las asignaciones con un día de margen a cada
+#: lado del día UTC y luego decide con el día de cada empresa: calendario (husos), no un plazo de negocio.
+CUOTA_TIMEDELTA_LITERAL = 193
+
+
+def _timedelta_con_literal():
+    encontrados = []
+    for rel, src in _ficheros():
+        if not rel.startswith(("app/services/", "app/api/")):
+            continue
+        for n in ast.walk(ast.parse(src)):
+            if not isinstance(n, ast.Call):
+                continue
+            nombre = n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", "")
+            if nombre == "timedelta" and any(
+                    isinstance(k.value, ast.Constant) and isinstance(k.value.value, (int, float))
+                    and not isinstance(k.value.value, bool) for k in n.keywords):
+                encontrados.append(f"{rel}:{n.lineno}")
+    return encontrados
+
+
+def test_sin_timedelta_de_negocio_literal():
+    """Los plazos de negocio son ajustes; el número de `timedelta` con literal no puede crecer."""
+    n = len(_timedelta_con_literal())
+    assert n <= CUOTA_TIMEDELTA_LITERAL, (
+        f"{n} timedelta con literal (cuota {CUOTA_TIMEDELTA_LITERAL}): si es un plazo de negocio, ajuste en "
+        "app/core/config_groups/plazos_de_negocio_config.py; si es calendario, sube la cuota con motivo")
+    assert n >= CUOTA_TIMEDELTA_LITERAL - 10, f"la cuota ({CUOTA_TIMEDELTA_LITERAL}) sobra: bájala a {n}"
+
+
+def test_sin_limit_grande_literal():
+    """Un `.limit(N)` con N > 500 usa `app/core/constantes.py` (MAX_LISTA_COMPLETA, MAX_LISTA_SIN_PAGINAR…)."""
+    malos = []
+    for rel, src in _ficheros():
+        for n in ast.walk(ast.parse(src)):
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "limit"
+                    and len(n.args) == 1 and isinstance(n.args[0], ast.Constant)
+                    and isinstance(n.args[0].value, int) and n.args[0].value > 500):
+                malos.append(f"{rel}:{n.lineno}")
+    assert not malos, "`.limit(N>500)` literal; usa una constante de app/core/constantes.py:\n" + "\n".join(malos)
+
+
+def test_sin_limite_de_peticiones_literal():
+    """`@limiter.limit("N/minute")` no se escribe a mano: `settings.RATE_LIMIT_<TIPO>` (config_groups/limites_de_peticiones_config.py)."""
+    malos = []
+    for rel, src in _ficheros():
+        for n in ast.walk(ast.parse(src)):
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "limit"
+                    and isinstance(n.func.value, ast.Name) and n.func.value.id == "limiter"
+                    and n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)):
+                malos.append(f"{rel}:{n.lineno}")
+    assert not malos, "límite de peticiones en duro; usa un ajuste RATE_LIMIT_*:\n" + "\n".join(malos)

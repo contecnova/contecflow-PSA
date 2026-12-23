@@ -16,6 +16,8 @@ from sqlalchemy import select
 _ws_tickets: Dict[str, tuple] = {}       # ticket → (user_id, expires_at)
 _portal_ws_tickets: Dict[str, tuple] = {}  # ticket → (client_id, expires_at)
 from app.core.config import settings as _settings
+from app.models.client_portal import client_user_projects
+from app.models.collaboration import CollaborationNotification
 
 #: Vida del ticket (s). Revisión 2026-11: era un 60 fijo; ahora `WS_TICKET_TTL_SECONDS`.
 _WS_TICKET_TTL = int(_settings.WS_TICKET_TTL_SECONDS)
@@ -156,7 +158,6 @@ def get_portal_poll_data(db: Session, client_id: str) -> Dict[str, Any]:
     # Mensajes no leídos por el cliente (enviados por el equipo interno).
     # Ronda 2 auditoría 2026-11-22: solo de SUS proyectos (`client_user_projects`);
     # antes contaba los de todos los clientes de la empresa.
-    from app.models.client_portal import client_user_projects
     sus_proyectos = select(client_user_projects.c.project_id).where(
         client_user_projects.c.client_user_id == client_id
     )
@@ -219,10 +220,9 @@ def get_portal_poll_data(db: Session, client_id: str) -> Dict[str, Any]:
 
     # Campana del portal (16-11-2026): sus avisos sin leer. Entra en la foto
     # del sondeo para que el WebSocket avise en cuanto llega uno.
-    from app.models.collaboration import CollaborationNotification
     notifications_unread = db.query(CollaborationNotification).filter(
         CollaborationNotification.client_user_id == client_id,
-        CollaborationNotification.is_read == False,  # noqa: E712
+        CollaborationNotification.is_read == False,
     ).count()
 
     return {

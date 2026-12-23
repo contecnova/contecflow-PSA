@@ -38,6 +38,12 @@ from app.services.collaboration.adjuntos import AdjuntoDelChat
 from app.services.collaboration._permissions import _org, assert_conversation_access
 from app.services.collaboration._storage import scan_dlp, scan_with_av, storage
 from app.core.codigos_de_error import error
+from app.db.session import publicar_empresa
+from app.models.collaboration import CollaborationConversation, CollaborationMessage
+from app.services.collaboration._bus import conv_channel
+from app.services.collaboration._text_extract import extract_text
+from app.services.documentos import adjuntos as _gestor
+from app.services.documentos.adjuntos import necesita_marca
 
 _log = logging.getLogger(__name__)
 
@@ -158,11 +164,12 @@ def crear_adjunto(
     está aquí en vez de repetida. Antes había dos copias, y la de TUS no
     validaba el contenido ni respetaba el tope configurado.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.collaboration import portal_chat
     assert_conversation_access(db, user, conversation_id)
     org = _org(user)
     # 24-11-2026 (docs/portal/CHAT_DEL_PORTAL.md): con clientes en la conversación,
     # las reglas de adjuntos del portal de la empresa (tipos, tamaño, contenido).
-    from app.services.collaboration import portal_chat
     mime_real = portal_chat.validar_si_hay_clientes(db, org, conversation_id, nombre_seguro, mime_type, datos)
     if mime_real:
         mime_type = mime_real
@@ -203,8 +210,7 @@ def publicar_mensaje_del_adjunto(
     vez de un mensaje de fichero que invitaría a descargarlo: el adjunto existe
     pero no se puede bajar.
     """
-    from app.models.collaboration import CollaborationConversation, CollaborationMessage
-    from app.services.collaboration._bus import conv_channel
+    # import tardío: los tests sustituyen `_serialize_message`
     from app.services.collaboration.messages import _publish_async, _serialize_message
 
     org = _org(user)
@@ -256,7 +262,6 @@ def indexar_texto(db: Session, att: AdjuntoDelChat, datos: bytes,
     refrescarlos y lanza `PendingRollbackError`. Una subida **correcta** se
     convertiría en un 500 por un índice de texto que era opcional.
     """
-    from app.services.collaboration._text_extract import extract_text
 
     try:
         texto = extract_text(datos, nombre, mime_type)
@@ -324,7 +329,6 @@ def salida_de_adjunto(db: Session, att: AdjuntoDelChat, *,
     vista_previa = None
     if con_vista_previa and att.preview_status == "ready":
         # D-27: la miniatura no lleva marca de agua; si la clasificación del adjunto la pide, no se ofrece.
-        from app.services.documentos.adjuntos import necesita_marca
         if not necesita_marca(db, att.doc):
             vista_previa = _enlace(db, att.preview_key, att.organization_id)
     return {
@@ -352,14 +356,12 @@ def registrar_descarga_por_token(db: Session, key: str) -> tuple[bytes, Optional
     # 29-11-2026 (revisión multitenant): la descarga corre en la empresa del adjunto,
     # y una empresa desactivada deja de servir sus ficheros.
     if att is not None and att.organization_id:
-        from app.db.session import publicar_empresa
         publicar_empresa(db, att.organization_id)
     datos = storage.read(key)
     mime = att.mime_type if att else None
     if att is not None and key == att.storage_key:
         # D-27: la versión vigente sale con la marca de agua del gestor si su clasificación la pide (con solo el
         # token no hay persona: la marca lleva la clasificación y la hora).
-        from app.services.documentos import adjuntos as _gestor
         datos, _nombre, mime = _gestor.entregar(db, None, att.doc, datos)
     audit_log.write(
         db,

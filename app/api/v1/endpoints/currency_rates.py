@@ -16,10 +16,11 @@ from app.models.user import User
 from app.services import currency_rates_service
 from app.schemas.currency_rates import ExchangeRateCreate
 from app.core.responses import APIListResponse, APIResponse
-from app.core import timeutil
+from app.core import dinero, timeutil
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import largo_de_columna
 from app.schemas._fechas import FechaOpcional
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 router = APIRouter()
 
@@ -218,7 +219,6 @@ def multicurrency_report(
 ):
     ref_date = as_of_date or timeutil.today()
     # 18-11-2026: sin moneda pedida, la de la empresa (antes la global del entorno).
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     target = (report_currency or moneda_de_empresa(db)).upper()
 
     # Auditoría 22-11-2026 (A41): sin tipo ya no es 1,0 en silencio; el par que
@@ -230,9 +230,13 @@ def multicurrency_report(
     faltan_ctx = currency_rates_service.TiposQueFaltan()
     faltan = faltan_ctx.__enter__()
 
-    inv_total = sum((i.total or 0) * _get_rate(i.currency or target) for i in invoices)
-    inv_paid = sum((i.total or 0) * _get_rate(i.currency or target) for i in invoices if i.status == InvoiceStatus.paid)
-    exp_total = sum((e.amount or 0) * _get_rate(e.currency or target) for e in expenses if e.status in ("approved", "paid"))
+    # PENDIENTE 105: cada importe convertido y redondeado en Decimal (`app/core/dinero.py`); las sumas, exactas.
+    def _en_destino(importe, moneda):
+        return dinero.convertir(importe or 0, _get_rate(moneda or target))
+
+    inv_total = dinero.sumar(_en_destino(i.total, i.currency) for i in invoices)
+    inv_paid = dinero.sumar(_en_destino(i.total, i.currency) for i in invoices if i.status == InvoiceStatus.paid)
+    exp_total = dinero.sumar(_en_destino(e.amount, e.currency) for e in expenses if e.status in ("approved", "paid"))
 
     currencies_seen = set(i.currency for i in invoices if i.currency) | set(e.currency for e in expenses if e.currency)
     breakdown = []
@@ -242,12 +246,11 @@ def multicurrency_report(
             {
                 "currency": curr,
                 "rate_to_target": rate,
-                "invoices_total": round(sum((i.total or 0) for i in invoices if i.currency == curr), 2),
-                "invoices_in_target": round(sum((i.total or 0) * rate for i in invoices if i.currency == curr), 2),
-                "expenses_total": round(
-                    sum((e.amount or 0) for e in expenses if e.currency == curr and e.status in ("approved", "paid")),
-                    2,
-                ),
+                "invoices_total": dinero.a_float(dinero.sumar(i.total for i in invoices if i.currency == curr)),
+                "invoices_in_target": dinero.a_float(dinero.sumar(
+                    dinero.convertir(i.total or 0, rate) for i in invoices if i.currency == curr)),
+                "expenses_total": dinero.a_float(dinero.sumar(
+                    e.amount for e in expenses if e.currency == curr and e.status in ("approved", "paid"))),
             }
         )
 
@@ -256,10 +259,10 @@ def multicurrency_report(
         "report_currency": target,
         "as_of_date": str(ref_date),
         "consolidated": {
-            "total_invoiced": round(inv_total, 2),
-            "total_paid": round(inv_paid, 2),
-            "total_outstanding": round(inv_total - inv_paid, 2),
-            "total_expenses": round(exp_total, 2),
+            "total_invoiced": dinero.a_float(inv_total),
+            "total_paid": dinero.a_float(inv_paid),
+            "total_outstanding": dinero.a_float(inv_total - inv_paid),
+            "total_expenses": dinero.a_float(exp_total),
         },
         "by_currency": breakdown,
         "missing_rates": sorted(faltan),

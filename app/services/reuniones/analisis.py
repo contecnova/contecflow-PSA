@@ -18,6 +18,14 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.reuniones.eventos import cambiar_estado, evento
+from app.db.session import _miembros_de
+from app.models.ai_chat import AIMeetingAction
+from app.models.user import User
+from app.services.formato_regional import instruccion_de_idioma_para
+from app.services.reuniones import config as cfg_mod
+from app.services.reuniones.consultas import consentimiento_completo, participantes_fuera, segmentos_para_ia
+from app.services.reuniones.transcripcion import a_texto
+from app.services.reuniones.vinculacion import vincular
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +50,7 @@ Responde SOLO con JSON:
 
 
 def _json_del_modelo(texto: str) -> Optional[dict]:
+    # import tardío: ciclo con app.services.ai_modules.meetings
     from app.services.ai_modules.meetings import _json_del_modelo as leer
     return leer(texto)
 
@@ -63,8 +72,6 @@ def _responsable(db: Session, reunion, nombre: Optional[str], actor):
     for p in reunion.participantes:
         if p.user_id and p.name and (bajo in p.name.lower() or p.name.lower() in bajo):
             return p.user_id
-    from app.models.user import User
-    from app.db.session import _miembros_de
     q = db.query(User).filter(contiene(User.full_name, nombre.strip()), User.is_active.is_(True))
     if reunion.organization_id:
         q = q.filter(_miembros_de(User, reunion.organization_id))
@@ -76,7 +83,7 @@ def detectar_idioma(texto: str) -> Optional[str]:
     try:
         from app.services.traduccion.idiomas import detectar_si_seguro
         return detectar_si_seguro(texto[:4000], 0.5)
-    except Exception:  # noqa: BLE001 - sin detector, sin idioma
+    except Exception:  # sin detector, sin idioma
         logger.debug("detectar_idioma: excepcion ignorada", exc_info=True)
         return None
 
@@ -84,11 +91,9 @@ def detectar_idioma(texto: str) -> Optional[str]:
 def texto_para_analizar(reunion, db: Optional[Session] = None, actor=None) -> str:
     """El texto que va a la IA. Con `db`, sin las palabras de quien está fuera del tratamiento con IA (PENDIENTE 7b);
     si la reunión solo tiene transcripción plana y hay alguien fuera, nada (no se pueden separar sus palabras)."""
-    from app.services.reuniones.transcripcion import a_texto
     quitados = False
     todos = list(reunion.segmentos)
     if db is not None:
-        from app.services.reuniones.consultas import segmentos_para_ia
         todos, quitados = segmentos_para_ia(db, reunion, actor)
     segmentos = [s for s in todos if (s.text or "").strip() and s.text != TACHADO]
     if segmentos:
@@ -99,13 +104,11 @@ def texto_para_analizar(reunion, db: Optional[Session] = None, actor=None) -> st
 def codigo_sin_texto(db: Session, reunion) -> str:
     """Por qué no hay texto que analizar: alguien fuera del tratamiento con IA, o sin transcripción."""
     from app.services import rgpd_tratamiento as rt
-    from app.services.reuniones.consultas import participantes_fuera
     return "rgpd_ia_excluida" if participantes_fuera(db, reunion, rt.IA) else "reuniones_sin_transcripcion"
 
 
 def _texto_listo(db: Session, reunion, actor) -> Optional[str]:
     """El texto a analizar, o `None` si la reunión se queda esperando o en error (deja el estado)."""
-    from app.services.reuniones.consultas import consentimiento_completo
 
     if reunion.consent_required and not consentimiento_completo(reunion):
         cambiar_estado(db, reunion, "esperando_consentimiento", actor)
@@ -124,8 +127,8 @@ def _texto_listo(db: Session, reunion, actor) -> Optional[str]:
 
 def _pedir_analisis(db: Session, reunion, texto: str, actor) -> Optional[dict]:
     """Lo que devuelve la IA (dict), o `None` si falló (la reunión queda en error)."""
+    # import tardío: ciclo con app.services.ai_modules._base
     from app.services.ai_modules._base import map_reduce_analysis
-    from app.services.formato_regional import instruccion_de_idioma_para
 
     sistema = _SISTEMA + " " + instruccion_de_idioma_para(
         db, user_id=getattr(actor, "id", None) or reunion.created_by, org_id=reunion.organization_id)
@@ -136,7 +139,7 @@ def _pedir_analisis(db: Session, reunion, texto: str, actor) -> Optional[dict]:
                                     user_id=getattr(actor, "id", None) or reunion.created_by,
                                     map_tokens=1500, reduce_tokens=2500)
         return _json_del_modelo(crudo) or {}
-    except Exception as exc:  # noqa: BLE001 - la IA caída deja la reunión en error, no tumba la petición
+    except Exception as exc:  # la IA caída deja la reunión en error, no tumba la petición
         logger.warning("reuniones: análisis fallido de %s: %s", reunion.id, exc)
         cambiar_estado(db, reunion, "error", actor, error_code="ia_no_disponible")
         return None
@@ -144,7 +147,6 @@ def _pedir_analisis(db: Session, reunion, texto: str, actor) -> Optional[dict]:
 
 def _rehacer_acciones(db: Session, reunion, acciones, actor) -> None:
     """Reprocesar: se rehacen las acciones que aún no se convirtieron en nada."""
-    from app.models.ai_chat import AIMeetingAction
 
     for a in list(reunion.actions):
         if not a.is_created and not a.ticket_id:
@@ -174,8 +176,8 @@ def _aplicar_analisis(db: Session, reunion, datos: dict, actor) -> None:
 
 def analizar(db: Session, reunion, actor=None) -> None:
     """Analiza y guarda. Deja el estado en `lista`, `esperando_consentimiento` o `error`. No confirma."""
+    # import tardío: ciclo con app.services.ai_modules._base
     from app.services.ai_modules._base import log_action
-    from app.services.reuniones import config as cfg_mod
 
     texto = _texto_listo(db, reunion, actor)
     if texto is None:
@@ -187,7 +189,6 @@ def analizar(db: Session, reunion, actor=None) -> None:
     _aplicar_analisis(db, reunion, datos, actor)
 
     if cfg_mod.leer(db, reunion.organization_id)["linking"]["auto"]:
-        from app.services.reuniones.vinculacion import vincular
         vincular(db, reunion)
 
     cambiar_estado(db, reunion, "lista", actor)

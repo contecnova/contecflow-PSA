@@ -17,6 +17,9 @@ import logging
 from typing import Optional
 
 from app.services.alm_uso.proveedores.base import ErrorDeConector
+import httpx
+from app.core.metrics import track_external_call
+from app.services.settings_service import outbound_http_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +46,7 @@ class ClienteHttp:
         self.metrica = metrica
 
     def _peticion(self, metodo: str, url: str, **kw):
-        import httpx
-        from app.core.metrics import track_external_call
+        # import tardío: los tests sustituyen `cliente_httpx`
         from app.core.outbound_url import cliente_httpx, validate_outbound_url
 
         validate_outbound_url(url, field="alm_uso", require_https=True)
@@ -89,7 +91,6 @@ def cliente_para(db, metrica: str) -> ClienteHttp:
     Los informes de uso son descargas más grandes que una llamada corriente: 30 s
     mientras el operador no fije el ajuste; fijado, manda el ajuste.
     """
-    from app.services.settings_service import outbound_http_timeout
     return ClienteHttp(outbound_http_timeout(db, default=30), metrica)
 
 

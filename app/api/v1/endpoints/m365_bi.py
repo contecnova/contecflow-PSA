@@ -25,6 +25,8 @@ from app.models.user import User
 from app.services import m365_bi_embed_service as svc
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoId
+from app.services.m365_service import buzon_de_la_organizacion, m365_configured
+from app.services.service_desk.scoping import empresa_activa
 
 router = APIRouter(tags=["M365 BI Embed"])
 
@@ -248,7 +250,6 @@ def _onedrive_permitido(db: Session, current_user: User, user_upn: str) -> str:
     cualquier persona del tenant de Azure. Ahora solo buzones de la empresa
     (`buzon_de_la_organizacion`), y quien no administra solo el suyo.
     """
-    from app.services.m365_service import buzon_de_la_organizacion
     es_admin = getattr(current_user, "is_superadmin", False) or \
         getattr(current_user.role, "value", current_user.role) == "admin"
     if not es_admin and (user_upn or "").strip().lower() != (current_user.email or "").strip().lower():
@@ -257,7 +258,6 @@ def _onedrive_permitido(db: Session, current_user: User, user_upn: str) -> str:
 
 
 def _empresa(current_user: User):
-    from app.services.service_desk.scoping import empresa_activa
     return empresa_activa(current_user)
 
 
@@ -315,8 +315,9 @@ def m365_bi_status(
     current_user: User = Depends(get_current_user),
 ):
     """Devuelve qué capacidades están disponibles según la configuración actual."""
-    from app.services.m365_service import m365_configured
+    # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
+    # import tardío: los tests sustituyen `webhook_de_teams_de_la_empresa`
     from app.services.m365_bi_embed_service import _frontend_base, webhook_de_teams_de_la_empresa
 
     # 23-11-2026 (03 A-MP3): todo de la empresa activa, nunca del entorno global.

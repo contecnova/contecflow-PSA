@@ -1,0 +1,14 @@
+{
+ "codigos": {
+  "servidor_ocupado": {
+   "es": "El servidor está atendiendo muchas peticiones a la vez: vuelve a intentarlo en {segundos} s",
+   "en": "The server is handling too many requests right now: try again in {segundos} s",
+   "zh": "服务器当前请求过多：请在 {segundos} 秒后重试"
+  },
+  "operacion_demasiado_larga": {
+   "es": "La operación ha tardado demasiado y se ha cancelado: acota la búsqueda o el periodo, o inténtalo más tarde",
+   "en": "The operation took too long and was cancelled: narrow the search or the period, or try again later",
+   "zh": "操作耗时过长，已被取消：请缩小搜索范围或时间段，或稍后重试"
+  }
+ }
+}

@@ -20,15 +20,25 @@ from app.services import analytics_service as _svc
 from app.core.codigos_de_error import error_http
 
 from app.api.v1.ruta_rgpd import RutaConRgpd
+from app.services.analitica import servicio
+from app.services.analitica.catalogo.fichas import ocultas_para
+from app.services.analitica.metricas.gobierno import existe_metrica
+from app.services.analitica.metricas.modelo import MetricFilter, MetricQuery, TimeWindow
+from app.services.dashboard_service import con_cache_del_panel
+from app.services.formato_regional import con_moneda
+from app.services.olap.query_engine import (
+    get_pipeline_funnel,
+    get_portfolio_health,
+    get_utilization_by_user,
+    periodo_de_meses,
+)
 router = APIRouter(route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 logger = logging.getLogger(__name__)
 
-# Cache/helpers delegated to analytics_service
+# Cache/helpers delegated to analytics_service (PENDIENTE 129: sin los alias repetidos que las funciones de abajo
+# volvían a definir)
 _get_metric_cache_ttl = _svc.get_metric_cache_ttl
-_cache_get   = _svc.cache_get
-_cache_set   = _svc.cache_set
-_analytics_cache_key = _svc.build_cache_key
 
 
 def _cache_get(key: str) -> Optional[dict]:
@@ -48,22 +58,22 @@ def _analytics_cache_key(namespace: str, current_user: User, payload: dict) -> s
 # F5 del motor analítico (29-11-2026): la ficha de cada métrica ya no vive aquí. Sale del catálogo
 # único (`app/data/analitica/metricas_registro.yaml` y `metricas.yaml`, con textos es/en/zh), el mismo
 # que siembra `analitica_metricas` en cada empresa. Misma forma y mismas claves que antes.
-from app.services.analitica.catalogo.fichas import catalogo_de_informes as _catalogo_de_informes  # noqa: E402
+from app.services.analitica.catalogo.fichas import catalogo_de_informes as _catalogo_de_informes
 from app.services.textos_de_salida import texto
+from app.core.constantes import MAX_LISTA_LARGA, MAX_TAMANO_DE_PAGINA
 
 CATALOGUE = _catalogo_de_informes()
 
 
 def _simbolo(db, current_user) -> str:
     """Las etiquetas del catálogo llevan `¤`; se sirve el símbolo de la moneda de la organización."""
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import simbolo_de_moneda
     return simbolo_de_moneda(db, getattr(current_user, "organization_id", None))
 
 
 @router.get("/catalogue", summary="Catálogo de métricas disponibles")
 def get_catalogue(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    from app.services.formato_regional import con_moneda
-    from app.services.analitica.catalogo.fichas import ocultas_para
     # F5: el explorador lee el catálogo único; no enseña lo que la empresa retiró ni lo que exige una
     # capacidad (salarial o personal) que la persona no tiene.
     fuera = ocultas_para(db, current_user)
@@ -88,15 +98,6 @@ def _month_label(d) -> str:
 
 def _week_label(d) -> str:
     return _svc.week_label(d)
-
-
-def _filtered_project_ids(db, current_user, *, project_id, project_type, client_id):
-    return _svc.get_filtered_project_ids(db, current_user,
-                                          project_id=project_id, project_type=project_type, client_id=client_id)
-
-
-_month_label = _svc.month_label
-_week_label  = _svc.week_label
 
 
 def _filtered_project_ids(db, current_user, *, project_id, project_type, client_id):
@@ -165,9 +166,6 @@ def _consulta_del_motor(clave: str, p: Periodo, project_id: Optional[str], top_n
     `analitica.metricas`, alcance, auditoría y recibo. 404 de siempre si tampoco es del motor.
     """
     from app.core import capacidades as _capacidades
-    from app.services.analitica import servicio
-    from app.services.analitica.metricas.gobierno import existe_metrica
-    from app.services.analitica.metricas.modelo import MetricFilter, MetricQuery, TimeWindow
     if not existe_metrica(db, current_user.organization_id, clave):
         raise error_http(404, "metrica_no_encontrada", detail=f"Métrica '{clave}' no encontrada", metrica=clave)
     if not getattr(current_user, "is_superadmin", False) and not _capacidades.tiene(db, current_user,
@@ -177,6 +175,7 @@ def _consulta_del_motor(clave: str, p: Periodo, project_id: Optional[str], top_n
         metric=clave, limit=top_n,
         time=None if p.origen == "defecto" else TimeWindow(start=str(p.fecha_desde), end=str(p.fecha_hasta)),
         filters=[MetricFilter(column="proyecto_id", op="eq", values=[project_id])] if project_id else [])
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     # §18.7: por la capa legible (sin ids; `column_labels` = cabecera de negocio en el idioma de la persona).
     r = servicio.consultar_metrica(db, current_user, clave, consulta, canal="api",
@@ -213,7 +212,7 @@ def run_query(
     project_type: Optional[str] = Query(None),
     client_id: Optional[str] = Query(None),
     group_by: Optional[str] = Query(None),  # agrupación secundaria
-    top_n: int = Query(20, ge=1, le=100),
+    top_n: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     no_cache: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -223,13 +222,11 @@ def run_query(
         # para las métricas del catálogo del motor, DURANTE UNA VERSIÓN (docs/MOTOR_ANALITICO.md §13).
         return APIResponse.ok(data=_consulta_del_motor(metric_id, p, project_id, top_n, db, current_user, response))
 
-    from app.services.analitica.catalogo.fichas import ocultas_para
     if metric_id in ocultas_para(db, current_user):
         # F5: catálogo único. Retirada por la empresa o con datos salariales/personales sin su capacidad.
         # Sin ids a la vista (30-11-2026): la métrica por su nombre, no por su clave técnica.
         raise error_http(403, "metrica_no_disponible", metrica=(CATALOGUE.get(metric_id) or {}).get("label") or "—")
 
-    from app.services.formato_regional import con_moneda
     simbolo = _simbolo(db, current_user)
     meta = con_moneda(CATALOGUE[metric_id], simbolo)
     if p.origen == "defecto":
@@ -330,7 +327,7 @@ def advanced_utilization(
 @router.get("/alerts/metric-breaches", summary="Alertas de métricas por umbral")
 def metric_breaches(
     margin_threshold_pct: float = Query(10.0, ge=-100, le=100),
-    top_n: int = Query(20, ge=1, le=100),
+    top_n: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -347,6 +344,7 @@ def get_narrative(
 ):
     """La narrativa en caché (la genera si no hay). PENDIENTE 55 [A2]: `force_refresh` ya no va en el GET: un
     enlace (un GET no pasa la comprobación CSRF) gastaba IA de la empresa en cada apertura. Regenerar: el POST."""
+    # import tardío: los tests sustituyen `generate_narrative`
     from app.services.bi_storytelling import generate_narrative
     org_id = getattr(current_user, "organization_id", None)
     return APIResponse.ok(data=generate_narrative(org_id=org_id, lang=lang, force_refresh=False,
@@ -359,6 +357,7 @@ def refresh_narrative(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("analitica.gestionar")),
 ):
+    # import tardío: los tests sustituyen `generate_narrative`
     from app.services.bi_storytelling import generate_narrative
     org_id = getattr(current_user, "organization_id", None)
     return APIResponse.ok(data=generate_narrative(org_id=org_id, lang=lang, force_refresh=True,
@@ -376,7 +375,7 @@ def get_olap_kpis(
     # sesión. Misma audiencia que /executive y margin-evolution (`analitica.ver`).
     current_user: User = Depends(requiere_capacidad("analitica.ver")),
 ):
-    from app.services.dashboard_service import con_cache_del_panel
+    # import tardío: los tests sustituyen `get_kpi_summary`
     from app.services.olap.query_engine import get_kpi_summary
     org_id = getattr(current_user, "organization_id", None)
     with sesion_de_lectura(db, "analytics.olap") as lectura:   # PENDIENTE 79 (pieza 8)
@@ -391,7 +390,6 @@ def get_olap_pipeline_funnel(
     # sesión. Misma audiencia que /executive y margin-evolution (`analitica.ver`).
     current_user: User = Depends(requiere_capacidad("analitica.ver")),
 ):
-    from app.services.olap.query_engine import get_pipeline_funnel
     org_id = getattr(current_user, "organization_id", None)
     return APIListResponse.ok(items=get_pipeline_funnel(org_id, db=db))
 
@@ -403,7 +401,6 @@ def get_olap_portfolio_health(
     # sesión. Misma audiencia que /executive y margin-evolution (`analitica.ver`).
     current_user: User = Depends(requiere_capacidad("analitica.ver")),
 ):
-    from app.services.olap.query_engine import get_portfolio_health
     org_id = getattr(current_user, "organization_id", None)
     with sesion_de_lectura(db, "analytics.olap") as lectura:
         return APIListResponse.ok(items=get_portfolio_health(org_id, db=lectura))
@@ -411,8 +408,8 @@ def get_olap_portfolio_health(
 
 def _periodo_de_margen(p: Periodo, months: Optional[int], db: Session, org_id) -> Periodo:
     """Sin periodo, los últimos ``months`` (12) meses naturales por mes, como antes."""
+    # import tardío: los tests sustituyen `limites_de_periodo`
     from app.core.periodo import AUTO, MES, SIN_HORA as _SIN_HORA, resolver_periodo, limites_de_periodo
-    from app.services.olap.query_engine import periodo_de_meses
     if p.origen != "defecto":
         return p
     base = periodo_de_meses(months or 12, p.zona)
@@ -446,7 +443,6 @@ def get_olap_margin_evolution(
     reglas de la rentabilidad sobre la base transaccional
     (``app/services/evolucion_del_margen.py``); dato financiero: admin y PM."""
     from app.services import evolucion_del_margen as _em
-    from app.services.dashboard_service import con_cache_del_panel
     org_id = getattr(current_user, "organization_id", None)
     p = _periodo_de_margen(p, months, db, org_id)
     with sesion_de_lectura(db, "analytics.margen") as lectura:
@@ -459,7 +455,7 @@ def get_olap_margin_evolution(
 @router.get("/olap/margin-evolution/breakdown", summary="Evolución del margen: totales del periodo por proyecto o cliente")
 def get_olap_margin_breakdown(
     por: str = Query("proyecto", pattern="^(proyecto|cliente)$"),
-    limit: int = Query(50, ge=1, le=500),
+    limit: int = Query(50, ge=1, le=MAX_LISTA_LARGA),
     months: Optional[int] = Query(None, ge=1, le=36),
     proyecto_id: Optional[str] = Query(None, max_length=36),
     cliente_id: Optional[str] = Query(None, max_length=36),
@@ -471,7 +467,6 @@ def get_olap_margin_breakdown(
     ``nombre``, ``revenue``, ``total_cost``, ``margin``, ``margin_pct``,
     ``hours`` (y ``proyectos`` por cliente), de más a menos margen."""
     from app.services import evolucion_del_margen as _em
-    from app.services.dashboard_service import con_cache_del_panel
     org_id = getattr(current_user, "organization_id", None)
     p = _periodo_de_margen(p, months, db, org_id)
     with sesion_de_lectura(db, "analytics.margen") as lectura:
@@ -488,6 +483,5 @@ def get_olap_utilization(
     # sesión. Misma audiencia que /executive y margin-evolution (`analitica.ver`).
     current_user: User = Depends(requiere_capacidad("analitica.ver")),
 ):
-    from app.services.olap.query_engine import get_utilization_by_user
     org_id = getattr(current_user, "organization_id", None)
     return APIListResponse.ok(items=get_utilization_by_user(org_id, db=db))

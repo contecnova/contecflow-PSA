@@ -31,6 +31,8 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.models.enterprise import AuditLog
+import hmac
+from app.services.audit import filtro_de_metadato, metadatos, valores
 
 logger = logging.getLogger("contecflow.settings.audit")
 
@@ -50,7 +52,6 @@ def _hash(value: Optional[str]) -> Optional[str]:
     """
     if value is None or value == "":
         return None
-    import hmac
     from app.core.config import settings
     return hmac.new(str(settings.SECRET_KEY).encode("utf-8"), str(value).encode("utf-8"),
                     hashlib.sha256).hexdigest()
@@ -70,6 +71,7 @@ def _nombre_del_actor(db: Session, actor_id: Optional[str]) -> Optional[str]:
 def _anotar(db: Session, scope, key, is_secret, old_value, new_value, actor_id, actor_ip, actor_ua,
             organization_id, provider) -> AuditLog:
     """Anade la entrada a la sesion (sin confirmar)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     old_s = None if old_value is None else str(old_value)
@@ -128,7 +130,7 @@ def record_change(
         try:
             db.rollback()
         except Exception:
-            logger.debug("record_change: fallo best-effort ignorado", exc_info=True)
+            logger.warning("record_change: rollback fallido tras error de auditoria de ajustes", exc_info=True)
         logger.warning("settings audit log failed (scope=%s key=%s): %s", scope, key, exc)
 
 
@@ -145,7 +147,6 @@ def query_audit_log(
     offset: int = 0,
 ) -> tuple[list[AuditLog], int]:
     """Return (rows, total). Most-recent first. Caller enforces RBAC."""
-    from app.services.audit import filtro_de_metadato
 
     q = db.query(AuditLog)
     if scope:
@@ -174,7 +175,6 @@ def query_audit_log(
 
 def serialize(row: AuditLog) -> dict:
     """La misma forma que tenia la fila de `settings_audit_log`."""
-    from app.services.audit import metadatos, valores
 
     meta = metadatos(row)
     antes = valores(row.old_values) or {}

@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Callable, Optional
 
-from app.services.alm_uso.proveedores.base import ErrorDeConector  # noqa: F401 (API del paquete)
+from app.services.alm_uso.proveedores.base import ErrorDeConector
+from datetime import datetime, timezone
 
 #: Entidades que guardan datos de una persona (correo y nombre): RGPD.
 ENTIDADES_DE_PERSONA = frozenset({"persona", "ausencia", "candidato", "usuario"})
@@ -100,7 +101,6 @@ def fecha(valor) -> Optional[date]:
         return None
     texto = str(valor)
     if texto.startswith("/Date("):
-        from datetime import datetime, timezone
         try:
             ms = int(texto[6:].split(")")[0].split("+")[0].split("-")[0])
             return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).date()

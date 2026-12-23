@@ -4,7 +4,8 @@ import { avisosApi } from '../services/api/avisos'
 import { useAuth } from '../context/AuthContext'
 import type { Mencion } from '../services/api/tipos-personas'
 import { queryKeys } from '../constants/queryKeys'
-import { POLL_DEFAULT_MS, STALE_SHORT_MS } from '../constants/timings'
+import { STALE_SHORT_MS } from '../constants/timings'
+import useContadoresEnVivo from './useContadoresEnVivo'
 import { useMarcoAbierto } from '../lib/marcoDiferido'
 
 export interface NotificationBadges {
@@ -25,11 +26,13 @@ export default function useNotificationBadges(): NotificationBadges {
   // PENDIENTE 72: los contadores esperan a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts).
   const marco = useMarcoAbierto()
   const canQueryProtected = !loading && !!user && marco
+  // PENDIENTE 139: los cuatro llegan por el WebSocket de avisos; solo con el socket caído se sondean (despacio).
+  const sondeo = useContadoresEnVivo(canQueryProtected)
 
   const { data: alerts } = useQuery({
     queryKey: queryKeys.alerts.count(),
     queryFn: () => avisosApi.alertas(),
-    refetchInterval: POLL_DEFAULT_MS,
+    refetchInterval: sondeo,
     staleTime: STALE_SHORT_MS,
     enabled: marco && puede('alertas.ver'),
   })
@@ -39,7 +42,7 @@ export default function useNotificationBadges(): NotificationBadges {
   const { data: notifUnread = 0 } = useQuery<number>({
     queryKey: queryKeys.notifications.badges(),
     queryFn: () => avisosApi.contador().catch(() => 0),
-    refetchInterval: POLL_DEFAULT_MS,
+    refetchInterval: sondeo,
     staleTime: STALE_SHORT_MS,
     enabled: canQueryProtected,
   })
@@ -48,7 +51,7 @@ export default function useNotificationBadges(): NotificationBadges {
   const { data: approvalCount = 0 } = useQuery<number>({
     queryKey: queryKeys.approvals.pendingCount(),
     queryFn: () => avisosApi.aprobacionesPendientes().catch(() => 0),
-    refetchInterval: POLL_DEFAULT_MS,
+    refetchInterval: sondeo,
     staleTime: STALE_SHORT_MS,
     enabled: canQueryProtected,
   })
@@ -57,7 +60,7 @@ export default function useNotificationBadges(): NotificationBadges {
     queryKey: queryKeys.mentions.unread(),
     queryFn: () =>
       mentionsApi.mentions(true).then((r) => r.data).catch(() => [] as Mencion[]),
-    refetchInterval: POLL_DEFAULT_MS,
+    refetchInterval: sondeo,
     staleTime: STALE_SHORT_MS,
     enabled: canQueryProtected,
   })

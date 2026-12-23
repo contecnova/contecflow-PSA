@@ -21,6 +21,23 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from sqlalchemy import select
+from app.models.client_portal import FeatureRequest as F, FeatureRequestPriority, FeatureRequestStatus
+from app.models.clients import Client, ClientContact
+from app.models.epics import Epic
+from app.models.fde import (
+    ActivoReutilizable as A,
+    ActivoUso as U,
+    AsignacionFde,
+    ClienteDespliegue as D,
+    EstanciaEnCliente as E,
+    NecesidadDeProducto as N,
+    NecesidadPeticion as NP,
+    ValorMedicion as M,
+    ValorResultado as R,
+)
+from app.models.git_integration import DeployStatus, GitDeployment as G, GitProvider
+from app.models.project import Project
+from app.models.user import User, UserRole
 
 ORDEN = 70
 
@@ -92,7 +109,6 @@ def _meses(desde: date, hasta: date):
 
 
 def _personas(db, ctx) -> list[str]:
-    from app.models.user import User, UserRole
     filas = db.execute(select(User.id).where(User.organization_id == ctx.org_id, User.is_active.is_(True),
                                              User.role.in_((UserRole.employee, UserRole.team_lead, UserRole.pm)))
                        .order_by(User.username)).all()
@@ -100,8 +116,6 @@ def _personas(db, ctx) -> list[str]:
 
 
 def _clientes(db, ctx) -> list[tuple[str, str]]:
-    from app.models.clients import Client
-    from app.models.project import Project
     con_proyecto = {c for (c,) in db.execute(select(Project.client_id).where(
         Project.organization_id == ctx.org_id, Project.client_id.isnot(None)).distinct())}
     filas = db.execute(select(Client.id, Client.name).where(Client.organization_id == ctx.org_id)
@@ -115,7 +129,6 @@ PERSONAS_DE_LA_DEMO = ("ana.torres", "luis.vega", "marta.gil", "carlos.ruiz", "s
 
 
 def _fijos(db, ctx, personas) -> list[str]:
-    from app.models.user import User
     ids = dict(db.execute(select(User.username, User.id).where(User.organization_id == ctx.org_id,
                                                                User.username.in_(PERSONAS_DE_LA_DEMO))).all())
     return [ids[u] for u in PERSONAS_DE_LA_DEMO if u in ids and ids[u] in personas]
@@ -154,8 +167,6 @@ def _asignaciones(ctx, clientes, personas, fijos=()) -> tuple[list[dict], dict]:
 
 
 def _despliegues(db, ctx, clientes, por_cliente) -> tuple[dict, dict]:
-    from app.models.fde import ClienteDespliegue as D
-    from app.models.git_integration import DeployStatus, GitDeployment as G, GitProvider
     filas, git, por_cliente_dsp = [], [], {}
     for cid, nombre in clientes:
         alta = min(d for _u, d, _h in por_cliente[cid])
@@ -201,7 +212,6 @@ def _despliegues(db, ctx, clientes, por_cliente) -> tuple[dict, dict]:
 
 
 def _contactos(db, ctx) -> dict:
-    from app.models.clients import ClientContact
     salida: dict[str, list] = {}
     for cid, ident in db.execute(select(ClientContact.client_id, ClientContact.id).where(
             ClientContact.organization_id == ctx.org_id)):
@@ -210,7 +220,6 @@ def _contactos(db, ctx) -> dict:
 
 
 def _valor(db, ctx, clientes, por_cliente, contactos) -> dict:
-    from app.models.fde import ValorMedicion as M, ValorResultado as R
     resultados, mediciones = [], []
     for cid, _ in clientes:
         alta = min(d for _u, d, _h in por_cliente[cid])
@@ -244,10 +253,6 @@ def _valor(db, ctx, clientes, por_cliente, contactos) -> dict:
 
 
 def _campo(db, ctx, clientes, personas) -> dict:
-    from app.models.client_portal import FeatureRequest as F, FeatureRequestPriority, FeatureRequestStatus
-    from app.models.epics import Epic
-    from app.models.fde import NecesidadDeProducto as N, NecesidadPeticion as NP
-    from app.models.project import Project
     proyectos: dict[str, list] = {}
     for pid, cid in db.execute(select(Project.id, Project.client_id).where(
             Project.organization_id == ctx.org_id, Project.client_id.isnot(None))):
@@ -281,7 +286,6 @@ def _campo(db, ctx, clientes, personas) -> dict:
 
 
 def _activos(db, ctx, clientes, personas, despliegues) -> dict:
-    from app.models.fde import ActivoReutilizable as A, ActivoUso as U
     activos = [{"codigo": ctx.codigo("ACT", 4), "nombre": nombre, "tipo": tipo,
                 "descripcion": f"{nombre}: pieza reutilizable entre cuentas.",
                 "repositorio": f"demo-fde/activos/{ctx.usuario_de(nombre).replace('.', '-')}",
@@ -321,7 +325,6 @@ def _incorporacion(db, ctx, clientes, por_cliente, contactos) -> dict:
 
 
 def _estancias(db, ctx, por_cliente) -> dict:
-    from app.models.fde import EstanciaEnCliente as E
     filas, ocupado = [], {}
     tramos = sorted((d, u, cid, h) for cid, lista in por_cliente.items() for u, d, h in lista)
     for desde, uid, cid, hasta in tramos:
@@ -341,7 +344,6 @@ def _estancias(db, ctx, por_cliente) -> dict:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.models.fde import AsignacionFde
     personas, clientes = _personas(db, ctx), _clientes(db, ctx)
     if not personas or not clientes:
         print("  historia.p70_fde: sin personas o clientes en la siembra base; nada que sembrar")
@@ -362,6 +364,7 @@ def sembrar(db, ctx) -> dict[str, int]:
 
 def _carrera(db, ctx) -> dict:
     """Competencias FDE, ruta formativa y plantilla de evaluación (el servicio, sin su commit)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.fde import carrera
     lengua = carrera._idioma(db, ctx.org_id)
     with db.begin_nested():

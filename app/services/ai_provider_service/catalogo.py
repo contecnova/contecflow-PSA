@@ -94,18 +94,9 @@ def tiene_capacidad(tipo, capacidad: str) -> bool:
     return entrada is None or capacidad in entrada.get("capacidades", [])
 
 
-def proveedores_con(capacidad: str) -> list[str]:
-    """Tipos de proveedor del catálogo que ofrecen `capacidad` (`chat`, `embeddings`, `stt`, `vision`)."""
-    return [k for k, v in PROVIDER_CATALOG.items() if capacidad in v.get("capacidades", [])]
-
-
 def requiere_clave(tipo) -> bool:
     tipo = getattr(tipo, "value", tipo)
     return bool((PROVIDER_CATALOG.get(str(tipo or "")) or {}).get("requiere_clave", True))
-
-
-def es_tipo_conocido(tipo) -> bool:
-    return str(getattr(tipo, "value", tipo) or "") in PROVIDER_CATALOG
 
 
 def modelo_por_defecto(tipo) -> str:

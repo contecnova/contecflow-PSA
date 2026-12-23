@@ -23,6 +23,10 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.ai_governance import AIGuardrailPolicyModel
 from app.models.enterprise import AuditLog
+import json as _json
+import time as _time
+from app.db.empresa_obligatoria import empresa_para_registro
+from app.services.audit import filtro_de_metadato, metadatos
 
 # D-15 (30-11-2026, migración 243): cada evaluación de guardarraíl es una entrada de la auditoría
 # común encadenada (`audit_logs`) y no de `ai_guardrail_audit_logs` (retirada). `resource` =
@@ -36,7 +40,6 @@ class EvaluacionDeGuardarrail:
     """Una evaluación leída de `audit_logs` con los atributos de la fila antigua."""
 
     def __init__(self, entrada: AuditLog):
-        from app.services.audit import metadatos
         meta = metadatos(entrada)
         self.id = entrada.id
         self.org_id = self.organization_id = entrada.organization_id
@@ -351,7 +354,6 @@ class AIGuardrailEngine:
         self._policies_cache_at = None
 
     def _load_policies(self) -> List[GuardrailPolicy]:
-        import time as _time
         if (
             self._policies_cache is not None
             and self._policies_cache_at is not None
@@ -401,7 +403,6 @@ class AIGuardrailEngine:
             self._policies_cache = []
             self._carga_fallida = True
             return self._policies_cache
-        import time as _time
         self._policies_cache_at = _time.monotonic()
         return self._policies_cache
 
@@ -505,7 +506,6 @@ class AIGuardrailEngine:
         # 24-11-2026 (migración 208): sin empresa no se registra. La fila se
         # queda en `session.new` si el sellado corta el flush, y envenenaría
         # cada flush siguiente de quien llama.
-        from app.db.empresa_obligatoria import empresa_para_registro
         org = empresa_para_registro(self.db, self.org_id)
         if not org:
             logger.warning("Guardrail sin empresa (%s): no se registra la evaluación", module)
@@ -535,6 +535,7 @@ _CAMPOS_DE_POLITICA = ("name", "description", "applies_to_modules", "applies_to_
 
 
 def _auditar_politica(db: Session, actor, accion: str, policy, antes: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, accion, "ai_guardrail_policy", policy.id, policy.name, old_values=antes,
               new_values={c: getattr(policy, c) for c in _CAMPOS_DE_POLITICA if antes is None or antes.get(c) != getattr(policy, c)})
@@ -612,6 +613,7 @@ def update_policy(db: Session, policy, updates: Dict[str, Any], actor=None):
 def deactivate_policy(db: Session, policy, actor=None) -> None:
     antes = {"is_active": policy.is_active}
     policy.is_active = False
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "DEACTIVATE", "ai_guardrail_policy", policy.id, policy.name, old_values=antes, new_values={"is_active": False})
     db.commit()
@@ -631,7 +633,6 @@ def get_audit_log(
     until: Optional[datetime] = None,
 ) -> Tuple[int, list]:
     """Registro paginado en ``[since, until)`` (``until`` opcional; periodo libre 16-11-2026)."""
-    from app.services.audit import filtro_de_metadato
     q = _evaluaciones(db, org_id, since, until)
     if module:       q = q.filter(AuditLog.resource_name == module)
     if scope:        q = q.filter(filtro_de_metadato("scope", scope))
@@ -653,7 +654,6 @@ def get_audit_stats(
     until: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Estadisticas en ``[since, until)`` (``until`` opcional; periodo libre 16-11-2026)."""
-    import json as _json
     base = _evaluaciones(db, org_id, since, until)
     total          = base.count()
     total_blocked  = base.filter(AuditLog.action == "blocked").count()

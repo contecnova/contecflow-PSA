@@ -20,11 +20,13 @@ from datetime import date
 from typing import Optional, List
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from app.core import dinero
 from app.models.billing_reports import Invoice
 from app.models.imputation import Imputation
 from app.models.service_desk import Ticket
 from app.models.task import Task
 from app.core.codigos_de_error import error
+from datetime import date as _date
 
 _ADHOC_METRICS: dict = {
     "hours_logged": {
@@ -269,7 +271,6 @@ def _filtrar_por_mes(q, columna, valor: str):
     < primer día del siguiente), que vale en SQLite y en PostgreSQL y usa el
     índice; antes `strftime`, solo de SQLite.
     """
-    from datetime import date as _date
     anio, mes = int(valor[:4]), int(valor[5:7])
     inicio = _date(anio, mes, 1)
     fin = _date(anio + (mes == 12), 1 if mes == 12 else mes + 1, 1)
@@ -311,7 +312,7 @@ _DRILLDOWNS: dict[str, dict] = {
         # desglose de ingresos se acota por la dimensión, no por el periodo.
         "rango": None,
         "fila": lambda i: {
-            "id": i.id, "number": i.number, "total": i.total,
+            "id": i.id, "number": i.number, "total": dinero.a_float(i.total),
             "currency": i.currency,
             "status": str(i.status.value) if hasattr(i.status, "value") else str(i.status),
             "issue_date": str(i.issue_date), "client_name": i.client_name,

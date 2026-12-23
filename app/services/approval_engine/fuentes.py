@@ -27,6 +27,15 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
+import importlib
+from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow, Invoice, InvoiceStatus
+from app.models.expenses import Expense, ExpenseStatus
+from app.models.mfa import Budget, BudgetTransfer
+from app.models.resources import AbsenceStatus
+from app.models.user import User
+from app.schemas.approvals import ApprovalRequestIn
+from app.services.politicas.catalogo import dominio_de_aprobacion
+from app.services.politicas.motor import resumen as resumen_de_politica
 
 logger = logging.getLogger(__name__)
 
@@ -80,16 +89,13 @@ def abrir(db: Session, tipo: str, entidad_id: str, resumen: str, solicitante_id:
     política que pide «+2 niveles» no se pierde porque la empresa no haya
     diseñado un flujo.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine._base import elegir_flujo
+    from app.services.approval_engine.requests import create_approval_request  # import tardío: ídem
     if evaluacion:
-        from app.services.politicas.catalogo import dominio_de_aprobacion
-        from app.services.politicas.motor import resumen as resumen_de_politica
         dom = dominio_de_aprobacion(tipo)
         contexto = {**(evaluacion.get("contexto") or {}), **(contexto or {}),
                     "_politica": {**resumen_de_politica(evaluacion), "dominio": dom.clave if dom else None}}
-    from app.models.user import User
-    from app.schemas.approvals import ApprovalRequestIn
-    from app.services.approval_engine._base import elegir_flujo
-    from app.services.approval_engine.requests import create_approval_request
 
     solicitante = db.query(User).filter(User.id == solicitante_id).first()
     if not solicitante:
@@ -97,7 +103,6 @@ def abrir(db: Session, tipo: str, entidad_id: str, resumen: str, solicitante_id:
     resultado = (evaluacion or {}).get("resultado") or {}
     solo_politicas = bool(resultado.get("niveles") or resultado.get("pasos"))
     if workflow_id:
-        from app.models.billing_reports import ApprovalWorkflow
         if db.query(ApprovalWorkflow.id).filter(ApprovalWorkflow.id == workflow_id,
                                                 ApprovalWorkflow.is_active.is_(True)).first() is None:
             workflow_id = None
@@ -123,19 +128,20 @@ def abrir(db: Session, tipo: str, entidad_id: str, resumen: str, solicitante_id:
 # (req, decision, aprobado, nota, actor, db) e importa su servicio al usarse.
 
 def _aplicar_gasto(req, decision, aprobado, nota, actor, db) -> None:
-    from app.services.expense_service import review_expense
     # Aprobada sin ninguna decisión humana = por regla o política (auto-aprobación).
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.expense_service import review_expense
     por_regla = aprobado and not list(getattr(req, "decisions", None) or [])
     review_expense(req.entity_id, aprobado, None if aprobado else nota, actor, db, por_regla=por_regla)
 
 
 def _aplicar_parte_de_horas(req, decision, aprobado, nota, actor, db) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.psa_flows import review_timesheet_flow
     review_timesheet_flow(db, req.entity_id, actor, aprobado, nota)
 
 
 def _aplicar_ausencia(req, decision, aprobado, nota, actor, db) -> None:
-    from app.models.resources import AbsenceStatus
     from app.services import absence_service
     ausencia = absence_service.get_absence_by_id(db, req.entity_id)
     if ausencia and ausencia.status == AbsenceStatus.pending:
@@ -152,15 +158,15 @@ def _aplicar_cambio(req, decision, aprobado, nota, actor, db) -> None:
 
 
 def _aplicar_presupuesto(req, decision, aprobado, nota, actor, db) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.budgets_service import aplicar_desde_bandeja
-    from app.models.mfa import Budget
     b = db.query(Budget).filter(Budget.id == req.entity_id).first()
     if b and b.estado == "enviado":
         aplicar_desde_bandeja(db, actor, b.id, aprobado, nota)
 
 
 def _aplicar_traspaso(req, decision, aprobado, nota, actor, db) -> None:
-    from app.models.mfa import BudgetTransfer
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.presupuestos_seguir import aplicar_desde_bandeja as aplicar_traspaso
     t = db.query(BudgetTransfer).filter(BudgetTransfer.id == req.entity_id).first()
     if t and t.estado == "pendiente":
@@ -169,34 +175,40 @@ def _aplicar_traspaso(req, decision, aprobado, nota, actor, db) -> None:
 
 def _aplicar_asignacion_alm(req, decision, aprobado, nota, actor, db) -> None:
     # Licencias y hardware, fase 1: asignar una licencia o un equipo con aprobación.
+    # import tardío: ciclo con app.services.alm_asignaciones
     from app.services.alm_asignaciones import aplicar_decision
     aplicar_decision(db, req.entity_id, aprobado, actor, nota)
 
 
 def _aplicar_recuperacion_de_licencia(req, decision, aprobado, nota, actor, db) -> None:
     # Licencias y hardware, fase 2: aprobar libera la licencia sin uso; rechazar la conserva.
+    # import tardío: ciclo con app.services.alm_uso.recuperacion
     from app.services.alm_uso.recuperacion import aplicar_desde_bandeja as aplicar_recuperacion
     aplicar_recuperacion(req, decision, actor, db)
 
 
 def _aplicar_excepcion_de_vulnerabilidad(req, decision, aprobado, nota, actor, db) -> None:
     # CMDB de software: aprobada, el hallazgo pasa a riesgo aceptado hasta su caducidad.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cmdb_software.gestion import aplicar_desde_bandeja as aplicar_excepcion
     aplicar_excepcion(db, req.entity_id, aprobado, actor, nota)
 
 
 def _aplicar_fase_de_cartera(req, decision, aprobado, nota, actor, db) -> None:
     # Cartera (rev. 173): la fase de una propuesta; aprobada, pasa a la siguiente.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cartera_service import aplicar_decision as aplicar_fase
     aplicar_fase(db, req.entity_id, aprobado, actor, nota)
 
 
 def _aplicar_peticion_de_catalogo(req, decision, aprobado, nota, actor, db) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.catalog_approval_service import aplicar_decision_del_motor
     aplicar_decision_del_motor(db, req.entity_id, "approved" if aprobado else "rejected", actor, nota)
 
 
 def _aplicar_horas_extra(req, decision, aprobado, nota, actor, db) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.horas_extra.solicitudes import aplicar_desde_bandeja as aplicar_horas_extra
     aplicar_horas_extra(req, decision, actor, db)
 
@@ -204,30 +216,33 @@ def _aplicar_horas_extra(req, decision, aprobado, nota, actor, db) -> None:
 def _aplicar_estado_de_cuenta(req, decision, aprobado, nota, actor, db) -> None:
     # Proveedores (migración 191): aprobado, el estado de cuenta y su factura quedan aprobados;
     # rechazado, en disputa con la nota de la bandeja.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.proveedores.facturacion import aplicar_desde_bandeja as aplicar_estado_de_cuenta
     aplicar_estado_de_cuenta(db, req.entity_id, aprobado, actor, nota)
 
 
 def _aplicar_paso_de_demanda(req, decision, aprobado, nota, actor, db) -> None:
     # Flujo de demanda: la decisión de la bandeja es la del paso, con su actor real.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.demanda.motor import aplicar_desde_bandeja as aplicar_paso_de_demanda
     aplicar_paso_de_demanda(req, decision, actor, db)
 
 
 def _aplicar_cargo_interno(req, decision, aprobado, nota, actor, db) -> None:
     # Clientes internos (rev. 193): aprobado, el cargo se emite; rechazado, vuelve a borrador.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.clientes_internos.cargos import aplicar_desde_bandeja as aplicar_cargo
     aplicar_cargo(db, req.entity_id, aprobado, actor, nota)
 
 
 def _aplicar_paso_bpmn(req, decision, aprobado, nota, actor, db) -> None:
     # BPM: la decisión es la del paso; la instancia sigue con `aprobado`.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpmn_engine import aplicar_desde_bandeja as aplicar_paso_bpmn
     aplicar_paso_bpmn(req, decision, actor, db)
 
 
 def _aplicar_factura(req, decision, aprobado, nota, actor, db) -> None:
-    from app.models.billing_reports import Invoice, InvoiceStatus
     inv = db.query(Invoice).filter(Invoice.id == req.entity_id).first()
     if aprobado and inv and getattr(inv.status, "value", inv.status) == "draft":
         inv.status = InvoiceStatus.sent
@@ -238,11 +253,13 @@ def _aplicar_factura(req, decision, aprobado, nota, actor, db) -> None:
 
 
 def _aplicar_alerta_del_portal(req, decision, aprobado, nota, actor, db) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_servicio.alertas import aplicar_decision as aplicar_alerta
     aplicar_alerta(db, req, aprobado, nota, actor)
 
 
 def _aplicar_aprobacion_del_cliente(req, decision, aprobado, nota, actor, db) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_valor.aprobaciones import aplicar_decision
     aplicar_decision(db, req, aprobado, nota, actor)
 
@@ -294,30 +311,30 @@ def comprobar_antes(req, decision: str, db: Session, actor=None) -> None:
     para otra persona (la solicitud lleva como solicitante a la persona, así que
     el control general de la bandeja no ve a quien las pidió en su nombre).
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.bpmn_engine import comprobar_en_bandeja as segregacion_bpmn
+    from app.services.clientes_internos.cargos import comprobar_en_bandeja as segregacion_del_cargo  # import tardío: ídem
+    from app.services.horas_extra.solicitudes import comprobar_en_bandeja  # import tardío: ídem
+    from app.services.presupuestos_seguir import control_de_gasto  # import tardío: ídem
+    from app.services.proveedores.facturacion import comprobar_en_bandeja as segregacion_del_estado  # import tardío: ídem
     if req.entity_type == "overtime":
-        from app.services.horas_extra.solicitudes import comprobar_en_bandeja
         comprobar_en_bandeja(req, actor, db)
         return
     if req.entity_type == "supplier_statement":
         # Proveedores (migración 191): no aprueba quien cerró el periodo ni quien registró la factura.
-        from app.services.proveedores.facturacion import comprobar_en_bandeja as segregacion_del_estado
         segregacion_del_estado(req, actor, db, decision)
         return
     if req.entity_type == "bpmn_step":
         # BPM (migración 204): quien diseñó o publicó la versión no aprueba en ella
         # si la empresa lo exige (`BPMN_SEGREGACION_DE_FUNCIONES`).
-        from app.services.bpmn_engine import comprobar_en_bandeja as segregacion_bpmn
         segregacion_bpmn(req, actor, db)
         return
     if req.entity_type == "internal_charge":
         # Clientes internos (rev. 193): no decide quien generó ni quien emitió el cargo.
-        from app.services.clientes_internos.cargos import comprobar_en_bandeja as segregacion_del_cargo
         segregacion_del_cargo(req, actor, db, decision)
         return
     if decision != "approved" or req.entity_type != "expense":
         return
-    from app.models.expenses import Expense, ExpenseStatus
-    from app.services.presupuestos_seguir import control_de_gasto
     gasto = db.query(Expense).filter(Expense.id == req.entity_id).first()
     if gasto is not None and gasto.status == ExpenseStatus.submitted:
         control_de_gasto(db, gasto)
@@ -328,7 +345,6 @@ def cerrar(db: Session, tipo: str, entidad_id: str, estado: str, nota: str) -> N
 
     `estado`: approved, rejected o cancelled. No hace commit; lo hace quien llama.
     """
-    from app.models.billing_reports import ApprovalRequest
     for req in db.query(ApprovalRequest).filter(
         ApprovalRequest.entity_type == tipo, ApprovalRequest.entity_id == entidad_id,
         ApprovalRequest.status == "pending",
@@ -341,7 +357,6 @@ def cerrar(db: Session, tipo: str, entidad_id: str, estado: str, nota: str) -> N
 
 def estado(db: Session, tipo: str, entidad_id: str) -> Optional[str]:
     """Estado de la ultima solicitud de esa entidad (pending, approved…), o None."""
-    from app.models.billing_reports import ApprovalRequest
     req = db.query(ApprovalRequest).filter(
         ApprovalRequest.entity_type == tipo, ApprovalRequest.entity_id == entidad_id,
     ).order_by(ApprovalRequest.created_at.desc()).first()
@@ -369,7 +384,6 @@ def _val(v):
 
 
 def _cargar(db: Session, modulo: str, clase: str, entidad_id: str, org_id: Optional[str]):
-    import importlib
     modelo = getattr(importlib.import_module(modulo), clase)
     q = db.query(modelo).filter(modelo.id == entidad_id)
     if org_id and hasattr(modelo, "organization_id"):
@@ -439,7 +453,6 @@ def contexto_de_entidad(db: Session, entity_type: str, entity_id: str, org_id: O
     ctx = {k: v for k, v in extraer(fila).items() if v is not None}
     solicitante = ctx.pop("_solicitante", None)
     if solicitante:
-        from app.models.user import User
         dep = db.query(User.department).filter(User.id == solicitante).scalar()
         if dep:
             ctx["department"] = dep

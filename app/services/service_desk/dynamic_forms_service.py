@@ -39,6 +39,10 @@ from app.models.clients import Client
 from app.models.service_desk import ConfigurationItem, ServiceItem
 from app.models.settings import AppSetting
 from app.models.user import User
+from app.core.codigos_de_error import ErrorConCodigo
+from app.models.formularios import FrmPlantilla
+from app.models.service_desk import DynamicFormRule, DynamicFormRuleHistory
+from app.services.formularios import adaptadores, modulos
 
 
 _RULES_KEY = "sd.dynamic_forms.rules"
@@ -49,7 +53,9 @@ RECURSO_DE_AUDITORIA = "sd.dynamic_forms"
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _get_setting(db: Session, key: str, org_id: Optional[str]) -> Optional[AppSetting]:
@@ -93,7 +99,6 @@ def _set_json_de_ajuste(db: Session, key: str, org_id: Optional[str], value: dic
 # conservan su firma para el endpoint.
 
 def _fila_de_reglas(db: Session, org_id: str):
-    from app.models.service_desk import DynamicFormRule
     return db.query(DynamicFormRule).filter(DynamicFormRule.organization_id == org_id).first()
 
 
@@ -107,8 +112,6 @@ def _cargar(texto: Optional[str], fallback):
 
 def _campos_del_motor(db: Session, fila) -> Optional[list]:
     """Los campos de la empresa desde el motor común (None si aún no están allí)."""
-    from app.models.formularios import FrmPlantilla
-    from app.services.formularios import adaptadores, modulos
     p = db.get(FrmPlantilla, fila.id)
     if p is None:
         return None
@@ -117,7 +120,7 @@ def _campos_del_motor(db: Session, fila) -> Optional[list]:
 
 
 def _guardar_campos(db: Session, fila, campos: list, quien: Optional[str]) -> None:
-    from app.services.formularios import adaptadores, modulos
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma
     db.flush()
     p = modulos.plantilla_de_modulo(db, fila.organization_id, uso="service_desk", plantilla_id=fila.id,
@@ -131,7 +134,6 @@ def _guardar_campos(db: Session, fila, campos: list, quien: Optional[str]) -> No
 def _get_json(db: Session, key: str, org_id: Optional[str], fallback):
     if not org_id:
         return _get_json_de_ajuste(db, key, org_id, fallback)
-    from app.models.service_desk import DynamicFormRuleHistory
     fila = _fila_de_reglas(db, org_id)
     if key == _RULES_KEY:
         if not fila:
@@ -156,7 +158,6 @@ def _set_json(db: Session, key: str, org_id: Optional[str], value: dict | list, 
     if not org_id or key not in (_RULES_KEY, _HISTORY_KEY):
         _set_json_de_ajuste(db, key, org_id, value, description)
         return
-    from app.models.service_desk import DynamicFormRule
     fila = _fila_de_reglas(db, org_id)
     if key == _RULES_KEY:
         # F7: los campos van al motor común; en `regla_json` queda lo demás.
@@ -173,7 +174,6 @@ def _set_json(db: Session, key: str, org_id: Optional[str], value: dict | list, 
         _guardar_campos(db, fila, campos or [], quien)
         return
     # El historial se escribe una version cada vez (`_append_history`).
-    from app.core.codigos_de_error import ErrorConCodigo
     raise ErrorConCodigo("interno_historial_formularios_dinamicos",
                          detail="el historial de formularios dinamicos se escribe con _append_history")
 
@@ -239,7 +239,6 @@ def _append_history(db: Session, org_id: Optional[str], snapshot: dict) -> None:
         _set_json_de_ajuste(db, _HISTORY_KEY, org_id, history[:_MAX_HISTORY],
                             "Service Desk dynamic forms configuration history")
         return
-    from app.models.service_desk import DynamicFormRule, DynamicFormRuleHistory
     fila = _fila_de_reglas(db, org_id)
     if fila is None:
         # Primera vez: la version anterior son las de por defecto; se crea la fila.
@@ -288,6 +287,7 @@ def _save_rules_with_history(db: Session, org_id: Optional[str], new_rules: dict
     # (`sd_dynamic_form_rule_history`, las ultimas `_MAX_HISTORY`) son el almacen para
     # restaurar; lo auditable del cambio (quien, por que, de que version a cual) va a la
     # auditoria comun encadenada, que no se poda.
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     quien = db.get(User, user_id) if user_id else None
     audit_log(db, quien, "UPDATE", RECURSO_DE_AUDITORIA, org_id, None,

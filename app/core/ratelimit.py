@@ -18,6 +18,8 @@ import logging
 from app.core.entorno import en_pruebas
 import uuid
 from slowapi import Limiter
+from app.core.network import extract_client_ip
+from app.core.security import decode_token_de_peticion
 
 _logger = logging.getLogger(__name__)
 
@@ -42,7 +44,6 @@ def _rate_limit_key(request):
         cabecera = request.headers.get("authorization", "")
         token = cabecera[7:] if cabecera.lower().startswith("bearer ") else None
     if token:
-        from app.core.security import decode_token_de_peticion
         try:
             datos = decode_token_de_peticion(request, token)
         except Exception:  # un token malo no da identidad: cuenta por IP
@@ -50,7 +51,6 @@ def _rate_limit_key(request):
             datos = None
         if datos and datos.get("sub"):
             return f"u:{datos['sub']}"
-    from app.core.network import extract_client_ip
     return f"ip:{extract_client_ip(request)}"
 
 

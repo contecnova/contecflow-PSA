@@ -26,6 +26,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core import cache_compartida as cache
+from app.db.base import Base
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,9 @@ def _al_ejecutar(conexion, cursor, sentencia, parametros, contexto, muchas) -> N
 
 def _empresa(conexion) -> Optional[str]:
     """La empresa de la sesión que escribe; None si no tiene una (cuenta para todas)."""
-    from app.db.rls import NINGUNA, tenant_de
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.rls import NINGUNA
+    from app.db.rls import tenant_de  # import tardío: ídem
     info = conexion.info.get(_SESION)
     empresa = tenant_de(info) if info is not None else ""
     return None if empresa in ("", NINGUNA) else empresa
@@ -129,7 +132,7 @@ def marcar(cambios: set) -> None:
             tuberia.hset(f"{_PREFIJO}:{ambito}", mapping=tablas)
             tuberia.expire(f"{_PREFIJO}:{ambito}", _VIDA_DE_LAS_MARCAS_S)
         tuberia.execute()
-    except Exception:  # noqa: BLE001 — la entrada caduca igual
+    except Exception:  # la entrada caduca igual
         logger.warning("marcas de cambios no guardadas", exc_info=True)
 
 
@@ -143,7 +146,7 @@ def _sin_cambios(org: Any, tablas: list, desde: float) -> bool:
         for ambito in ((str(org), _COMUN) if org else (_CUALQUIERA,)):
             tuberia.hmget(f"{_PREFIJO}:{ambito}", tablas)
         marcas = [float(m) for fila in tuberia.execute() for m in fila if m is not None]
-    except Exception:  # noqa: BLE001 — ante la duda, se recalcula
+    except Exception:  # ante la duda, se recalcula
         logger.warning("marcas de cambios no leídas", exc_info=True)
         return False
     return max(marcas, default=0.0) < desde - MARGEN_S
@@ -152,9 +155,31 @@ def _sin_cambios(org: Any, tablas: list, desde: float) -> bool:
 # ── La caché ──────────────────────────────────────────────────────────────────
 
 def _tablas(palabras: set) -> list:
-    from app.db.base import Base
     tablas = {p for p in palabras if p in Base.metadata.tables} | _SIEMPRE
     return sorted(tablas.union(*(_DERIVADAS.get(t, ()) for t in tablas)))
+
+
+def calcular_anotando(calcular: Callable[[], Any]) -> tuple[Any, list, float]:
+    """(valor de `calcular()`, tablas que leyó —con sus derivadas y las de siempre—, hora de inicio).
+
+    Para los resúmenes guardados en la base (PENDIENTE 147, `app/services/resumenes_precalculados.py`).
+    """
+    desde, leidas = time.time(), set()
+    ficha = _leidas.set(leidas)
+    try:
+        valor = calcular()
+    finally:
+        _leidas.reset(ficha)
+    tablas = _tablas(leidas)
+    de_fuera = _leidas.get()
+    if de_fuera is not None:
+        de_fuera.update(tablas)
+    return valor, tablas, desde
+
+
+def sin_cambios_desde(org: Any, tablas: list, desde: float) -> bool:
+    """Nadie ha escrito en `tablas` desde `desde` (epoch) en la empresa. Sin Redis o sin tablas: False."""
+    return _sin_cambios(org, list(tablas), desde)
 
 
 def _vigente(entrada: Any, org: Any, fresco_s: int) -> bool:

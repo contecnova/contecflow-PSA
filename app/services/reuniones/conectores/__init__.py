@@ -14,6 +14,8 @@ from typing import Optional
 import httpx
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.errores import ErrorDeDominio
+from app.core.reintentos_http import con_reintentos
 
 _transporte: Optional[httpx.BaseTransport] = None
 
@@ -22,7 +24,7 @@ def _plazo() -> float:
     try:
         from app.services.settings_service import outbound_http_timeout
         return outbound_http_timeout(default=20)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logging.getLogger(__name__).debug("_plazo: excepcion ignorada", exc_info=True)
         return 20.0
 
@@ -33,10 +35,22 @@ def http(metodo: str, url: str, *, plataforma: str, **kw) -> httpx.Response:
     PENDIENTE 47: 429/503 con `Retry-After` se reintentan (`app/core/reintentos_http.py`): Graph,
     Zoom y Meet limitan así; antes el primer 429 era `conector_rechazado`.
     """
-    from app.core.reintentos_http import con_reintentos
+    # import tardío: los tests sustituyen `cliente_httpx`
+    from app.core.outbound_url import ConexionBloqueada, cliente_httpx, validar_url_o_valueerror
+    # PENDIENTE 134 (22-12-2026): por el validador SSRF único. Aquí llegan URLs que vienen en las respuestas
+    # (`@odata.nextLink` de Graph, `download_url` de Zoom) y se siguen redirecciones: cada salto y la IP final
+    # se comprueban.
+    validar_url_o_valueerror(url, field=plataforma)
+    opciones: dict = {"timeout": _plazo(), "follow_redirects": True}
+    if _transporte is not None:
+        opciones["transport"] = _transporte
     try:
-        with httpx.Client(timeout=_plazo(), transport=_transporte, follow_redirects=True) as c:
+        with cliente_httpx(**opciones) as c:
             r = con_reintentos(lambda: c.request(metodo, url, **kw), que=plataforma)
+    except ConexionBloqueada as exc:   # el nombre resolvió a una red interna al conectar (DNS rebinding)
+        raise ErrorConCodigo("url_red_no_permitida", campo=plataforma) from exc
+    except ErrorDeDominio as exc:   # una redirección a una red no permitida
+        raise ErrorConCodigo(exc.code or "url_no_valida", detail=str(exc.detail), **(exc.params or {})) from exc
     except httpx.HTTPError as exc:
         raise ErrorConCodigo("conector_no_responde", detail=f"{plataforma}: {exc}") from exc
     if r.status_code in (401, 403):

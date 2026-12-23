@@ -21,6 +21,18 @@ from app.models.portal_autoservicio import SuscripcionPushDelPortal
 from app.models.training import Course
 from app.services.portal_valor.comun import (ahora, auditar_cliente, cliente_de, hoy, iso, num,  # noqa: F401
                                              ultima_entrada_por_cliente, usuarios_del_cliente)
+import io
+from app.core.capacidades import CAPACIDADES
+from app.models.client_portal import ClientUser
+from app.models.clients import Client
+from app.models.portal_autoservicio import PapelDelPortal
+from app.models.user import User
+from app.services.avisos_del_portal import avisar_al_cliente
+from app.services.collaboration import _push
+from app.services.idiomas_del_portal import idioma_para_el_cliente
+from app.services.numbering import siguiente_codigo
+from app.services.settings_service import get_runtime_namespace
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +57,10 @@ PAPEL_FORMACION = "responsable_formacion"
 
 
 def ajustes(db, org: str):
-    from app.services.settings_service import get_runtime_namespace
     return get_runtime_namespace(db, AJUSTES, org_id=org)
 
 
 def codigo_nuevo(db, entidad: str, org: str) -> str:
-    from app.services.numbering import siguiente_codigo
     return siguiente_codigo(db, entidad, prefijo=PREFIJOS[entidad], relleno=4, org_id=org)
 
 
@@ -59,7 +69,6 @@ def papeles_validos(db, org: str) -> list[str]:
 
 
 def papeles_de(db, cliente) -> set[str]:
-    from app.models.portal_autoservicio import PapelDelPortal
     return {p for (p,) in db.query(PapelDelPortal.papel).filter(PapelDelPortal.organization_id == cliente.organization_id,
                                                                PapelDelPortal.client_user_id == cliente.id)}
 
@@ -74,8 +83,6 @@ def exigir_papel(db, cliente, papel: str) -> None:
 
 
 def usuarios_con_papel(db, org: str, client_id: Optional[str], papel: str) -> list:
-    from app.models.client_portal import ClientUser
-    from app.models.portal_autoservicio import PapelDelPortal
     q = (db.query(ClientUser).join(PapelDelPortal, PapelDelPortal.client_user_id == ClientUser.id)
          .filter(PapelDelPortal.organization_id == org, PapelDelPortal.papel == papel,
                  ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None)))
@@ -88,7 +95,6 @@ def ref_cliente(db, org: str, client_id: Optional[str]) -> Optional[dict]:
     """«código · nombre» de la empresa cliente (nunca su id en pantalla)."""
     if not client_id:
         return None
-    from app.models.clients import Client
     c = db.query(Client).filter(Client.organization_id == org, Client.id == client_id).first()
     if c is None:
         return None
@@ -96,7 +102,6 @@ def ref_cliente(db, org: str, client_id: Optional[str]) -> Optional[dict]:
 
 
 def refs_clientes(db, org: str, ids: Iterable[Optional[str]]) -> dict:
-    from app.models.clients import Client
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -123,7 +128,6 @@ def curso_del_portal(db, org: str, codigo: str) -> Course:
 def push_al_usuario(db, client_user_id: str, titulo: str, seccion: str) -> int:
     """Push de la PWA a las suscripciones activas del usuario (aquí y no en `apariencia`: lo usa `avisar_usuario`
     y así no hay ciclo de imports)."""
-    from app.services.collaboration import _push
     if not _push.is_configured():
         return 0
     n = 0
@@ -139,25 +143,20 @@ def push_al_usuario(db, client_user_id: str, titulo: str, seccion: str) -> int:
 
 def avisar_usuario(db, org: str, client_user, clave: str, seccion: str, **datos) -> None:
     """Campana del portal (bandeja `notifications`) en el idioma del usuario y, si la tiene, push de la PWA."""
-    from app.services.avisos_del_portal import avisar_al_cliente
-    from app.services.textos_de_salida import texto
-    from app.services.idiomas_del_portal import idioma_para_el_cliente
     # PENDIENTE 97: su idioma si su empresa lo ofrece en el portal; si no, el de por defecto del portal.
     titulo = texto(clave, idioma_para_el_cliente(db, client_user), **datos)[:200]
     avisar_al_cliente(db, organization_id=org, client_user_id=client_user.id, titulo=titulo, tipo="system",
                       seccion=seccion)
     try:
         push_al_usuario(db, client_user.id, titulo, seccion)
-    except Exception:  # noqa: BLE001 - el push es un extra; la campana ya tiene el aviso
+    except Exception:  # el push es un extra; la campana ya tiene el aviso
         logger.debug("push del portal no enviado a %s", client_user.id, exc_info=True)
 
 
 def avisar_equipo(db, org: str, capacidad: str, clave: str, url: str, **datos) -> int:
     """Aviso en la campana del back a quien tiene una capacidad (por su rol base), en su idioma."""
-    from app.core.capacidades import CAPACIDADES
-    from app.models.user import User
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.textos_de_salida import texto
     roles = CAPACIDADES[capacidad].roles
     respaldo = texto(clave, None, **datos)[:200]
     n = 0
@@ -171,6 +170,7 @@ def avisar_equipo(db, org: str, capacidad: str, clave: str, url: str, **datos) -
 
 def auditar(db, user, accion: str, recurso: str, ident: Optional[str], nombre: Optional[str],
             valores: Optional[dict] = None, anteriores: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, user, accion, recurso, ident, nombre, old_values=anteriores, new_values=valores or {},
               organization_id=getattr(user, "organization_id", None))
@@ -181,6 +181,7 @@ def auditar(db, user, accion: str, recurso: str, ident: Optional[str], nombre: O
 def guardar_fichero(contenido: bytes, nombre: str, carpeta: str, org: str, version: int = 1,
                     tipo: str = "application/octet-stream") -> tuple[str, str]:
     """(clave, sha256) del fichero guardado en `s3_service.file_storage` (S3/MinIO o el respaldo local con cuota)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     clave, _tam = file_storage.upload_file(contenido, nombre, carpeta, version, tipo, organization_id=org)
     return clave, hashlib.sha256(contenido).hexdigest()
@@ -190,15 +191,17 @@ def url_firmada(clave: str, org: str) -> Optional[str]:
     """URL firmada con caducidad (S3: directa al bucket, también para el vídeo; local: la de la API con token)."""
     if not clave:
         return None
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     try:
         return file_storage.generate_presigned_url(clave, organization_id=org)
-    except Exception:  # noqa: BLE001 - sin almacén, sin enlace (la pantalla lo dice)
+    except Exception:  # sin almacén, sin enlace (la pantalla lo dice
         logger.warning("sin URL firmada para %s", clave, exc_info=True)
         return None
 
 
 def bytes_de(clave: str, org: str) -> bytes:
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     try:
         return file_storage.get_file_bytes(clave, organization_id=org)
@@ -209,22 +212,28 @@ def bytes_de(clave: str, org: str) -> bytes:
 def borrar_fichero(clave: Optional[str], org: str) -> None:
     if not clave:
         return
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     try:
         file_storage.delete_file(clave, organization_id=org)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("no se pudo borrar %s del almacén", clave, exc_info=True)
 
 
 def pdf_sencillo(db, org: str, idioma: Optional[str], titulo: str, parrafos: list[str],
                  filas: Optional[list[list]] = None, pie: Optional[str] = None) -> bytes:
     """PDF con la marca de la empresa (certificados, SLA, evidencias): título, párrafos y una tabla opcional."""
-    import io
+    # import tardío: reportlab.lib.pagesizes no se carga al arrancar
     from reportlab.lib.pagesizes import A4
+    # import tardío: reportlab.lib.styles no se carga al arrancar
     from reportlab.lib.styles import ParagraphStyle
+    # import tardío: reportlab.lib.units no se carga al arrancar
     from reportlab.lib.units import cm
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
+    # import tardío: app.services.invoice_pdf carga reportlab.lib, que no se carga al arrancar
     from app.services.invoice_pdf import _esc, _fuentes
     normal, negrita = _fuentes(idioma)
     marca = marca_de_organizacion(db, org)

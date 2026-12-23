@@ -14,6 +14,9 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.traduccion import TranslationCacheEntry
+from app.db.empresa_obligatoria import empresa_para_registro
+from app.services.traduccion.ajustes import dias_de_cache
+from sqlalchemy import func
 
 _SEPARADOR = "\x1f"
 
@@ -39,7 +42,6 @@ def guardar(db: Session, org_id: str, clave_: str, origen: Optional[str], destin
             proveedor: str, caracteres: int) -> None:
     # 24-11-2026 (migración 208): la caché es por empresa; sin ella no se guarda
     # (la fila cortaría el guardado de quien traduce con `fila_sin_empresa`).
-    from app.db.empresa_obligatoria import empresa_para_registro
     org_id = empresa_para_registro(db, org_id)
     if not org_id:
         return
@@ -60,7 +62,6 @@ def purgar(db: Session, org_id: str) -> int:
     Una empresa cada vez: la tarea del worker la recorre con `_por_organizacion`,
     que publica el contexto de cada una y confirma tras cada una.
     """
-    from app.services.traduccion.ajustes import dias_de_cache
 
     dias = dias_de_cache(db, org_id)
     if dias <= 0:
@@ -72,7 +73,6 @@ def purgar(db: Session, org_id: str) -> int:
 
 
 def estadisticas(db: Session, org_id: str) -> dict:
-    from sqlalchemy import func
     total, caracteres, aciertos = db.query(
         func.count(TranslationCacheEntry.id), func.coalesce(func.sum(TranslationCacheEntry.characters), 0),
         func.coalesce(func.sum(TranslationCacheEntry.hits), 0),

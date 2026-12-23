@@ -34,6 +34,8 @@ from app.services.alm_uso._comun import (
     ahora, ajuste_int, cargar_json, coste_unitario_anual, exigir_org, moneda_de_licencia, volcar_json,
 )
 from app.services.textos_de_salida import texto
+from app.services.alm_uso._comun import con_nombres
+from app.services.alm_uso.estado import Lector
 
 
 def _lic(db: Session, org: str, lid: str) -> ALMLicense:
@@ -58,6 +60,7 @@ def reglas(db: Session, org: str) -> list[dict]:
 
 
 def guardar_regla(db: Session, usuario, datos: dict, regla_id: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     servicios = [str(s).strip() for s in (datos.get("servicios") or []) if str(s).strip()]
@@ -91,6 +94,7 @@ def guardar_regla(db: Session, usuario, datos: dict, regla_id: Optional[str] = N
 
 
 def borrar_regla(db: Session, usuario, regla_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     n = db.query(ALMUsoNivel).filter(ALMUsoNivel.id == regla_id, ALMUsoNivel.organization_id == org).first()
@@ -133,7 +137,6 @@ def _servicios_usados(fila: dict, desde: datetime) -> set:
 
 
 def propuestas(db: Session, org: str) -> dict:
-    from app.services.alm_uso.estado import Lector
     exigir_org(org)
     ventana = ajuste_int(db, "ALM_RIGHTSIZING_WINDOW_DAYS", org, minimo=1)
     desde = ahora() - timedelta(days=ventana)
@@ -167,7 +170,6 @@ def propuestas(db: Session, org: str) -> dict:
                            "servicios_que_justifican": sorted(justifican), "servicios_usados": sorted(usados),
                            "ultimo_uso": fila["ultimo_uso"], "fuente": fila["fuente"], "fiabilidad": fila["fiabilidad"],
                            "ahorro_anual": unitario, "moneda": moneda_de_licencia(db, sup, org)})
-    from app.services.alm_uso._comun import con_nombres
     return {"items": con_nombres(db, org, salida, license_key="license_superior_id"),
             "ahorro_anual_total": round(ahorro, 2), "ventana_dias": ventana}
 
@@ -176,6 +178,7 @@ def decidir(db: Session, usuario, nivel_id: str, assignment_id: str, aceptar: bo
             motivo: Optional[str] = None) -> dict:
     """Aceptar: cierra la asignación superior y asigna la inferior al mismo titular. Descartar: no vuelve a proponerse."""
     from app.services import alm_asignaciones
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     actual = {(p["nivel_id"], p["assignment_id"]): p for p in propuestas(db, org)["items"]}

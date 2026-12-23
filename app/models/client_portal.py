@@ -16,11 +16,17 @@ from app.db.texto_cifrado import TextoCifrado
 # junction table: many-to-many ClientUser ↔ Project
 from sqlalchemy import Table
 from app.models.fichas import Ficha
+# PENDIENTE 108 (migración 383): con su empresa (la del usuario del portal, que es la del proyecto) y RLS como el
+# resto. Las altas van por `client_portal_service.clientes._enlazar_proyectos`, que pone la empresa y solo admite
+# proyectos de esa empresa; `ClientUser.projects` se usa para leer y para que el ORM borre la fila con el usuario.
 client_user_projects = Table(
     "client_user_projects",
     Base.metadata,
     Column("client_user_id", String(36), ForeignKey("client_users.id", ondelete="CASCADE"), primary_key=True),
     Column("project_id",     String(36), ForeignKey("projects.id",      ondelete="CASCADE"), primary_key=True, index=True),
+    Column("organization_id", String(36),
+           ForeignKey("organizations.id", ondelete="CASCADE", name="fk_client_user_projects_organization_id"),
+           nullable=False, index=True),
 )
 
 

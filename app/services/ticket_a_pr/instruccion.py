@@ -22,6 +22,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.ticket_a_pr import config as _config
+from app.models.task import Task
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,6 @@ def ocultar(texto: Optional[str], db: Optional[Session] = None, usuario=None) ->
 
 def datos_del_origen(origen) -> dict:
     """Título, descripción, tipo y código (lo único que se usa del ticket o la tarea)."""
-    from app.models.task import Task
     if isinstance(origen, Task):
         return {"tipo": "tarea", "codigo": origen.code or "", "titulo": origen.title or "",
                 "descripcion": origen.description or ""}

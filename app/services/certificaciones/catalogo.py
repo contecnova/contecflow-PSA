@@ -45,6 +45,14 @@ from app.services.certificaciones import expresiones
 from app.services.certificaciones.comun import auditar, dump, json_de, org_de
 from app.services.certificaciones.contecflow_proveedor_datos import datos as datos_de_contecflow_proveedor
 from app.services.textos_de_salida import texto_para
+from app.db.contexto_de_tenant import con_empresa
+from app.db.session import sin_filtro_de_tenant
+from app.models.auditorias import AudAuditoria
+from app.models.certificaciones import CertCertificado, CertPrograma
+from app.models.governance import ComplianceEvidence
+from app.services.certificaciones.comun import propio
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger("contecflow.certificaciones")
 
@@ -490,7 +498,6 @@ def asegurar_sembrado(db: Session, org: str) -> None:
     """
     if sembrado(db, org):
         return
-    from sqlalchemy.exc import IntegrityError
     try:
         sembrar(db, org)
         db.commit()
@@ -502,8 +509,6 @@ def asegurar_sembrado(db: Session, org: str) -> None:
 
 def sincronizar_sembrado(db: Session) -> int:
     """Al arrancar: pone al día la biblioteca sembrada de cada empresa que ya la tiene."""
-    from app.db.contexto_de_tenant import con_empresa
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         orgs = [r[0] for r in db.query(CertMarco.organization_id).filter(CertMarco.sembrado.is_(True)).distinct()]
     total = 0
@@ -604,7 +609,6 @@ _TIPO_DE_GRC = {"policy": "documento", "report": "informe_sistema", "audit_log":
 
 def importar_evidencias_grc(db: Session, org: str) -> int:
     """Cada `compliance_evidence` de la empresa, enlazada (una vez) como evidencia de su control común."""
-    from app.models.governance import ComplianceEvidence
     ya = {r[0] for r in db.query(CertEvidencia.compliance_evidence_id).filter(
         CertEvidencia.organization_id == org, CertEvidencia.compliance_evidence_id.isnot(None)).all()}
     n = 0
@@ -641,7 +645,6 @@ def marcos(db: Session, usuario) -> list[dict]:
     org = org_de(usuario)
     asegurar_sembrado(db, org)
     filas = db.query(CertMarco).filter(CertMarco.organization_id == org).order_by(CertMarco.clave).all()
-    from sqlalchemy import func
     cuentas = dict(db.query(CertCorrespondencia.marco_id, func.count(CertCorrespondencia.id))
                    .filter(CertCorrespondencia.organization_id == org).group_by(CertCorrespondencia.marco_id).all())
     activos = dict(db.query(CertCorrespondencia.marco_id, func.count(func.distinct(CertCorrespondencia.control_id)))
@@ -691,7 +694,6 @@ def controles(db: Session, usuario, *, marco: Optional[str] = None, dominio: Opt
 
 def revisar_version(db: Session, usuario, correspondencia_id: str) -> dict:
     """Quita la marca «afectada por cambio de versión» tras revisarla."""
-    from app.services.certificaciones.comun import propio
     r = propio(db, CertCorrespondencia, correspondencia_id, usuario, "correspondencia")
     r.afectado_por_version = False
     m = db.get(CertMarco, r.marco_id)
@@ -807,8 +809,6 @@ def _niveles(valor) -> list[str]:
 def _marcos_en_uso(db: Session, org: str) -> set[str]:
     """Ids y claves de los marcos que usa algo de la empresa: objetivos de un programa (por
     clave, en el JSON), una auditoría o un certificado (por id)."""
-    from app.models.auditorias import AudAuditoria
-    from app.models.certificaciones import CertCertificado, CertPrograma
     usados: set[str] = set()
     for (objetivos,) in db.query(CertPrograma.objetivos).filter(CertPrograma.organization_id == org).all():
         for o in json_de(objetivos, []) or []:
@@ -821,7 +821,6 @@ def _marcos_en_uso(db: Session, org: str) -> set[str]:
 
 
 def _marco_con_cuentas(db: Session, m: CertMarco) -> dict:
-    from sqlalchemy import func
     n = db.query(func.count(CertCorrespondencia.id)).filter(CertCorrespondencia.marco_id == m.id).scalar() or 0
     activos = (db.query(func.count(func.distinct(CertCorrespondencia.control_id)))
                .join(CertControl, CertControl.id == CertCorrespondencia.control_id)
@@ -885,7 +884,6 @@ def editar_marco(db: Session, usuario, marco_id: str, datos: dict) -> dict:
     Un marco sembrado que cambia de contenido queda `editado`: la siembra ya no lo pone al día.
     Al cambiar la versión se guarda la anterior. Los niveles que usan sus correspondencias no
     se pueden quitar (422 `cert_marco_nivel_en_uso`)."""
-    from app.services.certificaciones.comun import propio
     m = propio(db, CertMarco, marco_id, usuario, "marco")
     antes = serializar_marco(m)
     if "nombre" in datos and datos["nombre"] is not None:
@@ -915,8 +913,6 @@ def editar_marco(db: Session, usuario, marco_id: str, datos: dict) -> dict:
 def borrar_marco(db: Session, usuario, marco_id: str) -> dict:
     """Borra un marco PROPIO que nunca se usó (ni programa, ni auditoría, ni certificado), con
     sus correspondencias. Los sembrados nunca se borran (se desactivan)."""
-    from sqlalchemy import func
-    from app.services.certificaciones.comun import propio
     m = propio(db, CertMarco, marco_id, usuario, "marco")
     if m.sembrado:
         raise error(409, "cert_marco_sembrado_no_se_borra")
@@ -1026,7 +1022,6 @@ def editar_control(db: Session, usuario, control_id: str, datos: dict) -> dict:
 
     Cambiar el contenido de un control lo marca `editado`: la siembra ya no lo pisa (ni sus
     correspondencias). Desactivar o reactivar solo no lo marca: la semilla no toca `activo`."""
-    from app.services.certificaciones.comun import propio
     c = propio(db, CertControl, control_id, usuario, "control")
     campos = ("titulo", "descripcion", "dominio", "evidencia_sugerida", "medible_por_plataforma", "activo")
     antes = {k: getattr(c, k) for k in campos}
@@ -1057,7 +1052,6 @@ def editar_control(db: Session, usuario, control_id: str, datos: dict) -> dict:
 
 def anadir_correspondencia(db: Session, usuario, control_id: str, datos: dict) -> dict:
     """Nueva correspondencia control ↔ marco/nivel (propia). El control queda `editado`."""
-    from app.services.certificaciones.comun import propio
     c = propio(db, CertControl, control_id, usuario, "control")
     marco, idc, niv = validar_correspondencia(db, c.organization_id, c, datos.get("marco"), datos.get("id_control"),
                                               datos.get("nivel"))
@@ -1075,7 +1069,6 @@ def anadir_correspondencia(db: Session, usuario, control_id: str, datos: dict) -
 def editar_correspondencia(db: Session, usuario, correspondencia_id: str, datos: dict) -> dict:
     """Cambia el identificador o el nivel de una correspondencia (el marco no: se quita y se añade).
     Si es de la semilla y cambia el identificador, `id_semilla` guarda el de siempre."""
-    from app.services.certificaciones.comun import propio
     r = propio(db, CertCorrespondencia, correspondencia_id, usuario, "correspondencia")
     c = db.get(CertControl, r.control_id)
     marco = db.get(CertMarco, r.marco_id)
@@ -1099,7 +1092,6 @@ def editar_correspondencia(db: Session, usuario, correspondencia_id: str, datos:
 def quitar_correspondencia(db: Session, usuario, correspondencia_id: str) -> dict:
     """Quita una correspondencia. El control queda `editado` para que la semilla no la vuelva a
     crear. Las filas ya creadas de las declaraciones de aplicabilidad no se tocan."""
-    from app.services.certificaciones.comun import propio
     r = propio(db, CertCorrespondencia, correspondencia_id, usuario, "correspondencia")
     c = db.get(CertControl, r.control_id)
     marco = db.get(CertMarco, r.marco_id)

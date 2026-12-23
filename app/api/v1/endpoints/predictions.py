@@ -22,6 +22,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services import ml_trainer
+from app.db.rls import tenant_de
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,6 @@ def _predicciones(db: Session, current_user: User, project_ids: list) -> dict:
     """
     from app.core import cache_compartida as cache
     from app.core.config import settings
-    from app.db.rls import tenant_de
 
     superadmin = bool(getattr(current_user, "is_superadmin", False))
     ttl = int(settings.PREDICCIONES_CACHE_TTL_S or 0)

@@ -19,6 +19,12 @@ from sqlalchemy import and_, case, func
 from app.models.training import Certification, Course, CourseEnrollment, CourseStatus
 from app.services.analitica.salida.exportar import csv_texto
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION, MAX_INFORME_COMPLETO, MAX_LISTA_SIN_PAGINAR
+from app.core.config import settings
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.client_portal import ClientUser
+from app.services.textos_de_salida import texto
+from datetime import timezone
 
 
 def adopcion(db, org: str, client_id: str) -> dict:
@@ -96,12 +102,11 @@ def resumen(db, org: str) -> list[dict]:
 
 
 def personas(db, org: str, client_id: str) -> list[dict]:
-    from app.models.client_portal import ClientUser
     hoy = comun.hoy()
     filas = (db.query(CourseEnrollment, Course, ClientUser).join(Course, Course.id == CourseEnrollment.course_id)
              .join(ClientUser, ClientUser.id == CourseEnrollment.client_user_id)
              .filter(CourseEnrollment.organization_id == org, CourseEnrollment.client_id == client_id,
-                     Course.destinatario == "portal").order_by(ClientUser.full_name, Course.title).limit(10000).all())
+                     Course.destinatario == "portal").order_by(ClientUser.full_name, Course.title).limit(MAX_INFORME_COMPLETO).all())
     return [{"persona": u.full_name, "correo": u.email, "curso": c.codigo, "titulo": c.title,
              "obligatoria": bool(e.obligatoria), "plazo": comun.iso(e.plazo),
              "estado": getattr(e.status, "value", e.status), "avance_pct": int(e.avance_pct or 0), "nota": e.score,
@@ -118,7 +123,6 @@ def informe_cliente(db, org: str, client_id: str) -> dict:
 
 
 def informe_csv(db, org: str, client_id: str, idioma: Optional[str] = None) -> str:
-    from app.services.textos_de_salida import texto
     cols = ("persona", "correo", "curso", "titulo", "obligatoria", "plazo", "estado", "avance_pct", "nota",
             "completado")
     # El exportador único: separador regional y fórmulas neutralizadas (`celdas_seguras`).
@@ -128,7 +132,6 @@ def informe_csv(db, org: str, client_id: str, idioma: Optional[str] = None) -> s
 
 def informe_pdf(db, org: str, client_id: str, idioma: Optional[str] = None) -> bytes:
     """Evidencia para su auditor: por curso, con la adopción y los certificados."""
-    from app.services.textos_de_salida import texto
     inf = informe_cliente(db, org, client_id)
     cab = [texto(f"ps.csv.{c}", idioma) for c in ("curso", "titulo", "asignadas", "completadas", "pct", "vencidas")]
     filas = [cab] + [[c["codigo"], c["titulo"], c["asignadas"], c["completadas"], f"{c['pct'] or 0} %", c["vencidas"]]
@@ -146,7 +149,6 @@ def informe_pdf(db, org: str, client_id: str, idioma: Optional[str] = None) -> b
 # ── Trabajo diario ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 def recordatorios(db, org: str) -> int:
-    from app.models.client_portal import ClientUser
     dias = int(comun.ajustes(db, org).PORTAL_FORMACION_RECORDATORIO_DIAS or 0)
     if dias <= 0:
         return 0
@@ -157,13 +159,12 @@ def recordatorios(db, org: str) -> int:
                      CourseEnrollment.completado_at.is_(None), CourseEnrollment.plazo.isnot(None),
                      CourseEnrollment.plazo <= hoy + timedelta(days=dias), Course.estado_publicacion == "publicado",
                      ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None))
-             .limit(5000).all())
+             .limit(MAX_EXPORTACION_POR_PETICION).all())
     n = 0
     vencidas: dict[str, int] = {}
     for e, c, u in filas:
         ultimo = e.recordado_at
         if ultimo is not None and ultimo.tzinfo is None:
-            from datetime import timezone
             ultimo = ultimo.replace(tzinfo=timezone.utc)
         if e.plazo < hoy and e.client_id:
             vencidas[e.client_id] = vencidas.get(e.client_id, 0) + 1
@@ -186,22 +187,20 @@ def renovar_caducados(db, org: str) -> int:
     for cert in db.query(Certification).filter(Certification.organization_id == org,
                                                Certification.client_user_id.isnot(None),
                                                Certification.course_id.isnot(None),
-                                               Certification.expires_at < hoy).limit(2000):
+                                               Certification.expires_at < hoy).limit(MAX_LISTA_SIN_PAGINAR):
         e = db.query(CourseEnrollment).filter(CourseEnrollment.course_id == cert.course_id,
                                               CourseEnrollment.client_user_id == cert.client_user_id,
                                               CourseEnrollment.obligatoria.is_(True),
                                               CourseEnrollment.completado_at.isnot(None)).first()
         if e is not None and e.completado_at.date() <= cert.expires_at:
             e.status, e.completado_at, e.avance_pct, e.recordado_at = CourseStatus.planned, None, 0, None
-            e.plazo = hoy + timedelta(days=30)
+            e.plazo = hoy + timedelta(days=settings.PORTAL_FORMACION_PLAZO_RENOVACION_DIAS)
             n += 1
     return n
 
 
 def purgar(db, org: str) -> int:
     """Retención: avance, notas y certificados de usuarios del portal archivados hace más de N días."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from app.models.client_portal import ClientUser
     dias = int(comun.ajustes(db, org).PORTAL_FORMACION_RETENCION_DIAS or 0)
     if dias <= 0:
         return 0

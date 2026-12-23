@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
 from typing import Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import inspect
 from app.models.settings import AppSetting
+from app.services.textos_de_salida import TEXTOS
 
 
 logger = logging.getLogger("app.services.bi_collaboration_service")
@@ -26,7 +26,9 @@ CACHE_POLICY_KEY = "bi.collab.cache.policy"
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _to_json_value(value: Any) -> str:
@@ -81,8 +83,8 @@ def _emit_dashboard_notification(
     """
     if not recipient_user_id:
         return
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.textos_de_salida import TEXTOS
     clave = f"bi_panel.aviso.{event_type}"
     aviso = {"titulo": clave if clave in TEXTOS else "bi_panel.aviso.otro", "params": {"panel": dashboard_key}}
     notify_user(

@@ -28,6 +28,34 @@ import logging
 from typing import Any, Callable, Iterable, Optional
 
 from sqlalchemy.orm import Session
+import calendar
+import uuid
+from app.core.timeutil import resolve_zone, today_in, using_zone, zone_for_client, zone_for_user
+from app.db import session as _sesion
+from app.db.session import sin_filtro_de_tenant
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.clients import Client
+from app.models.imputation import Imputation
+from app.models.mfa import Organization
+from app.models.project import FACTURACION_RETAINER, Project
+from app.models.service_desk import ITSMChangeRequest, Ticket
+from app.models.user import User, UserRole, UserStatus
+from app.services.bi_intelligence_service import ml_detect_anomalies_multivariate
+from app.services.externos.ciclo import acceso_vigente, caducar_accesos
+from app.services.horario import efectivo as hor, tramos as tr
+from app.services.numbering import next_numbered_code
+from app.services.proveedores.grc import avisos_diarios
+from app.services.proveedores.medicion import medir_todo
+from app.services.revenue_service import run_monthly_recognition
+from app.services.service_desk.analytics_service import _snapshot_de_empresa
+from app.services.service_desk.change_impact_service import ESTADOS_PENDIENTES_DE_CAB, score_and_persist
+from app.services.service_desk.change_service import _maybe_auto_approve
+from app.services.service_desk.incident_intelligence_service import detect_recurring_incidents
+from app.services.service_desk.problem_service import create_problem_from_correlation
+from app.services.settings_service.por_empresa import iva_de_empresa, moneda_de_empresa
+from datetime import date
+from sqlalchemy import func
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +79,6 @@ class FalloParcial(RuntimeError):
 
 
 def organizaciones_activas(db: Session) -> list[str]:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.mfa import Organization
 
     with sin_filtro_de_tenant(db):
         return [o for (o,) in db.query(Organization.id)
@@ -70,8 +96,7 @@ def en_cada_organizacion(tarea: str, trabajo: Trabajo, *,
     publicada era el dia UTC: entre las 00:00 y la 01:00 en Madrid, o toda la
     tarde en Mexico, la tarea trabajaba con un dia distinto del que ve la empresa.
     """
-    from app.core.timeutil import resolve_zone, using_zone
-    from app.db import session as _sesion
+    # import tardío: los tests sustituyen `zona_de_empresa`
     from app.services.settings_service.por_empresa import zona_de_empresa
 
     with _sesion.worker_db_session() as db:
@@ -128,7 +153,6 @@ TRAMO_DE_AVISOS_MINUTOS = 15
 
 def tramo_de_hora(hhmm: str) -> int:
     """'08:30' → número de tramo del día (0..95). Error si no es HH:MM."""
-    from app.services.horario import tramos as tr
     return tr.minutos(hhmm) // TRAMO_DE_AVISOS_MINUTOS
 
 
@@ -140,10 +164,10 @@ def organizaciones_a_su_hora(clave_hora: str, *, ahora=None) -> list[str]:
     ajuste `clave_hora`. Una empresa con zona u hora ilegibles se
     registra y se salta (no tumba el aviso de las demás).
     """
-    from zoneinfo import ZoneInfo
 
+    # import tardío: los tests sustituyen `utcnow`
     from app.core.timeutil import utcnow
-    from app.db import session as _sesion
+    # import tardío: los tests sustituyen `zona_de_empresa`
     from app.services.settings_service.por_empresa import ajuste_de_empresa, zona_de_empresa
 
     ahora = ahora or utcnow()
@@ -189,20 +213,13 @@ def personas_sin_imputar_hoy(db: Session, org_id: str) -> list[str]:
     sabado—, festivos de empresa y sede, ausencias aprobadas); antes, L-V fijo y
     capacidad/5. Quien hoy no trabaja (o esta de vacaciones) no sale.
     """
-    from sqlalchemy import func
 
     from app.core import timeutil
-    from app.core.timeutil import using_zone, zone_for_user
-    from app.models.imputation import Imputation
-    from app.models.mfa import Organization
-    from app.models.user import User, UserRole, UserStatus
 
     org = db.get(Organization, org_id)
     # Externos como internos (migracion 178): el externo con acceso vigente
     # imputa como todos y recibe el mismo recordatorio; el que no tiene acceso
     # no (sus horas las registra el PM).
-    from app.services.externos.ciclo import acceso_vigente
-    from app.services.horario import efectivo as hor
     empleados = [u for u in db.query(User).filter(
         User.is_active.is_(True), User.status == UserStatus.active,
         User.role.in_((UserRole.employee, UserRole.subcontractor)),
@@ -231,13 +248,10 @@ def personas_sin_imputar_hoy(db: Session, org_id: str) -> list[str]:
 def externos_caducidad_y_asignaciones(db: Session, org_id: str) -> dict:
     """Externos: aviso previo de fin de acceso, accesos caducados (sin acceso y
     sesiones revocadas) y asignaciones vencidas (dejan de ser miembros)."""
-    from app.services.externos.ciclo import caducar_accesos
-    from app.services.proveedores.grc import avisos_diarios
     resultado = caducar_accesos(db, org_id)
     # Migracion 189: documentos de proveedor por caducar, accesos caducados y revisiones de riesgo.
     resultado.update(avisos_diarios(db, org_id))
     # Migracion 191: recuento diario de dispositivos/usuarios de los servicios medidos en la CMDB.
-    from app.services.proveedores.medicion import medir_todo
     resultado.update(medir_todo(db, org_id))
     return resultado
 
@@ -254,17 +268,8 @@ def generar_facturas_de_retainer(db: Session, org_id: str) -> dict:
     factura por proyecto y mes. Cada factura se confirma sola: un proyecto que
     falla no deshace las de los demas, y el fallo sale al final (`FalloParcial`).
     """
-    import uuid
-    from datetime import date
 
     from app.core import timeutil
-    from app.core.timeutil import using_zone, zone_for_client
-    from app.models.billing_reports import Invoice, InvoiceStatus
-    from app.models.clients import Client
-    from app.models.mfa import Organization
-    from app.models.project import FACTURACION_RETAINER, Project
-    from app.services.numbering import next_numbered_code
-    from app.services.settings_service.por_empresa import iva_de_empresa, moneda_de_empresa
 
     org = db.get(Organization, org_id)
     proyectos = db.query(Project).filter(
@@ -280,7 +285,6 @@ def generar_facturas_de_retainer(db: Session, org_id: str) -> dict:
             clientes[cid] = db.query(Client).filter(Client.id == cid).first()
         return clientes.get(cid)
 
-    import calendar
 
     generadas, errores = [], []
     for proj in proyectos:
@@ -342,8 +346,6 @@ def generar_facturas_de_retainer(db: Session, org_id: str) -> dict:
 
 def crear_problemas_recurrentes(db: Session, org_id: str) -> dict:
     """Un Problem (con RCA de IA) por cada grupo de incidentes repetidos."""
-    from app.services.service_desk.incident_intelligence_service import detect_recurring_incidents
-    from app.services.service_desk.problem_service import create_problem_from_correlation
 
     grupos = detect_recurring_incidents(db)
     creados, errores = 0, []
@@ -369,9 +371,6 @@ def crear_problemas_recurrentes(db: Session, org_id: str) -> dict:
 
 def puntuar_cambios_pendientes(db: Session, org_id: str, limite: int = 50) -> dict:
     """Riesgo de los cambios pendientes de CAB sin puntuar; aprueba los estandar de bajo riesgo."""
-    from app.models.service_desk import ITSMChangeRequest
-    from app.services.service_desk.change_impact_service import ESTADOS_PENDIENTES_DE_CAB, score_and_persist
-    from app.services.service_desk.change_service import _maybe_auto_approve
 
     pendientes = (
         db.query(ITSMChangeRequest)
@@ -409,9 +408,6 @@ def reconocer_ingresos_si_es_dia_1(db: Session, org_id: str) -> dict:
     disparo a las 02:00 del dia 1, una organizacion en UTC-6 estaba aun en el
     dia 31 y su periodo salia desplazado. El lote es idempotente.
     """
-    from app.core.timeutil import resolve_zone, today_in
-    from app.models.mfa import Organization
-    from app.services.revenue_service import run_monthly_recognition
 
     org = db.get(Organization, org_id)
     hoy = today_in(resolve_zone(getattr(org, "timezone", None)))
@@ -423,8 +419,6 @@ def reconocer_ingresos_si_es_dia_1(db: Session, org_id: str) -> dict:
 
 def instantanea_itsm(db: Session, org_id: str) -> dict:
     """Instantanea horaria de KPIs ITSM de la organizacion (solo si tiene tickets)."""
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.analytics_service import _snapshot_de_empresa
 
     if db.query(Ticket.id).filter(Ticket.organization_id == org_id).first() is None:
         return {"omitido": "sin tickets"}
@@ -433,6 +427,7 @@ def instantanea_itsm(db: Session, org_id: str) -> dict:
 
 def publicar_kpis_de_bi(db: Session, org_id: str) -> dict:
     """KPIs de BI al canal de Redis de la organizacion (WebSocket sin sondeo)."""
+    # import tardío: los tests sustituyen `publish_kpi_snapshot`
     from app.services.bi_intelligence_service import instantanea_kpi, publish_kpi_snapshot
 
     publish_kpi_snapshot(org_id, instantanea_kpi(db, org_id))
@@ -441,7 +436,6 @@ def publicar_kpis_de_bi(db: Session, org_id: str) -> dict:
 
 def calentar_modelos_de_bi(db: Session, org_id: str) -> dict:
     """Ejercita el entrenamiento de IsolationForest con la serie de la organizacion."""
-    from app.services.bi_intelligence_service import ml_detect_anomalies_multivariate
 
     ml_detect_anomalies_multivariate(db, organization_id=org_id, contamination=0.1)
     return {"calentado": True}

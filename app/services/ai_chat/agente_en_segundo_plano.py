@@ -14,13 +14,27 @@ import logging
 import time
 from datetime import datetime, timezone
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+from app.core.codigos_de_error import error
+from app.core.encryption import decrypt_value
+from app.db import session as _sesion
+from app.models.ai_chat import AIAgentExecution, AIAgentStep
+from app.models.user import User
+from app.services.ai_chat.agent_loop import run_tool_use_loop
+from app.services.ai_chat.core_service import log_action as _log_action
+from app.services.ai_chat.tool_execution_service import (
+    AGENT_TOOLS,
+    WRITE_ACTION_TOOLS,
+    build_agent_system_prompt as _build_agent_system_prompt,
+    execute_tool as _execute_tool,
+)
+from app.services.entrada_service import fijar_empresa_fuera_de_peticion
 
 logger = logging.getLogger(__name__)
 
 
 def encolar_ejecucion(db, execution, instruction: str, user_id: str, auto_approve: bool = False) -> None:
     """La confirma y la manda al worker. Sin cola queda como fallida y se dice (antes, «en cola» para siempre)."""
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `enviar_tarea`
     from app.core.segundo_plano import enviar_tarea
     db.commit()   # el worker la busca por su id
     try:
@@ -38,7 +52,6 @@ class EjecucionNoEncontrada(LookupError):
 
 def _proveedor_del_agente(db, current_user):
     """Proveedor activo, su clave descifrada y su URL base (la de la familia OpenAI si no trae)."""
-    from app.core.encryption import decrypt_value
     from app.services import ai_tools as _herr
     from app.services.ai_provider_service import get_default_provider as _gdp
 
@@ -90,7 +103,6 @@ def _modelo_del_agente(active_prov) -> str:
 def _guardar_paso(db, execution, pendientes: list, step_data: dict) -> None:
     """Guarda un paso del bucle. Auditoría 22-11-2026 (A7): una escritura sin aprobar queda guardada tal cual para
     aprobarla después (`POST /ai/agent/{id}/steps/{step_id}/approve`)."""
-    from app.models.ai_chat import AIAgentStep
     tool_result = step_data["output"]
     pendiente = isinstance(tool_result, dict) and tool_result.get("status") == "pending_approval"
     if pendiente:
@@ -128,8 +140,6 @@ def _correr(db, execution, current_user, instruction: str, user_id: str, auto_ap
     # Revision 2026-11: todo corre en la empresa de quien lo pidio; y
     # (2026-11b) en la que lo pidio, la de la ejecucion, no la de su ficha.
     # PENDIENTE 57: un superadmin, en la empresa elegida vigente o en ninguna (nunca `libre`).
-    from app.db import session as _sesion
-    from app.services.entrada_service import fijar_empresa_fuera_de_peticion
     fijar_empresa_fuera_de_peticion(db, current_user, getattr(execution, "organization_id", None))
     _sesion.publicar_contexto_de_tenant(db, current_user)
 
@@ -143,8 +153,6 @@ def _correr(db, execution, current_user, instruction: str, user_id: str, auto_ap
 
     agent_model = _modelo_del_agente(active_prov)
 
-    from app.services.ai_chat.agent_loop import run_tool_use_loop
-    from app.services.ai_chat.tool_execution_service import WRITE_ACTION_TOOLS
 
     pendientes: list = []
 
@@ -195,15 +203,6 @@ def ejecutar_agente(execution_id: str, instruction: str, user_id: str, auto_appr
     tarea quede en FAILURE con su traza. Un bloqueo de gobernanza no es un
     fallo del sistema: queda en la ejecucion y se devuelve.
     """
-    from app.db import session as _sesion
-    from app.models.ai_chat import AIAgentExecution
-    from app.models.user import User
-    from app.services.ai_chat.core_service import log_action as _log_action
-    from app.services.ai_chat.tool_execution_service import (
-        AGENT_TOOLS,
-        build_agent_system_prompt as _build_agent_system_prompt,
-        execute_tool as _execute_tool,
-    )
 
     with _sesion.worker_db_session() as db:
         execution = None

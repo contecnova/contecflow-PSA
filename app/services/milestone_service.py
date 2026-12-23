@@ -31,7 +31,7 @@ from app.models.pipeline import Contract
 from app.models.project import Project
 from app.models.project import Project as Proj
 from app.services.notifications import notify_user
-from app.core import timeutil
+from app.core import dinero, timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
@@ -40,6 +40,8 @@ from app.core.codigos_de_error import error
 HITO_PENDIENTE, HITO_COMPLETADO, HITO_PENDIENTE_DE_APROBAR = "pending", "completed", "pending_approval"
 HITO_APROBADO, HITO_RECHAZADO, HITO_FACTURADO = "approved", "rejected", "invoiced"
 from app.services.textos_de_salida import aviso_de, texto_para
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.pir.programacion import al_completar_hito
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +78,7 @@ def get_milestone_by_id(db: Session, milestone_id: str):
 
 
 def update_milestone_fields(db: Session, m, fields: dict, usuario=None):
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     cambios = {k: v for k, v in fields.items()
                if v != getattr(m, k) and (v is not None or k in ("description", "due_date", "billing_amount", "billing_pct"))}
@@ -139,7 +142,7 @@ def compute_billing_amount(milestone, db: Session) -> Optional[float]:
             )
             if not total:
                 return None
-            return round(total * milestone.billing_pct / 100, 2)
+            return dinero.a_float(dinero.porcentaje(total, milestone.billing_pct))   # PENDIENTE 105
     return None
 
 
@@ -161,7 +164,6 @@ def complete_milestone(milestone_id: str, current_user: User, db: Session):
     m.completed_by = current_user.id
     m.billing_status = HITO_COMPLETADO
     # Migración 206 (docs/PIR.md): la puesta en marcha programa la PIR del proyecto.
-    from app.services.pir.programacion import al_completar_hito
     al_completar_hito(db, m, current_user)
     db.commit()
 
@@ -243,7 +245,6 @@ def decide_milestone_approval(
     if m.billing_status != HITO_PENDIENTE_DE_APROBAR:
         raise error(400, "hito_no_pendiente", detail=f"El milestone no está pendiente de aprobación (estado: {m.billing_status})", estado=m.billing_status)
     # Revisión 2026-11: quien pidió la aprobación no la decide (segregación de funciones).
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, m.approval_requested_by, current_user, "milestone", m.id)
 
     if approved:
@@ -306,6 +307,8 @@ def generate_milestone_invoice(milestone_id: str, current_user: User, db: Sessio
     # Atomic: invoice header + line + milestone status flip must all land or none
     # do — a partial write would leave a milestone marked invoiced with no/empty
     # invoice (or vice versa). atomic() commits on success, rolls back on error.
+    # PENDIENTE 105: base, IVA y total en Decimal con un solo redondeo comercial (total = base + cuota).
+    base, cuota, total = dinero.totales([amount], iva)
     with atomic(db):
         inv = Invoice(
             id=str(uuid.uuid4()),
@@ -315,12 +318,10 @@ def generate_milestone_invoice(milestone_id: str, current_user: User, db: Sessio
             client_name=getattr(proj, "client_name", ""),
             number=invoice_num,
             issue_date=timeutil.today(),
-            subtotal=amount,
+            subtotal=base,
             tax_rate=iva,
-            tax_amount=round(amount * iva / 100, 2),
-            # 2026-11-22: total = base + cuota ya redondeada (antes se redondeaba
-            # aparte y podia diferir un centimo de subtotal + IVA).
-            total=round(amount + round(amount * iva / 100, 2), 2),
+            tax_amount=cuota,
+            total=total,
             currency=moneda,
             status="draft",
             notes=texto_para(db, "milestone.nota_factura", user_id=current_user.id, nombre=m.name),
@@ -335,8 +336,8 @@ def generate_milestone_invoice(milestone_id: str, current_user: User, db: Sessio
             invoice_id=inv.id,
             description=f"Milestone: {m.name}",
             quantity=1.0,
-            unit_price=amount,
-            amount=amount,
+            unit_price=base,
+            amount=base,
             source_type="milestone",
             source_ids=f'["{m.id}"]',
         )
@@ -353,8 +354,8 @@ def generate_milestone_invoice(milestone_id: str, current_user: User, db: Sessio
     return {
         "invoice_id": inv.id,
         "invoice_number": inv.number,
-        "amount": inv.subtotal,
-        "total_with_tax": inv.total,
+        "amount": dinero.a_float(inv.subtotal),
+        "total_with_tax": dinero.a_float(inv.total),
         "status": inv.status,
     }
 

@@ -20,6 +20,10 @@ from typing import Any, Optional
 from sqlalchemy import func, select, text
 
 from app.db.seed_parts.historia._util_b import Persona, Recuento, plantilla
+from app.core.celdas_seguras import fila_segura
+from app.models.client_portal import ClientUser
+from app.models.clients import Client
+from app.models.project import Project
 
 
 @dataclass
@@ -67,9 +71,6 @@ class Base:
 
 def cargar_base(db, ctx) -> Base:
     """Plantilla, clientes, proyectos y usuarios del portal de la empresa demo."""
-    from app.models.clients import Client
-    from app.models.client_portal import ClientUser
-    from app.models.project import Project
 
     personas = plantilla(db, ctx)
     clientes = [Cliente(c.id, c.name, (c.created_at.date() if c.created_at else ctx.inicio), c.account_manager_id,
@@ -156,7 +157,9 @@ MIME = {
 
 
 def _pdf(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) -> bytes:
+    # import tardío: reportlab.lib.pagesizes no se carga al arrancar
     from reportlab.lib.pagesizes import A4
+    # import tardío: reportlab.pdfgen no se carga al arrancar
     from reportlab.pdfgen import canvas
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4, pageCompression=1)
@@ -178,6 +181,7 @@ def _pdf(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) -> 
 
 
 def _docx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) -> bytes:
+    # import tardío: docx no se carga al arrancar
     import docx
     d = docx.Document()
     d.core_properties.title = titulo
@@ -198,9 +202,9 @@ def _docx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) ->
 def _xlsx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) -> bytes:
     """Hoja de los documentos de la demo: se descargan desde el gestor documental, así que las celdas pasan por
     `celdas_seguras` como cualquier Excel que abre una persona (A39)."""
+    # import tardío: openpyxl no se carga al arrancar
     import openpyxl
 
-    from app.core.celdas_seguras import fila_segura
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Datos"
@@ -213,6 +217,7 @@ def _xlsx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) ->
 
 
 def _pptx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) -> bytes:
+    # import tardío: pptx no se carga al arrancar
     from pptx import Presentation
     pr = Presentation()
     s = pr.slides.add_slide(pr.slide_layouts[0])
@@ -242,6 +247,7 @@ def fichero(formato: str, titulo: str, parrafos: list[str], tabla: Optional[list
 
 def guardar_fichero(ctx, contenido: bytes, nombre: str, documento_id: str, version: int) -> tuple[str, int]:
     """Guarda el fichero en el almacén de la empresa (`s3_service.file_storage`). Devuelve (clave, bytes)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     ext = nombre.rsplit(".", 1)[-1].lower()
     return file_storage.upload_file(contenido, nombre, documento_id, version, MIME.get(ext, "application/octet-stream"),

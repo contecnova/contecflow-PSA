@@ -33,7 +33,7 @@ def analizar_todo(url: str | None = None) -> float | None:
     try:
         with motor.connect() as conexion:
             conexion.execute(text("ANALYZE"))
-    except Exception as exc:  # noqa: BLE001 - las estadísticas son una mejora, no una condición de la siembra
+    except Exception as exc:  # las estadísticas son una mejora, no una condición de la siembra
         logger.warning("ANALYZE tras la carga no se pudo lanzar: %s", exc)
         return None
     finally:
@@ -61,7 +61,7 @@ def analizar_tablas(tablas: list[str], filas: int, url: str | None = None) -> fl
                 "AND relkind IN ('r', 'p') AND relname = ANY(:t)"), {"t": list(tablas)}).scalars().all()
             for tabla in existentes:
                 conexion.execute(text(f'ANALYZE "{tabla}"'))
-    except Exception as exc:  # noqa: BLE001 - las estadísticas son una mejora, no una condición de la carga
+    except Exception as exc:  # las estadísticas son una mejora, no una condición de la carga
         logger.warning("ANALYZE tras la carga de %s no se pudo lanzar: %s", ", ".join(tablas), exc)
         return None
     finally:

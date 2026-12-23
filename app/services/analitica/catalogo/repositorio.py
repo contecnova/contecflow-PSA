@@ -23,29 +23,29 @@ from app.models.analitica import (
 from app.services.analitica.ajustes import cargar, texto, volcar
 from app.services.analitica.catalogo.esquema import Columna, Entidad, Esquema, Relacion
 from app.services.formato_regional import idioma_en_curso
+from app.core.capacidades import CAPACIDADES
+from app.core.codigos_de_error import error
+from app.services.analitica.catalogo.semilla import asegurar
+from app.services.analitica.catalogo.vistas import semilla
 
 _RANGO = {s: i for i, s in enumerate(SENSIBILIDADES)}
 
 
 def _no_encontrado(clave: str):
-    from app.core.codigos_de_error import error
     return error(404, "analitica_elemento_no_encontrado", clave=clave)
 
 
 def _invalido(campo: str):
-    from app.core.codigos_de_error import error
     return error(422, "analitica_campo_no_valido", campo=campo)
 
 
 def legibles_de_semilla() -> dict[str, tuple[str, ...]]:
     """Columnas legibles (código y nombre) de cada entidad: son del producto (como el DDL), no de la empresa."""
-    from app.services.analitica.catalogo.vistas import semilla
     return {e["clave"]: tuple(e.get("legibles") or ()) for e in semilla("entidades").get("entidades") or []}
 
 
 def esquema_de(db: Session, org: str) -> Esquema:
     """El esquema semántico vigente de la empresa (siembra la primera vez)."""
-    from app.services.analitica.catalogo.semilla import asegurar
     entidades = db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org).all()
     if not entidades:
         # Punto 41 (09-12-2026): la siembra se comprueba con esta misma lectura (antes, una consulta más siempre).
@@ -97,7 +97,6 @@ def serializar_columna(c: AnaliticaColumna, idioma: Optional[str] = None) -> dic
 
 def listar_entidades(db: Session, org: str, idioma: Optional[str] = None, con_columnas: bool = True) -> list[dict]:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.catalogo.semilla import asegurar
     asegurar(db, org)
     entidades = (db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org)
                  .order_by(AnaliticaEntidad.clave).all())
@@ -126,6 +125,7 @@ def _i18n(valor: Any, campo: str) -> Optional[str]:
 
 
 def _auditar(db: Session, usuario, recurso: str, ident: str, nombre: str, antes: dict, despues: dict) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "UPDATE", recurso, ident, nombre, old_values=antes, new_values=despues,
               metadata={"evento": "analitica.catalogo.cambiar"})
@@ -150,7 +150,6 @@ def editar_entidad(db: Session, usuario, org: str, clave: str, datos: dict) -> d
 def _exigir_certificar(capacidades: set) -> None:
     """Rebajar la protección de una columna pide `analitica.certificar`."""
     if "analitica.certificar" not in capacidades:
-        from app.core.codigos_de_error import error
         raise error(403, "capacidad_requerida", capacidad="analitica.certificar")
 
 
@@ -166,7 +165,6 @@ def _editar_sensibilidad(c: AnaliticaColumna, datos: dict, capacidades: set) -> 
 
 
 def _editar_capacidad(c: AnaliticaColumna, datos: dict, capacidades: set) -> None:
-    from app.core.capacidades import CAPACIDADES
     if "capacidad_requerida" not in datos:
         return
     nueva = datos["capacidad_requerida"] or None
@@ -246,7 +244,6 @@ def guardar_termino(db: Session, usuario, org: str, datos: dict, termino_id: Opt
             raise _invalido("termino")
         if db.query(AnaliticaGlosario.id).filter(AnaliticaGlosario.organization_id == org,
                                                  AnaliticaGlosario.termino == termino).first():
-            from app.core.codigos_de_error import error
             raise error(409, "analitica_clave_existente", clave=termino)
         g = AnaliticaGlosario(organization_id=org, termino=termino[:200])
         db.add(g)
@@ -273,6 +270,7 @@ def borrar_termino(db: Session, usuario, org: str, termino_id: str) -> None:
                                            AnaliticaGlosario.id == termino_id).first()
     if g is None:
         raise _no_encontrado(termino_id)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "DELETE", "analitica_glosario", g.id, g.termino,
               metadata={"evento": "analitica.catalogo.cambiar"})

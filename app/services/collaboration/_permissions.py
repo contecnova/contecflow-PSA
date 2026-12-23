@@ -87,7 +87,7 @@ def invalidate_membership(user_id: str) -> None:
         try:
             _epoca_leida[0] = int(r.incr(_CLAVE_EPOCA))
             _epoca_leida[1] = time.monotonic()
-        except Exception:
+        except Exception:  # motivo: cache opcional: caduca sola
             logging.getLogger(__name__).debug("invalidate_membership: excepcion ignorada", exc_info=True)
 
 from app.models.collaboration import (

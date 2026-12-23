@@ -13,6 +13,9 @@ from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.services.sla_service import CalendarioSLA, horas_sla_entre, ventana_de_riesgo_sla
 from app.services.textos_de_salida import texto
+from app.core.periodo import Periodo, filtro_de_periodo
+from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado, pausar_sla
+from app.services.sla_service import log_history
 
 def _utc(valor):
     """El instante con zona (UTC si se guardó sin ella, como devuelve SQLite); `None` si no hay."""
@@ -127,7 +130,6 @@ def get_agent_performance(p, db: Session) -> list:
     ``p``: un ``Periodo`` (``[desde, hasta)``) o, por compatibilidad, un número
     de días hasta ahora.
     """
-    from app.core.periodo import Periodo, filtro_de_periodo
 
     if isinstance(p, Periodo):
         filtro = filtro_de_periodo(Ticket.created_at, p)
@@ -183,8 +185,6 @@ def pause_resume_sla(ticket_id: str, payload: dict, db: Session, user_id: str = 
     pausa contaba dos veces y escondía incumplimientos. Tampoco quedaba rastro: ahora cada pausa y
     reanudación es una línea del historial del ticket (auditoría común encadenada).
     """
-    from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado, pausar_sla
-    from app.services.sla_service import log_history
 
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:

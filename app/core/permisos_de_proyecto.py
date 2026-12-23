@@ -31,6 +31,8 @@ from typing import Optional
 from fastapi import Request, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import error
+from app.models.enterprise import ProjectPermission
 
 
 _LECTURA = {"GET", "HEAD", "OPTIONS"}
@@ -38,7 +40,6 @@ _FINANCIEROS = {"evm", "profitability", "revenue-forecast", "revenue", "margin",
 
 
 def _activas(db: Session, user_id: str):
-    from app.models.enterprise import ProjectPermission
     ahora = datetime.now(timezone.utc)
     return db.query(ProjectPermission).filter(
         ProjectPermission.user_id == user_id, ProjectPermission.is_active.is_(True),
@@ -70,7 +71,6 @@ def decidir(db: Session, user, metodo: str, ruta: str, proyecto) -> tuple[Option
     """
     if not proyecto or _exento(user):
         return None, None
-    from app.models.enterprise import ProjectPermission
     fila = _activas(db, user.id).filter(ProjectPermission.project_id == proyecto).first()
     if fila is None:
         return None, None
@@ -91,7 +91,6 @@ def comprobar(db: Session, user, request: Request) -> None:
     _nivel, motivo = decidir(db, user, request.method, request.url.path,
                              (request.path_params or {}).get("project_id"))
     if motivo:
-        from app.core.codigos_de_error import error
         raise error(status.HTTP_403_FORBIDDEN, "permiso_proyecto_denegado", detail=MOTIVOS[motivo], motivo=motivo)
 
 
@@ -110,6 +109,5 @@ def proyectos_sin_tarifas(db: Session, user) -> set[str]:
     """Proyectos donde la persona no ve las tarifas de los demás (`can_see_rates = false`)."""
     if _exento(user):
         return set()
-    from app.models.enterprise import ProjectPermission
     return {pid for (pid,) in _activas(db, user.id).filter(ProjectPermission.can_see_rates.is_(False))
             .with_entities(ProjectPermission.project_id).all()}

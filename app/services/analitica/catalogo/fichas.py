@@ -23,6 +23,10 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
+import yaml
+from app.core.capacidades import capacidades_de
+from app.core.codigos_de_error import ErrorConCodigo
+from app.models.analitica import AnaliticaMetrica
 
 DIR_SEMILLA = Path(__file__).resolve().parents[3] / "data" / "analitica"
 
@@ -35,7 +39,6 @@ PREFIJO_SERIE = "serie_"
 
 @lru_cache(maxsize=None)
 def _leer(nombre: str) -> dict:
-    import yaml
     with open(DIR_SEMILLA / f"{nombre}.yaml", encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
@@ -43,7 +46,6 @@ def _leer(nombre: str) -> dict:
 def fichero(nombre: str) -> dict:
     """El fichero de métricas `nombre` de la semilla (con su `version`)."""
     if nombre not in FICHEROS_DE_METRICAS:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("valor_no_valido", detail=nombre, valor=nombre)
     return _leer(nombre)
 
@@ -129,7 +131,6 @@ def ocultas_para(db, usuario) -> set[str]:
     """
     if getattr(usuario, "is_superadmin", False):
         return set()
-    from app.core.capacidades import capacidades_de
     caps = set(capacidades_de(db, usuario))
     ocultas: set[str] = set()
     por_clave = {}
@@ -141,7 +142,6 @@ def ocultas_para(db, usuario) -> set[str]:
             ocultas.add(handler)
     org = getattr(usuario, "organization_id", None)
     if org:
-        from app.models.analitica import AnaliticaMetrica
         for (clave,) in db.query(AnaliticaMetrica.clave).filter(
                 AnaliticaMetrica.organization_id == org, AnaliticaMetrica.estado == "retirada"):
             if clave in por_clave:

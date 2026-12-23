@@ -8,7 +8,8 @@ const { listar } = vi.hoisted(() => ({ listar: vi.fn() }))
 
 vi.mock('../services/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../services/api')>()),
-  projectsApi: { list: listar },
+  // PENDIENTE 138: el selector pide `/projects/opciones` (todos, ligeros) en vez de recorrer las páginas de `/projects`.
+  projectsApi: { opciones: listar },
 }))
 vi.mock('../i18n/AppLangContext', () => ({
   useAppLang: () => ({ t: (clave: string) => clave, lang: 'es', translations: {} }),
@@ -36,7 +37,7 @@ function pintar(props: Partial<Parameters<typeof ProjectSelect>[0]> = {}) {
 describe('ProjectSelect (EntitySelect)', () => {
   beforeEach(() => {
     listar.mockReset()
-    listar.mockResolvedValue({ data: { items: PROYECTOS } })
+    listar.mockResolvedValue(PROYECTOS)
   })
 
   it('pinta nombre y código de cada proyecto, sin el id', async () => {

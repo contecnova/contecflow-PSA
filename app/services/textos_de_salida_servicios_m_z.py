@@ -325,7 +325,6 @@ _bloque({
     'marketplace.desc.greenhouse': {"es": 'Trae vacantes abiertas y candidatos para planificar recursos.', "en": 'Imports open jobs and candidates for resource planning.', "zh": '导入空缺职位和候选人，用于资源规划。'},
     'marketplace.desc.azure_devops': {"es": 'Trae elementos de trabajo y repositorios Git.', "en": 'Imports work items and Git repositories.', "zh": '导入工作项和 Git 存储库。'},
     'marketplace.desc.google_workspace': {"es": 'Trae usuarios, eventos de calendario y metadatos de archivos de Drive.', "en": 'Imports users, calendar events and Drive file metadata.', "zh": '导入用户、日历事件和 Drive 文件元数据。'},
-    'marketplace.desc.hubspot': {"es": 'Sincroniza negocios, contactos y fases del embudo con HubSpot.', "en": 'Sync deals, contacts and pipeline stages with HubSpot.', "zh": '与 HubSpot 同步交易、联系人和销售漏斗阶段。'},
     'marketplace.desc.jira': {"es": 'Sincronización bidireccional de incidencias, importación de sprints y eventos de webhook.', "en": 'Bidirectional issue sync, sprint import and webhook events.', "zh": '双向同步问题，导入迭代，并支持 Webhook 事件。'},
     'marketplace.desc.github': {"es": 'Estado de las PR, actividad de commits y eventos de despliegue.', "en": 'PR status, commit activity and deployment events.', "zh": 'PR 状态、提交活动和部署事件。'},
     'marketplace.desc.gitlab': {"es": 'Pipelines de CI/CD, merge requests y seguimiento de incidencias.', "en": 'CI/CD pipelines, merge requests and issue tracking.', "zh": 'CI/CD 流水线、合并请求和问题跟踪。'},
@@ -336,8 +335,6 @@ _bloque({
     'marketplace.desc.docusign': {"es": 'Lanza flujos de firma electrónica para contratos y SOW.', "en": 'Trigger e-signature workflows for contracts and SOWs.', "zh": '为合同和工作说明书触发电子签名流程。'},
     'marketplace.desc.stripe': {"es": 'Enlaces de pago, facturación por hitos y gestión de suscripciones.', "en": 'Payment links, milestone billing and subscription management.', "zh": '支付链接、里程碑计费和订阅管理。'},
     'marketplace.desc.aws_s3': {"es": 'Guarda documentos de proyecto y copias de seguridad en buckets de S3.', "en": 'Store project documents and backups in S3 buckets.', "zh": '将项目文档和备份存储到 S3 存储桶。'},
-    'marketplace.desc.zendesk': {"es": 'Sincronización de tickets entre el Service Desk de Contecflow y Zendesk.', "en": 'Ticket sync between Contecflow Service Desk and Zendesk.', "zh": '在 Contecflow 服务台与 Zendesk 之间同步工单。'},
-    'marketplace.desc.servicenow': {"es": 'Integración ITSM: incidentes, cambios y elementos de la CMDB.', "en": 'ITSM integration: incidents, changes and CMDB items.', "zh": 'ITSM 集成：事件、变更和 CMDB 条目。'},
     'marketplace.desc.okta': {"es": 'SSO, aprovisionamiento de usuarios SCIM y sincronización de grupos.', "en": 'SSO, SCIM user provisioning and group sync.', "zh": 'SSO、SCIM 用户配置和组同步。'},
 })
 

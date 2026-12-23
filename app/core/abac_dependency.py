@@ -76,6 +76,9 @@ from sqlalchemy.orm import Session
 from app.core.abac_enforce import enforce_abac
 from app.core.abac_registry import ABAC_COVERED_PREFIXES
 from app.db.session import get_db
+from app.core.security import decode_token_de_peticion
+from app.db.contexto_de_tenant import con_empresa, contexto_de_sistema
+from app.models.user import User
 
 logger = logging.getLogger("contecflow.abac.dependency")
 
@@ -106,6 +109,8 @@ def apply_abac_for_route(
     rompería. Quien tiene que rechazar al anónimo es la guarda propia de cada
     endpoint (`get_current_user`), no esta capa.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.entrada_service import fijar_organizacion_activa
     if es_websocket(request):
         return  # se autentica con su ticket; ver app/core/credenciales_opcionales.py
     coverage = _resolve_coverage(request.url.path)
@@ -124,7 +129,6 @@ def apply_abac_for_route(
 
     # Import diferido: app.core.security importa configuración pesada y esta
     # dependencia se evalúa en cada request.
-    from app.core.security import decode_token_de_peticion
 
     payload = decode_token_de_peticion(request, token)
     if not payload or payload.get("type") != "access":
@@ -134,15 +138,12 @@ def apply_abac_for_route(
     if not user_id:
         return
 
-    from app.models.user import User
 
-    from app.db.contexto_de_tenant import contexto_de_sistema
     with contexto_de_sistema(db, "identidad"):
         user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
         if user is None:
             return
         # M1: la empresa activa del token, validada (no la de la ficha).
-        from app.services.entrada_service import fijar_organizacion_activa
         fijar_organizacion_activa(db, user, payload.get("org"))
 
     resource_type, action = coverage
@@ -153,7 +154,6 @@ def apply_abac_for_route(
     # empresa activa del usuario, ya validada arriba.
     org = getattr(user, "organization_id", None)
     if org:
-        from app.db.contexto_de_tenant import con_empresa
         with con_empresa(db, str(org)):
             enforce_abac(db, user, resource_type, resource_id=None, action=action)
     else:

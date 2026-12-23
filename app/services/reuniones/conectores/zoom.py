@@ -22,6 +22,8 @@ from app.core.codigos_de_error import ErrorConCodigo
 from app.services.reuniones import config
 from app.services.reuniones.conectores import Importable, exigir_activo, http
 from app.services.reuniones.transcripcion import de_vtt
+from app.services.webhooks_entrantes.firma import verificar_hmac
+from datetime import datetime, timedelta
 
 PLATAFORMA = "Zoom"
 API = "https://api.zoom.us/v2"
@@ -37,7 +39,6 @@ def firma_valida(secreto: str, marca: str, firma: str, cuerpo: bytes) -> bool:
     except ValueError:
         return False
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import verificar_hmac
     return verificar_hmac(secreto, f"v0:{marca}:".encode() + cuerpo, firma, prefijo="v0=")
 
 
@@ -73,7 +74,6 @@ def de_grabacion(db: Session, org: Optional[str], objeto: dict, download_token: 
     vtt = http("GET", fichero["download_url"], plataforma=PLATAFORMA, headers=cabeceras).text
     fin = None
     if objeto.get("start_time") and objeto.get("duration"):
-        from datetime import datetime, timedelta
         try:
             inicio = datetime.fromisoformat(str(objeto["start_time"]).replace("Z", "+00:00"))
             fin = (inicio + timedelta(minutes=int(objeto["duration"]))).isoformat()

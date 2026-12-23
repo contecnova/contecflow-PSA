@@ -1,23 +1,32 @@
 """Seed enterprise: webhooks, SSO, subcontratistas, previsión de ingresos, permisos."""
 from app.core.config import settings
+import json
+import secrets
+from app.db.base import Base as _Base
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.enterprise import (
+    ProjectPermission,
+    ProjectPermissionLevel,
+    RevenueForecast,
+    SSOConfig,
+    SSOProvider,
+    Subcontractor,
+    SubcontractorAssignment,
+    SubcontractorRate,
+    Webhook,
+)
+from app.models.project import Project
+from app.models.user import User
+from datetime import date, timedelta
 
 def seed_enterprise():
     """Seed enterprise demo data: webhooks, SSO config, subcontractors, revenue forecast."""
-    import json
-    import secrets
-    from datetime import date, timedelta
-    from app.models.user import User
-    from app.models.project import Project
-    from app.models.enterprise import (
-        Webhook, SSOConfig, SSOProvider,
-        Subcontractor, SubcontractorRate, SubcontractorAssignment,
-        RevenueForecast, ProjectPermission, ProjectPermissionLevel,
-    )
 
-    from app.db.base import Base as _Base
-    from app.db.session import engine as _eng
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.integration_credentials_service import CONEXION_WEBHOOK
+    from app.services.integration_credentials_service import guardar_secreto_de_conexion  # import tardío: ídem
+    from app.db.session import engine as _eng  # import tardío: ídem
     _Base.metadata.create_all(bind=_eng)
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
     print("  Seeding enterprise modules...")
 
@@ -62,7 +71,6 @@ def seed_enterprise():
     # Secreto HMAC generado en cada seed: nunca un valor fijo en el repo, para que activar este
     # webhook de demo no implique una clave de firma pública. D-16 (migración 258): cifrado, en
     # el almacén común de credenciales (antes iba en claro en `webhooks.secret`).
-    from app.services.integration_credentials_service import CONEXION_WEBHOOK, guardar_secreto_de_conexion
     guardar_secreto_de_conexion(db, proveedor=CONEXION_WEBHOOK, conexion_id=hooks[2].id, clave="secret",
                                 valor=secrets.token_urlsafe(32), organization_id=hooks[2].organization_id,
                                 actor_id=admin.id if admin else None)
@@ -176,6 +184,7 @@ def seed_enterprise():
 
     # ── Welcome notifications ──────────────────────────────────────────────────
     if admin:
+        # import tardío: los tests sustituyen `notify_user`
         from app.services.notifications import notify_user
         notify_user(db, admin.id, "system",
                    "Contecflow v11 Enterprise activo",

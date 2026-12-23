@@ -3,7 +3,8 @@ from __future__ import annotations
 import ipaddress
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+from app.core.timeutil import utcnow_aware as _utcnow_aware
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -12,12 +13,19 @@ from app.core.config import settings
 from app.core.network import extract_client_ip
 from app.models.sessions import UserSession
 from app.models.user import User as UserModel
+import time
+from app.core.network import cabeceras_de_proxy_fiables
+from app.db import contexto_de_tenant as _ctx
+from app.models.user import User as _Usuario
+from app.services.seguridad_de_cuentas.sesiones import al_abrir
+from app.services.settings_service.runtime import outbound_http_timeout
+from contextlib import nullcontext
 
 logger = logging.getLogger("contecflow.session_security")
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+# PENDIENTE 146: un único reloj (app/core/timeutil.py); el nombre local se conserva por compatibilidad.
+_now = _utcnow_aware
 
 
 def _pick_ip_from_request(request) -> Optional[str]:
@@ -101,15 +109,14 @@ def _consultar_geoip(ip_address: str, db=None) -> dict:
     """
     if not settings.GEOIP_LOOKUP_ENABLED or not _ip_is_public(ip_address):
         return {}
-    import time
 
     ahora = time.monotonic()
     en_cache = _CACHE_GEOIP.get(ip_address)
     if en_cache and en_cache[0] > ahora:
         return en_cache[1]
 
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
-    from app.services.settings_service.runtime import outbound_http_timeout
 
     datos: dict = {}
     try:
@@ -118,7 +125,7 @@ def _consultar_geoip(ip_address: str, db=None) -> dict:
             resp = client.get(url)
         if resp.status_code == 200:
             datos = resp.json() or {}
-    except Exception as exc:
+    except Exception as exc:  # motivo: inteligencia de IP opcional: no bloquea el acceso
         logger.debug("IP intel lookup failed for %s: %s", ip_address, exc)
     ttl = settings.GEOIP_CACHE_TTL_SECONDS if datos else min(_TTL_GEOIP_FALLO, settings.GEOIP_CACHE_TTL_SECONDS)
     if len(_CACHE_GEOIP) >= _CACHE_GEOIP_MAX:
@@ -132,7 +139,6 @@ def _lookup_ip_intel(ip_address: Optional[str], request, db=None) -> dict:
     # un proxy de confianza (TRUST_PROXY_HEADERS + TRUSTED_PROXY_CIDRS); antes
     # cualquiera mandaba `cf-ipcountry` y elegia su pais ante el riesgo y el
     # bloqueo por pais.
-    from app.core.network import cabeceras_de_proxy_fiables
     h = request.headers if cabeceras_de_proxy_fiables(request) else {}
     out = {
         "country_code": h.get("cf-ipcountry") or None,
@@ -393,8 +399,6 @@ def register_or_rotate_user_session(
     if nueva:
         # 23-11-2026 (docs/seguridad/politicas_de_cuenta.md): IP, horario y país
         # permitidos, alerta de IP nueva y máximo de sesiones concurrentes.
-        from app.models.user import User as _Usuario
-        from app.services.seguridad_de_cuentas.sesiones import al_abrir
         al_abrir(db, db.get(_Usuario, user_id), existing, ip_address, request, intel.get("country_code"))
     return existing
 
@@ -432,7 +436,7 @@ def parse_risk_reasons(raw: Optional[str], idioma: Optional[str] = None) -> list
             return [texto(f"sesion.riesgo.{v}", idioma) if f"sesion.riesgo.{v}" in TEXTOS else str(v)
                     for v in value]
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
+    except Exception:  # motivo: inteligencia de IP opcional: no bloquea el acceso
         logger.debug("parse_risk_reasons: fallo best-effort ignorado", exc_info=True)
     return []
 
@@ -446,8 +450,6 @@ def registrar_sesion_en_empresa(db: Session, user_id: str, request, refresh_toke
     empresas (`app/db/session.py`) cortaba el guardado y en Postgres lo habría cortado la RLS.
     02-12-2026: sacado de `auth_core._abrir_sesion` (capa API sin acceso a base).
     """
-    from contextlib import nullcontext
-    from app.db import contexto_de_tenant as _ctx
     otra_empresa = bool(destino and _ctx.estado(db.info) == _ctx.EMPRESA
                         and str(db.info.get("organization_id")) != str(destino))
     with (_ctx.con_empresa(db, destino) if otra_empresa else nullcontext()):

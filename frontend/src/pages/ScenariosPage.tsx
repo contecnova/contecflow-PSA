@@ -22,6 +22,7 @@ import { AlertTriangle, CheckCircle2, Clock, Gauge, GitBranch, Lightbulb, MouseP
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { useTono } from '../hooks/useOrgSettings'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import FormularioDeEscenario from '../components/escenarios/FormularioDeEscenario'
@@ -37,7 +38,7 @@ const ESTADOS = ['draft', 'computed', 'archived']
 export default function ScenariosPage() {
   const t = useAppT()
   const tono = useTono()
-  const narrow = useMediaQuery('(max-width: 900px)')
+  const narrow = useMediaQuery(hasta('tabletaAncha'))
   const qc = useQueryClient()
   const toast = useToast()
   const [selected, setSelected] = useState<string | number | null>(null)

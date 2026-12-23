@@ -14,6 +14,7 @@ from app.schemas.abac import (
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import UserRole
 from app.core.codigos_de_error import error_http
+from app.core.constantes import MAX_LISTA_LARGA
 
 
 # ============================================================================
@@ -370,7 +371,7 @@ def get_audit_log(
     # (admin o superadmin); ahora en la firma, con la misma audiencia.
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
     user_id: Optional[str] = Query(None),
-    limit: int = Query(50, ge=1, le=500),
+    limit: int = Query(50, ge=1, le=MAX_LISTA_LARGA),
     offset: int = Query(0, ge=0),
 ):
     """Get audit log of ABAC decisions (admin/governance only)."""

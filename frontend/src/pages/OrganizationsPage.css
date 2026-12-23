@@ -24,7 +24,7 @@
   align-items: start;
 }
 .orgs-layout--detalle { grid-template-columns: minmax(0, 1fr) 380px; }
-@media (width <= 1000px) {
+@media (width <= 900px) {
   .orgs-layout--detalle { grid-template-columns: minmax(0, 1fr); }
 }
 

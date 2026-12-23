@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, timedelta
 
+from app.core import timeutil
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
@@ -17,6 +18,7 @@ from app.schemas.absences import AbsenceIn, AbsenceReview
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 router = APIRouter()
 
@@ -60,13 +62,13 @@ def list_absences(
 @router.get("/my", response_model=APIListResponse[dict], summary="Mis ausencias")
 def get_my_absences(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     absences = absence_service.get_my_absences(db, current_user.id)
     items = _absences_out(absences, current_user, db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 @router.get("/my/vacation-balance", summary="Mi balance de vacaciones del año actual")
 def get_my_vacation_balance(
@@ -75,9 +77,8 @@ def get_my_vacation_balance(
     current_user: User = Depends(get_current_user),
 ):
     """Devuelve los días de vacaciones disponibles, usados y pendientes del usuario autenticado."""
-    from datetime import datetime as dt_mod
     if not year:
-        year = dt_mod.now().year
+        year = timeutil.today().year   # PENDIENTE 114: el año de quien pide, no el del servidor
     return APIResponse.ok(data=absence_service.get_vacation_balance(db, current_user.id, year))
 
 
@@ -138,13 +139,13 @@ def get_team_absences(
 @router.get("/pending", response_model=APIListResponse[dict], summary="Ausencias pendientes de aprobación")
 def get_pending_absences(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ausencias.gestionar")),
 ):
     absences = absence_service.get_pending_absences(db)
     items = _absences_out(absences, current_user, db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/{absence_id}/review", summary="Aprobar o rechazar ausencia")
@@ -159,7 +160,6 @@ def review_absence(
         raise error_http(404, "no_encontrado", detail="Ausencia no encontrada", que="ausencia")
     # Quien pide no aprueba (segunda auditoría 2026-11): antes de elegir camino,
     # así vale igual para el voto en la bandeja que para la decisión directa.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, a.user_id, current_user, "absence", a.id)
     # Revisión 167: con solicitud en la bandeja es un voto en ESA solicitud
     # (multinivel, en paralelo, delegación); sin ella, la decisión directa.
@@ -176,11 +176,11 @@ def get_absence_calendar(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from datetime import datetime
+    hoy = timeutil.today()   # PENDIENTE 114: el día de quien pide, no el del servidor
     if not year:
-        year = datetime.now().year
+        year = hoy.year
     if not month:
-        month = datetime.now().month
+        month = hoy.month
 
     month_start = date(year, month, 1)
     next_month = date(year + (month // 12), (month % 12) + 1, 1)
@@ -202,9 +202,8 @@ def get_user_absence_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from datetime import datetime
     if not year:
-        year = datetime.now().year
+        year = timeutil.today().year   # PENDIENTE 114
     if current_user.role not in [UserRole.admin, UserRole.hr] and current_user.id != user_id:
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
 

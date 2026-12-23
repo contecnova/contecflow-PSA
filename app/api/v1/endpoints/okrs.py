@@ -15,7 +15,7 @@ from app.services.okr_service import (
     sync_kr_from_tasks as _sync_kr_from_tasks,
 )
 from app.schemas.okrs import ObjectiveIn, KeyResultIn, ObjectiveUpdate, KeyResultUpdate, OKRCheckinIn as CheckinIn
-from datetime import datetime
+from app.core import timeutil
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 
@@ -30,13 +30,13 @@ def list_objectives(
     status: Optional[str] = None,
     owner_id: Optional[str] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):
     objectives = okr_service.list_objectives(
         db,
-        year=year or datetime.now().year,
+        year=year or timeutil.today().year,   # PENDIENTE 114: el año de quien pide
         period=period,
         status=status,
         owner_id=owner_id,
@@ -44,7 +44,7 @@ def list_objectives(
         organization_id=cu.organization_id,
     )
     items = [_ser_objective(o) for o in objectives]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("", summary="Crear objetivo", status_code=201)

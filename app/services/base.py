@@ -2,6 +2,8 @@
 from __future__ import annotations
 from typing import Optional, TYPE_CHECKING
 from sqlalchemy.orm import Session
+from app.db import contexto_de_tenant as ctx
+from sqlalchemy import false
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -46,7 +48,6 @@ class ServiceBase:
             if org:
                 q = q.filter(columna == org)
             elif not self._sin_restriccion():
-                from sqlalchemy import false
                 q = q.filter(false())
         if extra_filters:
             for f in extra_filters:
@@ -57,5 +58,4 @@ class ServiceBase:
         """Superadmin explicito o contexto libre declarado en la sesion."""
         if self.current_user is not None:
             return bool(getattr(self.current_user, "is_superadmin", False))
-        from app.db import contexto_de_tenant as ctx
         return ctx.estado(getattr(self.db, "info", {}) or {}) == ctx.LIBRE

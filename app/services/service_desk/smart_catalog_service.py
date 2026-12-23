@@ -34,6 +34,12 @@ from app.models.service_desk import (
     TicketPriority,
     TicketUrgency,
 )
+from app.core.resumen_de_error import resumen_de_error
+from app.core.codigos_de_error import error
+from app.models.service_desk import TicketComment
+from app.services.service_desk.historial_del_ticket import anotar
+from app.services.textos_guardados import en_idioma, por_clave
+from app.services.traduccion.salida import publicar_texto_del_operador
 
 logger = logging.getLogger(__name__)
 
@@ -407,7 +413,7 @@ def auto_prefill_request_form(
                     if "nombre" in fname.lower() or "name" in fname.lower():
                         custom_fields[fname] = ""
             # intentional: best-effort fallback, log noise outweighs diagnostic value
-            except (json.JSONDecodeError, TypeError):
+            except (json.JSONDecodeError, TypeError):  # motivo: valor no JSON: se ignora
                 pass
 
     return {
@@ -435,12 +441,12 @@ def auto_prefill_request_form(
 # organizacion se sabe sin depender de la sesion, y el aprovisionamiento tambien
 # se dispara desde caminos de fondo.
 
-import json as _json_prov  # noqa: E402
-import uuid as _uuid_prov  # noqa: E402
+import json as _json_prov
+import uuid as _uuid_prov
 
-from sqlalchemy.orm import Session as _SesionProv  # noqa: E402
+from sqlalchemy.orm import Session as _SesionProv
 
-from app.models.settings import AppSetting as _AjusteProv  # noqa: E402
+from app.models.settings import AppSetting as _AjusteProv
 from app.services.textos_de_salida import texto
 
 #: Prefijo de la clave de configuracion por servicio del catalogo.
@@ -498,9 +504,8 @@ def guardar_configuracion_de_aprovisionamiento(
 ) -> None:
     # PENDIENTE 90: el servicio tiene que ser de la empresa (antes se guardaba para cualquier id) y el cambio
     # deja rastro; en la auditoría van los tipos de paso, no su contenido (puede llevar credenciales).
-    from app.models.service_desk import ServiceItem
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.core.codigos_de_error import error
     servicio = db.query(ServiceItem).filter(ServiceItem.id == service_item_id,
                                             ServiceItem.organization_id == org_id).first()
     if servicio is None:
@@ -533,8 +538,6 @@ def anotar_comentario_de_aprovisionamiento(
     en el idioma del cliente por el mismo camino que una respuesta publica
     (`traduccion.salida.preparar`: solo si la empresa traduce y hay presupuesto;
     si no, el original)."""
-    from app.models.service_desk import TicketComment
-    from app.services.traduccion.salida import publicar_texto_del_operador
 
     publicar_texto_del_operador(db, ticket, autor, cuerpo, lambda texto, idioma: TicketComment(
         id=str(_uuid_prov.uuid4()),
@@ -559,7 +562,6 @@ def anotar_en_el_historial_del_ticket(
     queda acotada aunque esto se llame desde un camino sin sesion de peticion.
     Migracion 256: la linea va a la auditoria comun encadenada.
     """
-    from app.services.service_desk.historial_del_ticket import anotar
 
     # Migracion 192: texto del sistema por clave (se pinta en el idioma de quien mira).
     anotar(db, ticket, campo, valor_anterior, valor_nuevo, autor.id, clave=clave, params=datos)
@@ -690,13 +692,13 @@ def ejecutar_pasos_de_aprovisionamiento(db: _SesionProv, ticket, current_user, s
                     valor_nuevo=resumen_de_paso(step_type, provider_result))
         except Exception as exc:
             logger.warning("ejecutar_pasos_de_aprovisionamiento: excepcion ignorada", exc_info=True)
-            steps_done.append({"type": step_type, "status": "error", "error": str(exc)})
+            steps_done.append({"type": step_type, "status": "error", **resumen_de_error(exc)})
 
     if config.get("notify_on_provision"):
         # Migracion 192: antes en ingles fijo y con el id del servicio; ahora por
         # clave, con el nombre del servicio, en el idioma de quien mira.
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
-        from app.services.textos_guardados import en_idioma, por_clave
         servicio = getattr(getattr(ticket, "service_item", None), "name", None) or (ticket.number or "")
         datos_aprov = {"servicio": servicio, "fecha": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
         clave_aprov, params_aprov = por_clave("historial.aprovisionado", **datos_aprov)

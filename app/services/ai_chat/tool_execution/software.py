@@ -15,15 +15,17 @@ Solo lectura; los resultados se recortan para el contexto del modelo.
 from __future__ import annotations
 
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.models.cmdb_software import Vulnerability
+from app.services.cmdb_software import analisis, gestion
+from app.services.cmdb_software.importacion import buscar_ci
+from sqlalchemy import or_
 
 
 def _resumen(db, user, org, tool_input, consulta, limite):
-    from app.services.cmdb_software import analisis
     return {"summary": analisis.cuadro_de_mando(db, org)}
 
 
 def _donde_se_usa(db, user, org, tool_input, consulta, limite):
-    from app.services.cmdb_software import analisis
     if not consulta:
         return {"error": _msg(db, user, "software_indica")}
     r = analisis.donde_se_usa(db, org, consulta)
@@ -38,8 +40,6 @@ def _donde_se_usa(db, user, org, tool_input, consulta, limite):
 
 
 def _hallazgos(db, user, org, tool_input, consulta, limite):
-    from app.services.cmdb_software import gestion
-    from app.services.cmdb_software.importacion import buscar_ci
     ci_id = None
     if tool_input.get("machine"):
         ci = buscar_ci(db, org, tool_input["machine"])
@@ -55,7 +55,6 @@ def _hallazgos(db, user, org, tool_input, consulta, limite):
 
 
 def _fin_de_vida(db, user, org, tool_input, consulta, limite):
-    from app.services.cmdb_software import analisis
     r = analisis.fin_de_vida(db, org, tool_input.get("days"), bool(tool_input.get("prod_only")))
     return {"summary": r["summary"],
             "instances": [{k: i.get(k) for k in ("product_name", "version", "ci_name", "environment", "lifecycle",
@@ -64,8 +63,6 @@ def _fin_de_vida(db, user, org, tool_input, consulta, limite):
 
 
 def _maquina(db, user, org, tool_input, consulta, limite):
-    from app.services.cmdb_software import analisis
-    from app.services.cmdb_software.importacion import buscar_ci
     ci = buscar_ci(db, org, consulta or tool_input.get("machine"))
     if ci is None:
         return {"error": _msg(db, user, "maquina_no_encontrada", nombre=consulta)}
@@ -78,9 +75,6 @@ def _maquina(db, user, org, tool_input, consulta, limite):
 
 
 def _impacto(db, user, org, tool_input, consulta, limite):
-    from sqlalchemy import or_
-    from app.models.cmdb_software import Vulnerability
-    from app.services.cmdb_software import analisis
     v = db.query(Vulnerability).filter(Vulnerability.organization_id == org, or_(
         Vulnerability.vuln_id == consulta, Vulnerability.aliases.ilike(f'%"{consulta}"%'))).first()
     if v is None:

@@ -31,6 +31,8 @@ import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Optional
+import shutil
+from app.services.documents_service import _ocr_image_bytes, _texto_de_ofimatica
 
 logger = logging.getLogger(__name__)
 
@@ -136,12 +138,13 @@ def _idiomas_ocr() -> str:
     """
     global _IDIOMAS_OCR
     if _IDIOMAS_OCR is None:
+        # import tardío: pytesseract no se carga al arrancar
         import pytesseract
         from app.core.config import settings
         pedidos = [i for i in str(getattr(settings, "CONOCIMIENTO_OCR_IDIOMAS", "spa+eng") or "spa+eng").split("+") if i]
         try:
             instalados = set(pytesseract.get_languages(config=""))
-        except Exception:  # noqa: BLE001 — sin la lista, lo pedido
+        except Exception:  # sin la lista, lo pedido
             logging.getLogger(__name__).info("OCR: tesseract no da su lista de idiomas; se usan los pedidos", exc_info=True)
             instalados = set(pedidos)
         _IDIOMAS_OCR = "+".join([i for i in pedidos if i in instalados] or ["eng"])
@@ -149,6 +152,7 @@ def _idiomas_ocr() -> str:
 
 
 def _ocr_pagina(pdf, indice: int) -> str:
+    # import tardío: pytesseract no se carga al arrancar
     import pytesseract
     pagina = pdf[indice]
     mapa = pagina.render(scale=2.0)
@@ -190,13 +194,14 @@ def _tablas_pdf(raw: bytes, paginas: int) -> tuple[dict[int, list[str]], Optiona
                             partes = [v for v in fila if v]
                         if partes:
                             salida.setdefault(n, []).append(" | ".join(partes))
-    except Exception:  # noqa: BLE001  PDF raro para pdfplumber: sin tablas, con aviso
+    except Exception:  # PDF raro para pdfplumber: sin tablas, con aviso
         logger.info("conocimiento: no se pudieron leer las tablas del PDF", exc_info=True)
         return {}, "tablas_pdf_fallidas"
     return salida, None
 
 
 def _pdf(raw: bytes, paginas_max: int, ocr_max: int, tablas: bool = False) -> Extraccion:
+    # import tardío: pypdf no se carga al arrancar
     from pypdf import PdfReader
     lector = PdfReader(io.BytesIO(raw))
     total = len(lector.pages)
@@ -204,13 +209,12 @@ def _pdf(raw: bytes, paginas_max: int, ocr_max: int, tablas: bool = False) -> Ex
     for pagina in lector.pages[:paginas_max]:
         try:
             textos.append(pagina.extract_text() or "")
-        except Exception:  # noqa: BLE001  una página rota no tumba el resto
+        except Exception:  # una página rota no tumba el resto
             logger.debug("_pdf: excepcion ignorada", exc_info=True)
             textos.append("")
     sin_texto = [i for i, t in enumerate(textos) if len(_limpio(t)) < _MIN_CARACTERES_PAGINA]
     hechas = 0
     if sin_texto and ocr_max > 0:
-        import shutil
         if shutil.which("tesseract"):
             try:
                 import pypdfium2 as pdfium
@@ -223,7 +227,7 @@ def _pdf(raw: bytes, paginas_max: int, ocr_max: int, tablas: bool = False) -> Ex
                             hechas += 1
                 finally:
                     documento.close()
-            except Exception:  # noqa: BLE001  sin dependencias de OCR: se queda sin el texto de esas páginas
+            except Exception:  # sin dependencias de OCR: se queda sin el texto de esas páginas
                 logger.info("conocimiento: OCR de PDF no disponible", exc_info=True)
     filas_de_tabla, aviso_tablas = _tablas_pdf(raw, paginas_max) if tablas else ({}, None)
     bloques: list[Bloque] = []
@@ -244,7 +248,7 @@ def _pdf_docling(raw: bytes, paginas_max: int) -> Optional[Extraccion]:
     try:
         from docling.datamodel.base_models import DocumentStream
         from docling.document_converter import DocumentConverter
-    except Exception:  # noqa: BLE001  extra opcional no instalado
+    except Exception:  # extra opcional no instalado
         logger.debug("_pdf_docling: excepcion ignorada", exc_info=True)
         return None
     try:
@@ -266,7 +270,7 @@ def _pdf_docling(raw: bytes, paginas_max: int) -> Optional[Extraccion]:
             return None
         aviso = "paginas_truncadas" if paginas > paginas_max else None
         return Extraccion(bloques, "docling", min(paginas, paginas_max), aviso)
-    except Exception:  # noqa: BLE001  docling roto con este fichero: pypdf
+    except Exception:  # docling roto con este fichero: pypdf
         logger.info("conocimiento: docling no pudo con el PDF; se usa pypdf", exc_info=True)
         return None
 
@@ -299,6 +303,7 @@ def _docx(raw: bytes) -> Extraccion:
 
 
 def _xlsx(raw: bytes) -> Extraccion:
+    # import tardío: openpyxl no se carga al arrancar
     from openpyxl import load_workbook
     libro = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
     bloques: list[Bloque] = []
@@ -315,6 +320,7 @@ def _xlsx(raw: bytes) -> Extraccion:
 
 
 def _pptx(raw: bytes) -> Extraccion:
+    # import tardío: pptx no se carga al arrancar
     from pptx import Presentation
     presentacion = Presentation(io.BytesIO(raw))
     bloques: list[Bloque] = []
@@ -377,7 +383,6 @@ def _mime_de_imagen(ext: str, mime: str) -> str:
 
 
 def _imagen(raw: bytes, mime: str = "image/png") -> Extraccion:
-    from app.services.documents_service import _ocr_image_bytes
     texto = _ocr_image_bytes(raw)
     # PENDIENTE 50: la imagen va también a la visión y a los vectores de imagen (`vision.py`), además del OCR.
     return Extraccion(_como_parrafos(texto, pagina=1), "ocr" if texto else "ninguno", 1 if texto else 0,
@@ -404,7 +409,6 @@ def _extraer_ofimatica(raw: bytes, ext: str, mime: str) -> Optional[Extraccion]:
     if ext in _POWERPOINT or "presentationml" in mime:
         return _pptx(raw)
     if ext in _OPENDOCUMENT or "opendocument" in mime:
-        from app.services.documents_service import _texto_de_ofimatica
         return Extraccion(_como_parrafos(_texto_de_ofimatica(raw) or ""), "ofimatica-xml")
     return None
 
@@ -431,7 +435,7 @@ def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max:
             return Extraccion(_como_parrafos(raw.decode("utf-8", errors="ignore")), "texto")
         if ext in _IMAGEN or mime.startswith("image/"):
             return _imagen(raw, _mime_de_imagen(ext, mime))
-    except Exception:  # noqa: BLE001  fichero dañado o formato inesperado: sin texto, con aviso
+    except Exception:  # fichero dañado o formato inesperado: sin texto, con aviso
         logger.warning("conocimiento: no se pudo extraer texto de %s", nombre, exc_info=True)
         return Extraccion(aviso="extraccion_fallida")
     return Extraccion(aviso="formato_no_soportado")

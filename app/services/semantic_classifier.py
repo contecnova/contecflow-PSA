@@ -34,6 +34,8 @@ from app.services.base import ServiceBase
 from app.services.resource_analytics import ResourceAnalyticsService
 from datetime import datetime, timezone
 from app.core import timeutil
+from app.db.empresa_obligatoria import empresa_para_registro
+from app.models.semantic_engine import perfil_semantico
 
 logger = logging.getLogger("semantic_classifier")
 
@@ -194,6 +196,7 @@ class TFIDFEncoder:
 def _cosine(a: list, b: list) -> float:
     """D-31 (DUPLICADOS.md, 30-11-2026): la única similitud coseno, `conocimiento.vectores.coseno`
     (misma aritmética; el nombre se queda porque lo usan el motor y sus tests)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.conocimiento.vectores import coseno
     return coseno(a, b)
 
@@ -244,7 +247,7 @@ def _get_multi_role_factor(db=None) -> float:
             v = get_runtime_float(db, "SEM_MULTI_ROLE_FACTOR")
             if v is not None:
                 return v
-        except Exception:
+        except Exception:  # motivo: factor opcional: se usa el valor neutro
             logger.debug("_get_multi_role_factor: fallo best-effort ignorado", exc_info=True)
     return _cfg.SEM_MULTI_ROLE_FACTOR
 
@@ -312,7 +315,6 @@ class SemanticAssigner(ServiceBase):
         # para que el siguiente arranque NO repita el camino sin defaults
         # (antes se creaba en memoria y se perdía al final del request).
         self.config = config or db.query(SemConfig).first()
-        from app.db.empresa_obligatoria import empresa_para_registro
         if not self.config and not empresa_para_registro(db):
             # 24-11-2026 (migración 208): sin empresa en la sesión, valores por
             # defecto en memoria (guardar cortaría el flush con `fila_sin_empresa`
@@ -554,7 +556,6 @@ class SemanticAssigner(ServiceBase):
         if not profile_text.strip():
             return False
 
-        from app.models.semantic_engine import perfil_semantico
         # Segunda auditoría 2026-11 (#11): perfil por (usuario, organización).
         profile = perfil_semantico(self.db, user_id, crear=True)
 
@@ -626,6 +627,7 @@ class SemanticAssigner(ServiceBase):
 
     def _nivel_2_cache_semantica(self, text: str, item_type: str):
         """Coincidencia por parecido con algo que ya se corrigio."""
+        # import tardío: los tests sustituyen `get_runtime_float`
         from app.services.settings_service import get_runtime_float as _rt_f
 
         umbral = (self.config.threshold_expert_cache
@@ -639,7 +641,7 @@ class SemanticAssigner(ServiceBase):
         return None
 
     def _perfiles_candidatos(self, candidate_user_ids: list | None) -> list:
-        q = self.db.query(SemProfile).filter(SemProfile.is_available == True)  # noqa: E712
+        q = self.db.query(SemProfile).filter(SemProfile.is_available == True)
         if candidate_user_ids:
             q = q.filter(SemProfile.user_id.in_(candidate_user_ids))
         return q.all()
@@ -651,6 +653,7 @@ class SemanticAssigner(ServiceBase):
         solo puede hacerlo mas estricto, nunca mas laxo. Con `max()` de los dos
         no hay forma de que configurar una prioridad relaje el umbral general.
         """
+        # import tardío: los tests sustituyen `get_runtime_float`
         from app.services.settings_service import get_runtime_float as _rt_f
 
         base = (self.config.threshold_ticket if item_type == "ticket"

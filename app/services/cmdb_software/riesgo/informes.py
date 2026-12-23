@@ -25,6 +25,10 @@ from app.core.codigos_de_error import error
 from app.core.topes_de_texto import es_correo
 from app.services.audit import audit_log
 from app.services.cmdb_software.riesgo import calculo as calc
+from app.models.billing_reports import ScheduledReport
+from app.services.cmdb_software.riesgo.metricas import hallazgos, metricas
+from app.services.scheduled_reports import execute_report_now, proxima_ejecucion
+from app.services.textos_de_salida import texto
 
 TIPOS = ("cyber_risk", "vuln_management")
 FRECUENCIAS = ("daily", "weekly", "monthly")
@@ -53,18 +57,15 @@ def serializar(r) -> dict:
 
 
 def _q(db, org):
-    from app.models.billing_reports import ScheduledReport
     q = db.query(ScheduledReport).filter(ScheduledReport.report_type.in_(TIPOS))
     return q.filter(ScheduledReport.organization_id == org) if org else q
 
 
 def listar(db: Session, org) -> list[dict]:
-    from app.models.billing_reports import ScheduledReport
     return [serializar(r) for r in _q(db, org).order_by(ScheduledReport.name)]
 
 
 def informe(db, org, id_):
-    from app.models.billing_reports import ScheduledReport
     r = _q(db, org).filter(ScheduledReport.id == id_).first() if id_ else None
     if r is None:
         raise error(404, "swr_informe_no_encontrado")
@@ -148,8 +149,6 @@ def _aplicar(r, d: dict, nuevo: bool) -> None:
 
 
 def crear(db: Session, org, d: dict, usuario) -> dict:
-    from app.models.billing_reports import ScheduledReport
-    from app.services.scheduled_reports import proxima_ejecucion
     r = ScheduledReport(organization_id=org, created_by=getattr(usuario, "id", None), include_pdf=True,
                         is_active=True, send_hour=8, recipients="[]", recipients_extra="[]", filters_json="{}")
     _aplicar(r, d, True)
@@ -161,7 +160,6 @@ def crear(db: Session, org, d: dict, usuario) -> dict:
 
 
 def cambiar(db: Session, org, id_: str, d: dict, usuario) -> dict:
-    from app.services.scheduled_reports import proxima_ejecucion
     r = informe(db, org, id_)
     antes = serializar(r)
     _aplicar(r, d, False)
@@ -179,7 +177,6 @@ def borrar(db: Session, org, id_: str, usuario) -> None:
 
 
 def enviar_ahora(db: Session, org, id_: str, usuario) -> dict:
-    from app.services.scheduled_reports import execute_report_now
     r = informe(db, org, id_)
     res = execute_report_now(r.id, db)
     audit_log(db, usuario, "SEND", "sw_risk_report", r.id, r.name, metadata={"ok": res.get("ok")})
@@ -189,7 +186,9 @@ def enviar_ahora(db: Session, org, id_: str, usuario) -> dict:
 # ── PDF ──────────────────────────────────────────────────────────────────────
 
 def _tabla(filas: list[list], anchos, styles):
+    # import tardío: reportlab.lib no se carga al arrancar
     from reportlab.lib import colors
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import Table, TableStyle
     t = Table(filas, colWidths=anchos, repeatRows=1)
     t.setStyle(TableStyle([
@@ -206,9 +205,10 @@ def _tabla(filas: list[list], anchos, styles):
 
 def historia_pdf(report, db, org_id, styles) -> list:
     """Bloques del PDF de un informe de riesgo (`report_pdf_service`)."""
+    # import tardío: reportlab.lib.units no se carga al arrancar
     from reportlab.lib.units import cm
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import Paragraph, Spacer
-    from app.services.textos_de_salida import texto
     idioma = styles.get("_idioma")
 
     def t(clave, **p):
@@ -247,7 +247,6 @@ def historia_pdf(report, db, org_id, styles) -> list:
             story += [Paragraph(t("plan", desde=f"{pl['current']:.0f}", hasta=f"{pl['target']:.0f}"), styles["section"]),
                       _tabla(filas, [4 * cm, 6 * cm, 2.5 * cm, 2.5 * cm], styles)]
     else:
-        from app.services.cmdb_software.riesgo.metricas import hallazgos, metricas
         m = metricas(db, org_id, tipo, id_, 90)
 
         def v(x, suf=""):

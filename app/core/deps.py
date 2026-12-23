@@ -6,6 +6,11 @@ from typing import Optional
 from app.db.session import get_db
 from app.core.codigos_de_error import error_http
 from app.models.user import User, UserRole
+from app.core.capacidades import CAPACIDADES
+from app.core.metricas_empresa import anotar_empresa_en_peticion
+from app.core.security import decode_token_de_peticion, verify_client_token
+from app.db.contexto_de_tenant import contexto_de_sistema
+from app.db.session import exigir_organizacion_activa, publicar_contexto_de_tenant
 
 security = HTTPBearer(auto_error=False)
 
@@ -26,7 +31,6 @@ def get_current_user(
     sesión pasa a filtrar. Sin esa declaración, la sesión sin contexto avisaría
     o cerraría (`TENANT_SESION_SIN_CONTEXTO`).
     """
-    from app.db.contexto_de_tenant import contexto_de_sistema
     with contexto_de_sistema(db, "identidad"):
         return _resolver_usuario(request, credentials, db)
 
@@ -39,7 +43,9 @@ def _aplicar_politicas(db: Session, user: User, request: Request) -> None:
     de la ficha. Aquí van con el principal resuelto y la empresa activa.
     """
     from app.core import modulos as _modulos, permisos_de_proyecto as _permisos
+    # import tardío: ciclo con app.core.abac_dependency
     from app.core.abac_dependency import aplicar_abac_a_principal
+    # import tardío: ciclo con app.core.grc_enforce
     from app.core.grc_enforce import aplicar_a_principal
     _modulos.comprobar(db, user, request)
     _permisos.comprobar(db, user, request)
@@ -58,7 +64,6 @@ def _payload_de_acceso(request: Request, token: Optional[str]) -> dict:
     if not token:
         raise error_http(status.HTTP_401_UNAUTHORIZED, "no_autenticado", {"WWW-Authenticate": "Bearer"},
                          detail="No autenticado")
-    from app.core.security import decode_token_de_peticion
     payload = decode_token_de_peticion(request, token)  # 01 B11: una vez por petición
 
     if not payload or payload.get("type") != "access":
@@ -77,25 +82,26 @@ def _poner_empresa_de_la_peticion(db: Session, user: User, request: Request, pay
 
     is_superadmin=True  → sin filtro solo en las rutas de plataforma (ver abajo).
     is_superadmin=False → filtro de empresa; sin empresa asignada no ve ninguna fila (no todas)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.acceso_de_superadmin import aplicar_a_la_peticion
+    from app.services.entrada_service import organizacion_de_la_peticion  # import tardío: ídem
     if getattr(user, "is_superadmin", False):
         # 30-11-2026 (multitenant.md §5.1, B2): sin filtro solo en las rutas de plataforma;
         # en las de datos, la empresa elegida de esta sesión (motivo y caducidad) o 409
         # `empresa_requerida`. Con ella, la sesión filtra como la de cualquier usuario de
         # esa empresa y sus lecturas van al registro agregado (A3).
-        from app.services.acceso_de_superadmin import aplicar_a_la_peticion
         aplicar_a_la_peticion(db, user, request, payload.get("sid"))
         return
     # La empresa activa es la del token (claim `org`), validada: pertenencia
     # vigente y, en modo subdominio, la del host. Tokens antiguos sin claim:
     # la de la ficha del usuario. Ver app/services/entrada_service.py.
-    from app.services.entrada_service import organizacion_de_la_peticion
     db.info["organization_id"] = organizacion_de_la_peticion(db, user, payload, request)
     db.info["is_superadmin"] = False
-    from app.db.session import exigir_organizacion_activa
     exigir_organizacion_activa(db, db.info["organization_id"])
 
 
 def _exigir_acceso_externo_vigente(db: Session, user: User) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.externos.ciclo import acceso_vigente
     if not acceso_vigente(db, user):
         raise error_http(status.HTTP_401_UNAUTHORIZED, "acceso_externo_caducado",
@@ -104,6 +110,10 @@ def _exigir_acceso_externo_vigente(db: Session, user: User) -> None:
 
 def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # Accept token from Authorization header or httpOnly cookie
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.accion_superadmin import registrar as _registrar_superadmin
+    from app.services.entrada_service import comprobar_suplantacion  # import tardío: ídem
+    from app.services.seguridad_de_cuentas.guardas import comprobar_peticion  # import tardío: ídem
     token = None
     if credentials:
         token = credentials.credentials
@@ -123,7 +133,6 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # (misma sesión): una consulta menos por petición.
     user = _usuario_activo(db, user_id)
     # «Entrar como»: corta las rutas de credenciales y deja constancia en la peticion.
-    from app.services.entrada_service import comprobar_suplantacion
     suplantador = comprobar_suplantacion(payload, request)
     if suplantador:
         # Revision multitenant 2026-11b: lo que se hace «entrando como» queda en
@@ -151,7 +160,6 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     db.info["current_user"] = user
     # 29-11-2026 (Certificaciones §5, PAM): cada petición que modifica del superadmin queda en la
     # auditoría aunque el servicio no la audite (app/services/accion_superadmin.py).
-    from app.services.accion_superadmin import registrar as _registrar_superadmin
     _registrar_superadmin(request, user)
 
     # PENDIENTE 14 (06-12-2026): la sesión se comprueba ANTES que las políticas de la empresa: las dos lecturas de
@@ -160,7 +168,6 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # Políticas de cuenta (23-11-2026, docs/seguridad/politicas_de_cuenta.md):
     # sesión viva (`sid`), inactividad y tope, IP/horario/país de la empresa y
     # modo restringido (contraseña caducada o MFA obligatorio sin configurar).
-    from app.services.seguridad_de_cuentas.guardas import comprobar_peticion
     comprobar_peticion(db, user, payload, request)
 
     # Auditoria 2026-11: el acceso por modulo del rol y los permisos por
@@ -169,7 +176,6 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
 
     # Observabilidad (22-11-2026): la empresa de la petición, para las métricas
     # HTTP por empresa (etiqueta acotada; nunca el usuario).
-    from app.core.metricas_empresa import anotar_empresa_en_peticion
     anotar_empresa_en_peticion(request, db.info.get("organization_id"))
 
     return user
@@ -177,7 +183,12 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
 
 def _usuario_de_credencial_delegada(db: Session, request: Request, user_id: str, alcances: list, tipo: str,
                                     empresa: Optional[str] = None, credencial_id: Optional[str] = None) -> User:
-    from app.core import credenciales_delegadas as _delegadas
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.acceso_de_superadmin import aplicar_a_la_peticion
+    from app.services.accion_superadmin import registrar as _registrar_superadmin  # import tardío: ídem
+    from app.services.entrada_service import organizacion_de_la_peticion  # import tardío: ídem
+    from app.services.entrada_service import pertenece  # import tardío: ídem
+    from app.core import credenciales_delegadas as _delegadas  # import tardío: ídem
     user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
     if not user:
         raise error_http(status.HTTP_401_UNAUTHORIZED, "usuario_no_encontrado_o_inactivo",
@@ -189,26 +200,22 @@ def _usuario_de_credencial_delegada(db: Session, request: Request, user_id: str,
         # que elegir empresa: trabaja en la empresa en la que se creó (registro agregado de
         # lecturas incluido) y, sin ella, solo en las rutas de plataforma.
         request.state.credencial_delegada = {"tipo": tipo, "alcances": alcances, "id": credencial_id}
-        from app.services.acceso_de_superadmin import aplicar_a_la_peticion
         aplicar_a_la_peticion(db, user, request, None, empresa_fija=empresa)
     else:
         # Revision multitenant 2026-11b: la credencial trabaja en la empresa en
         # la que se creo, no en la de la ficha de su dueño (con pertenencias en
         # varias, una clave creada en B leia y escribia A). Si el dueño ya no
         # pertenece a ella, la credencial no vale.
-        from app.services.entrada_service import organizacion_de_la_peticion, pertenece
         if empresa and empresa != user.organization_id and not pertenece(db, user, empresa):
             raise error_http(status.HTTP_401_UNAUTHORIZED, "credencial_dueno_fuera_de_empresa",
                              detail="El dueño de la credencial ya no pertenece a su organización")
         db.info["organization_id"] = organizacion_de_la_peticion(
             db, user, {"org": empresa} if empresa else {}, request)
         db.info["is_superadmin"] = False
-        from app.db.session import exigir_organizacion_activa
         exigir_organizacion_activa(db, db.info["organization_id"])
     db.info["current_user"] = user
     # 23-11-2026: también el id de la credencial (auditoría y límite de uso de MCP).
     request.state.credencial_delegada = {"tipo": tipo, "alcances": alcances, "id": credencial_id}
-    from app.services.accion_superadmin import registrar as _registrar_superadmin
     _registrar_superadmin(request, user)
     # Auditoría 22-11-2026 (A2): la clave de API y el token OAuth pasan por la
     # matriz GRC y la ABAC igual que la sesión.
@@ -293,7 +300,6 @@ class RequiereCapacidad:
     """
 
     def __init__(self, capacidad: str):
-        from app.core.capacidades import CAPACIDADES
         if capacidad not in CAPACIDADES:
             raise KeyError(f"Capacidad desconocida: {capacidad!r} (ver app/core/capacidades.py)")
         self.capacidad = capacidad
@@ -352,6 +358,8 @@ def get_current_client(
     db: Session = Depends(get_db),
 ):
     """Authenticate a client portal user via JWT (header or cookie)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.client_portal_service.autenticacion import exigir_contrasena_cambiada
     token = None
     if credentials:
         token = credentials.credentials
@@ -360,18 +368,14 @@ def get_current_client(
 
     if not token:
         raise error_http(401, "token_requerido", detail="Token de cliente requerido")
-    from app.core.security import verify_client_token
-    from app.db.contexto_de_tenant import contexto_de_sistema
     with contexto_de_sistema(db, "identidad"):
         client = verify_client_token(token, db)
     if not client:
         raise error_http(401, "sesion_invalida", detail="Token de cliente inválido")
     # Revision 2026-11: no publicaba el tenant, y `TenantSession` sin contexto
     # no filtra (las rutas de colaboracion y conversaciones del portal).
-    from app.db.session import publicar_contexto_de_tenant
     publicar_contexto_de_tenant(db, client, es_cliente=True)
     # 23-11-2026: contrasena generada sin cambiar -> 403 con codigo.
-    from app.services.client_portal_service.autenticacion import exigir_contrasena_cambiada
     exigir_contrasena_cambiada(client, request.scope.get("path"))
     return client
 
@@ -402,13 +406,12 @@ def get_current_portal_client(
     `get_portal_client_or_user`. Sin esto lo que creaba el portal (tickets)
     quedaba sin organizacion.
     """
-    from app.db.session import publicar_contexto_de_tenant
-    from app.services.service_desk.portal_auth_service import require_portal_client
-    from app.db.contexto_de_tenant import contexto_de_sistema
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.client_portal_service.autenticacion import exigir_contrasena_cambiada
+    from app.services.service_desk.portal_auth_service import require_portal_client  # import tardío: ídem
     with contexto_de_sistema(db, "identidad"):
         cliente = require_portal_client(authorization, portal_access_token, db)
     publicar_contexto_de_tenant(db, cliente, es_cliente=True)
-    from app.services.client_portal_service.autenticacion import exigir_contrasena_cambiada
     exigir_contrasena_cambiada(cliente)
     return cliente
 
@@ -426,15 +429,15 @@ def get_portal_client_or_user(
     organizacion: cualquiera leia el contenido interno de todas. Un visitante
     anonimo no se puede acotar a ninguna organizacion, asi que no lee.
     """
-    from app.db.session import publicar_contexto_de_tenant
-    from app.services.service_desk.portal_auth_service import Lector, resolve_portal_client
 
-    from app.db.contexto_de_tenant import contexto_de_sistema
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.client_portal_service.autenticacion import exigir_contrasena_cambiada
+    from app.services.service_desk.portal_auth_service import Lector  # import tardío: ídem
+    from app.services.service_desk.portal_auth_service import resolve_portal_client  # import tardío: ídem
     with contexto_de_sistema(db, "identidad"):
         cliente = resolve_portal_client(authorization, portal_access_token, db)
     if cliente is not None:
         publicar_contexto_de_tenant(db, cliente, es_cliente=True)
-        from app.services.client_portal_service.autenticacion import exigir_contrasena_cambiada
         exigir_contrasena_cambiada(cliente, request.scope.get("path"))
         return Lector(cliente=cliente)
     credenciales = None

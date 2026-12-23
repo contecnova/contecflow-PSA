@@ -9,7 +9,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 | Pantalla Configuración: panel, buscador, grupos, rutas antiguas | UAT-CFG-001 a UAT-CFG-006 |
 | Puesta en marcha, General, Marca, Sedes, Departamentos y áreas, Numeración | UAT-CFG-007 a UAT-CFG-024, UAT-CFG-300 a UAT-CFG-302 |
 | Empresas de la plataforma, Documentos, Almacenamiento | UAT-CFG-025 a UAT-CFG-032 |
-| Usuarios | UAT-CFG-033 a UAT-CFG-041, UAT-CFG-303 a UAT-CFG-305 |
+| Usuarios | UAT-CFG-033 a UAT-CFG-041, UAT-CFG-303 a UAT-CFG-306 |
 | Roles y permisos (roles personalizados, módulos), capacidades | UAT-CFG-042 a UAT-CFG-049 |
 | Menú por defecto, Ausencias, Vacaciones, Horas extra, Mi cuaderno | UAT-CFG-050 a UAT-CFG-059 |
 | Proyectos y trabajo (Catálogos, Plantillas, Tipos de tarea, Flujos de estado, Campos personalizados, Permisos de proyecto, Entrada a la cartera) | UAT-CFG-060 a UAT-CFG-072 |
@@ -2434,4 +2434,15 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Esperado:**
   - Pasos 1 y 2: aviso «Email ya registrado» (o «El usuario ya existe»), sin decir de qué empresa ni de quién es; no se crea ni cambia nada. Nunca un error genérico.
   - Paso 3: el alta funciona (la pantalla sigue sirviendo tras el aviso).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-306 · «Eliminar» una persona desde «Más acciones»
+- **Ruta:** `/settings/users` · **Rol:** admin · **Tipo:** usabilidad
+- **Precondición:** una persona de prueba sin datos. PENDIENTE 152.
+- **Pasos:**
+  1. Mirar los botones de una fila: «Editar» y «Desactivar» (o «Activar»).
+  2. Pulsar el botón «…» («Más acciones de «nombre»») de la fila y elegir «Eliminar».
+- **Esperado:**
+  - En la fila ya no hay un botón rojo «Eliminar»; está en el menú, en rojo.
+  - Pide la misma confirmación de siempre («Eliminar permanentemente») y, al confirmar, la borra. Esc o pulsar fuera cierran el menú sin hacer nada.
 - **Resultado:** ☐ OK ☐ KO — notas:

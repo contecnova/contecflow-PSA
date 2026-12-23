@@ -31,6 +31,12 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.horas_extra import PeticionDeHorasExtra
 from app.services.horas_extra import calculo, config
+import json as _json
+from app.models.enterprise import AuditLog
+from app.models.user import User
+from app.services.approval_engine._base import responsable_de_nivel
+from app.services.horas_extra import solicitudes
+from app.services.texto_para_usuario import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +56,7 @@ def _tope_legal_anual(db: Session, user_id: str) -> float:
     """A49: tope legal de horas extra al año (`OVERTIME_LEGAL_ANNUAL_CAP_HOURS`,
     por empresa; 80 por defecto, art. 35.2 del Estatuto de los Trabajadores;
     0 = sin tope, para empresas de otros países con otra regla)."""
-    from app.models.user import User
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     org = db.query(User.organization_id).filter(User.id == user_id).scalar()
     return float(get_runtime_float(db, "OVERTIME_LEGAL_ANNUAL_CAP_HOURS", org) or 0.0)
@@ -145,7 +151,6 @@ def _pendiente_posterior(db: Session, user_id: str, fecha: date) -> Optional[Pet
 def regularizar_dia(db: Session, user_id: str, fecha: date, actor_id: Optional[str], cfg: dict,
                     solo_anular: bool = False) -> dict:
     """Una declaración posterior pendiente por persona y día con el exceso sin autorizar."""
-    from app.services.horas_extra import solicitudes
     e = calculo.estado_del_dia(db, user_id, fecha, cfg["tolerancia_minutos"])
     p = _pendiente_posterior(db, user_id, fecha)
     if e["sin_autorizar"] <= 0:
@@ -165,9 +170,9 @@ def regularizar_dia(db: Session, user_id: str, fecha: date, actor_id: Optional[s
 
 
 def _avisar_sin_autorizar(db: Session, user_id: str, fecha: date, actor_id: Optional[str], cfg: dict) -> dict:
-    from app.models.user import User
-    from app.services.approval_engine._base import responsable_de_nivel
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     e = calculo.estado_del_dia(db, user_id, fecha, cfg["tolerancia_minutos"])
     if e["sin_autorizar"] <= 0:
@@ -175,8 +180,6 @@ def _avisar_sin_autorizar(db: Session, user_id: str, fecha: date, actor_id: Opti
     # M27 (auditoría 22-11-2026): un aviso por persona, día y cifra. Antes cada
     # edición del día volvía a registrar y a notificar lo mismo. Además el id
     # del recurso era «usuario:fecha» (47 caracteres en una columna de 36).
-    import json as _json
-    from app.models.enterprise import AuditLog
     ultimo = db.query(AuditLog.new_values).filter(
         AuditLog.action == "OVERTIME_UNAUTHORIZED", AuditLog.resource == "overtime_day",
         AuditLog.resource_id == user_id, AuditLog.resource_name == str(fecha),
@@ -191,7 +194,6 @@ def _avisar_sin_autorizar(db: Session, user_id: str, fecha: date, actor_id: Opti
     actor = db.query(User).filter(User.id == actor_id).first() if actor_id else None
     audit_log(db, actor, "OVERTIME_UNAUTHORIZED", "overtime_day", user_id, str(fecha),
               new_values={"user_id": user_id, "fecha": str(fecha), **e})
-    from app.services.texto_para_usuario import texto_para
     for uid in {user_id, responsable_de_nivel(db, user_id, 1)} - {None}:
         try:
             cuerpo = texto_para(db, uid, "horas_extra.sin_autorizar.mensaje", fecha=fecha,
@@ -206,8 +208,8 @@ def _avisar_sin_autorizar(db: Session, user_id: str, fecha: date, actor_id: Opti
 
 def regularizar_periodo(db: Session, usuario, desde: date, hasta: date) -> dict:
     """Pasa `regularizar_dia` por todos los días con exceso del periodo (al activar el control)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.horas_extra import solicitudes
     cfg = solicitudes.exigir_activo(db)
     if hasta < desde or (hasta - desde).days > 400:
         raise error_con_codigo(422, "rango_de_1_a_400_dias")

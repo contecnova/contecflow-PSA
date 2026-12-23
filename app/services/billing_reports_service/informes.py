@@ -13,6 +13,7 @@ from app.models.billing_reports import ScheduledReport
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.core.topes_de_texto import es_correo
+from app.services.scheduled_reports import proxima_ejecucion
 
 
 # (24-11-2026, cierre de F5) Retirados los `run_*_report` y `run_system_report` del catálogo de
@@ -34,7 +35,6 @@ def _destinatarios(correos) -> str:
 
 
 def create_scheduled_report(payload, current_user: User, db: Session) -> dict:
-    from app.services.scheduled_reports import proxima_ejecucion
     r = ScheduledReport(
         name=payload.name,
         metric=payload.metric,
@@ -78,7 +78,6 @@ def update_scheduled_report(report_id: str, payload: dict, db: Session) -> dict:
         else:
             setattr(r, k, v)
     if {"frequency", "send_hour", "day_of_week", "day_of_month"} & set(payload):
-        from app.services.scheduled_reports import proxima_ejecucion
         r.next_run_at = proxima_ejecucion(r)
     db.commit()
     return serialize_scheduled_report(r)

@@ -9,13 +9,13 @@ from sqlalchemy.orm import Session
 
 from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
+from app.services.absence_service import etiqueta_de_tipo
 
 
 def _tipo_de_ausencia(tipo) -> str:
     """Nombre del tipo de ausencia (de serie, del catálogo; el propio de la empresa, su clave)."""
     if not tipo:
         return etiqueta_de_metrica("sin_tipo")
-    from app.services.absence_service import etiqueta_de_tipo
     return etiqueta_de_tipo(getattr(tipo, "value", tipo))
 
 

@@ -30,6 +30,7 @@ import {
   type WeeklyRejection,
   type WorkflowAtRisk,
 } from './compartido'
+import { redondear2 } from '../../utils/redondeo'
 
 // ── Simulador ─────────────────────────────────────────────────────────────────
 export function WorkflowSimulatorTab() {
@@ -153,7 +154,7 @@ export function WorkflowBottlenecksTab({ onAbrirFlujo }: { onAbrirFlujo: (id: st
     steps_analyzed: items.length,
     critical_steps: items.filter(it => it.is_critical).length,
     pending_total: items.reduce((acc: number, it) => acc + (it.pending_count || 0), 0),
-    avg_decision_time_hours: items.length ? Number((items.reduce((acc: number, it) => acc + (it.avg_decision_time_hours || 0), 0) / items.length).toFixed(2)) : 0,
+    avg_decision_time_hours: items.length ? redondear2(items.reduce((acc: number, it) => acc + (it.avg_decision_time_hours || 0), 0) / items.length) : 0,
   }
   const visibles = soloCriticos ? items.filter(it => it.is_critical) : items
   const topWorkflows: WorkflowAtRisk[] = data?.top_workflows || []

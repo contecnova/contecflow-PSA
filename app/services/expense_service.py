@@ -28,6 +28,18 @@ from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
 from app.core.codigos_de_error import error
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+import base64
+import json as _json
+from app.db.session import is_postgres
+from app.services.analitica.salida.exportar import a_bytes
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.gastos_avanzados import aplicar_kilometraje, es_gestor
+from app.services.gastos_politicas import avisos_guardados, pendiente_con_pasos_de_politica, resumen_guardado
+from app.services.politica_de_visibilidad import es_externo
+from app.services.presupuestos_seguir import control_de_gasto
+from app.services.project_service import scope_projects_query
+from app.services.settings_service import catalogos_de_clave as _cat
+from app.services.textos_de_salida import texto as _tx
 
 # ── Status alias normalizer ────────────────────────────────────────────────────
 # PostgreSQL enforces enum types strictly. The frontend uses "pending" to mean
@@ -55,8 +67,8 @@ logger = logging.getLogger(__name__)
 
 def _tx_aprob(clave: str, db, usuario, **params) -> str:
     """Texto del historial de la bandeja de aprobaciones, en el idioma de quien actua."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     return texto(clave, idioma_de_salida(db, user_id=getattr(usuario, "id", None)), **params)
 
 
@@ -82,7 +94,6 @@ def review_expense(
     # M88 (auditoría 22-11-2026): la fila se bloquea (dos revisores a la vez no
     # deciden dos veces) y nadie aprueba su propio gasto (segregación de funciones).
     q = db.query(Expense).filter(Expense.id == expense_id)
-    from app.db.session import is_postgres
     if is_postgres():
         q = q.with_for_update()
     expense = q.first()
@@ -91,17 +102,14 @@ def review_expense(
     if expense.status != ExpenseStatus.submitted:
         raise error(400, "gasto_no_pendiente")
     if not por_regla:
-        from app.services.approval_engine._base import exigir_que_no_sea_suyo
         exigir_que_no_sea_suyo(db, expense.user_id, current_user, "expense", expense.id)
     # Rev. 166 (#27): los niveles que pidió una política se deciden en la bandeja
     # de aprobaciones; revisar aquí los saltaría.
-    from app.services.gastos_politicas import pendiente_con_pasos_de_politica
     if pendiente_con_pasos_de_politica(db, expense.id):
         raise error(409, "gasto_requiere_aprobacion_politica")
 
     avisos: list[str] = []
     if approved:   # control presupuestario: avisa, o 409 si BUDGET_CONTROL_POLICY = bloquear
-        from app.services.presupuestos_seguir import control_de_gasto
         avisos = control_de_gasto(db, expense)
 
     expense.reviewed_by = None if por_regla else current_user.id
@@ -110,8 +118,8 @@ def review_expense(
     if approved:
         expense.status = ExpenseStatus.approved
         expense.rejection_reason = None
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida as _ids
-        from app.services.textos_de_salida import texto as _tx
         _id = _ids(db, user_id=expense.user_id)
         notify_user(
             db, expense.user_id, "expense_approved",
@@ -123,8 +131,8 @@ def review_expense(
     else:
         expense.status = ExpenseStatus.rejected
         expense.rejection_reason = rejection_reason
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida as _ids
-        from app.services.textos_de_salida import texto as _tx
         _id = _ids(db, user_id=expense.user_id)
         notify_user(
             db, expense.user_id, "expense_rejected",
@@ -134,6 +142,7 @@ def review_expense(
             resource="expenses", resource_id=expense.id, action_url="/expenses",
         )
 
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     fuentes.cerrar(db, "expense", expense.id, "approved" if approved else "rejected",
                    _tx_aprob("gasto.decidido", db, current_user, nombre=current_user.full_name))
@@ -185,8 +194,8 @@ def export_expenses_excel(
 
     # Auditoría 22-11-2026 (hardcode): cabeceras, estados y «Sí/No» en el idioma
     # de quien exporta (antes, castellano fijo); `textos_de_salida` por clave.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     idioma = idioma_de_salida(db, user_id=getattr(current_user, "id", None),
                               org_id=getattr(current_user, "organization_id", None))
 
@@ -194,7 +203,6 @@ def export_expenses_excel(
         "fecha", "empleado", "categoria", "descripcion", "importe",
         "moneda", "proyecto", "estado", "facturable", "notas", "justificante")]
     # 19-11-2026: etiquetas del catálogo de la empresa (incluye sus categorías propias).
-    from app.services.settings_service import catalogos_de_clave as _cat
     _etiquetas_cat = {c.value: c.label for c in _cat.listar(db, "expense_categories")}
     filas = []
     for e in expenses:
@@ -214,7 +222,6 @@ def export_expenses_excel(
 
     # D-22 (30-11-2026): el libro lo escribe el exportador único (cabecera, anchos y neutralización de
     # fórmulas, 02 A39: descripción, notas o proyecto con `=...` no se ejecutan al abrir el Excel).
-    from app.services.analitica.salida.exportar import a_bytes
     contenido = a_bytes("xlsx", headers, filas, titulo=_tx("gastos.excel.hoja", idioma))
 
     filename = f"gastos_{date_from or 'todos'}_{date_to or 'hoy'}.xlsx"
@@ -236,14 +243,12 @@ def ocr_receipt(db: Session, usuario, image_bytes: bytes, content_type: str) -> 
     del catálogo de la empresa (`custom_expense_categories`, 19-11-2026), no de
     una lista escrita en el texto.
     """
-    import base64
-    import json as _json
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
-    from app.services.settings_service import catalogos_de_clave as _cat
 
     claves_cat = [c.value for c in _cat.listar(db, "expense_categories")]
     categorias = "|".join(claves_cat)
     # 18-11-2026: la descripción en el idioma del usuario (antes, castellano fijo).
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, nombre_del_idioma
     _nombre_idioma = nombre_del_idioma(idioma_de_salida(
         db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None)))
@@ -396,7 +401,6 @@ def list_all_expenses(
     # los justificantes (`gastos_avanzados.es_gestor`: ajuste por empresa
     # `EXPENSE_MANAGER_ROLES`). Antes aquí era admin/pm/hr fijo: RR. HH. veía la
     # lista de todos pero no podía abrir ninguno.
-    from app.services.gastos_avanzados import es_gestor
     if not (getattr(current_user, "is_superadmin", False) or es_gestor(db, current_user)):
         q = q.filter(Expense.user_id == current_user.id)
     elif not current_user.is_superadmin and not current_user.organization_id:
@@ -474,7 +478,7 @@ def team_expenses_page(db: Session, current_user, status=None, project_id=None, 
         Expense.id, Expense.amount, Expense.is_billable, Expense.category).subquery()
     total, facturable = db.query(
         func.coalesce(func.sum(filtrados.c.amount), 0),
-        func.coalesce(func.sum(case((filtrados.c.is_billable == True, filtrados.c.amount), else_=0)), 0),  # noqa: E712
+        func.coalesce(func.sum(case((filtrados.c.is_billable == True, filtrados.c.amount), else_=0)), 0),
     ).one()
     por_categoria = dict(db.query(filtrados.c.category, func.sum(filtrados.c.amount))
                          .group_by(filtrados.c.category).all())
@@ -510,7 +514,6 @@ def create_expense_record(db: Session, payload, user_id: str, code: str):
         comprobar_proyecto_del_gasto(project, bool(payload.is_billable))
 
     expense = Expense(code=code, user_id=user_id, **payload.model_dump())
-    from app.services.gastos_avanzados import aplicar_kilometraje
     aplicar_kilometraje(db, expense)
 
     db.add(expense)
@@ -536,7 +539,6 @@ def admin_update_expense(db: Session, expense_id: str, payload):
 
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(e, k, v)
-    from app.services.gastos_avanzados import aplicar_kilometraje
     aplicar_kilometraje(db, e)
     db.commit()
     db.refresh(e)
@@ -558,7 +560,6 @@ def update_my_expense(db: Session, expense_id: str, user_id: str, payload):
         expense.status = ExpenseStatus.draft
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(expense, k, v)
-    from app.services.gastos_avanzados import aplicar_kilometraje
     aplicar_kilometraje(db, expense)
     db.commit()
     return expense
@@ -584,6 +585,7 @@ def submit_expense_record(db: Session, expense_id: str, user_id: str) -> dict:
     # M106: envío + evaluación + solicitud de aprobación en una sola transacción
     # (`tras_enviar` confirma); el evento sale después.
     gastos_politicas.tras_enviar(db, expense, ev, user_id)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.EXPENSE_SUBMITTED,
          {"amount": expense.amount, "category": expense.category, "project_id": expense.project_id},
@@ -602,10 +604,11 @@ def recall_expense_record(db: Session, expense_id: str, user_id: str) -> dict:
         raise error(400, "gasto_solo_enviado_retirable")
     expense.status = ExpenseStatus.draft
     expense.submitted_at = None
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     # Aquí solo llega el id de quien retira (antes `current_user`, inexistente: NameError → 500).
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     fuentes.cerrar(db, "expense", expense.id, "cancelled",
                    texto("gasto.retirado", idioma_de_salida(db, user_id=user_id)))
     db.commit()
@@ -616,7 +619,6 @@ def reimburse_expense_record(db: Session, expense_id: str, current_user: Optiona
     # M88 (auditoría 22-11-2026): bloqueo de fila (no se reembolsa dos veces),
     # nadie se reembolsa su propio gasto y el reembolso queda en `audit_log`.
     q = db.query(Expense).filter(Expense.id == expense_id)
-    from app.db.session import is_postgres
     if is_postgres():
         q = q.with_for_update()
     expense = q.first()
@@ -625,7 +627,6 @@ def reimburse_expense_record(db: Session, expense_id: str, current_user: Optiona
     if expense.status != ExpenseStatus.approved:
         raise error(400, "gasto_no_aprobado")
     if current_user is not None:
-        from app.services.approval_engine._base import exigir_que_no_sea_suyo
         exigir_que_no_sea_suyo(db, expense.user_id, current_user, "expense", expense.id)
     expense.status = ExpenseStatus.reimbursed
     expense.reimbursed_at = datetime.now(timezone.utc)
@@ -633,6 +634,7 @@ def reimburse_expense_record(db: Session, expense_id: str, current_user: Optiona
               old_values={"status": "approved"}, new_values={"status": "reimbursed", "amount": expense.amount,
                                                              "currency": expense.currency})
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.EXPENSE_APPROVED,
          {"amount": expense.amount, "category": expense.category, "project_id": expense.project_id,
@@ -700,12 +702,10 @@ def serialize_expense(e) -> dict:
 
 
 def _avisos(e) -> list:
-    from app.services.gastos_politicas import avisos_guardados
     return avisos_guardados(e)
 
 
 def _resumen_politica(e):
-    from app.services.gastos_politicas import resumen_guardado
     return resumen_guardado(e)
 
 
@@ -714,11 +714,8 @@ def acotar_gasto_del_externo(db: Session, payload, user: User) -> None:
     (el servicio lo crea a su nombre, `user_id=current_user.id`), pero el
     proyecto ha de ser uno de los suyos (`scope_projects_query`; 404 si no) y
     sin contrato: los contratos son datos comerciales de la empresa."""
-    from app.services.politica_de_visibilidad import es_externo
     if not es_externo(user):
         return
-    from app.models.project import Project
-    from app.services.project_service import scope_projects_query
     if payload.contract_id:
         raise error(403, "contratos_no_disponibles_rol")
     if payload.project_id and not scope_projects_query(db.query(Project.id), db, user).filter(

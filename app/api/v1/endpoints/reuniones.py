@@ -22,6 +22,7 @@ from app.core.codigos_de_error import desde_valor
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.modulos_ia import exigir_modulo_ia
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIListResponse, APIResponse
 from app.core.uploads import read_upload_within_limit_sync, validate_audio_upload
 from app.db.session import get_db, sesion_de_sistema
@@ -31,6 +32,13 @@ from app.services.reuniones.transaccion import confirmar as _confirmar
 from app.services.reuniones import consultas, servicio
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo, TextoId
+from app.core.async_db import run_db
+from app.core.codigos_de_error import error
+from app.models.ai_chat import AIMeeting
+from app.services.reuniones import llamadas, rgpd, webhooks
+from app.services.reuniones.conectores import meet, teams, zoom
+from app.services.reuniones.eventos import evento
+from app.services.reuniones.traduccion import traducir_reunion
 
 router = APIRouter()
 router_webhooks = APIRouter()
@@ -43,8 +51,8 @@ def _org(u: User):
 
 
 def _detalle(db: Session, usuario: User, reunion, idioma: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.reuniones.traduccion import traducir_reunion
     destino = idioma or idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario))
     traducido = traducir_reunion(db, reunion, destino, usuario)
     return consultas.detalle(db, usuario, reunion, traducido)
@@ -149,7 +157,6 @@ class PersonaIn(BaseModel):
 @router.get("/meetings", summary="Reuniones visibles para mí")
 def listar(status: Optional[str] = None, project_id: Optional[str] = None, q: Optional[str] = None,
            db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
-    from app.models.ai_chat import AIMeeting
     consulta = consultas.visibles(db, current_user)
     if status:
         consulta = consulta.filter(AIMeeting.status == status)
@@ -161,7 +168,7 @@ def listar(status: Optional[str] = None, project_id: Optional[str] = None, q: Op
 
 
 @router.post("/meetings", summary="Alta: grabación propia, transcripción pegada o subida", dependencies=_IA)
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def crear(request: Request, body: ReunionIn, db: Session = Depends(get_db),
           current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
     datos = body.model_dump()
@@ -195,7 +202,7 @@ def borrar(meeting_id: str, db: Session = Depends(get_db), current_user: User = 
 
 
 @router.post("/meetings/{meeting_id}/audio", summary="Subir un trozo de la grabación (se transcribe al llegar)")
-@limiter.limit("240/minute")
+@limiter.limit(settings.RATE_LIMIT_GUARDADO_AUTOMATICO)
 def subir_audio(request: Request, meeting_id: str, file: UploadFile = File(...), seq: int = Form(0),
                 offset_ms: int = Form(0), db: Session = Depends(get_db),
                 current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
@@ -269,7 +276,6 @@ def editar_segmento(meeting_id: str, segment_id: str, body: SegmentoPatch, db: S
 @router.post("/meetings/{meeting_id}/participants", summary="Añadir un asistente")
 def añadir_participante(meeting_id: str, body: ParticipanteIn, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
-    from app.services.reuniones.eventos import evento
     reunion = consultas.obtener_gestionable(db, current_user, meeting_id)
 
     def _alta():
@@ -334,7 +340,7 @@ def acta(meeting_id: str, db: Session = Depends(get_db), current_user: User = De
 
 
 @router.post("/meetings/{meeting_id}/ask", summary="Preguntar a la IA sobre la reunión", dependencies=_IA)
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_ANALISIS)
 def preguntar(request: Request, meeting_id: str, body: PreguntaIn, db: Session = Depends(get_db),
               current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
     reunion = consultas.obtener(db, current_user, meeting_id)
@@ -350,7 +356,7 @@ def buscar(q: str = Query(..., min_length=2, max_length=200), db: Session = Depe
 # ── Bot y plataformas ─────────────────────────────────────────────────────────
 
 @router.post("/bots", summary="Invitar el bot a una reunión (Teams, Zoom, Meet, Webex)", dependencies=_IA)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def invitar_bot(request: Request, body: BotIn, db: Session = Depends(get_db),
                 current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
     reunion = _hacer(db, servicio.invitar_bot, db, current_user, body.model_dump())
@@ -365,7 +371,7 @@ def sacar_bot(meeting_id: str, db: Session = Depends(get_db), current_user: User
 
 
 @router.post("/import", summary="Traer una reunión de Teams, Zoom o Meet", dependencies=_IA)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def importar(request: Request, body: ImportarIn, db: Session = Depends(get_db),
              current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
     reunion = _hacer(db, servicio.importar, db, current_user, body.platform, body.reference)
@@ -382,7 +388,6 @@ class ActivarLlamadaIn(BaseModel):
 @router.get("/calls/{call_id}", summary="Estado del asistente en una llamada del chat")
 def estado_en_llamada(call_id: str, db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
-    from app.services.reuniones import llamadas
     return APIResponse.ok(data=llamadas.estado(db, current_user, call_id))
 
 
@@ -390,7 +395,6 @@ def estado_en_llamada(call_id: str, db: Session = Depends(get_db),
              dependencies=_IA)
 def activar_en_llamada(call_id: str, body: ActivarLlamadaIn, db: Session = Depends(get_db),
                        current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
-    from app.services.reuniones import llamadas
     _hacer(db, llamadas.activar, db, current_user, call_id, body.notice_confirmed)
     return APIResponse.ok(data=llamadas.estado(db, current_user, call_id))
 
@@ -398,7 +402,6 @@ def activar_en_llamada(call_id: str, body: ActivarLlamadaIn, db: Session = Depen
 @router.post("/calls/{call_id}/stop", summary="Parar el asistente y analizar lo grabado", dependencies=_IA)
 def parar_en_llamada(call_id: str, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
-    from app.services.reuniones import llamadas
     _hacer(db, llamadas.detener, db, current_user, call_id)
     return APIResponse.ok(data=llamadas.estado(db, current_user, call_id))
 
@@ -423,9 +426,10 @@ def leer_config(db: Session = Depends(get_db), current_user: User = Depends(requ
 
 
 @router.put("/config", summary="Guardar la configuración (auditada, sin secretos)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def guardar_config(request: Request, body: dict = Body(...), db: Session = Depends(get_db),
                    current_user: User = Depends(get_current_user), _rol: User = Depends(requiere_capacidad("reuniones.config"))):
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _org(current_user)
     antes = cfg_mod.para_la_api(db, org)
@@ -439,11 +443,9 @@ def guardar_config(request: Request, body: dict = Body(...), db: Session = Depen
 
 
 @router.post("/config/test/{conector}", summary="Probar una conexión")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_PROCESO_PESADO)
 def probar_conector(request: Request, conector: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("reuniones.config"))):
-    from app.core.codigos_de_error import error
-    from app.services.reuniones.conectores import meet, teams, zoom
     org = _org(current_user)
     try:
         if conector == "teams":
@@ -466,16 +468,14 @@ def probar_conector(request: Request, conector: str, db: Session = Depends(get_d
 
 @router.post("/config/teams/subscription", summary="Crear o renovar la suscripción de Graph")
 def suscripcion_de_teams(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("reuniones.config"))):
-    from app.services.reuniones.conectores import teams
     return APIResponse.ok(data=_hacer(db, teams.suscribir, db, _org(current_user)))
 
 
 @router.get("/gdpr/person", summary="Copia de los datos de una persona en las reuniones (auditada)")
 def rgpd_copia(email: Optional[str] = None, user_id: Optional[str] = None, db: Session = Depends(get_db),
                current_user: User = Depends(requiere_capacidad("reuniones.config"))):
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.reuniones import rgpd
     if not (email or user_id):
         raise error(422, "campo_obligatorio", campo="email", detail="Indica el correo o el usuario")
     datos = rgpd.copia(db, _org(current_user), user_id=user_id, email=email)
@@ -487,9 +487,8 @@ def rgpd_copia(email: Optional[str] = None, user_id: Optional[str] = None, db: S
 
 @router.post("/gdpr/person/erase", summary="Suprimir a una persona de las reuniones (auditada)")
 def rgpd_suprimir(body: PersonaIn, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("reuniones.config"))):
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.reuniones import rgpd
     if not (body.email or body.user_id):
         raise error(422, "campo_obligatorio", campo="email", detail="Indica el correo o el usuario")
     informe = _hacer(db, rgpd.suprimir, db, _org(current_user), user_id=body.user_id, email=body.email)
@@ -502,29 +501,23 @@ def rgpd_suprimir(body: PersonaIn, db: Session = Depends(get_db), current_user: 
 # ── Avisos firmados (sin sesión) ──────────────────────────────────────────────
 
 @router_webhooks.post("/recall/{org_id}", summary="Avisos del proveedor de bots (firma Svix)")
-@limiter.limit("600/minute")
+@limiter.limit(settings.RATE_LIMIT_WEBHOOK_ENTRANTE)
 async def aviso_recall(request: Request, org_id: str, db: Session = Depends(sesion_de_sistema("reuniones: firma Svix"))):
-    from app.core.async_db import run_db
-    from app.services.reuniones import webhooks
     cuerpo = await request.body()
     return await run_db(webhooks.recall, db, org_id, dict(request.headers), cuerpo)
 
 
 @router_webhooks.post("/zoom/{org_id}", summary="Avisos de Zoom (x-zm-signature)")
-@limiter.limit("600/minute")
+@limiter.limit(settings.RATE_LIMIT_WEBHOOK_ENTRANTE)
 async def aviso_zoom(request: Request, org_id: str, db: Session = Depends(sesion_de_sistema("reuniones: firma de Zoom"))):
-    from app.core.async_db import run_db
-    from app.services.reuniones import webhooks
     cuerpo = await request.body()
     return await run_db(webhooks.zoom, db, org_id, dict(request.headers), cuerpo)
 
 
 @router_webhooks.post("/teams/{org_id}", summary="Avisos de Microsoft Graph (clientState)")
-@limiter.limit("600/minute")
-async def aviso_teams(request: Request, org_id: str, validationToken: Optional[str] = Query(None),  # noqa: N803
+@limiter.limit(settings.RATE_LIMIT_WEBHOOK_ENTRANTE)
+async def aviso_teams(request: Request, org_id: str, validationToken: Optional[str] = Query(None),
                       db: Session = Depends(sesion_de_sistema("reuniones: clientState de Graph"))):
-    from app.core.async_db import run_db
-    from app.services.reuniones import webhooks
     cuerpo = b"" if validationToken else await request.body()
     r = await run_db(webhooks.teams, db, org_id, validationToken, cuerpo)
     if isinstance(r, str):

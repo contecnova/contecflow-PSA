@@ -11,6 +11,9 @@ from app.models.bookings import ExchangeRate
 from sqlalchemy import func
 from app.core import timeutil
 from app.core.codigos_de_error import error
+import re as _re
+from app.services.currency_rates_service import resolve_rate_with_snapshot
+from app.services.settings_service import monedas
 
 
 # ── Exchange Rates ────────────────────────────────────────────────────────────
@@ -35,12 +38,10 @@ def get_exchange_rates_data(base: str, db) -> dict:
                 "source": rate.source,
             }
     latest_rates[base] = {"rate": 1.0, "effective_date": str(timeutil.today()), "source": "base"}
-    from app.services.settings_service import monedas
     return {"base": base, "rates": latest_rates, "currencies": monedas(db, db.info.get("organization_id"))}
 
 
 def upsert_exchange_rate_record(payload: dict, db) -> dict:
-    import re as _re
     from_currency = (payload.get("from_currency") or _pe.moneda_de_empresa(db)).upper()  # 18-11-2026
     # Auditoría 22-11-2026 (baja): sin "USD" por defecto; la moneda destino es obligatoria.
     to_currency   = (payload.get("to_currency") or "").upper()
@@ -97,7 +98,6 @@ def convert_currency_amount(payload: dict, db) -> dict:
         return {"converted_amount": amount, "amount": amount, "from_currency": from_curr, "to_currency": to_curr, "rate": 1.0}
     # Auditoría 23-11-2026 (§7.3): era un quinto resolutor (solo directo). Ahora
     # el único: directo → inverso → cruzado por EUR; sin tipo, 404 con código.
-    from app.services.currency_rates_service import resolve_rate_with_snapshot
     snap = resolve_rate_with_snapshot(db, from_curr, to_curr, on_date)
     if snap["rate"] is None:
         raise error(404, "tipo_de_cambio_no_configurado", desde=from_curr, hasta=to_curr)

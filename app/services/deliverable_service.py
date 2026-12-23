@@ -7,6 +7,7 @@ from app.services.numbering import next_numbered_code
 import logging
 from app.core import timeutil
 from app.services.textos_de_salida import texto
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ def list_project_deliverables(
 def get_one(db: Session, del_id: str) -> Optional[Deliverable]:
     """Un entregable sin saber su proyecto (los enlaces `/deliverables?id=`). La RLS limita la empresa."""
     return (db.query(Deliverable).options(joinedload(Deliverable.owner), joinedload(Deliverable.project))
-            .filter(Deliverable.id == del_id, Deliverable.is_active == True).first())  # noqa: E712
+            .filter(Deliverable.id == del_id, Deliverable.is_active == True).first())
 
 
 def get_deliverable(db: Session, del_id: str, project_id: Optional[str] = None) -> Optional[Deliverable]:
@@ -71,11 +72,11 @@ def create_deliverable(
 
 def _exigir_otra_persona(db: Session, d: Deliverable, actor) -> None:
     """PENDIENTE 59 (09-12-2026, decisión del usuario): quien lo entregó no lo acepta ni lo rechaza (403 SoD)."""
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, d.delivered_by, actor, "deliverable", d.id)
 
 
 def _auditar(db: Session, actor, d: Deliverable, antes: str, extra: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     accion = {"accepted": "APPROVE", "rejected": "REJECT"}.get(str(getattr(d.status, "value", d.status)), "UPDATE")
     audit_log(db, actor, accion, "deliverable", d.id, d.code, old_values={"status": antes},

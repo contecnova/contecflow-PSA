@@ -13,12 +13,19 @@ from datetime import timedelta
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.models.enterprise import (
+    Subcontractor,
+    SubcontractorAssignment,
+    SubcontractorInvoice,
+    SubcontractorTimeLog as TL,
+)
+from app.models.imputation import Imputation as I
+from app.services.externos.horas import partes_netos
+from app.services.profitability_service import get_fx_rate
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 
 def _esperado(db: Session, sub_id: str, asignaciones: list, desde, hasta) -> tuple[float, float, float]:
-    from app.models.enterprise import SubcontractorTimeLog as TL
-    from app.models.imputation import Imputation as I
-    from app.services.externos.horas import partes_netos
     h_imp = coste = 0.0
     for a in asignaciones:
         w = a.worker
@@ -53,14 +60,11 @@ def conciliar(db: Session, sub_id: str) -> list[dict]:
 
 
 def _conciliar(db: Session, sub_id: str) -> list[dict]:
-    from app.models.enterprise import SubcontractorAssignment, SubcontractorInvoice
     facturas = db.query(SubcontractorInvoice).filter(
         SubcontractorInvoice.subcontractor_id == sub_id, SubcontractorInvoice.status != "rejected",
     ).order_by(SubcontractorInvoice.issue_date).all()
     todas = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.subcontractor_id == sub_id).all()
     # 18-11-2026: moneda de la empresa del externo, no la global del entorno.
-    from app.models.enterprise import Subcontractor
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     moneda = moneda_de_empresa(db, registro=db.get(Subcontractor, sub_id))
     ultima: dict = {}
     salida = []
@@ -74,7 +78,6 @@ def _conciliar(db: Session, sub_id: str) -> list[dict]:
         # a esa moneda con el tipo de su fecha para comparar.
         importe = float(f.amount or 0)
         if f.currency and f.currency.upper() != moneda:
-            from app.services.profitability_service import get_fx_rate
             importe *= get_fx_rate(db, f.currency.upper(), moneda, f.issue_date)
         dif = round(importe - esperado, 2)
         a0 = asignaciones[0] if f.assignment_id and asignaciones else None

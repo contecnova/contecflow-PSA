@@ -28,11 +28,15 @@ from app.api.auditorias_ficheros import respuesta_de_fichero
 from app.core.deps import get_db, requiere_capacidad
 from app.core.network import ip_del_cliente
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import sesion_de_sistema
 from app.models.user import User
 from app.services.auditorias import externos, riesgo_proveedor
 from app.core.topes_de_texto import TextoId, largo_de_columna
+import json
+from app.core.uploads import read_upload_within_limit_sync
+from app.services.auditorias import externos_sin_conexion
 
 router = APIRouter()
 
@@ -49,7 +53,7 @@ def _ip(request: Request) -> Optional[str]:
 
 def _leer_publico(fichero: UploadFile, org: str, db: Session) -> bytes:
     from app.core.config import settings
-    from app.core.uploads import read_upload_within_limit_sync
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     maximo = get_runtime_int(db, "MAX_FILE_SIZE_MB", org) or settings.MAX_FILE_SIZE_MB
     return read_upload_within_limit_sync(fichero, int(maximo) * 1024 * 1024)
@@ -129,7 +133,6 @@ def json_de_formulario(texto: Optional[str]):
     """Un campo de formulario con JSON (bloque `sin_conexion`); si no es JSON válido, nada."""
     if not texto:
         return None
-    import json
     try:
         return json.loads(texto)
     except ValueError:
@@ -209,20 +212,20 @@ def crear_riesgo(auditoria_id: str, payload: RiesgoIn, db: Session = Depends(get
 # ── Sin sesión: el enlace del auditor externo ────────────────────────────────
 
 @router.get("/externo/{token}", summary="Enlace del auditor externo: ¿hace falta código? y su alcance")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def externo_inicio(token: str, request: Request, x_sesion_externa: Optional[str] = Header(None, max_length=200),
                    db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     return _ok(externos.inicio(db, token, x_sesion_externa, _ip(request)))
 
 
 @router.post("/externo/{token}/codigo", summary="Enviar el código de un solo uso al correo del auditor")
-@limiter.limit("3/minute")
+@limiter.limit(settings.RATE_LIMIT_ENVIO_CODIGO)
 def externo_pedir_codigo(token: str, request: Request, db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     return _ok(externos.pedir_codigo(db, token, _ip(request)))
 
 
 @router.post("/externo/{token}/codigo/verificar", summary="Comprobar el código y abrir la sesión del enlace")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def externo_verificar_codigo(token: str, payload: CodigoIn, request: Request,
                              db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     return _ok(externos.verificar_codigo(db, token, payload.codigo, _ip(request)))
@@ -234,7 +237,7 @@ def _resolver(db: Session, token: str, sesion: Optional[str], request: Request, 
 
 
 @router.get("/externo/{token}/auditorias/{auditoria_id}", summary="Ficha para el auditor externo (solo su alcance)")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def externo_ficha(token: str, auditoria_id: str, request: Request,
                   x_sesion_externa: Optional[str] = Header(None, max_length=200),
                   db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -243,7 +246,7 @@ def externo_ficha(token: str, auditoria_id: str, request: Request,
 
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/empezar", summary="Empezar (el auditor externo la bloquea)")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def externo_empezar(token: str, auditoria_id: str, payload: EmpezarExternoIn, request: Request,
                     x_sesion_externa: Optional[str] = Header(None, max_length=200),
                     db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -253,7 +256,7 @@ def externo_empezar(token: str, auditoria_id: str, payload: EmpezarExternoIn, re
 
 
 @router.put("/externo/{token}/auditorias/{auditoria_id}/respuestas", summary="Guardar respuestas (evaluación común)")
-@limiter.limit("120/minute")
+@limiter.limit(settings.RATE_LIMIT_INTERACTIVO)
 def externo_responder(token: str, auditoria_id: str, payload: RespuestasExternoIn, request: Request,
                       x_sesion_externa: Optional[str] = Header(None, max_length=200),
                       db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -263,7 +266,7 @@ def externo_responder(token: str, auditoria_id: str, payload: RespuestasExternoI
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/evidencias", status_code=201,
              summary="Subir una foto, vídeo o adjunto (a Documentos)")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_SUBIDA)
 def externo_evidencia(token: str, auditoria_id: str, request: Request, fichero: UploadFile = File(...),
                       tipo: str = Form("foto"), pregunta: Optional[str] = Form(None, max_length=80),
                       tomada_en: Optional[str] = Form(None, max_length=40), anotada: bool = Form(False),
@@ -278,7 +281,7 @@ def externo_evidencia(token: str, auditoria_id: str, request: Request, fichero: 
 
 @router.get("/externo/{token}/auditorias/{auditoria_id}/evidencias/{evidencia_id}",
             summary="Ver una evidencia de la auditoría (solo su alcance)")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def externo_ver_evidencia(token: str, auditoria_id: str, evidencia_id: str, request: Request,
                           x_sesion_externa: Optional[str] = Header(None, max_length=200),
                           db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -288,7 +291,7 @@ def externo_ver_evidencia(token: str, auditoria_id: str, evidencia_id: str, requ
 
 @router.get("/externo/{token}/auditorias/{auditoria_id}/imagenes/{document_id}",
             summary="Imagen del estándar de una pregunta de la auditoría (F6; solo las que usa)")
-@limiter.limit("120/minute")
+@limiter.limit(settings.RATE_LIMIT_INTERACTIVO)
 def externo_ver_imagen(token: str, auditoria_id: str, document_id: str, request: Request,
                        x_sesion_externa: Optional[str] = Header(None, max_length=200),
                        db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -298,7 +301,7 @@ def externo_ver_imagen(token: str, auditoria_id: str, document_id: str, request:
 
 @router.delete("/externo/{token}/auditorias/{auditoria_id}/evidencias/{evidencia_id}",
                summary="Quitar una evidencia propia (en curso)")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def externo_borrar_evidencia(token: str, auditoria_id: str, evidencia_id: str, request: Request,
                              x_sesion_externa: Optional[str] = Header(None, max_length=200),
                              db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -307,7 +310,7 @@ def externo_borrar_evidencia(token: str, auditoria_id: str, evidencia_id: str, r
 
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/firmas", summary="Firma del auditor externo (PNG)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def externo_firmar(token: str, auditoria_id: str, request: Request, fichero: UploadFile = File(...),
                    sin_conexion: Optional[str] = Form(None, max_length=2000),
                    x_sesion_externa: Optional[str] = Header(None, max_length=200),
@@ -318,7 +321,7 @@ def externo_firmar(token: str, auditoria_id: str, request: Request, fichero: Upl
 
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/enviar", summary="Enviar (completa; la revisa la empresa)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def externo_enviar(token: str, auditoria_id: str, payload: EmpezarExternoIn, request: Request,
                    x_sesion_externa: Optional[str] = Header(None, max_length=200),
                    db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
@@ -329,11 +332,10 @@ def externo_enviar(token: str, auditoria_id: str, payload: EmpezarExternoIn, req
 # PENDIENTE 37 (docs/AUDITORIAS.md §17.3): lo hecho sin conexión que no se pudo aplicar, como copia (no se pierde).
 @router.post("/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias", status_code=201,
              summary="Guardar como copia lo hecho sin conexión que no se pudo aplicar")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def externo_depositar(token: str, auditoria_id: str, payload: CopiaExternaIn, request: Request,
                       x_sesion_externa: Optional[str] = Header(None, max_length=200),
                       db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
-    from app.services.auditorias import externos_sin_conexion
     x, actor = externos.resolver(db, token, sesion=x_sesion_externa, ip=_ip(request))
     a = externos.auditoria_del_alcance(db, x, auditoria_id, con_anuladas=True)
     return _ok(externos_sin_conexion.depositar(db, actor, a, payload.model_dump()))
@@ -341,12 +343,11 @@ def externo_depositar(token: str, auditoria_id: str, payload: CopiaExternaIn, re
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias/{copia_id}/ficheros", status_code=201,
              summary="Fichero de una evidencia de la copia sin conexión")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_SUBIDA)
 def externo_fichero_de_copia(token: str, auditoria_id: str, copia_id: str, request: Request,
                              fichero: UploadFile = File(...), local_id: str = Form(..., max_length=80),
                              x_sesion_externa: Optional[str] = Header(None, max_length=200),
                              db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
-    from app.services.auditorias import externos_sin_conexion
     x, actor = externos.resolver(db, token, sesion=x_sesion_externa, ip=_ip(request))
     a = externos.auditoria_del_alcance(db, x, auditoria_id, con_anuladas=True)
     return _ok(externos_sin_conexion.subir_fichero(db, actor, a, copia_id, local_id, fichero,

@@ -17,6 +17,7 @@ from datetime import timedelta
 from sqlalchemy import func
 
 from app.services.documentos.comun import ahora, hoy
+from app.core.config import settings
 
 
 def controles(db, org: str, _control) -> list:
@@ -31,7 +32,7 @@ def controles(db, org: str, _control) -> list:
         *vivos, Document.proxima_revision.isnot(None), Document.proxima_revision < hoy()).scalar() or 0
     disposicion_antigua = db.query(func.count(Document.id)).filter(
         *vivos, Document.disposicion_pendiente_desde.isnot(None),
-        Document.disposicion_pendiente_desde < ahora() - timedelta(days=30)).scalar() or 0
+        Document.disposicion_pendiente_desde < ahora() - timedelta(days=settings.DOCUMENTOS_DISPOSICION_PENDIENTE_DIAS)).scalar() or 0
     salida.append(_control(
         "document_control", "attention" if (revision_vencida or disposicion_antigua) else "pass",
         {"review_overdue": revision_vencida, "disposition_pending_30d": disposicion_antigua},

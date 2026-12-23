@@ -50,7 +50,7 @@ def enviar(db: Session, ahora: datetime | None = None) -> int:
         maximo = max(1, _ajuste(db, "NOTIFICATIONS_DIGEST_MAX_ITEMS", usuario.organization_id))
         pendientes = (db.query(Notification)
                       .filter(Notification.user_id == usuario.id, Notification.is_read.is_(False),
-                              Notification.created_at >= ahora - timedelta(hours=24))
+                              Notification.created_at >= ahora - timedelta(hours=settings.NOTIFICATIONS_DIGEST_HORAS))
                       .order_by(Notification.created_at.desc()).all())
         extra["notifications_digest_last"] = hoy
         pref.extra = json.dumps(extra)

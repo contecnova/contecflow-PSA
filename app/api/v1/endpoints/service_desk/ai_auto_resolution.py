@@ -59,6 +59,10 @@ from app.services.service_desk.auto_resolucion_operaciones import (
 )
 from app.models.user import UserRole
 from app.core.codigos_de_error import error_http
+from app.core.constantes import MAX_LISTA_LARGA
+import copy
+from app.services.audit import auditar_y_confirmar
+from app.services.service_desk.scoping import empresa_activa
 
 router = APIRouter(tags=["Service Desk - AI Auto-Resolution"])
 _logger = logging.getLogger("sd_auto_resolution_endpoint")
@@ -74,7 +78,6 @@ def _organizacion_de(user) -> str | None:
     pasara NADA teniendo delante a un administrador de un cliente concreto.
     """
     # 23-11-2026 (A-SD13): la empresa ACTIVA, no la de la ficha.
-    from app.services.service_desk.scoping import empresa_activa
     return empresa_activa(user)
 
 
@@ -170,7 +173,7 @@ def apply_ai_auto_resolution(
 )
 def run_auto_resolution_job(
     background_tasks: BackgroundTasks,
-    limit: int = Query(100, ge=1, le=500, description="Max tickets to process"),
+    limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA, description="Max tickets to process"),
     run_async: bool = Query(True, description="Run in background and return immediately"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -307,8 +310,6 @@ def update_auto_resolution_config_endpoint(
     # 19-11-2026 (la configuración pasa a Configuración → Service desk →
     # Autorresolución): el cambio queda en la auditoría con antes y después;
     # antes no dejaba rastro.
-    import copy
-    from app.services.audit import auditar_y_confirmar
     antes = copy.deepcopy(get_auto_resolution_config(db, org))
     cfg = guardar_configuracion(db, payload, org)
     auditar_y_confirmar(db, current_user, "UPDATE", "sd_auto_resolution_config", org,

@@ -20,7 +20,7 @@ const PLAN_STATUS_CFG = {
   draft:     { label: 'pagina_perf.borrador', color: 'var(--text-3)' },
   active:    { label: 'pagina_perf.activo',   color: 'var(--accent)' },
   completed: { label: 'pagina_perf.completado_4', color: 'var(--success)' },
-  archived:  { label: 'pagina_perf.archivado', color: 'var(--text-4)' },
+  archived:  { label: 'pagina_perf.archivado', color: 'var(--text-3)' },
 }
 
 const GOAL_STATUS_CFG = {
@@ -28,7 +28,7 @@ const GOAL_STATUS_CFG = {
   in_progress: { label: 'pagina_perf.en_curso',    color: 'var(--accent)' },
   done:        { label: 'pagina_perf.completado_4',  color: 'var(--success)' },
   blocked:     { label: 'pagina_perf.bloqueado',   color: 'var(--warning)' },
-  cancelled:   { label: 'pagina_perf.cancelado',   color: 'var(--text-4)' },
+  cancelled:   { label: 'pagina_perf.cancelado',   color: 'var(--text-3)' },
 }
 
 export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; subjectName?: string }) {

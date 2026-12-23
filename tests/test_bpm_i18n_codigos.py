@@ -14,7 +14,12 @@ from app.services import bpmn_engine as motor
 
 from ._i18n_langs import RAIZ, fichero_de, idiomas_ofrecidos
 
-_FUENTE = (RAIZ / "app" / "services" / "bpmn_engine.py").read_text(encoding="utf-8")
+# PENDIENTE 156 (22-12-2026): el motor se partió; la lectura y la validación (`mal(...)`)
+# están en `app/services/bpmn_motor/`.
+_FUENTE = "\n".join(
+    p.read_text(encoding="utf-8")
+    for p in [RAIZ / "app" / "services" / "bpmn_engine.py",
+              *sorted((RAIZ / "app" / "services" / "bpmn_motor").glob("*.py"))])
 
 
 def _bloque_bpm(lang: str) -> str:

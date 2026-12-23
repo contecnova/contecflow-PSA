@@ -44,6 +44,16 @@ from app.core.codigos_de_error import ErrorConCodigo
 # PENDIENTE 31 (07-12-2026, D-12): cuándo toca y por dónde sale, comunes con los informes con tipo.
 from app.services import envios_programados as envios
 from app.services.envios_programados import parsear_cron, ultima_hora_del_cron, validar_cron  # noqa: F401
+from app.core.codigos_de_error import error
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.models.billing_reports import ScheduledReport
+from app.models.user import User
+from app.services.analitica import informes
+from app.services.analitica.gobierno.sistema import identidad_de_sistema
+from app.services.analitica.salida.exportar import a_bytes, filas_de_dicts
+from app.services.notification_service import ServidorSmtp
+from app.services.textos_de_salida import nombre_de_marca, texto
+from html import escape
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +67,9 @@ VALID_FREQUENCIES = {"hourly", "daily", "weekly", "monthly"}
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _setting_row(db: Session, key: str, organization_id: Optional[str]) -> Optional[AppSetting]:
@@ -194,7 +206,6 @@ def _iso(valor) -> Optional[str]:
 
 
 def _programas(db: Session, organization_id: Optional[str]):
-    from app.models.billing_reports import ScheduledReport
     q = db.query(ScheduledReport).filter(ScheduledReport.report_type == TIPO_INFORME)
     if organization_id:
         q = q.filter(ScheduledReport.organization_id == organization_id)
@@ -202,7 +213,6 @@ def _programas(db: Session, organization_id: Optional[str]):
 
 
 def _fila(db: Session, organization_id: Optional[str], schedule_id: str):
-    from app.models.billing_reports import ScheduledReport
     fila = _programas(db, organization_id).filter(ScheduledReport.id == schedule_id).first()
     if fila is None:
         raise ValueError("schedule_not_found")
@@ -248,13 +258,12 @@ def get_schedule(db: Session, *, organization_id: Optional[str], schedule_id: st
 
 def _comprobar_informe(db: Session, organization_id: Optional[str], clave: str) -> str:
     """La clave canónica del informe (alias de preset antiguo → informe de sistema); 404 si no existe."""
-    from app.services.analitica import informes
-    from app.services.analitica.gobierno.sistema import identidad_de_sistema
     informe = informes.obtener(db, identidad_de_sistema(organization_id, "informes"), clave)
     return informe["clave"]
 
 
 def _auditar(db: Session, usuario, accion: str, fila, anterior: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     datos = a_diccionario(fila)
     for oculto in ("slack_webhook_url", "teams_webhook_url"):   # la URL lleva el secreto del webhook
@@ -283,7 +292,6 @@ def create_schedule(
     send_only_on_change: bool = False,
     usuario=None,
 ) -> Dict[str, Any]:
-    from app.models.billing_reports import ScheduledReport
     _validate_channels(channels)
     _validate_format(export_format)
     _validate_frequency(frequency)
@@ -370,6 +378,7 @@ def _validate_channels(channels: List[str]) -> None:
 
 def _validate_webhooks(datos: Dict[str, Any]) -> None:
     """Auditoria 2026-11 (#35): las URL de Slack/Teams se validan al guardar (400 si son internas)."""
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     for campo in ("slack_webhook_url", "teams_webhook_url"):
@@ -378,6 +387,7 @@ def _validate_webhooks(datos: Dict[str, Any]) -> None:
 
 
 def _dominios_permitidos(db: Session, organization_id) -> set:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     texto = get_runtime_str(db, "BI_DELIVERY_ALLOWED_DOMAINS", organization_id) or ""
     return {d.strip().lower().lstrip("@") for d in texto.split(",") if d.strip()}
@@ -388,7 +398,6 @@ def _destinatarios_permitidos(db: Session, organization_id, recipients: List[str
     suscripciones de informes de Power BI/Tableau: un informe programado solo
     llega a personas ACTIVAS de la empresa o a direcciones de los dominios que
     el administrador autoriza (`BI_DELIVERY_ALLOWED_DOMAINS`, vacío = ninguno)."""
-    from app.models.user import User
     limpios = []
     for r in recipients or []:
         r = str(r or "").strip().lower()
@@ -413,7 +422,6 @@ def _destinatarios_permitidos(db: Session, organization_id, recipients: List[str
 def validar_destinatarios(db: Session, organization_id, recipients: List[str]) -> list:
     ok, malos = _destinatarios_permitidos(db, organization_id, recipients)
     if malos:
-        from app.core.codigos_de_error import error
         raise error(422, "bi_destinatario_no_permitido", destinatarios=", ".join(malos[:5]))
     return ok
 
@@ -432,7 +440,6 @@ def _validate_frequency(freq: str) -> None:
 
 def _export_to_excel(columns: List[str], rows: List[Dict], sheet_name: str = "Report") -> bytes:
     """El Excel de la entrega: el exportador único (F5 del motor analítico, `analitica/salida/exportar.py`)."""
-    from app.services.analitica.salida.exportar import a_bytes, filas_de_dicts
     return a_bytes("xlsx", columns, filas_de_dicts(columns, rows), titulo=sheet_name)
 
 
@@ -446,8 +453,6 @@ def _export_to_pdf(title: str, columns: List[str], rows: List[Dict], paleta=None
     de la empresa y con su nombre (`idioma`, `marca`, `generado_el`).
     """
     # F5 del motor analítico: por el exportador único (que usa ese mismo PDF tabular).
-    from app.services.analitica.salida.exportar import a_bytes, filas_de_dicts
-    from app.services.textos_de_salida import texto
 
     return a_bytes("pdf", columns, filas_de_dicts(columns, rows), titulo=title,
                    subtitulo=texto("pdf.informe_bi", idioma), resumen={texto("pdf.filas", idioma): len(rows)},
@@ -502,12 +507,6 @@ def _estado_de_la_entrega(errores: list, omitido_sin_cambios: bool) -> str:
     return "skipped_no_changes" if omitido_sin_cambios else "ok"
 
 
-def _max_filas(db: Session, organization_id) -> int:
-    """Filas por informe entregado (`BI_DELIVERY_MAX_ROWS`; antes 5.000 fijas en el código)."""
-    from app.services.settings_service import get_runtime_int
-    return int(get_runtime_int(db, "BI_DELIVERY_MAX_ROWS", organization_id) or 5000)
-
-
 def _generar_informe(db: Session, organization_id, clave: str, errores: list):
     """Genera los datos del informe con el generador único. Devuelve (columnas, filas como dicts).
 
@@ -517,8 +516,7 @@ def _generar_informe(db: Session, organization_id, clave: str, errores: list):
     Un bloque que el motor no sirve se anota como error (el programa queda fallido). Un fallo aquí
     no aborta el envío: se anota y se sigue con cero filas, para dejar rastro del intento.
     """
-    from app.services.analitica import informes
-    from app.services.analitica.gobierno.sistema import identidad_de_sistema
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     try:
         idioma = idioma_de_salida(db, org_id=organization_id)
@@ -573,10 +571,8 @@ def _entregar_por_correo(recipients: list, title: str, summary: str,
     18-11-2026: el asunto lleva el nombre de la empresa (`OrgBranding`) o el del
     producto, no «Contecflow» fijo.
     """
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
     if not recipients:
         return "skipped_no_recipients"
-    from html import escape
     body_html = f"<h2>📊 {escape(title)}</h2><p>{escape(summary).replace(chr(10), '<br>')}</p>"
     adjunto = ((attachment_filename, attachment_bytes, "application/octet-stream")
                if attachment_bytes and attachment_filename else None)
@@ -686,12 +682,13 @@ def send_schedule_now(
     skipped_no_changes = bool(send_only_on_change and not diff.get("has_changes"))
 
     paleta = None
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import formatear_fecha, idioma_de_salida, sello_de_hora
-    from app.services.textos_de_salida import nombre_de_marca, texto
     idioma = idioma_de_salida(db, org_id=organization_id)
     marca = nombre_de_marca(db, organization_id)
     regional = {"idioma": idioma, "marca": marca, "generado_el": sello_de_hora(db, organization_id, idioma)}
     if export_format == "pdf":
+        # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
         from app.services._pdf_marca import PALETA_POR_DEFECTO, marca_de_organizacion
         paleta = marca_de_organizacion(db, organization_id, base=PALETA_POR_DEFECTO).paleta
     attachment_bytes, attachment_filename = _generar_adjunto(
@@ -704,7 +701,6 @@ def send_schedule_now(
     if skipped_no_changes:
         results: Dict[str, Any] = {c: "skipped_no_changes" for c in channels}
     else:
-        from app.services.notification_service import ServidorSmtp
         results = _despachar_a_los_canales(
             sched, channels, recipients, title, summary,
             attachment_bytes, attachment_filename, schedule_id, errors, marca=marca, idioma=idioma,

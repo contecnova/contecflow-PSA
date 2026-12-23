@@ -26,6 +26,11 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.proveedores.tipos import CATEGORIAS_DE_FABRICANTE, ROL_POR_DEFECTO, ROLES
+from app.models.activity import VendorScore
+from app.models.certificaciones import CertProveedor
+from app.models.enterprise import Subcontractor
+from app.models.proveedores import SupplierRiskAssessment
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 #: Campos comunes de la ficha que una pantalla puede escribir.
 CAMPOS_DE_FICHA = ("name", "company", "email", "phone", "country", "vat_number", "website", "address", "notes",
@@ -39,7 +44,6 @@ _LARGOS = {"name": 255, "company": 255, "email": 255, "phone": 50, "country": 10
 
 
 def _modelo():
-    from app.models.enterprise import Subcontractor
     return Subcontractor
 
 
@@ -143,8 +147,8 @@ def buscar_por_nombre(db: Session, nombre: str):
 
 def alta(db: Session, *, nombre: str, rol: str, actor, datos: Optional[dict] = None):
     """Tercero nuevo con un rol (código y moneda de la empresa); deja su entrada de auditoría."""
+    # import tardío: ciclo con app.services.enterprise_service.subcontratas
     from app.services.enterprise_service.subcontratas import next_sub_code
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     nombre = " ".join((nombre or "").split())
     if not nombre:
         raise error(422, "campo_obligatorio", campo="name")
@@ -209,9 +213,7 @@ def evaluaciones(db: Session, sub) -> dict:
       (`cert_proveedores`);
     - `performance`: desempeño periódico como fabricante (`vendor_scores`).
     """
-    from app.models.activity import VendorScore
-    from app.models.certificaciones import CertProveedor
-    from app.models.proveedores import SupplierRiskAssessment
+    # import tardío: ciclo con app.services.proveedores.serializar
     from app.services.proveedores import serializar as ser
     # TenantSession: la sesión acota por empresa.
     riesgo = (db.query(SupplierRiskAssessment).filter(SupplierRiskAssessment.subcontractor_id == sub.id)

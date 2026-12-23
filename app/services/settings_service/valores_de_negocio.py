@@ -87,9 +87,11 @@ def parsear_rampa(texto: str) -> list[int]:
 
 def meses_minimos_de_retencion(db, org_id: Optional[str]) -> int:
     """`RETENTION_MIN_DAYS` de la empresa en meses de 30 días (los del barrido del chat), redondeando arriba."""
-    from app.core.config import settings
-    from app.services.collaboration.compliance import DIAS_POR_MES
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service.runtime import get_runtime_int
+    from app.core.config import settings  # import tardío: ídem
+    # import tardío: ciclo con app.services.collaboration.compliance
+    from app.services.collaboration.compliance import DIAS_POR_MES
     dias = get_runtime_int(db, "RETENTION_MIN_DAYS", org_id) if db is not None else None
     return max(1, math.ceil(int(dias if dias is not None else settings.RETENTION_MIN_DAYS) / DIAS_POR_MES))
 
@@ -98,6 +100,7 @@ def _tope_de_retencion_del_chat(db, org_id: Optional[str]) -> Optional[int]:
     """`max_months` de la empresa en el chat; sin empresa (fila global), sin tope propio."""
     if db is None or not org_id:
         return None
+    # import tardío: ciclo con app.services.collaboration.compliance
     from app.services.collaboration.compliance import get_retention_settings
     return int(get_retention_settings(db, org_id)["max_months"])
 
@@ -114,6 +117,7 @@ def _validar_cuenta_erp(db, clave: str, guardado: str, org_id: Optional[str]) ->
 
 
 def _validar_vacaciones_por_defecto(db, clave: str, guardado: str, org_id: Optional[str]) -> str:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service.runtime import get_runtime_int
     tope = get_runtime_int(db, "VACATION_MAX_DAYS_ENTITLED", org_id)
     if tope is not None and float(guardado) > tope:
@@ -132,6 +136,7 @@ def _retencion_del_chat_en_sus_topes(db, clave: str, guardado: str, valor: float
 
 def _maximo_de_vacaciones_sobre_el_defecto(db, clave: str, guardado: str, valor: float,
                                            org_id: Optional[str]) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service.runtime import get_runtime_int
     por_defecto = get_runtime_int(db, "DEFAULT_VACATION_DAYS_PER_YEAR", org_id)
     if por_defecto is not None and valor < por_defecto:

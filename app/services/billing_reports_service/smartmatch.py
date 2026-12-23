@@ -16,6 +16,9 @@ from app.models.task import Task
 from app.models.resources import UserSkill
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.services.externos.disponibilidad import horas_disponibles, ventanas
+from app.services.horario import efectivo as hor
+from app.services.planificador.calendario import interpretar_dias_laborables
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -161,7 +164,7 @@ def smartmatch(payload: dict, db: Session) -> dict:
 
     usuarios_q = db.query(User).options(
         joinedload(User.task_assignments),
-    ).filter(User.is_active == True)  # noqa: E712
+    ).filter(User.is_active == True)
     if rol:
         usuarios_q = usuarios_q.filter(User.role == rol)
 
@@ -175,7 +178,6 @@ def smartmatch(payload: dict, db: Session) -> dict:
 
     # Externos: sus habilidades ya estan en `user_skills` (migracion 178); su
     # disponibilidad la limitan su ventana y sus horas contratadas.
-    from app.services.externos.disponibilidad import horas_disponibles, ventanas
     usuarios = usuarios_q.all()
     ventanas_ext = ventanas(db, [u.id for u in usuarios])
     hoy = timeutil.today()
@@ -187,7 +189,6 @@ def smartmatch(payload: dict, db: Session) -> dict:
 
     # 19-11-2026: las horas del externo salen de su horario efectivo (sus días y
     # festivos), no de L-V × capacidad/5.
-    from app.services.horario import efectivo as hor
     planes_ext = hor.horarios(db, list(ventanas_ext), ini, fin) if ventanas_ext and fin >= ini else {}
 
     def _horas_ext(user):
@@ -195,7 +196,7 @@ def smartmatch(payload: dict, db: Session) -> dict:
         if v is None:
             return None
         por_dia = {d: x.horas for d, x in (planes_ext.get(user.id) or {}).items()}
-        from app.services.planificador.calendario import interpretar_dias_laborables
+        # import tardío: los tests sustituyen `get_runtime_str`
         from app.services.settings_service import get_runtime_str
         try:
             laborables = interpretar_dias_laborables(get_runtime_str(db, "PLANNING_WORKDAYS", user.organization_id))

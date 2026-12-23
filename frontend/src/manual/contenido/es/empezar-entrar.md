@@ -24,6 +24,8 @@ Contecflow reúne en un solo sitio el trabajo de una empresa de servicios: clien
 | Campana | Tus avisos: lo que te han asignado, aprobado o comentado |
 | Tu nombre | Idioma, tema claro u oscuro, contraseña y cerrar sesión |
 
+En el menú de la izquierda, arriba está {{menu_personal.esencial}}: las pantallas que más usa tu papel. Debajo, las categorías de tu trabajo, que se despliegan al pulsarlas, y {{menu_personal.mas}} con todo lo demás. No falta nada: lo que no veas arriba está dentro de {{menu_personal.mas}} o lo encuentras con el buscador. Si abres una pantalla que está dentro de {{menu_personal.mas}}, se despliega sola.
+
 ## Pedir ayuda desde cualquier pantalla
 
 El botón {{ayuda.abrir}} de la barra superior abre este manual por la página que explica la pantalla en la que estás. Se abre en otra pestaña, para que puedas seguir los pasos sin perder lo que estabas haciendo.

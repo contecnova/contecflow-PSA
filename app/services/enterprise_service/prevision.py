@@ -9,6 +9,9 @@ from sqlalchemy.orm import Session
 from app.models.enterprise import RevenueForecast
 from sqlalchemy.orm import joinedload
 from typing import TYPE_CHECKING
+import calendar
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from datetime import date
 if TYPE_CHECKING:
     from app.models.enterprise import (
         RevenueForecast,
@@ -36,11 +39,9 @@ def serialize_forecast(f) -> dict:
 def get_portfolio_forecast(db: Session, year: int) -> dict:
     """Aggregate revenue forecast across all projects for a given year."""
 
-    import calendar
-    from datetime import date
 
+    # import tardío: los tests sustituyen `tipo_o_aviso`
     from app.services.currency_rates_service import TablaDeTipos, TiposQueFaltan, tipo_o_aviso
-    from app.services.settings_service.por_empresa import moneda_de_empresa
 
     forecasts = db.query(RevenueForecast).options(
         joinedload(RevenueForecast.project)

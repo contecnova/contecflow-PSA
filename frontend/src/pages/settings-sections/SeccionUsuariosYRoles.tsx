@@ -23,9 +23,9 @@ import {
   Spinner,
   MarcaExterno,
   useErroresDeCampo,
-  type ErroresDeCampo, IconButton,
+  type ErroresDeCampo, IconButton, MenuDeAcciones,
 } from '../../components/ui'
-import { Pencil, Trash2, Plus, Pause, Play, KeyRound } from 'lucide-react'
+import { Pencil, Trash2, Plus, Pause, Play, KeyRound, MoreHorizontal } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { useFormValidation } from '../../hooks/useFormValidation'
@@ -182,7 +182,14 @@ export function UsersSection() {
               <Button variant="secondary" size="sm" icon={<Pencil aria-hidden />} onClick={() => setEditUser(u)}>{t('common.edit')}</Button>
               {esAdmin && (u.is_active ? <Button variant="secondary" size="sm" icon={<Pause aria-hidden />} onClick={() => setBajaDe({ id: u.id, nombre: u.full_name })}>{t('settings_sections.desactivar')}</Button>
                 : <Button variant="secondary" size="sm" icon={<Play aria-hidden />} onClick={() => openConfirmGlobal({ title: t('settings_sections.activar'), message: t('settings_sections.confirmar_reactivar_usuario', { nombre: u.full_name ?? '' }), confirmLabel: t('settings_sections.activar'), onConfirm: () => reactivate(u.id) })}>{t('settings_sections.activar')}</Button>)}
-              {esAdmin && <Button variant="danger" size="sm" icon={<Trash2 aria-hidden />} onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_permanentemente'), message: t('settings_sections.confirmar_eliminar_usuario', { nombre: u.full_name }), onConfirm: () => deletePermanent(u.id), danger: true })}>{t('common.delete')}</Button>}
+              {/* PENDIENTE 152: «Eliminar» (irreversible) no va en rojo junto a «Desactivar», que es lo que se usa: va al
+                  menú de más acciones del kit, con su confirmación de siempre. */}
+              {esAdmin && (
+                <MenuDeAcciones variante="caja" alinear="derecha" icono={<MoreHorizontal aria-hidden />}
+                  etiqueta={t('settings_sections.mas_acciones_de', { nombre: u.full_name ?? '' })}
+                  opciones={[{ id: 'eliminar', label: t('common.delete'), icon: <Trash2 aria-hidden />, peligro: true,
+                    onSelect: () => openConfirmGlobal({ title: t('settings_sections.eliminar_permanentemente'), message: t('settings_sections.confirmar_eliminar_usuario', { nombre: u.full_name }), onConfirm: () => deletePermanent(u.id), danger: true }) }]} />
+              )}
             </div>
           )})}
         </div>

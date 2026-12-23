@@ -92,7 +92,7 @@ def _cerrar_en_silencio(*recursos) -> None:
             continue
         try:
             recurso.close()
-        except Exception:
+        except Exception:  # motivo: bucle de suscripcion: se reintenta en la siguiente vuelta
             logger.debug("_subscriber_loop: fallo best-effort ignorado", exc_info=True)
 
 

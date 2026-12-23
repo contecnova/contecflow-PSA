@@ -36,6 +36,15 @@ from app.schemas.settings import (
     LogLevelPayload,
 )
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.network import extract_client_ip
+from app.db import mantenimiento, rls
+from app.services.branding_service import guardar_traducciones_del_back_office, traducciones_del_back_office
+from app.services.integration_credentials_service import es_ajuste_de_credencial
+from app.services.integration_test_service import test_provider_connection
+from app.services.puesta_en_marcha import lista
+from app.services.seguridad_de_cuentas.politica import GRUPOS as _GRUPOS_DE_SEGURIDAD
+from app.services.settings_audit_service import query_audit_log, serialize
+from app.services.settings_service import menu_por_defecto as _menu
 
 router = APIRouter()
 
@@ -47,14 +56,12 @@ router = APIRouter()
 # ── Puesta en marcha de la empresa (revisión 2026-11) ─────────────────────────
 @router.get("/setup-checklist", summary="Qué falta por configurar en la empresa (medido) (admin)")
 def setup_checklist(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.services.puesta_en_marcha import lista
     return APIResponse.ok(data=lista(db, current_user.organization_id))
 
 
 # ── Aislamiento en la base (revisión 2026-11) ─────────────────────────────────
 @router.get("/db-isolation", summary="¿Está armado el aislamiento entre empresas en la base (RLS)? (admin)")
 def db_isolation(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.db import rls
     return APIResponse.ok(data=rls.estado(db.connection()))
 
 
@@ -62,20 +69,17 @@ def db_isolation(db: Session = Depends(get_db), current_user: User = Depends(req
 # Solo superadmin: la base es de todas las empresas y el tamaño de cada tabla dice cuánto trabajan todas.
 @router.get("/db-growth", summary="Tamaño de la base por tabla y aviso de crecimiento (superadmin)")
 def db_growth(db: Session = Depends(get_db), current_user: User = Depends(require_superadmin)):
-    from app.db import mantenimiento
     return APIResponse.ok(data=mantenimiento.tamanos(db.connection()))
 
 
 # ── Traducciones del back-office (revisión 2026-11) ───────────────────────────
 @router.get("/app-translations", summary="Traducciones del back-office personalizadas por la empresa")
 def get_app_translations(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    from app.services.branding_service import traducciones_del_back_office
     return APIResponse.ok(data=traducciones_del_back_office(db, str(current_user.organization_id)))
 
 
 @router.put("/app-translations", summary="Guardar traducciones del back-office (admin)")
 def put_app_translations(payload: dict, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.services.branding_service import guardar_traducciones_del_back_office
     return APIResponse.ok(data=guardar_traducciones_del_back_office(
         db, str(current_user.organization_id), payload.get("translations") or {}))
 
@@ -84,22 +88,18 @@ def put_app_translations(payload: dict, db: Session = Depends(get_db), current_u
 # Ver app/services/settings_service/menu_por_defecto.py y docs/CONFIGURACION.md.
 @router.get("/menu-default/mine", summary="Menú lateral por defecto de mi rol (orden y pestañas ocultas)")
 def get_my_menu_default(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    from app.services.settings_service import menu_por_defecto as _menu
     return APIResponse.ok(data=_menu.del_rol(db, current_user.organization_id, current_user.role,
                                              _menu.nombre_del_rol_personalizado(db, current_user)))
 
 
 @router.get("/menu-default", summary="Menú lateral por defecto de cada rol de la empresa (admin)")
 def get_menu_default(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.services.settings_service import menu_por_defecto as _menu
     return APIResponse.ok(data=_menu.leer(db, current_user.organization_id))
 
 
 @router.put("/menu-default", summary="Guardar el menú lateral por defecto de cada rol (admin; auditado)")
 def put_menu_default(payload: dict, request: Request, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.core.network import extract_client_ip
-    from app.services.settings_service import menu_por_defecto as _menu
     return APIResponse.ok(data=_menu.guardar(
         db, current_user.organization_id, payload, current_user,
         ip=extract_client_ip(request), agente=request.headers.get("user-agent")))
@@ -123,7 +123,6 @@ def get_portal_languages(db: Session = Depends(get_db), current_user: User = Dep
 @router.put("/portal-languages", summary="Guardar los idiomas del portal y el de por defecto (admin; auditado)")
 def put_portal_languages(payload: IdiomasDelPortalIn, request: Request, db: Session = Depends(get_db),
                          current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.core.network import extract_client_ip
     from app.services import idiomas_del_portal
     return APIResponse.ok(data=idiomas_del_portal.guardar(
         db, current_user.organization_id, payload.idiomas_activos, payload.idioma_por_defecto,
@@ -155,7 +154,6 @@ def update_setting(key: str, payload: SettingUpdate, db: Session = Depends(get_d
     # D-16 resto completo (01-12-2026, migración 258): un secreto de integración nunca va a
     # `app_settings` (en claro, sin rotación ni auditoría de credencial); ni siquiera el superadmin.
     # Va al almacén común: Integraciones → Credenciales.
-    from app.services.integration_credentials_service import es_ajuste_de_credencial
     if es_ajuste_de_credencial(key):
         raise error_http(422, "ajuste_secreto_en_credenciales")
     try:
@@ -184,7 +182,6 @@ def update_runtime_setting(group: str, key: str, payload: SettingUpdate, request
     plataforma = key in _svc.AJUSTES_DE_PLATAFORMA
     # 23-11-2026: la política de cuenta solo se cambia en Seguridad de cuentas
     # (`PUT /security/policy`: validación, segundo administrador y auditoría).
-    from app.services.seguridad_de_cuentas.politica import GRUPOS as _GRUPOS_DE_SEGURIDAD
     if group in _GRUPOS_DE_SEGURIDAD:
         raise error_http(409, "ajuste_grupo_de_seguridad", grupo=group)
     if plataforma and not current_user.is_superadmin:
@@ -237,7 +234,6 @@ def read_audit_log(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("org.administrar")),
 ):
-    from app.services.settings_audit_service import query_audit_log, serialize
     rows, total = query_audit_log(
         db,
         scope=scope, key=key, provider=provider, actor_id=actor_id,
@@ -249,7 +245,6 @@ def read_audit_log(
 
 @router.post("/integrations/{provider}/test", summary="Probe an integration provider with its current credentials (admin)")
 def test_integration(provider: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
-    from app.services.integration_test_service import test_provider_connection
     return APIResponse.ok(data=test_provider_connection(db, provider, org_id=current_user.organization_id))
 
 

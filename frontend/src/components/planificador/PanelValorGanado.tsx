@@ -13,10 +13,10 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
-import { extractErr, fmtDate } from '../../utils/helpers'
+import { extractErr, fmtDate, fmtFijo } from '../../utils/helpers'
 import './planificador.css'
 
-const indice = (v: number | null) => (v == null ? '—' : v.toFixed(2))
+const indice = (v: number | null) => (v == null ? '—' : fmtFijo(v, 2))
 
 export default function PanelValorGanado({ projectId }: { projectId: string }) {
   const t = useAppT()

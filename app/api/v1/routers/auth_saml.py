@@ -33,6 +33,7 @@ from app.services.transaccion import confirmar
 from app.services.auth_service import saml as _saml
 
 import app.services.auth_service as _svc
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -62,7 +63,7 @@ def _auditar_fallo(db: Session, request: Request, codigo: str, config_id=None) -
                   ip_address=(extract_client_ip(request) or None),
                   user_agent=(request.headers.get("user-agent") or "")[:500] or None)
         confirmar(db)
-    except Exception:  # noqa: BLE001 - la auditoría de un fallo no puede tapar el fallo
+    except Exception:  # la auditoría de un fallo no puede tapar el fallo
         db.rollback()
         logger.warning("SAML: no se pudo auditar el rechazo %s", codigo, exc_info=True)
 
@@ -101,8 +102,8 @@ def saml_login(request: Request, config_id: str,
 @router.post("/saml/callback", summary="ACS SAML (HTTP-POST desde el IdP)")
 @limiter.limit(settings.SSO_RATE_LIMIT)
 def saml_acs(request: Request,
-             SAMLResponse: str = Form(..., max_length=_saml.MAX_BYTES * 2),  # noqa: N803 - nombre del binding
-             RelayState: str = Form("", max_length=200),  # noqa: N803
+             SAMLResponse: str = Form(..., max_length=_saml.MAX_BYTES * 2),  # nombre del binding
+             RelayState: str = Form("", max_length=200),
              db: Session = Depends(sesion_de_sistema("login: SAML"))):
     """Valida la respuesta del IdP y redirige al login del frontend con un ticket de un solo uso."""
     config_id = None
@@ -116,7 +117,7 @@ def saml_acs(request: Request,
         logger.warning("SAML ACS rechazado (%s): %s", e.codigo, e.detalle)
         _auditar_fallo(db, request, e.codigo, config_id)
         return RedirectResponse(_frontend("/login", saml_error=e.codigo), status_code=303)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.error("SAML ACS: error inesperado", exc_info=True)
         _auditar_fallo(db, request, "saml_error_interno", config_id)
         return RedirectResponse(_frontend("/login", saml_error="saml_error_interno"), status_code=303)
@@ -127,6 +128,7 @@ def saml_acs(request: Request,
 @limiter.limit(settings.SSO_RATE_LIMIT)
 def saml_canjear(request: Request, response: Response, payload: SamlCanjeIn = Body(...),
                  db: Session = Depends(sesion_de_sistema("login: SAML"))):
+    # import tardío: ciclo con app.api.v1.routers.auth_sso
     from app.api.v1.routers.auth_sso import completar_login_federado
 
     try:
@@ -143,6 +145,7 @@ def saml_canjear(request: Request, response: Response, payload: SamlCanjeIn = Bo
 def saml_logout_sp(config_id: str, request: Request, response: Response,
                    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Cierra la sesión aquí (como /auth/logout) y devuelve la URL de logout del IdP, si la tiene."""
+    # import tardío: ciclo con app.api.v1.routers.auth_core
     from app.api.v1.routers.auth_core import logout as _logout
 
     config = _config_saml(db, config_id)
@@ -171,5 +174,4 @@ def saml_logout_idp(request: Request, db: Session = Depends(sesion_de_sistema("l
     url = _saml.construir_logout_response(config, peticion_id)
     if url:
         return RedirectResponse(url, status_code=303)
-    from app.services.textos_de_salida import texto
     return {"detail": texto("sesion.cerrada_corto"), "sesiones_cerradas": cerradas}

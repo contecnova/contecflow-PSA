@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from xml.sax.saxutils import escape
 
 from app.services.bpmn_process_service import BPMN_TARGET_NAMESPACE
+from app.core.codigos_de_error import ErrorConCodigo
 
 _ATRIBUTO = {'"': "&quot;"}
 
@@ -102,7 +103,6 @@ class Grafo:
 
     def nodo(self, id_: str, tipo: str, nombre: str = "", **ejecucion) -> str:
         if tipo not in TIPOS_DE_NODO:
-            from app.core.codigos_de_error import ErrorConCodigo
             raise ErrorConCodigo("valor_no_valido", detail=f"tipo de nodo desconocido: {tipo}", valor=tipo)
         if not any(n.id == id_ for n in self.nodos):
             self.nodos.append(Nodo(id_, tipo, nombre, **ejecucion))

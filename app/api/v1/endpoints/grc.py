@@ -72,7 +72,7 @@ from app.services.grc_sod import record_sod_violation as _record_sod_violation
 import app.services.grc_service as grc_svc
 from app.core.codigos_de_error import error_http
 from app.core.responses import APIListResponse, APIResponse
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_LISTA_LARGA, MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error
 
 router = APIRouter(tags=["GRC"])
@@ -182,8 +182,12 @@ DEFAULT_MATRIX = {
 # Segunda auditoría 2026-11: las reglas SoD por defecto viven en el servicio
 # (`grc_sod`), que las siembra al crear la empresa y, en las que ya existían,
 # la primera vez que se comprueba una autoaprobación. Se reexportan aquí.
-from app.services.grc_sod import DEFAULT_SOD_RULES  # noqa: E402
+from app.services.grc_sod import DEFAULT_SOD_RULES
 from app.services.textos_de_salida import texto
+import json as _json
+from app.core.grc_catalog import GRC_ACTIONS
+from datetime import datetime, timezone
+from fastapi.responses import Response
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -222,13 +226,17 @@ def _ensure_sod_seeded(db: Session, organization_id: Optional[str] = None):
 @router.get("/compliance-report", summary="Informe de evidencias medido sobre el sistema (admin)")
 def compliance_report(signed: bool = Query(False), db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("gobierno.administrar"))):
-    import json as _json
-    from datetime import datetime, timezone
-    from fastapi.responses import Response
     from app.services import informe_de_cumplimiento
-    informe = informe_de_cumplimiento.generar(db, current_user.organization_id)
     if not signed:
+        # PENDIENTE 147: en pantalla, el informe precalculado si vale (su `generated_at` es cuándo se midió); el
+        # firmado para el auditor se mide siempre ahora.
+        from app.services import resumenes_precalculados as resumenes
+        informe, _calculado_en = resumenes.servir(
+            db, "cumplimiento.informe", {},
+            lambda: informe_de_cumplimiento.generar(db, current_user.organization_id),
+            empresa=current_user.organization_id)
         return APIResponse.ok(data=informe)
+    informe = informe_de_cumplimiento.generar(db, current_user.organization_id)
     doc = informe_de_cumplimiento.firmar_y_registrar(db, current_user, informe)
     nombre = f"compliance-report-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}.json"
     return Response(_json.dumps(doc, ensure_ascii=False, indent=1), media_type="application/json",
@@ -282,7 +290,6 @@ def get_permissions(
     modulos = sorted({m for (_, m, _) in vivas})
     # Revisión GRC 16-11-2026: el vocabulario de acciones también lo da la API
     # (la pantalla lo llevaba copiado a mano).
-    from app.core.grc_catalog import GRC_ACTIONS
     return APIResponse.ok(data={"matrix": matrix, "modules": modulos, "roles": list(DEFAULT_MATRIX),
                                 "actions": list(GRC_ACTIONS)})
 
@@ -504,7 +511,7 @@ def resolve_violation(
 def get_audit_log(
     severity: Optional[Literal["info", "warning", "critical"]] = Query(None),
     action_type: Optional[str] = Query(None, max_length=80),
-    limit: int = Query(100, le=500),
+    limit: int = Query(100, le=MAX_LISTA_LARGA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
 ):

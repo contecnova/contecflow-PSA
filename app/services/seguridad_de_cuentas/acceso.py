@@ -14,6 +14,8 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.seguridad_de_cuentas.politica import PoliticaDeCuenta, _csv, _lista
+from app.services.seguridad_de_cuentas.politica import leer
+from zoneinfo import ZoneInfo
 
 
 def ip_permitida(ip: Optional[str], p: PoliticaDeCuenta) -> bool:
@@ -39,7 +41,6 @@ def _zona(db, org_id) -> str:
 def dentro_de_horario(db, org_id, rol: str, p: PoliticaDeCuenta, ahora: Optional[datetime] = None) -> bool:
     if not p.ACCESS_HOURS or rol in _csv(p.ACCESS_HOURS_EXEMPT_ROLES):
         return True
-    from zoneinfo import ZoneInfo
     try:
         local = (ahora or datetime.now(timezone.utc)).astimezone(ZoneInfo(_zona(db, org_id)))
     except Exception:
@@ -71,7 +72,6 @@ def comprobar(db, user, org_id: Optional[str], ip: Optional[str], request=None, 
     """403 con código si la empresa no deja entrar desde aquí o ahora."""
     if getattr(user, "is_superadmin", False) or not org_id:
         return
-    from app.services.seguridad_de_cuentas.politica import leer
     p = p or leer(db, org_id)
     if not ip_permitida(ip, p):
         raise error(403, "acceso_ip_no_permitida")

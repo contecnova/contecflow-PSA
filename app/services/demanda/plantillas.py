@@ -24,6 +24,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.models.billing_reports import ApprovalGroup
+from app.models.demanda import DemandFlow, DemandRequestType
 
 CLAVE_FLUJO = "nueva_funcionalidad"
 #: Claves con las que una empresa pudo instalarla antes (se reconocen para no duplicarla).
@@ -219,7 +221,6 @@ TIPOS = (
 
 
 def _grupos(db: Session, org_id: Optional[str], usuario_id: Optional[str], idioma: Optional[str] = None) -> dict:
-    from app.models.billing_reports import ApprovalGroup
     ids = {}
     for clave, (nombres, descripciones) in GRUPOS.items():
         nombre_ = nombres.get(idioma or IDIOMA_DE_RESPALDO) or nombres[IDIOMA_DE_RESPALDO]
@@ -245,7 +246,7 @@ _PLANTILLA_DESCRIPCION = _t(
 
 def sembrar_plantilla_piloto(db: Session, org_id: Optional[str], usuario_id: Optional[str] = None) -> dict:
     """Crea (si faltan) grupos, flujo piloto y tipos. Devuelve {flow_id, created}."""
-    from app.models.demanda import DemandFlow, DemandRequestType
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     flujo = db.query(DemandFlow).filter(DemandFlow.organization_id == org_id,
                                         DemandFlow.key.in_((CLAVE_FLUJO, *CLAVES_ANTIGUAS))).first()

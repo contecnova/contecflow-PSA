@@ -3,9 +3,11 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.models.billing_reports import ImportJob, WorkflowExecution
+from app.models.billing_reports import ImportJob
 from app.core.paginacion import ConCabeceras, paginar_y_exponer
 import logging
+from app.services.flujos_comunes import en_bpmn
+from sqlalchemy.orm import joinedload
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +33,6 @@ def _resultado_de(job: ImportJob) -> dict:
 def get_import_jobs(db: Session, page: int, page_size: int, response: Optional[ConCabeceras] = None) -> list[dict]:
     """El historial de importaciones (PENDIENTE 99: lo escribe la importación desde Excel), con el nombre de quien
     importó (una consulta con la página: `joinedload`)."""
-    from sqlalchemy.orm import joinedload
     q = db.query(ImportJob).options(joinedload(ImportJob.creator)).order_by(ImportJob.started_at.desc())
     jobs = paginar_y_exponer(q, page, page_size, response, "import_jobs").items
     salida = []
@@ -66,29 +67,5 @@ def get_workflow_executions(
 
     FLUJOS_EN_BPM P4 (30-11-2026): las ejecuciones son instancias BPMN; mientras el motor viejo no se
     retira (P6) se mezclan con las suyas (`workflow_executions`), las más recientes primero."""
-    from app.services.flujos_comunes import en_bpmn
     return en_bpmn.m4_historial(db, wf_id, page, page_size, response)
 
-
-def historial_del_motor_viejo(
-    db: Session,
-    wf_id: str,
-    page: int,
-    page_size: int,
-    response: Optional[ConCabeceras] = None,
-) -> list[dict]:
-    """Solo el historial del motor viejo (`workflow_executions`), con la forma de siempre (consulta y soporte;
-    la pantalla usa `get_workflow_executions`, que lo mezcla con las instancias BPMN mientras conviven)."""
-    q = db.query(WorkflowExecution).filter(
-        WorkflowExecution.workflow_id == wf_id
-    ).order_by(WorkflowExecution.started_at.desc())
-    execs = paginar_y_exponer(q, page, page_size, response, "workflow_executions").items
-    return [{
-        "id": e.id,
-        "status": e.status,
-        "current_step": e.current_step,
-        "steps_log": json.loads(e.steps_log) if e.steps_log else [],
-        "error": e.error,
-        "started_at": str(e.started_at)[:16],
-        "completed_at": str(e.completed_at)[:16] if e.completed_at else None,
-    } for e in execs]

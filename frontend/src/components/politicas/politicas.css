@@ -97,7 +97,7 @@
 .pol-mb { margin-bottom: var(--space-3); }
 .pol-ancho { flex-basis: 100%; }
 
-@media (width <= 720px) {
+@media (width <= 640px) {
   .pol-resultado { grid-template-columns: 1fr; }
   .pol-item { grid-template-columns: 1fr; }
   .pol-diff { grid-template-columns: 1fr; }

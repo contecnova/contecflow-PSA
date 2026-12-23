@@ -35,8 +35,12 @@ from app.core.config_groups.certificacion_config import CertificacionSettingsMix
 from app.core.config_groups.portal_valor_config import PortalValorSettingsMixin
 from app.core.config_groups.portal_servicio_config import PortalServicioSettingsMixin
 from app.core.config_groups.mantenimiento_base_config import MantenimientoBaseSettingsMixin
+from app.core.config_groups.limites_de_peticiones_config import LimitesDePeticionesSettingsMixin
+from app.core.config_groups.plazos_de_negocio_config import PlazosDeNegocioSettingsMixin
 
 __all__ = [
+    "LimitesDePeticionesSettingsMixin",
+    "PlazosDeNegocioSettingsMixin",
     "PortalValorSettingsMixin",
     "PortalServicioSettingsMixin",
     "MantenimientoBaseSettingsMixin",

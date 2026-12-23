@@ -5,13 +5,14 @@ import jsxA11y from 'eslint-plugin-jsx-a11y'
 import tsParser from '@typescript-eslint/parser'
 import tsPlugin from '@typescript-eslint/eslint-plugin'
 import soloVariablesCssEnStyle from './scripts/eslint/solo-variables-css-en-style.mjs'
+import sinTofixedEnPantalla from './scripts/eslint/sin-tofixed-en-pantalla.mjs'
 import { reglasDelKit, IGNORADOS_KIT } from './scripts/eslint/kit-sin-marcado-propio.mjs'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Reglas propias del proyecto (scripts/eslint). Plugin local `contec`.
-const pluginContec = { rules: { 'solo-variables-css-en-style': soloVariablesCssEnStyle, ...reglasDelKit } }
+const pluginContec = { rules: { 'solo-variables-css-en-style': soloVariablesCssEnStyle, 'sin-tofixed-en-pantalla': sinTofixedEnPantalla, ...reglasDelKit } }
 
 // Migración al kit (16-11-2026): las reglas `contec/sin-*` son error fuera de
 // components/ui. kit-pendientes.json da a cada fichero que hoy incumple un cupo
@@ -273,6 +274,13 @@ export default [
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: IGNORADOS_KIT,
     rules: REGLAS_DEL_KIT,
+  },
+  {
+    // PENDIENTE 110 (22-12-2026): las cifras de las pantallas se formatean en el idioma activo; `.toFixed()` pinta
+    // «35.8» con punto en castellano. Excepción por línea y con motivo si el número no se ve (coordenadas de un SVG).
+    files: ['src/pages/**/*.tsx', 'src/components/**/*.tsx'],
+    plugins: { contec: pluginContec },
+    rules: { 'contec/sin-tofixed-en-pantalla': 'error' },
   },
   {
     // El cliente API es el unico sitio donde se permite fetch directo.

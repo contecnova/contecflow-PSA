@@ -28,6 +28,9 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 # Cómo se baja el código (PENDIENTE 45): archivo del proveedor o clonado parcial (`clonado.py`).
 from app.services.ticket_a_pr.clonado import MODOS_DE_DESCARGA
+from app.core.outbound_url import validar_host_saliente
+from app.models.settings import AppSetting
+from app.services.integration_credentials_service import describe_provider
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +129,7 @@ RANGOS = {
 # ── Encendido ────────────────────────────────────────────────────────────────
 
 def encendido(db: Session, org: Optional[str]) -> bool:
+    # import tardío: los tests sustituyen `config_de_modulo`
     from app.services.governance_service import config_de_modulo
     fila = config_de_modulo(db, org, MODULO)
     return bool(fila and fila.is_enabled)
@@ -140,7 +144,6 @@ def encender(db: Session, org: Optional[str], usuario, valor: bool) -> None:
 # ── Ajustes ──────────────────────────────────────────────────────────────────
 
 def _fila(db: Session, org: Optional[str]):
-    from app.models.settings import AppSetting
     q = db.query(AppSetting).filter(AppSetting.key == CLAVE)
     q = q.filter(AppSetting.organization_id == org) if org else q.filter(AppSetting.organization_id.is_(None))
     return q.first()
@@ -189,7 +192,6 @@ _VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$|^sha256:[a-f0-9]{64}$
 
 def _hosts(valor) -> list[str]:
     """Hosts extra de salida (registros de paquetes). Solo nombres; pasan el guardia SSRF."""
-    from app.core.outbound_url import validar_host_saliente
     hosts = [h.lower() for h in _lista_de_textos(valor, "extra_egress_hosts", 30, 253)]
     for h in hosts:
         if not _HOST.match(h):
@@ -300,7 +302,7 @@ def validar(datos: dict) -> dict:
 
 def guardar(db: Session, org: Optional[str], usuario, datos: dict) -> dict:
     """Guarda (auditado, antes y después). No confirma."""
-    from app.models.settings import AppSetting
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = leer(db, org)
     limpio = validar(datos)
@@ -356,11 +358,11 @@ def rutas_sparse(valor) -> list[str]:
 
 def credenciales_git(db: Session, org: Optional[str]) -> dict:
     """Las credenciales Git de la empresa (descifradas, solo en memoria del servidor)."""
+    # import tardío: los tests sustituyen `get_provider_config`
     from app.services.integration_credentials_service import get_provider_config
     return get_provider_config(db, PROVEEDOR_DE_CREDENCIALES, org)
 
 
 def resumen_de_credenciales(db: Session, org: Optional[str]) -> dict:
     """Qué está configurado (nunca los valores secretos)."""
-    from app.services.integration_credentials_service import describe_provider
     return describe_provider(db, PROVEEDOR_DE_CREDENCIALES, org)

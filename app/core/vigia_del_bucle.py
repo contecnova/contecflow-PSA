@@ -119,7 +119,7 @@ class VigiaDelBucle:
             # Re-armar cancela el anterior: solo salta si el bucle no vuelve en `volcado_s`.
             faulthandler.dump_traceback_later(self.volcado_s, repeat=False, file=sys.stderr, exit=False)
             self._volcado_armado = True
-        except Exception:  # noqa: BLE001 - sin stderr real (p. ej. capturado): el resto del vigía sigue
+        except Exception:  # sin stderr real (p. ej. capturado): el resto del vigía sigue
             log.debug("vigía del bucle: no se pudo armar el volcado de faulthandler", exc_info=True)
             self.volcado_s = 0
 

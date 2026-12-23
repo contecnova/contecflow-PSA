@@ -294,6 +294,12 @@ def asegurar_env() -> Env:
     if llavero_de_auditoria.asegurar(env.leer, env.poner):
         info("AUDIT_CHAIN_KEYS generado en .env (llavero de la cadena de auditoría; conserva la clave anterior)")
 
+    # PENDIENTE 140: llavero del cifrado de campos, independiente de SECRET_KEY; solo si falta. Lo cifrado antes
+    # (con la clave derivada de SECRET_KEY) se sigue leyendo; `scripts/recifrar_campos.py --aplicar` lo pasa al llavero.
+    if not env.leer("FIELD_ENCRYPTION_KEYS"):
+        env.poner("FIELD_ENCRYPTION_KEYS", base64.b64encode(os.urandom(32)).decode())
+        info("FIELD_ENCRYPTION_KEYS generado en .env (llavero del cifrado de campos)")
+
     # PENDIENTE 54: clave maestra del KMS «local»; solo si falta (nunca se cambia una existente).
     if not env.leer("KMS_LOCAL_MASTER_KEY"):
         env.poner("KMS_LOCAL_MASTER_KEY", base64.b64encode(os.urandom(32)).decode())
@@ -328,6 +334,12 @@ def asegurar_env() -> Env:
 
     # Auditoría 22-11-2026 (M5): Redis con contraseña (requirepass en el compose;
     # la app la inyecta en REDIS_URL). No depende de ningún volumen.
+    # PENDIENTE 130: rol del exportador de PostgreSQL (pg_monitor, con topes), en vez del superusuario.
+    if not env.leer("MONITOR_DB_USER"):
+        env.poner("MONITOR_DB_USER", "contecflow_monitor")
+    if not env.leer("MONITOR_DB_PASSWORD"):
+        env.poner("MONITOR_DB_PASSWORD", _secreto())
+        aviso("MONITOR_DB_PASSWORD no estaba definida; se generó y se guardó en .env (exportador de métricas)")
     if not env.leer("REDIS_PASSWORD"):
         env.poner("REDIS_PASSWORD", _secreto())
         aviso("REDIS_PASSWORD no estaba definida; se generó y se guardó en .env (Redis con contraseña)")

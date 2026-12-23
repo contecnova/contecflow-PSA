@@ -15,6 +15,7 @@ from app.models.activity import VendorScore
 from app.models.enterprise import Subcontractor
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -38,7 +39,6 @@ def score_composite(s) -> float:
 
 def _valoracion(puntos) -> tuple[str, str]:
     """(código, texto en el idioma de la petición) de una puntuación 0-10."""
-    from app.services.textos_de_salida import texto
     p = puntos or 0
     codigo = "excelente" if p >= 8 else "bueno" if p >= 6 else "regular" if p >= 4 else "deficiente"
     return codigo, texto(f"proveedor.valoracion_{codigo}")
@@ -85,6 +85,7 @@ def vendor_scorecard_payload(db: Session, vendor_id: str) -> dict:
 
 
 def add_vendor_score_record(db: Session, vendor_id: str, payload, current_user: User) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     vendor = _tercero(db, vendor_id)
     for field in ["sla_score", "quality_score", "support_score", "price_score", "innovation_score", "compliance_score"]:

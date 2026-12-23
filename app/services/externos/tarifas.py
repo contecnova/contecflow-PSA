@@ -19,6 +19,8 @@ from typing import Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from app.models.enterprise import Subcontractor, SubcontractorAssignment, SubcontractorWorker
+from app.models.user import UserRole
 
 
 def _vigente(rate, dia: date) -> bool:
@@ -29,7 +31,6 @@ def _vigente(rate, dia: date) -> bool:
 
 def asignacion_en_fecha(db: Session, user_id: str, project_id: Optional[str], dia: date):
     """La asignacion activa del externo al proyecto que cubre `dia` (o None)."""
-    from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
     if not project_id:
         return None
     return (db.query(SubcontractorAssignment)
@@ -44,7 +45,6 @@ def asignacion_en_fecha(db: Session, user_id: str, project_id: Optional[str], di
 
 def tarifa_de_asignacion(db: Session, asignacion, dia: date) -> Optional[tuple[float, Optional[str]]]:
     """(coste/h, moneda) de una asignacion en `dia`: su tarifa vigente o la del trabajador."""
-    from app.models.enterprise import Subcontractor
     if asignacion is None:
         return None
     rate = asignacion.rate
@@ -63,8 +63,6 @@ def tarifa_de_asignacion(db: Session, asignacion, dia: date) -> Optional[tuple[f
 def tarifa_vigente(db: Session, user, project_id: Optional[str], dia: date) -> Optional[tuple[float, Optional[str]]]:
     """(coste/h, moneda) del externo `user` en el proyecto y fecha; None si es interno
     o no hay tarifa de proveedor (entonces manda la ficha de coste del usuario)."""
-    from app.models.enterprise import SubcontractorWorker
-    from app.models.user import UserRole
     if user is None or getattr(user, "role", None) not in (UserRole.subcontractor, UserRole.subcontractor.value):
         return None
     t = tarifa_de_asignacion(db, asignacion_en_fecha(db, user.id, project_id, dia), dia)

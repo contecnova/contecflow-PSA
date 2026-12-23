@@ -16,6 +16,8 @@ from typing import BinaryIO
 
 from app.core.config import settings
 from app.services.collaboration._storage import FileStorage, StoredFile
+import hashlib
+from app.services.s3_service import borrar_prefijo_s3, validar_prefijo
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +58,6 @@ class S3FileStorage(FileStorage):
         return f"{self._prefix}{key}"
 
     def save(self, key: str, fp: BinaryIO) -> StoredFile:
-        import hashlib
         h = hashlib.sha256()
         buf = io.BytesIO()
         size = 0
@@ -72,7 +73,6 @@ class S3FileStorage(FileStorage):
         return StoredFile(self.provider, key, size, h.hexdigest())
 
     def save_bytes(self, key: str, data: bytes) -> StoredFile:
-        import hashlib
         self._client.put_object(Bucket=self._bucket, Key=self._full(key), Body=data)
         return StoredFile(self.provider, key, len(data), hashlib.sha256(data).hexdigest())
 
@@ -103,7 +103,6 @@ class S3FileStorage(FileStorage):
 
     def delete_prefix(self, prefijo: str) -> int:
         """Borra los objetos bajo `prefijo` (con el prefijo del chat delante). PENDIENTE 99: la baja de una empresa."""
-        from app.services.s3_service import borrar_prefijo_s3, validar_prefijo
         return borrar_prefijo_s3(self._client, self._bucket, self._full(validar_prefijo(prefijo)))
 
     def size(self, key: str) -> int:

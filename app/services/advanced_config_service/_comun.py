@@ -6,6 +6,8 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from __future__ import annotations
 
 import logging
+from app.models import advanced_config as m
+from sqlalchemy import event, inspect as _inspect
 
 
 logger = logging.getLogger("app.services.advanced_config_service")
@@ -26,14 +28,13 @@ class NotFoundError(ValueError):
 # `get_current_user`) y lo que cambia; así ninguna función se queda sin auditar.
 
 def _auditar_configuracion(session, _contexto, _instancias) -> None:
-    from sqlalchemy import inspect as _inspect
-    from app.models import advanced_config as m
     tipos = tuple(t for t in (getattr(m, n, None) for n in (
         "CustomRole", "RateTable", "RateEntry", "NumberingSequence", "CustomField",
         "Office", "AlertConfig")) if t is not None)
     if not tipos:
         return
     actor = session.info.get("current_user")
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     def _cambios(obj) -> dict:
@@ -58,7 +59,7 @@ def _auditar_configuracion(session, _contexto, _instancias) -> None:
 
 
 def _registrar() -> None:
-    from sqlalchemy import event
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session as _Session
     if not event.contains(_Session, "before_flush", _auditar_configuracion):
         event.listen(_Session, "before_flush", _auditar_configuracion)

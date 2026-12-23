@@ -31,6 +31,11 @@ from app.models.alm_integracion import ALMBaja, ALMDevolucion
 from app.models.user import User, UserStatus
 from app.services.alm_integracion import _comun as c
 from app.services.textos_de_salida import texto, texto_para
+from app.models.alm import ALMActa
+from app.models.enterprise import SubcontractorWorker
+from app.models.service_desk import Ticket
+from app.services.alm_asignaciones import _fecha
+from app.services.traduccion.textos_del_sistema import aplicar, renderizar
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +133,7 @@ def al_dar_de_baja(db: Session, user: User, motivo: str, actor=None, *, fecha=No
             abrir_devolucion(db, a, origen="baja", actor=actor, baja=baja)
         db.flush()
         _avisar_baja(db, baja, user)
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, actor, "OFFBOARD", "alm_baja", baja.id, user.full_name,
                   new_values={"motivo": motivo, "fecha_efectiva": baja.fecha_efectiva,
@@ -162,6 +168,7 @@ def _avisar_baja(db: Session, baja: ALMBaja, user: User) -> None:
                                                 ALMDevolucion.estado.in_(DEVOLUCION_ABIERTA)).count()
     if not pendientes:
         return
+    # import tardío: los tests sustituyen `notify_role`
     from app.services.notifications import notify_role, notify_user
     # 30-11-2026: el respaldo también del catálogo (antes castellano fijo).
     titulo = texto("aviso.alm_baja.titulo", persona=user.full_name, n=pendientes)
@@ -197,7 +204,6 @@ def actualizar_estado(db: Session, baja: ALMBaja) -> None:
 def programar_baja(db: Session, user_id: str, fecha, actor, motivo: str = "programada",
                    notas: Optional[str] = None) -> dict:
     """Deja la baja de una persona para una fecha (último día de contrato)."""
-    from app.services.alm_asignaciones import _fecha
     user = db.query(User).filter(User.id == user_id).first()
     c.exigir(user is not None, "almint_persona_no_encontrada", 404)
     dia = _fecha(fecha, "fecha")
@@ -207,6 +213,7 @@ def programar_baja(db: Session, user_id: str, fecha, actor, motivo: str = "progr
                    fecha_efectiva=dia, creada_por=getattr(actor, "id", None), notas=notas)
     db.add(baja)
     db.flush()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "CREATE", "alm_baja", baja.id, user.full_name,
               new_values={"motivo": motivo, "fecha_efectiva": dia, "estado": "programada"})
@@ -220,6 +227,7 @@ def anular_baja(db: Session, baja_id: str, actor) -> dict:
     c.exigir(baja.estado == "programada", "almint_baja_no_anulable", 409)
     baja.estado = "anulada"
     baja.cerrada_en = timeutil.utcnow()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "CANCEL", "alm_baja", baja.id)
     db.commit()
@@ -254,7 +262,6 @@ def abrir_devolucion(db: Session, asignacion: ALMAsignacion, *, origen: str, act
     limite = (c.hoy() + timedelta(days=dias)) if dias > 0 else None
     nombre = persona.full_name if persona else "—"
     # 30-11-2026: título y descripción, de la plantilla del sistema (antes castellano fijo).
-    from app.services.traduccion.textos_del_sistema import renderizar
     datos = {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number,
              "person": nombre, "due": limite.isoformat() if limite else None,
              "reason": motivo, "offboarding": "1" if origen == "baja" else None}
@@ -265,7 +272,6 @@ def abrir_devolucion(db: Session, asignacion: ALMAsignacion, *, origen: str, act
         grupo_ajuste="ALM_RETURN_GROUP_ID", org_id=org, enlace=(c.ENLACE_ACTIVO, activo.id),
         ci_id=activo.ci_id,
     )
-    from app.services.traduccion.textos_del_sistema import aplicar
     aplicar(db, ticket, "alm_return", datos)
     dev = ALMDevolucion(organization_id=org, baja_id=baja.id if baja else None, asset_id=activo.id,
                         user_id=asignacion.holder_user_id, ticket_id=ticket.id, origen=origen,
@@ -301,6 +307,7 @@ def registrar_recepcion(db: Session, devolucion_id: str, actor, *, condition: Op
     d.recibida_en = timeutil.utcnow()
     d.recibida_por = getattr(actor, "id", None)
     sincronizar(db, d, actor)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", "alm_devolucion", d.id, new_values={"estado": d.estado, "condition": condition})
     db.commit()
@@ -322,6 +329,7 @@ def marcar_perdida(db: Session, devolucion_id: str, actor, motivo: str) -> dict:
     c.resolver_ticket(db, d.ticket_id, f"Equipo dado por perdido: {motivo}", getattr(actor, "id", None))
     if d.baja_id:
         actualizar_estado(db, db.get(ALMBaja, d.baja_id))
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", "alm_devolucion", d.id, new_values={"estado": "perdida", "motivo": motivo})
     db.commit()
@@ -386,7 +394,6 @@ def pasada_diaria(db: Session, org_id: Optional[str] = None) -> dict:
 
 def _fines_de_contrato(db: Session, hoy) -> int:
     """Subcontratados cuyo contrato (`available_until`) ya terminó y siguen activos."""
-    from app.models.enterprise import SubcontractorWorker
     n = 0
     filas = (db.query(SubcontractorWorker, User).join(User, User.id == SubcontractorWorker.user_id)
              .filter(SubcontractorWorker.available_until.isnot(None),
@@ -433,8 +440,6 @@ def listar_devoluciones(db: Session, *, estado: Optional[str] = None, user_id: O
 
 def serializar_devoluciones(db: Session, filas: list[ALMDevolucion]) -> list[dict]:
     """`serializar_devolucion` de muchas, con su equipo, persona, ticket y acta leídos de una vez."""
-    from app.models.alm import ALMActa
-    from app.models.service_desk import Ticket
     en_sesion = (precargar(db, ALMAsset, (d.asset_id for d in filas)), precargar(db, User, (d.user_id for d in filas)),
                  precargar(db, Ticket, (d.ticket_id for d in filas)), precargar(db, ALMActa, (d.acta_id for d in filas)))
     salida = [serializar_devolucion(db, d) for d in filas]
@@ -443,7 +448,6 @@ def serializar_devoluciones(db: Session, filas: list[ALMDevolucion]) -> list[dic
 
 
 def serializar_devolucion(db: Session, d: ALMDevolucion) -> dict:
-    from app.models.service_desk import Ticket
     activo = db.get(ALMAsset, d.asset_id)
     persona = db.get(User, d.user_id) if d.user_id else None
     ticket = db.get(Ticket, d.ticket_id) if d.ticket_id else None

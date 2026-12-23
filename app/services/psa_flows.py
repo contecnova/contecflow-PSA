@@ -7,6 +7,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
+from app.core import dinero
 from app.services.settings_service import por_empresa as _pe
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
@@ -21,12 +22,13 @@ from app.services.textos_de_salida import aviso_de, texto_para
 import logging
 from app.core import timeutil
 from app.core.codigos_de_error import error
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.rate_card_service import tarifa_de_facturacion
 
 logger = logging.getLogger(__name__)
 
 
 def _assert_can_review_imputation(db: Session, imp: Imputation, current_user: User) -> None:
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, imp.user_id, current_user, "imputation", imp.id)
     if current_user.role in [UserRole.admin, UserRole.hr]:
         return
@@ -101,7 +103,6 @@ def review_timesheet_flow(
     # deciden el parte entero; un jefe de proyecto solo las imputaciones de
     # SUS proyectos, y el parte queda aprobado cuando no queda ninguna sin
     # aprobar.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, ts.user_id, current_user, "timesheet", ts.id)
     week_end = ts.week_start + timedelta(days=6)
     de_la_semana = db.query(Imputation).filter(
@@ -135,6 +136,7 @@ def review_timesheet_flow(
 
     if decidido:
         ts.status = TimesheetStatus.approved if approved else TimesheetStatus.rejected
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         fuentes.cerrar(db, "timesheet", ts.id, "approved" if approved else "rejected",
                        texto_para(db, "psa.parte.decidido", user_id=current_user.id, quien=current_user.full_name))
@@ -246,7 +248,7 @@ def sync_timesheets_of_weeks(db: Session, user_id: str, week_starts: list[date])
     for fila in db.query(Imputation.date, Imputation.hours, Imputation.is_billable, Imputation.cost_amount,
                          Imputation.is_approved).filter(
             Imputation.user_id == user_id, Imputation.date >= min(week_starts),
-            Imputation.date <= max(week_starts) + timedelta(days=6), Imputation.is_active == True).all():  # noqa: E712
+            Imputation.date <= max(week_starts) + timedelta(days=6), Imputation.is_active == True).all():
         ws = fila.date - timedelta(days=fila.date.weekday())
         if ws in por_semana:
             por_semana[ws].append(fila)
@@ -283,6 +285,7 @@ def submit_timesheet_flow(db: Session, user_id: str, week_start: date) -> Timesh
     ts.submitted_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(ts)
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     fuentes.abrir(db, "timesheet", ts.id, texto_para(db, "psa.parte.abrir", user_id=user_id, semana=ts.week_start, horas=ts.total_hours),
                   user_id, {"hours": ts.total_hours, "billable_hours": ts.billable_hours})
@@ -297,6 +300,7 @@ def send_back_timesheet_flow(db: Session, timesheet_id: str, current_user: User,
         raise error(400, "imputacion_devolver_solo_enviadas", detail="Solo se pueden devolver timesheets en estado enviado")
 
     ts.status = TimesheetStatus.rejected
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     fuentes.cerrar(db, "timesheet", ts.id, "rejected", texto_para(db, "psa.parte.devuelto", user_id=current_user.id, quien=current_user.full_name))
     ts.reviewed_by = current_user.id
@@ -337,7 +341,6 @@ def build_invoice_preview_from_timesheets_flow(
 
     # Revisión 2026-11: la tarifa sale de las tablas de tarifas (perfil de la persona,
     # excepción de proyecto o cliente, vigencia y escalado), y si no, la del proyecto.
-    from app.services.rate_card_service import tarifa_de_facturacion
     moneda = project.currency or _pe.moneda_de_empresa(db, registro=project)
     cache: dict = {}
     by_profile = {}
@@ -356,15 +359,15 @@ def build_invoice_preview_from_timesheets_flow(
         by_profile[key]["ids"].append(imp.id)
 
     lines = []
-    subtotal = 0.0
     for i, data in enumerate(by_profile.values()):
-        amount = round(data["hours"] * data["rate"], 2)
-        subtotal += amount
+        cantidad = round(data["hours"], 2)
+        # PENDIENTE 105: el mismo cálculo (Decimal) que hará la factura al crearse con esta línea.
+        amount = dinero.a_float(dinero.importe_de_linea(cantidad, data["rate"]))
         lines.append(
             {
                 "order": i,
                 "description": data["description"],
-                "quantity": round(data["hours"], 2),
+                "quantity": cantidad,
                 "unit": "h",
                 "unit_price": data["rate"],
                 "discount_pct": 0,
@@ -376,8 +379,7 @@ def build_invoice_preview_from_timesheets_flow(
 
     # 18-11-2026: sin IVA explícito, el de la empresa del proyecto (antes el global).
     safe_tax_rate = tax_rate if tax_rate is not None else _pe.iva_de_empresa(db, registro=project)
-    tax_amount = round(subtotal * safe_tax_rate / 100, 2)
-    total = round(subtotal + tax_amount, 2)
+    subtotal, tax_amount, total = dinero.totales((ln["amount"] for ln in lines), safe_tax_rate)
 
     return {
         "preview": True,
@@ -386,10 +388,10 @@ def build_invoice_preview_from_timesheets_flow(
         "period_from": str(date_from) if date_from else None,
         "period_to": str(date_to) if date_to else None,
         "lines": lines,
-        "subtotal": round(subtotal, 2),
+        "subtotal": dinero.a_float(subtotal),
         "tax_rate": safe_tax_rate,
-        "tax_amount": tax_amount,
-        "total": total,
+        "tax_amount": dinero.a_float(tax_amount),
+        "total": dinero.a_float(total),
         "currency": project.currency or _pe.moneda_de_empresa(db, registro=project),
         "imputation_count": len(imps),
     }

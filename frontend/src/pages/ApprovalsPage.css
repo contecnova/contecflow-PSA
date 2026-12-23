@@ -168,7 +168,7 @@
 .apv-flujo__texto { font-size: var(--text-sm); color: var(--text-2); margin-bottom: var(--space-3); }
 .apv-flujo__acciones { display: flex; justify-content: flex-end; gap: var(--space-1-5); flex-wrap: wrap; }
 
-@media (width <= 720px) {
+@media (width <= 640px) {
   .apv-dos-columnas { grid-template-columns: 1fr; }
 }
 

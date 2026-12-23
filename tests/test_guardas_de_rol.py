@@ -124,9 +124,8 @@ EXENTAS_REVISADAS = {
     "POST /api/v1/auth/saml/{config_id}/logout": "cerrar la sesión propia (la de current_user) y obtener la URL de SLO del IdP",
     "PUT /api/v1/users/me/notification-preferences": "elegir los propios avisos (solo toca las preferencias del usuario de la sesion)",
     # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 55 [A2] y el autoservicio RGPD del 04-12-2026).
-    "POST /api/v1/users/me/confirmar-correo": (
-        "confirmar el cambio del correo propio: exige el token del enlace enviado al buzón nuevo y la sesión de la "
-        "misma persona (cambio_de_correo.confirmar con current_user); cierra sus demás sesiones"),
+    # 23-12-2026: `POST /users/me/confirmar-correo` ya la ve el detector «acotada al propio usuario» (import en la
+    # cabecera, PENDIENTE 156): sale de aquí y suma 1 a EXENCIONES_ESPERADAS.
     "POST /api/v1/mis-datos-rgpd/solicitudes": (
         "derecho RGPD sobre uno mismo: el sujeto sale de la sesión, nunca del cuerpo (rgpd_autoservicio.pedir con "
         "current_user); una abierta por tipo, 5/min; la tramita el administrador"),
@@ -232,7 +231,7 @@ EXENCIONES_ESPERADAS = {
     # 2–33) que pasaron de `get_current_user` acotado a `Depends(_LECTOR)` con `_LECTOR = requiere_capacidad(
     # "documentos.ver")`; el detector ya reconoce la guarda construida en una constante (GUARDA_EN_DEPENDS) y
     # cuentan como guardadas.
-    "acotada al propio usuario": 81,  # antes 95; +1 medido, tarea #25 (rev. 167): rutas nuevas de /absences que `_acota_por_propiedad` ve acotadas al usuario (vista previa y adjuntar documento; POST /absences/my va en EXENTAS_REVISADAS); 2026-11 un solo TOTP: -4 rutas /mfa/* (setup, verify, validate, disable) retiradas, +2 /auth/mfa/setup y verify-setup (antes en EXENTAS_REVISADAS);  # +1 2026-11: cambio de empresa en la sesión; +2: reservar y liberar un documento (decide el permiso del documento, como el resto de /documents); +1 auditoria 2026-11 #22: change-password (antes en EXENTAS_REVISADAS) revoca las sesiones de `current_user.id` y el detector ya la ve acotada
+    "acotada al propio usuario": 82,  # 23-12-2026 +1: confirmar-correo (antes en EXENTAS_REVISADAS); antes 95; +1 medido, tarea #25 (rev. 167): rutas nuevas de /absences que `_acota_por_propiedad` ve acotadas al usuario (vista previa y adjuntar documento; POST /absences/my va en EXENTAS_REVISADAS); 2026-11 un solo TOTP: -4 rutas /mfa/* (setup, verify, validate, disable) retiradas, +2 /auth/mfa/setup y verify-setup (antes en EXENTAS_REVISADAS);  # +1 2026-11: cambio de empresa en la sesión; +2: reservar y liberar un documento (decide el permiso del documento, como el resto de /documents); +1 auditoria 2026-11 #22: change-password (antes en EXENTAS_REVISADAS) revoca las sesiones de `current_user.id` y el detector ya la ve acotada
     "superficie: API key": 6,  # 2026-11: fuera POST /bookings/api-keys/verify (oraculo)
     # 20 desde 2026-11-09: fuera la copia de /clients/{cid}/portal-users (POST y
     # PATCH) que no exigía el máximo de usuarios del portal.

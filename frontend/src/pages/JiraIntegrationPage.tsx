@@ -17,6 +17,7 @@ import { extractErr, fmtDateTime } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { DELAYED_REFETCH_MS } from '../constants/timings'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './JiraIntegrationPage.css'
@@ -117,7 +118,7 @@ function SecretoDelWebhook() {
 
 export default function JiraIntegrationPage(): JSX.Element {
   const idCampo = useId()
-  const isNarrow = useMediaQuery('(max-width: 900px)')
+  const isNarrow = useMediaQuery(hasta('tabletaAncha'))
   const t = useAppT()
   const qc = useQueryClient()
   const toast = useToast()

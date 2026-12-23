@@ -24,6 +24,22 @@ from app.core import timeutil
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.horas_extra import EventoDeHorasExtra, PeticionDeHorasExtra
 from app.services.horas_extra import calculo, config, solicitudes
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
+from app.models.billing_reports import ApprovalRequest
+from app.models.horario import MovimientoDeSaldo
+from app.models.horas_extra import ConfigDeHorasExtra
+from app.models.imputation import Imputation
+from app.models.politicas import EvaluacionDePolitica
+from app.models.project import Project
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
+from app.services.approval_engine import fuentes, pasos as _pasos
+from app.services.approval_engine._base import entradas_financieras
+from app.services.approval_engine.requests import get_pending_for_user
+from app.services.horario import tramos as tr
+from app.services.horas_extra.config import DEFECTO
+from app.services.politicas import catalogo, motor
+from app.services.politicas.servicio import _es_aprobador as es
 
 CAMPOS_DE_LIMITE = ("horas_en_dia", "horas_en_semana", "horas_en_mes", "horas_en_anio", "horas_en_anio_pago")
 
@@ -47,7 +63,6 @@ def es_responsable(u) -> bool:
 
 
 def subordinados(db: Session, usuario, niveles: int = 10) -> set[str]:
-    from app.models.user import User
     hijos: dict = defaultdict(set)
     for uid, jefe in db.query(User.id, User.manager_id).filter(User.manager_id.isnot(None)).all():
         hijos[jefe].add(uid)
@@ -61,7 +76,6 @@ def subordinados(db: Session, usuario, niveles: int = 10) -> set[str]:
 
 
 def _proyectos_que_dirige(db: Session, usuario) -> set[str]:
-    from app.models.project import Project
     if _rol(usuario) != "pm":
         return set()
     return {p for (p,) in db.query(Project.id).filter(Project.pm_id == usuario.id).all()}
@@ -80,8 +94,6 @@ def acotar(q, db: Session, usuario):
 
 
 def _es_aprobador(db: Session, usuario, p) -> bool:
-    from app.services.politicas import catalogo
-    from app.services.politicas.servicio import _es_aprobador as es
     return es(db, usuario, catalogo.dominio("horas_extra"), p.id)
 
 
@@ -105,13 +117,11 @@ def personas_visibles(db: Session, usuario) -> Optional[set[str]]:
 # ── Serializar ───────────────────────────────────────────────────────────────
 
 def _nombres(db: Session, ids) -> dict:
-    from app.models.user import User
     ids = {i for i in ids if i}
     return dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
 
 
 def _proyectos(db: Session, ids) -> dict:
-    from app.models.project import Project
     ids = {i for i in ids if i}
     return dict(db.query(Project.id, Project.name).filter(Project.id.in_(ids)).all()) if ids else {}
 
@@ -120,13 +130,11 @@ def _ticket(db: Session, ticket_id) -> Optional[str]:
     """«Número · título» del ticket de la petición; None si no tiene o ya no existe."""
     if not ticket_id:
         return None
-    from app.models.service_desk.tickets import Ticket
     fila = db.query(Ticket.number, Ticket.title).filter(Ticket.id == ticket_id).first()
     return f"{fila[0]} · {fila[1]}" if fila else None
 
 
 def _pendientes_en_bandeja(db: Session, ids) -> set:
-    from app.models.billing_reports import ApprovalRequest
     ids = list({i for i in ids if i})
     if not ids:
         return set()
@@ -195,7 +203,6 @@ def _reales(db: Session, filas: list) -> dict:
 # ── Listas ───────────────────────────────────────────────────────────────────
 
 def _filtrar(q, filtros: dict):
-    from app.models.user import User
     if filtros.get("desde"):
         q = q.filter(PeticionDeHorasExtra.fecha >= filtros["desde"])
     if filtros.get("hasta"):
@@ -223,7 +230,7 @@ def mias(db: Session, usuario, filtros: dict) -> list[dict]:
 def listar(db: Session, usuario, filtros: dict) -> dict:
     q = acotar(db.query(PeticionDeHorasExtra), db, usuario)
     filas = _filtrar(q, filtros).order_by(PeticionDeHorasExtra.fecha.desc(), PeticionDeHorasExtra.created_at.desc()) \
-        .limit(2000).all()
+        .limit(MAX_LISTA_SIN_PAGINAR).all()
     items = serializar(db, usuario, filas, _reales(db, filas))
     vivas = [p for p in filas if p.estado in calculo.VIVOS]
     return {"items": items, "totales": {
@@ -237,9 +244,6 @@ def listar(db: Session, usuario, filtros: dict) -> dict:
 # ── El ciclo completo ────────────────────────────────────────────────────────
 
 def _aprobacion(db: Session, p) -> Optional[dict]:
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine._base import entradas_financieras
-    from app.services.approval_engine import pasos as _pasos
     req = db.query(ApprovalRequest).filter(ApprovalRequest.entity_type == solicitudes.TIPO_DE_APROBACION,
                                            ApprovalRequest.entity_id == p.id) \
         .order_by(ApprovalRequest.created_at.desc()).first()
@@ -260,7 +264,6 @@ def _aprobacion(db: Session, p) -> Optional[dict]:
 
 
 def _evaluaciones(db: Session, p) -> list[dict]:
-    from app.models.politicas import EvaluacionDePolitica
 
     def _j(v, d):
         try:
@@ -276,7 +279,6 @@ def _evaluaciones(db: Session, p) -> list[dict]:
 
 
 def detalle(db: Session, usuario, p) -> dict:
-    from app.models.imputation import Imputation
     eventos = db.query(EventoDeHorasExtra).filter(EventoDeHorasExtra.peticion_id == p.id) \
         .order_by(EventoDeHorasExtra.created_at, EventoDeHorasExtra.id).all()
     nombres = _nombres(db, [e.actor_id for e in eventos])
@@ -288,14 +290,12 @@ def detalle(db: Session, usuario, p) -> dict:
     proyectos = _proyectos(db, [i.project_id for i in imps])
     mov = None
     if p.compensacion == "bolsa" and cfg.get("tipo_bolsa_id"):
-        from app.models.horario import MovimientoDeSaldo
         m = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.user_id == p.user_id,
                                                MovimientoDeSaldo.saldo_clave == cfg["tipo_bolsa_id"],
                                                MovimientoDeSaldo.origen == "bolsa",
                                                MovimientoDeSaldo.fecha == p.fecha).first()
         mov = {"cantidad": m.cantidad, "fecha": m.fecha.isoformat()} if m else None
     ficha = serializar(db, usuario, [p], {(p.user_id, p.fecha): e["exceso_real"]})[0]
-    from app.services.horario import tramos as tr
     return {
         "peticion": {**ficha, "ticket": _ticket(db, p.ticket_id)},
         "linea_de_tiempo": [{"tipo": x.tipo, "quien": nombres.get(x.actor_id),
@@ -319,8 +319,6 @@ def detalle(db: Session, usuario, p) -> dict:
 def bandeja(db: Session, usuario) -> list[dict]:
     """Lo que este usuario decide: solicitudes `overtime` en las que le toca el paso y, sin
     flujo, las pendientes de quien depende de él (RRHH y administración, todas)."""
-    from app.services.approval_engine import fuentes
-    from app.services.approval_engine.requests import get_pending_for_user
     filas, vistas = [], set()
     for req, paso in get_pending_for_user(db, usuario):
         if req.entity_type != solicitudes.TIPO_DE_APROBACION:
@@ -344,7 +342,6 @@ def bandeja(db: Session, usuario) -> list[dict]:
     for x in filas:
         p = x["p"]
         acum = calculo.acumulados(db, p.user_id, p.fecha, calculo.horas_vivas(p), p.compensacion, excluir_id=p.id)
-        from app.models.user import User
         u = db.query(User).filter(User.id == p.user_id).first()
         restante, _ = calculo.presupuesto_restante(db, u, p.fecha, p.project_id, calculo.horas_vivas(p), p.id)
         salida.append({"solicitud_id": x["solicitud_id"], "paso": x["paso"], "sin_flujo": x["solicitud_id"] is None,
@@ -373,7 +370,6 @@ def limites_publicados(db: Session, org: Optional[str] = None) -> list[dict]:
     «Horas en el año (pagadas) > 80 → bloquear», el resumen enseña 80 como
     límite de ese campo con su efecto. Si hay varias, cuenta la menor.
     """
-    from app.services.politicas import motor
     politicas, _ = motor.publicadas(db, org or (db.info or {}).get("organization_id"), solicitudes.DOMINIO)
     mejores: dict = {}
     for pol in politicas:
@@ -486,7 +482,6 @@ def _presupuesto_del_grupo(db: Session, agrupar: str, k, pres: list, hasta: date
 
 
 def resumen(db: Session, usuario, desde: date, hasta: date, agrupar: str = "persona") -> dict:
-    from app.models.user import User
     if agrupar not in _AGRUPACIONES:
         agrupar = "persona"
     cfg = config.actual(db)
@@ -581,11 +576,9 @@ def cumplimiento(db: Session, org: str, user_ids: list[str]) -> dict:
     """Medidas para el informe de cumplimiento (`informe_de_cumplimiento`), con la empresa
     EXPLÍCITA (el informe corre sin filtro de tenant): personas por encima o cerca (≥ 80 %) de
     los límites publicados en el año, y horas fuera de horario sin autorizar en los últimos 30 días."""
-    from app.models.horas_extra import ConfigDeHorasExtra
     f = db.query(ConfigDeHorasExtra).filter(ConfigDeHorasExtra.organization_id == org).first()
     # Baja (auditoría 22-11-2026): sin fila, la tolerancia de la configuración por
     # defecto (`config.DEFECTO`), no un 15 repetido aquí.
-    from app.services.horas_extra.config import DEFECTO
     tolerancia = int(f.tolerancia_minutos or 0) if f is not None else int(DEFECTO["tolerancia_minutos"])
     desde, hasta = ultimos_dias(30)
     ids = set(user_ids)

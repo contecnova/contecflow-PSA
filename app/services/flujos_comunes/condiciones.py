@@ -518,7 +518,7 @@ def literal_sd(s: str):
         return s[1:-1]
     try:
         return float(s) if "." in s else int(s)
-    except ValueError:
+    except ValueError:  # motivo: valor no valido: se ignora
         pass
     bajo = s.lower()
     if bajo == "true":

@@ -27,6 +27,18 @@ import logging
 from typing import Any, Optional
 
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.core.resumen_de_error import resumen_de_error
+from app.core.codigos_de_error import ErrorConCodigo, texto
+from app.core.errores import ErrorDeDominio
+from app.services.analitica import servicio
+from app.services.analitica.ajustes import empresa_valida
+from app.services.analitica.gobierno.alcance import capacidades
+from app.services.analitica.metricas import gobierno
+from app.services.analitica.metricas.modelo import MetricFilter, MetricQuery, TimeWindow
+from app.services.analitica.salida.legible import cabecera
+from app.services.formato_regional import idioma_de_quien_pide
+from app.services.textos_de_salida import texto as _texto
+from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
 
 logger = logging.getLogger("contecflow.nexus.analitica")
 
@@ -40,23 +52,19 @@ _GRANOS = {"day", "week", "month", "quarter", "year"}
 
 def _idioma(db, user) -> str:
     """La cadena de quien pregunta entre los idiomas de operador (PENDIENTE 64)."""
-    from app.services.formato_regional import idioma_de_quien_pide
-    from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
     return idioma_de_quien_pide(db, user, admitidos=IDIOMAS_DE_OPERADOR)
 
 
 def _fallo(exc: Exception) -> dict:
     """Un fallo del motor como resultado de herramienta (código estable + texto)."""
-    from app.core.errores import ErrorDeDominio
-    from app.core.codigos_de_error import ErrorConCodigo, texto
     if isinstance(exc, ErrorDeDominio):
         codigo = exc.code or f"http_{exc.status_code}"
         return {"error": str(exc.detail if exc.detail is not None else texto(codigo, exc.params)),
                 "code": codigo, "params": exc.params or {}}
     if isinstance(exc, ErrorConCodigo):
-        return {"error": str(exc), "code": exc.codigo, "params": exc.params}
+        return resumen_de_error(exc)
     logger.warning("nexus/analitica: fallo inesperado", exc_info=True)
-    return {"error": str(exc)[:300], "code": "analitica_error_interno"}
+    return resumen_de_error(exc, codigo="analitica_error_interno")
 
 
 def origen_de(r: dict) -> dict:
@@ -73,7 +81,6 @@ def origen_de(r: dict) -> dict:
 
 def _recortar(r: dict) -> dict:
     """Lo que ve el modelo: la respuesta YA presentada (§18.7): cabeceras de negocio, sin ids ni claves técnicas."""
-    from app.services.analitica.salida.legible import cabecera
     filas = r.get("filas") or []
     salida = {
         "columnas": cabecera(r),
@@ -88,7 +95,6 @@ def _recortar(r: dict) -> dict:
 
 def _consulta(entrada: dict):
     """`MetricQuery` desde la entrada de la herramienta (nombres en castellano o los del contrato)."""
-    from app.services.analitica.metricas.modelo import MetricFilter, MetricQuery, TimeWindow
     filtros = []
     for f in (entrada.get("filtros") or entrada.get("filters") or [])[:20]:
         if not isinstance(f, dict):
@@ -121,7 +127,6 @@ def cifra_del_catalogo(db, user, clave: str, *, dimensiones: Optional[list] = No
     auditada, con recibo, con el alcance de `user`. No lanza: si el catálogo no la sirve,
     quien llama usa su cálculo operativo y lo dice.
     """
-    from app.services.analitica import servicio
     entrada = {"clave": clave, "dimensiones": dimensiones or [], "filtros": filtros or [], "desde": desde,
                "hasta": hasta, "granularidad": granularidad, "limite": 0}
     try:
@@ -131,11 +136,11 @@ def cifra_del_catalogo(db, user, clave: str, *, dimensiones: Optional[list] = No
         r = servicio.consultar_metrica(db, user, clave, consulta, canal=CANAL, idioma=_idioma(db, user),
                                        pregunta=pregunta or f"nexus: {clave}", presentar=False)
         return r, None
-    except Exception as exc:  # noqa: BLE001  la herramienta responde igual, con su cálculo de siempre
+    except Exception as exc:  # la herramienta responde igual, con su cálculo de siempre
         logger.debug("cifra_del_catalogo: excepcion ignorada", exc_info=True)
         try:
             db.rollback()
-        except Exception:  # noqa: BLE001
+        except Exception:  # motivo: la sesión ya se da por perdida; el fallo de la cifra se devuelve debajo
             logger.debug("cifra_del_catalogo: excepcion ignorada", exc_info=True)
         motivo = _fallo(exc)
         return None, {"origen": "operativo", "motivo": motivo.get("code"), "metrica": clave}
@@ -167,9 +172,6 @@ def por_clave(r: dict) -> dict:
 
 def catalogo(db, user) -> dict:
     """Métricas que `user` puede consultar (certificadas; todas con `analitica.catalogo`)."""
-    from app.services.analitica.ajustes import empresa_valida
-    from app.services.analitica.gobierno.alcance import capacidades
-    from app.services.analitica.metricas import gobierno
     org = empresa_valida(getattr(user, "organization_id", None))
     metricas = gobierno.listar(db, org, capacidades(db, user), _idioma(db, user))
     return {"metricas": [{k: m.get(k) for k in ("clave", "etiqueta", "descripcion", "categoria", "dimensiones",
@@ -177,7 +179,6 @@ def catalogo(db, user) -> dict:
 
 
 def consultar(db, user, entrada: dict, canal: str) -> dict:
-    from app.services.analitica import servicio
     clave = str(entrada.get("clave") or "").strip()
     r = servicio.consultar_metrica(db, user, clave, _consulta({**entrada, "clave": clave}), canal=canal,
                                    idioma=_idioma(db, user),
@@ -186,7 +187,6 @@ def consultar(db, user, entrada: dict, canal: str) -> dict:
 
 
 def preguntar(db, user, entrada: dict, canal: str) -> dict:
-    from app.services.analitica import servicio
     aclaraciones = entrada.get("aclaraciones")
     r = servicio.preguntar(db, user, str(entrada.get("pregunta") or "").strip()[:4000], canal=canal,
                            idioma=_idioma(db, user), conversacion_id=entrada.get("conversacion_id") or None,
@@ -204,7 +204,6 @@ def preguntar(db, user, entrada: dict, canal: str) -> dict:
 
 
 def explicar(db, user, entrada: dict, canal: str) -> dict:
-    from app.services.analitica import servicio
 
     def periodo(nombre: str) -> dict:
         p = entrada.get(nombre) or {}
@@ -224,7 +223,7 @@ def explicar(db, user, entrada: dict, canal: str) -> dict:
 def _como_herramienta(funcion, tool_input, db, user) -> dict:
     try:
         return funcion(db, user, tool_input, CANAL)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.debug("_como_herramienta: excepcion ignorada", exc_info=True)
         db.rollback()
         return _fallo(exc)
@@ -234,7 +233,7 @@ def _consultar_metrica(tool_input, db, user, now, is_financial_role):
     if not str(tool_input.get("clave") or "").strip():
         try:
             return {**catalogo(db, user), "uso": _msg(db, user, "analitica_elige_metrica")}
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.debug("_consultar_metrica: excepcion ignorada", exc_info=True)
             db.rollback()
             return _fallo(exc)
@@ -276,9 +275,8 @@ def respuesta_para_el_chat(db, user, mensaje: str, conversacion_id: Optional[str
     respuesta (`columnas`, `filas`, `grafico`, `confianza`, `recibo`, `conversacion_id`).
     Un fallo sube como `ErrorDeDominio` con su código (lo traduce el manejador de la API).
     """
-    from app.services.analitica import servicio
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _texto
     idioma = _idioma(db, user)
     r = servicio.preguntar(db, user, mensaje[:4000], canal=CANAL, idioma=idioma, conversacion_id=conversacion_id)
     if r.get("tipo") == "aclaracion":

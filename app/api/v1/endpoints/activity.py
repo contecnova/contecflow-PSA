@@ -58,6 +58,7 @@ from app.services.activity_service import (
 )
 from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo, largo_de_columna
 from pydantic import Field
+from app.core.async_db import run_db
 
 router = APIRouter()
 
@@ -275,7 +276,6 @@ async def sse_stream(
     # await request.is_disconnected). The two DB lookups on each tick used to
     # run synchronously on the event loop — push them to the threadpool so the
     # long-lived stream cannot stall sibling requests.
-    from app.core.async_db import run_db
 
     async def event_generator():
         nonlocal last_check

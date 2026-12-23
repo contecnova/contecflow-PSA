@@ -22,6 +22,10 @@ from sqlalchemy.orm import Session
 
 from app.models.analitica import AnaliticaEjemplo
 from app.services.analitica.ajustes import cargar, volcar
+from app.core.codigos_de_error import error
+from app.models.analitica import AnaliticaPregunta
+from app.models.user import User
+from app.services.analitica.metricas.modelo import MetricQuery
 
 #: Palabras vacías (es/en) que no cuentan para el parecido. El chino se compara por caracteres.
 _VACIAS = frozenset("""
@@ -91,8 +95,7 @@ def guardar_desde_pregunta(db: Session, usuario, org: str, pregunta_id: str, *, 
     Lo hace quien tiene `analitica.catalogo` (lo exige la API). Una corrección trae su plan o
     su SQL; si no, se copia el de la pregunta. Auditado (`analitica.ejemplo`).
     """
-    from app.core.codigos_de_error import error
-    from app.models.analitica import AnaliticaPregunta
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if tipo not in ("validada", "correccion", "certificada"):
         raise error(422, "analitica_campo_no_valido", campo="tipo")
@@ -108,7 +111,6 @@ def guardar_desde_pregunta(db: Session, usuario, org: str, pregunta_id: str, *, 
     if not plan_final and not sql_final:
         raise error(422, "analitica_ejemplo_sin_plan")
     if plan_final:
-        from app.services.analitica.metricas.modelo import MetricQuery
         plan_final = MetricQuery.model_validate(plan_final).model_dump()
     texto = plan_de_pregunta.get("pregunta_original") or p.pregunta
     e = AnaliticaEjemplo(organization_id=org, pregunta=texto[:4000], pregunta_norm=normalizar(texto),
@@ -144,8 +146,6 @@ def listar(db: Session, org: str, *, activa: Optional[bool] = None, tipo: Option
 
     `texto` busca en la pregunta normalizada (sin acentos ni signos), igual que la reutilización.
     """
-    from app.core.codigos_de_error import error
-    from app.models.user import User
     if tipo is not None and tipo not in TIPOS:
         raise error(422, "analitica_campo_no_valido", campo="tipo")
     if origen is not None and origen not in ORIGENES:
@@ -182,7 +182,7 @@ def activar(db: Session, usuario, org: str, ejemplo_id: str, activa: bool) -> di
     catálogo actual): se rehace guardando la pregunta otra vez como ejemplo. Auditado
     (`analitica.ejemplo.activar` / `analitica.ejemplo.retirar`, con antes y después).
     """
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     e = db.query(AnaliticaEjemplo).filter(AnaliticaEjemplo.organization_id == org,
                                           AnaliticaEjemplo.id == ejemplo_id).first()

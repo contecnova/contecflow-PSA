@@ -18,6 +18,7 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 import app.services.custom_fields_service as _svc
+from app.services.task_service import get_task_record
 
 router = APIRouter()
 
@@ -77,7 +78,6 @@ def get_task_custom_values(
 ):
     # Segunda auditoría 2026-11: solo pedía sesión; ahora, la guarda de lectura
     # de la tarea (`get_task_record`: 404 si no la ve, 403 si no participa).
-    from app.services.task_service import get_task_record
     get_task_record(db, task_id, current_user)
     return APIListResponse.ok(items=_svc.get_task_custom_values(project_id, task_id, db))
 

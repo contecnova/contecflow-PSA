@@ -28,6 +28,8 @@ import app.services.ai_planning_service as _ai_plan
 from app.schemas.auth_payloads import (
     AcceptFlagIn,
 )
+from app.core.tenancy import org_scoped_or_404
+from app.models.service_desk import Ticket
 
 router = APIRouter()
 
@@ -68,8 +70,6 @@ def ai_triage_ticket(
 ):
     # Mejoras de mercado 16-11-2026: el ticket se acota a la empresa de quien
     # pide el triaje (antes valia cualquier id de la instalacion).
-    from app.core.tenancy import org_scoped_or_404
-    from app.models.service_desk import Ticket
     org_scoped_or_404(db, Ticket, ticket_id, current_user, detail="Ticket not found")
     try:
         return APIResponse.ok(data=_ai_plan.triage_ticket(ticket_id, db))
@@ -84,8 +84,6 @@ def accept_triage(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ia.gestionar")),
 ):
-    from app.core.tenancy import org_scoped_or_404
-    from app.models.service_desk import Ticket
     org_scoped_or_404(db, Ticket, ticket_id, current_user, detail="Ticket not found")
     try:
         return APIResponse.ok(data=_ai_plan.accept_ticket_triage(ticket_id, payload.accepted, current_user.id, db))

@@ -9,12 +9,15 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.periodo import CON_HORA, Periodo, periodo
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services import bi_governance_service as svc
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoCodigo
+from app.core.constantes import MAX_LISTA_COMPLETA
+import uuid as _uuid
 
 router = APIRouter()
 
@@ -41,7 +44,7 @@ class PolicyIn(BaseModel):
 
 
 @router.get('/bi/governance/config', summary='Leer configuración de governance BI')
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_governance_config(
     request: Request,
     db: Session = Depends(get_db),
@@ -52,7 +55,7 @@ def get_governance_config(
 
 
 @router.put('/bi/governance/config', summary='Actualizar configuración de governance BI')
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def update_governance_config(
     payload: GovernanceConfigIn,
     request: Request,
@@ -71,7 +74,7 @@ def update_governance_config(
 
 
 @router.get('/bi/governance/policies', summary='Listar políticas de acceso BI')
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_policies(
     request: Request,
     db: Session = Depends(get_db),
@@ -83,7 +86,7 @@ def list_policies(
 
 
 @router.post('/bi/governance/policies', summary='Crear política de acceso BI', status_code=201)
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def create_policy(
     payload: PolicyIn,
     request: Request,
@@ -91,7 +94,6 @@ def create_policy(
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("bi.administrar")),  # auditoria 2026-09: sensible: gobierno del dato
 ):
-    import uuid as _uuid
     org_id = getattr(current_user, 'organization_id', None)
     policies = svc._get_json(db, GOVERNANCE_POLICIES_KEY, org_id, [])
     new_policy = {
@@ -109,7 +111,7 @@ def create_policy(
 
 
 @router.get('/bi/governance/audit-log', summary='Consultar log de auditoría BI governance')
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_audit_log(
     request: Request,
     # Periodo libre (16-11-2026): `desde`/`hasta` con hora; `days` sigue valiendo.
@@ -144,7 +146,7 @@ class FieldSensitivityIn(BaseModel):
 
 
 @router.get('/bi/governance/audit/access', summary='Consultar auditoria BI por ventana temporal')
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_access_history(
     request: Request,
     # Periodo libre (16-11-2026): `desde`/`hasta` con hora; `days` sigue valiendo.
@@ -153,7 +155,7 @@ def list_access_history(
     user_id: Optional[str] = Query(None),
     entity_type: Optional[str] = Query(None),
     action: Optional[str] = Query(None),
-    limit: int = Query(200, ge=1, le=1000),
+    limit: int = Query(200, ge=1, le=MAX_LISTA_COMPLETA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("bi.administrar")),
 ):
@@ -172,7 +174,7 @@ def list_access_history(
 
 
 @router.get('/bi/governance/lineage', summary='Listar data lineage BI')
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_lineage(
     request: Request,
     target_table: Optional[str] = Query(None),
@@ -185,7 +187,7 @@ def list_lineage(
 
 
 @router.post('/bi/governance/lineage', summary='Registrar/actualizar data lineage BI')
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def track_lineage(
     payload: LineageIn,
     request: Request,
@@ -206,7 +208,7 @@ def track_lineage(
 
 
 @router.get('/bi/governance/field-sensitivity', summary='Listar sensibilidad de campos BI')
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_fields(
     request: Request,
     dataset_id: Optional[str] = Query(None),
@@ -219,7 +221,7 @@ def list_fields(
 
 
 @router.delete('/bi/governance/field-sensitivity/{sensitivity_id}', summary='Quitar la sensibilidad de un campo BI')
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def delete_field(
     sensitivity_id: str,
     request: Request,
@@ -232,7 +234,7 @@ def delete_field(
 
 
 @router.put('/bi/governance/field-sensitivity', summary='Crear/actualizar sensibilidad de campo BI')
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def upsert_field(
     payload: FieldSensitivityIn,
     request: Request,

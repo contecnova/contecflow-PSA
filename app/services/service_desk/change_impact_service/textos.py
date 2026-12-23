@@ -25,6 +25,15 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from app.services.textos_de_salida import texto
+import hashlib
+import json
+import logging
+from app.core.errores import ErrorDeDominio
+from app.core.modulos_ia import comprobar_modulo
+from app.services.traduccion import ajustes, cache as _cache
+from app.services.traduccion.idiomas import IDIOMAS, detectar_si_seguro, normalizar
+from app.services.traduccion.proveedores.base import ErrorDeTraduccion
+from app.services.traduccion.proveedores.ia import _leer, instrucciones
 
 CAMPO = "_textos"
 
@@ -181,8 +190,6 @@ _PROVEEDOR_EN_CACHE = "ai"
 
 
 def _clave_de_cache(clave_del_plan: Optional[str], destino: str, originales: list) -> str:
-    import hashlib
-    import json
     crudo = json.dumps(["change_plan", clave_del_plan or "", destino, originales], ensure_ascii=False)
     return hashlib.sha256(crudo.encode("utf-8")).hexdigest()
 
@@ -206,9 +213,6 @@ def _hay_proveedor(db, org_id: str) -> bool:
 
 def _de_la_cache(db, org_id: str, clave: str, sitios: list, cuantos: int) -> bool:
     """Aplica la traducción guardada si la hay (y cuadra); True si se usó. Nunca lanza."""
-    import json
-    import logging
-    from app.services.traduccion import cache as _cache
     try:
         fila = _cache.buscar(db, org_id, [clave]).get(clave)
         if fila is not None:
@@ -226,12 +230,7 @@ def _de_la_cache(db, org_id: str, clave: str, sitios: list, cuantos: int) -> boo
 def _pedir_a_la_ia(db, originales: list, destino: str, org_id: str, user_id: Optional[str],
                    estado: str, motivo: Optional[str]) -> tuple:
     """(traducidos, None) o, si no se pudo, (None, (estado, motivo, extra)) con lo que hay que devolver."""
-    import json
-    import logging
     from app.services import ai_provider_service as ia
-    from app.services.traduccion import ajustes
-    from app.services.traduccion.proveedores.ia import _leer, instrucciones
-    from app.services.traduccion.proveedores.base import ErrorDeTraduccion
     mensajes = [{"role": "user", "content": json.dumps({"items": originales}, ensure_ascii=False)}]
     try:
         respuesta = ia.call_ai(db, mensajes, system=instrucciones(destino, None, []), module=MODULO_DE_IA,
@@ -256,9 +255,6 @@ def _pedir_a_la_ia(db, originales: list, destino: str, org_id: str, user_id: Opt
 def _guardar_en_cache(db, org_id: str, clave: str, destino: str, originales: list, traducidos: list,
                       user_id: Optional[str], clave_del_plan: Optional[str]) -> None:
     """Guarda la traducción y el uso del módulo; si falla, solo se pierde la cache."""
-    import json
-    import logging
-    from app.services.traduccion import cache as _cache
     try:
         from app.services.ai_modules._base import log_action
         _cache.guardar(db, org_id, clave, None, destino, json.dumps(traducidos, ensure_ascii=False),
@@ -275,8 +271,6 @@ def _guardar_en_cache(db, org_id: str, clave: str, destino: str, originales: lis
 def _traducir_con_ia(db, sitios: list, idioma: str, org_id: str, user_id: Optional[str],
                      clave_del_plan: Optional[str], estado: str, motivo: Optional[str]) -> tuple:
     """(estado, motivo, extra) tras intentar la IA. Nunca lanza."""
-    from app.services.traduccion import ajustes
-    from app.services.traduccion.idiomas import IDIOMAS, detectar_si_seguro, normalizar
 
     destino = normalizar(idioma)
     if not destino or destino not in IDIOMAS:
@@ -286,8 +280,6 @@ def _traducir_con_ia(db, sitios: list, idioma: str, org_id: str, user_id: Option
     if _de_la_cache(db, org_id, clave, sitios, len(originales)):
         return "translated", None, {"via": "ai", "cached": True}
 
-    from app.core.errores import ErrorDeDominio
-    from app.core.modulos_ia import comprobar_modulo
     try:
         comprobar_modulo(db, org_id, MODULO_DE_IA, user_id)
     except ErrorDeDominio as e:

@@ -36,7 +36,11 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 from starlette.requests import HTTPConnection
 
+from app.core.antivirus import FicheroBloqueado
 from app.db.session import get_db
+from app.core.antivirus import auditar_bloqueo
+from app.core.grc_catalog import module_for_path
+from app.models.enterprise import AuditLog
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +83,6 @@ def excluida(ruta: str) -> bool:
 def _tras_flush(session, flush_context) -> None:
     if not session.info.get(_VIGILANDO):
         return
-    from app.models.enterprise import AuditLog
     for obj in (*session.new, *session.dirty, *session.deleted):
         if isinstance(obj, AuditLog):
             session.info[_AUDITADO] = True
@@ -134,7 +137,7 @@ def _escribir(request: HTTPConnection, db: Session) -> None:
     usuario = db.info.get("current_user")
     if usuario is None:
         return                         # sin persona (webhook firmado, público): audita su servicio
-    from app.core.grc_catalog import module_for_path
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     parametros = {k: str(v)[:120] for k, v in (request.path_params or {}).items()}
     recurso_id = next(iter(parametros.values()), None)
@@ -149,6 +152,26 @@ def _escribir(request: HTTPConnection, db: Session) -> None:
     db.commit()
 
 
+def _auditar_bloqueo_del_antivirus(request: HTTPConnection, db: Session, exc: FicheroBloqueado) -> None:
+    """PENDIENTE 121: una subida que el antivirus no deja pasar queda en la cadena (`UPLOAD_BLOCKED`).
+
+    Se deshace lo que la ruta tuviera a medias (no se guarda nada de esa subida) y se confirma solo la
+    entrada de auditoría. Nunca cambia la respuesta: si no se puede escribir, queda en el log.
+    """
+    try:
+        db.rollback()
+        cliente = request.client
+        if auditar_bloqueo(db, exc, ruta=_plantilla(request), ip=cliente.host if cliente else None,
+                           agente=(request.headers.get("user-agent") or "")[:500] or None):
+            db.commit()
+    except Exception:
+        logger.warning("antivirus: no se pudo auditar el bloqueo en %s", request.url.path, exc_info=True)
+        try:
+            db.rollback()
+        except Exception:  # motivo: la sesión ya se da por perdida; el fallo de auditar va arriba en warning
+            logger.debug("antivirus: rollback fallido", exc_info=True)
+
+
 def auditar_escrituras(request: HTTPConnection, db: Session = Depends(get_db)):
     """Dependencia de `_ROUTER_GUARDS`: entrada común si la petición cambió datos sin auditarlos."""
     if request.scope.get("type") != "http" or request.scope.get("method") not in METODOS:
@@ -157,15 +180,19 @@ def auditar_escrituras(request: HTTPConnection, db: Session = Depends(get_db)):
     _limpiar(db)
     db.info[_VIGILANDO] = True
     try:
-        yield
+        try:
+            yield
+        except FicheroBloqueado as exc:
+            _auditar_bloqueo_del_antivirus(request, db, exc)
+            raise
         try:
             _escribir(request, db)
-        except Exception:  # noqa: BLE001 - la auditoría común no tumba una petición que ya hizo su trabajo
+        except Exception:  # la auditoría común no tumba una petición que ya hizo su trabajo
             logger.warning("auditoría común: no se pudo registrar %s %s", request.scope.get("method"),
                            request.url.path, exc_info=True)
             try:
                 db.rollback()
-            except Exception:  # noqa: BLE001
+            except Exception:  # motivo: la sesión ya se da por perdida; el fallo de auditar va arriba en warning
                 logger.debug("auditoría común: rollback fallido", exc_info=True)
     finally:
         _limpiar(db)

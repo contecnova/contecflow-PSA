@@ -18,6 +18,8 @@ from app.models.project import Project
 from app.models.task import Task
 from app.core import timeutil
 from app.core.codigos_de_error import error
+import statistics as _stats
+from app.models.user import User as _User
 
 logger = logging.getLogger(__name__)
 
@@ -40,8 +42,8 @@ def get_ai_gantt_suggestions(project_id: str, db: Session, current_user=None) ->
     # 18-11-2026: textos en el idioma de quien pregunta (antes, castellano fijo).
     # Cada sugerencia lleva tambien `message_code`/`message_params` y
     # `suggestion_codes` para que el cliente pueda traducirlos el mismo.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, user_id=getattr(current_user, "id", None),
                               org_id=getattr(proj, "organization_id", None))
 
@@ -104,7 +106,6 @@ def _autorizar_consulta_de_anomalias(db: Session, user_id: str, current_user) ->
     if str(user_id) == str(getattr(current_user, "id", None)):
         return
 
-    from app.models.user import User as _User
 
     objetivo = db.query(_User).filter(_User.id == user_id).first()
     if not objetivo:
@@ -130,7 +131,6 @@ def _umbral_de_horas(horas_por_dia: dict) -> tuple[float, str]:
     Con menos de siete días de histórico no hay muestra para hablar de
     desviación, y se usa el umbral fijo.
     """
-    import statistics as _stats
 
     positivos = [h for h in horas_por_dia.values() if h > 0]
     if len(positivos) < 7:

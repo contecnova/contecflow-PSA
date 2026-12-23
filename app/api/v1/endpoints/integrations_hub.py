@@ -6,9 +6,9 @@ import logging
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Body, Query, Request
 from sqlalchemy.orm import Session
 from typing import Optional
-from datetime import datetime
+from app.core import timeutil
 from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
-from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.core.constantes import MAX_TAMANO_DE_PAGINA, NOMBRE_DEL_PRODUCTO
 from app.services.textos_de_salida import texto
 from app.core.entorno import en_pruebas
 from pydantic import BaseModel
@@ -23,6 +23,28 @@ from app.core.errores import ErrorDeDominio
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error_http, desde_valor
 from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoId, TextoLargo, TextoNombre, TextoSecreto
+import json as _json
+import jwt as _jwt
+from app.core.async_db import run_db
+from app.core.outbound_url import abrir
+from app.db.session import publicar_contexto_de_tenant
+from app.services.audit import auditar_y_confirmar
+from app.services.cab_service.integraciones import sincronizar_tareas_con_jira
+from app.services.identificadores_reclamables import confirmar_desde_el_bot
+from app.services.integrations import (
+    create_jira_issue as _create_issue,
+    get_jira_projects,
+    link_jira_to_task,
+    send_teams_message,
+    slack_create_task_from_text,
+    slack_get_status_by_code,
+    slack_log_time_from_text,
+    transition_jira_issue,
+)
+from app.services.service_desk.canal_slack import crear
+from app.services.webhooks_entrantes import anotar
+from app.services.webhooks_entrantes.firma import verificar_hmac
+from urllib.parse import parse_qs
 
 logger = logging.getLogger(__name__)
 
@@ -69,10 +91,11 @@ def test_slack(
     payload: SlackTestIn,
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
+    # import tardío: los tests sustituyen `send_slack_message`
     from app.services.integrations import send_slack_message, build_slack_blocks
     blocks = build_slack_blocks(
         texto("bot.teams_prueba_titulo", producto=NOMBRE_DEL_PRODUCTO),
-        [(texto("bot.dato_usuario"), current_user.full_name), (texto("bot.dato_hora"), datetime.now().strftime("%H:%M"))],
+        [(texto("bot.dato_usuario"), current_user.full_name), (texto("bot.dato_hora"), timeutil.now_local().strftime("%H:%M"))],
     )
     result = send_slack_message(payload.webhook_url, payload.message, blocks=blocks)
     if not result["ok"]:
@@ -86,6 +109,7 @@ def notify_slack(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
+    # import tardío: los tests sustituyen `send_slack_message`
     from app.services.integrations import send_slack_message, get_active_integration
     cfg = get_active_integration(db, payload.get("integration_id"))
     if not cfg: raise error_http(404, "no_encontrado", detail="Integración no encontrada", que="integracion")
@@ -106,12 +130,11 @@ def test_teams(
     payload: TeamsTestIn,
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
-    from app.services.integrations import send_teams_message
     result = send_teams_message(
         payload.webhook_url,
         title=texto("bot.teams_prueba_titulo", producto=NOMBRE_DEL_PRODUCTO),
         text=payload.message,
-        facts=[(texto("bot.dato_usuario"), current_user.full_name), (texto("bot.dato_hora"), datetime.now().strftime("%H:%M"))],
+        facts=[(texto("bot.dato_usuario"), current_user.full_name), (texto("bot.dato_hora"), timeutil.now_local().strftime("%H:%M"))],
     )
     if not result["ok"]:
         raise error_http(400, "servicio_externo_fallo", detail=f"Error Teams: {result.get('error')}", servicio="Teams")
@@ -139,7 +162,6 @@ def put_jira_hub_config(
     current_user: User = Depends(requiere_capacidad("integraciones.administrar")),
 ):
     from app.services import jira_service
-    from app.services.audit import auditar_y_confirmar
     try:
         config = jira_service.guardar_desde_hub(
             db, current_user.organization_id, base_url=payload.base_url, email=payload.email,
@@ -170,7 +192,6 @@ def sync_jira_hub(
     current_user: User = Depends(requiere_capacidad("integraciones.administrar")),
 ):
     from app.services import jira_service
-    from app.services.cab_service.integraciones import sincronizar_tareas_con_jira
     cfg = jira_service.credenciales_del_hub(db, current_user.organization_id)
     synced, errors = sincronizar_tareas_con_jira(db, cfg, current_user.organization_id)
     jira_service.marcar_sincronizacion_completa(db, current_user.organization_id)
@@ -186,7 +207,6 @@ def test_jira(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
-    from app.services.integrations import get_jira_projects
     from app.services import jira_service
     if payload.base_url and payload.email and payload.api_token:
         cfg = {"base_url": payload.base_url, "email": payload.email, "api_token": payload.api_token}
@@ -213,7 +233,6 @@ def create_jira_issue(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
-    from app.services.integrations import create_jira_issue as _create_issue, link_jira_to_task
     from app.services import jira_service
 
     cfg_dict = jira_service.credenciales_del_hub(db, current_user.organization_id)
@@ -239,10 +258,11 @@ def create_jira_issue(
 def search_jira(
     integration_id: Optional[str] = Query(None, description="Obsoleto (#23): se ignora"),
     jql:            str = Query("project = NEXUS ORDER BY created DESC"),
-    max_results:    int = Query(25, ge=1, le=100),
+    max_results:    int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
+    # import tardío: los tests sustituyen `search_jira_issues`
     from app.services.integrations import search_jira_issues
     from app.services import jira_service
 
@@ -270,7 +290,6 @@ def transition_jira(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
-    from app.services.integrations import transition_jira_issue
     from app.services import jira_service
 
     cfg_dict = jira_service.credenciales_del_hub(db, current_user.organization_id)
@@ -288,6 +307,7 @@ def manual_event_notify(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
+    # import tardío: los tests sustituyen `notify_event`
     from app.services.integrations import notify_event
     results = notify_event(
         event_type=payload.get("event_type", ""),
@@ -301,7 +321,9 @@ def manual_event_notify(
 # ── Inbound bot — la autenticación de cada plataforma ─────────────────────────
 def _usuario_del_comando_de_slack(db, slack_user_id: str, team_id):
     """El usuario interno que lanza un comando de Slack, por su ID de Slack."""
+    # import tardío: los tests sustituyen `organizacion_del_workspace_de_slack`
     from app.services.integrations import VinculoAmbiguo, organizacion_del_workspace_de_slack
+    # import tardío: los tests sustituyen `usuario_de_slack`
     from app.services.service_desk.canal_slack import usuario_de_slack
     try:
         org = organizacion_del_workspace_de_slack(db, team_id)
@@ -340,8 +362,7 @@ async def _verificar_firma_de_slack(request: Request, db=None) -> bytes:
         # Vinculado a varias: se rechaza, sin caer a la búsqueda global. El
         # `team_id` se lee antes de verificar porque solo elige el secreto: un
         # `team_id` falso lleva a un secreto que el atacante no conoce.
-        from urllib.parse import parse_qs
-        from app.core.async_db import run_db
+        # import tardío: los tests sustituyen `organizacion_del_workspace_de_slack`
         from app.services.integrations import (
             VinculoAmbiguo, organizacion_del_workspace_de_slack, secreto_de_firma_de_slack,
         )
@@ -367,7 +388,6 @@ async def _verificar_firma_de_slack(request: Request, db=None) -> bytes:
 
     base = f"v0:{ts}:{body_bytes.decode()}"
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import verificar_hmac
     if not verificar_hmac(signing_secret, base, sig, prefijo="v0="):
         raise error_http(403, "firma_no_valida", detail="Invalid Slack signature")
     return body_bytes
@@ -390,9 +410,7 @@ def _claves_de_bot_framework(metadata_url: str):
     mismo verificador que usa el flujo de SSO: son URLs que vienen de
     configuración, y la configuración de un despliegue también puede estar mal.
     """
-    import json as _json
 
-    import jwt as _jwt
 
     from app.services.auth_service import validate_https_discovery_url
 
@@ -402,7 +420,6 @@ def _claves_de_bot_framework(metadata_url: str):
 
     validate_https_discovery_url(metadata_url)
     # 22-11-2026 (01 M7): `abrir` valida cada redirección y la IP conectada.
-    from app.core.outbound_url import abrir
 
     with abrir(metadata_url, timeout=outbound_http_timeout(default=5)) as resp:
         metadatos = _json.loads(resp.read())
@@ -441,7 +458,6 @@ def _verificar_token_de_teams(request: Request) -> Optional[dict]:
     lo capturaría el `except Exception` de al lado y saldría como «token
     inválido», que es un mensaje distinto y menos cierto.
     """
-    import jwt as _jwt
 
     bot_app_id = settings.TEAMS_BOT_APP_ID
     if not bot_app_id:
@@ -499,7 +515,6 @@ async def slack_inbound_command(
     """
     body_bytes = await _verificar_firma_de_slack(request, db)
 
-    from urllib.parse import parse_qs
     params = {k: v[0] for k, v in parse_qs(body_bytes.decode()).items()}
 
     # 29-11-2026 (multitenant §6.1): `verificar <código>` no necesita usuario.
@@ -509,7 +524,6 @@ async def slack_inbound_command(
 
     # Audit #C7: async webhook (await request.body() for HMAC). DB work via
     # threadpool — the slack_* helpers below are sync internally.
-    from app.core.async_db import run_db
     # Auditoria 2026-11-22 (A-SD7): por el ID de Slack (`user_id`), no por el
     # nombre (`user_name`), que elige el propio usuario.
     contecflow_user = await run_db(_usuario_del_comando_de_slack, db, params.get("user_id", ""),
@@ -519,7 +533,6 @@ async def slack_inbound_command(
     db.info["slack_canal"] = (params.get("channel_id") or "")[:40] or None
     # D-17: la llamada queda anotada en el sitio común de webhooks entrantes (sin el texto del comando).
     if contecflow_user is not None:
-        from app.services.webhooks_entrantes import anotar
         await run_db(lambda: anotar(db, proveedor="slack_comandos", organization_id=contecflow_user.organization_id,
                                     evento=(params.get("command") or "")[:120],
                                     ip=ip_del_cliente(request)))
@@ -530,15 +543,11 @@ async def slack_inbound_command(
 
 async def _slack_create_task(text: str, user, db):
     """Parse: tarea <título> [#proyecto-code]"""
-    from app.core.async_db import run_db
-    from app.services.integrations import slack_create_task_from_text
     return await run_db(slack_create_task_from_text, db, text, user)
 
 
 async def _slack_log_time(text: str, user, db):
     """Parse: tiempo <horas> [#proyecto-code] [descripción]"""
-    from app.core.async_db import run_db
-    from app.services.integrations import slack_log_time_from_text
     return await run_db(slack_log_time_from_text, db, text, user)
 
 
@@ -546,15 +555,12 @@ async def _slack_create_ticket(text: str, user, db):
     """Abre un ticket del service desk por el camino de los canales (empresa,
     numeracion, SLA, enrutado y avisos) y contesta con su tarjeta con botones
     (mejoras de mercado 16-11-2026; antes nacia sin empresa ni SLA)."""
-    from app.core.async_db import run_db
-    from app.services.service_desk.canal_slack import crear
     return await run_db(crear, db, text, user)
 
 
 def _del_service_desk(nombre: str):
     """Manejador de un verbo del service desk (`canal_slack`), con la firma de la tabla."""
     async def manejador(text: str, user, db):
-        from app.core.async_db import run_db
         from app.services.service_desk import canal_slack
         return await run_db(getattr(canal_slack, nombre), db, text, user)
     return manejador
@@ -564,8 +570,6 @@ async def _slack_get_status(code: str, user, db):
     # `user` no se usa: consultar el estado de un código no depende de quién
     # pregunta. Está en la firma para que los cinco manejadores tengan la misma
     # y quepan en `_COMANDOS` sin envoltorios.
-    from app.core.async_db import run_db
-    from app.services.integrations import slack_get_status_by_code
     return await run_db(slack_get_status_by_code, db, code)
 
 
@@ -637,7 +641,6 @@ async def _ejecutar_comando_del_bot(mensaje: str, usuario, db, *, canal: str) ->
         return {"response_type": "ephemeral",
                 "text": texto("bot.sin_usuario_unico", producto=NOMBRE_DEL_PRODUCTO, canal=canal)}
     # Todo el comando corre en la organizacion de ese usuario.
-    from app.db.session import publicar_contexto_de_tenant
     publicar_contexto_de_tenant(db, usuario)
     db.info["is_superadmin"] = False
     try:
@@ -662,7 +665,6 @@ def _texto_del_vinculo(motivo: str) -> str:
 
 async def _orden_de_identidad_de_teams(db, mensaje: str, tenant_id, aad: str, nombre) -> Optional[str]:
     """La respuesta a `vincular <código>` o `verificar <código>`; None si no es una de ellas."""
-    from app.core.async_db import run_db
     partes = (mensaje or "").split()
     if len(partes) != 2 or partes[0].lower() not in ("vincular", "link", "verificar", "verify"):
         return None
@@ -670,7 +672,6 @@ async def _orden_de_identidad_de_teams(db, mensaje: str, tenant_id, aad: str, no
         from app.services import vinculos_de_bot
         _, motivo = await run_db(vinculos_de_bot.vincular_desde_teams, db, tenant_id, aad, nombre, partes[1])
         return _texto_del_vinculo(motivo)
-    from app.services.identificadores_reclamables import confirmar_desde_el_bot
     org = await run_db(confirmar_desde_el_bot, db, "teams_tenant", tenant_id, partes[1])
     return texto("bot.verificado_tenant") if org else texto("bot.codigo_no_valido_tenant")
 
@@ -680,8 +681,6 @@ async def _orden_de_verificacion_de_slack(db, mensaje: str, team_id) -> Optional
     partes = (mensaje or "").split()
     if len(partes) != 2 or partes[0].lower() not in ("verificar", "verify"):
         return None
-    from app.core.async_db import run_db
-    from app.services.identificadores_reclamables import confirmar_desde_el_bot
     org = await run_db(confirmar_desde_el_bot, db, "slack_workspace", team_id, partes[1])
     return {"response_type": "ephemeral",
             "text": texto("bot.verificado_workspace") if org else texto("bot.codigo_no_valido_workspace")}
@@ -701,7 +700,6 @@ async def teams_inbound_command(
     """
     # Auditoria 2026-11: verificar el token puede descargar los metadatos y las
     # claves de Bot Framework (urlopen / PyJWKClient, red sincrona): al pool.
-    from app.core.async_db import run_db
     claims = await run_db(_verificar_token_de_teams, request)
 
     body = await request.json()
@@ -710,7 +708,6 @@ async def teams_inbound_command(
     remitente = body.get("from") or {}
 
     # Audit #C7: DB lookup offloaded to threadpool.
-    from app.core.async_db import run_db
     # El tenant lo pone el Bot Framework de Microsoft (peticion con token verificado).
     tenant_id = ((body.get("channelData") or {}).get("tenant") or {}).get("id")         or (body.get("conversation") or {}).get("tenantId")
     # 29-11-2026 (multitenant §6.2): se identifica SOLO por el vínculo de la persona
@@ -725,6 +722,7 @@ async def teams_inbound_command(
     # Revisión 2026-11: lo que no es un comando se contesta con la base de
     # conocimiento de la empresa de quien escribe (app/services/teams_bot.py).
     from app.services import teams_bot
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
     verbo = (text.split(None, 1) or [""])[0]
     if especial:
@@ -734,7 +732,6 @@ async def teams_inbound_command(
     elif (verbo not in _COMANDOS and contecflow_user is not None and original
             and (await run_db(get_runtime_bool, db, "TEAMS_KB_ANSWERS_ENABLED",
                               contecflow_user.organization_id)) is not False):
-        from app.db.session import publicar_contexto_de_tenant
         publicar_contexto_de_tenant(db, contecflow_user)
         texto = await run_db(teams_bot.respuesta_de_la_base, db, contecflow_user, original)
     else:

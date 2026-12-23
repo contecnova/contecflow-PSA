@@ -23,6 +23,7 @@ import json
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.services.certificaciones import catalogo
 
 #: Columnas que se toman de cada fila (en este orden en un CSV sin cabecera) y su longitud máxima.
 COLUMNAS: dict[str, int] = {"marco": 60, "id_control": 60, "texto_oficial": 20000, "id_control_nuevo": 60}
@@ -91,7 +92,6 @@ def filas_de_fichero(nombre: str, contenido: bytes) -> list[dict]:
 
 def importar_fichero(db, usuario, nombre: str, contenido: bytes, licencia: Optional[dict] = None) -> dict:
     """Importa el texto oficial del fichero y anota en la licencia de qué fichero salió."""
-    from app.services.certificaciones import catalogo
     filas = filas_de_fichero(nombre, contenido)
     datos_de_licencia = {**(licencia or {}), "fichero": (nombre or "")[:255], "bytes": len(contenido),
                          "sha256": hashlib.sha256(contenido).hexdigest()}

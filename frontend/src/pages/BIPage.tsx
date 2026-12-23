@@ -11,6 +11,7 @@ import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT, useAppLang } from '../i18n/AppLangContext'
 import NarrativeCard from '../components/bi/NarrativeCard'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { idiomaActivo, localeActivo } from '../utils/helpers'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -53,7 +54,7 @@ export default function BIPage(): JSX.Element {
   const fmtMoneda = useFormatoMoneda()
   const t = useAppT()
   const { lang } = useAppLang()
-  const isMobile = useMediaQuery('(max-width: 900px)')
+  const isMobile = useMediaQuery(hasta('tabletaAncha'))
   const periodKey = 'mtd'
   const navigate = useNavigate()
   const bloque = useSearchParams()[0].get('bloque')

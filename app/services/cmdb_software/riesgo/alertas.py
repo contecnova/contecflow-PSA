@@ -24,18 +24,18 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.cmdb_software.riesgo import calculo as calc
+from app.models.cmdb_riesgo import RiskAlertLog
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
 
 def _ya(db, org, tipo: str, clave: str) -> bool:
-    from app.models.cmdb_riesgo import RiskAlertLog
     return calc._q(db, RiskAlertLog, org).filter(RiskAlertLog.kind == tipo,
                                                  RiskAlertLog.alert_key == clave[:200]).first() is not None
 
 
 def _destinatarios(db: Session, org, alertas: dict) -> list:
-    from app.models.user import User
     if not org:
         return []
     q = db.query(User).filter(User.organization_id == org, User.is_active.is_(True))
@@ -47,7 +47,7 @@ def _destinatarios(db: Session, org, alertas: dict) -> list:
 
 def _mandar(db: Session, org, alertas: dict, tipo: str, clave: str, aviso: dict, url: str) -> bool:
     """True si es un aviso nuevo (queda en `sw_risk_alert_log` aunque no haya destinatarios)."""
-    from app.models.cmdb_riesgo import RiskAlertLog
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user, texto_de_aviso
     if _ya(db, org, tipo, clave):
         return False
@@ -62,7 +62,7 @@ def _mandar(db: Session, org, alertas: dict, tipo: str, clave: str, aviso: dict,
                 from app.services.preferencias_de_aviso import quiere
                 if quiere(db, u.id, "system", "email"):
                     enviar_correo(u.email, titulo, f"<p>{cuerpo or ''}</p>")
-            except Exception:  # noqa: BLE001 - el correo es secundario: la campana ya está
+            except Exception:  # el correo es secundario: la campana ya está
                 logger.warning("aviso de riesgo: correo no enviado", exc_info=True)
     db.add(RiskAlertLog(organization_id=org, kind=tipo, alert_key=clave[:200], recipients=len(usuarios),
                         summary=str(aviso.get("params"))[:2000]))

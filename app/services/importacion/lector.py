@@ -34,7 +34,9 @@ def leer_xlsx_numerado(contenido: bytes, tope: int, max_columnas: int, *,
                        saltar_vacias: bool = False) -> list[tuple[int, list[Any]]]:
     """Como `leer_xlsx`, con el número de fila de Excel de cada una (el que se enseña en los errores, aunque
     se hayan saltado filas vacías)."""
+    # import tardío: openpyxl no se carga al arrancar
     from openpyxl import load_workbook
+    # import tardío: openpyxl.utils.exceptions no se carga al arrancar
     from openpyxl.utils.exceptions import InvalidFileException
     try:
         libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)

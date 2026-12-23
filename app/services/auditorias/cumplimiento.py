@@ -18,7 +18,7 @@ Nada fijo salvo las ventanas (12 meses y 90 días, como el resto del informe); s
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 #: Estados que cuentan como auditoría hecha (los dos orígenes: el módulo y Certificaciones).
 _HECHAS = ("enviada", "en_revision", "informe", "cerrada")
@@ -29,7 +29,8 @@ _MARCOS_LPA = ("IATF16949 9.2.2.3", "ISO9001 9.1.1")
 
 
 def _hoy() -> date:
-    return datetime.now(timezone.utc).date()
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().date()
 
 
 def medir(db, org: str, hoy: date | None = None) -> dict:

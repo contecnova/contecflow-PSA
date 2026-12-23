@@ -51,6 +51,10 @@ import re
 
 from sqlalchemy import String, Text, delete, update
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import error
+from app.db.base import Base
+from app.db.session import sin_filtro_de_tenant
+from app.services.auditorias import rgpd as rgpd_auditorias
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +95,7 @@ def _empresas_de(db: Session, user) -> set:
 
 def bloqueos_de_la_persona(db: Session, user) -> list:
     """Bloqueos legales activos, en sus empresas, cuyo valor la identifica (id, correo o usuario)."""
+    # import tardío: ciclo con app.db.bloqueo_legal
     from app.db.bloqueo_legal import bloqueos_activos
     valores = {str(v) for v in (user.id, user.email, user.username) if v}
     return [b for org in sorted(_empresas_de(db, user)) for b in bloqueos_activos(db, org)
@@ -101,7 +106,6 @@ def exigir_sin_bloqueo_legal(db: Session, user) -> None:
     """409 con los casos si la persona está bajo bloqueo legal: no se suprime nada."""
     casos = sorted({b.case_reference for b in bloqueos_de_la_persona(db, user)})
     if casos:
-        from app.core.codigos_de_error import error
         raise error(409, "bloqueo_legal_no_suprimible", casos=", ".join(casos),
                     detail="La persona está bajo bloqueo legal y no se puede suprimir: " + ", ".join(casos))
 
@@ -114,28 +118,32 @@ def _suprimir_en_modulos(db: Session, user) -> dict:
     # 19-11-2026: en las reuniones también se tacha lo que DIJO (no es una copia
     # exacta de su nombre) y se borra el audio. Antes de seudonimizar el correo,
     # que es lo que identifica su participación.
+    # import tardío: ciclo con app.services.reuniones.rgpd
     from app.services.reuniones import rgpd as rgpd_reuniones
     reuniones = rgpd_reuniones.suprimir(db, None, user_id=user.id, email=user.email)
     # Migracion 202: sus cuadernos («Mi cuaderno») se borran enteros (páginas, adjuntos,
     # dibujos, audios e instantáneas) y se quita lo compartido con ella (docs/CUADERNO.md).
+    # import tardío: ciclo con app.services.cuaderno.rgpd
     from app.services.cuaderno import rgpd as rgpd_cuaderno
     cuadernos = rgpd_cuaderno.suprimir(db, None, user.id)
     # (Migracion 207: las conversaciones de Ask-the-Data se migraron al motor en la 215 y sus
     # tablas se borran en la 218; las cubre `rgpd_analitica` de abajo.)
     # Migracion 215: sus conversaciones, preguntas y valoraciones del motor analitico (lo que
     # esta bajo bloqueo legal se queda anonimizado; docs/MOTOR_ANALITICO.md §7).
+    # import tardío: ciclo con app.services.analitica.gobierno.rgpd
     from app.services.analitica.gobierno import rgpd as rgpd_analitica
     analitica = rgpd_analitica.suprimir(db, user)
     # Migracion 224: sus preguntas a los documentos (lo bloqueado se queda anonimizado); los
     # fragmentos de documentos son de la empresa y se quedan (docs/DOCUMENTOS.md §21).
+    # import tardío: ciclo con app.services.conocimiento.rgpd
     from app.services.conocimiento import rgpd as rgpd_conocimiento
     conocimiento = rgpd_conocimiento.suprimir(db, user)
     # Migracion 225: ubicaciones de sus evidencias y auditorias (D8) y su id en los equipos; lo
     # auditado, fotos y firmas se conservan (registro de la empresa; docs/AUDITORIAS.md §6).
-    from app.services.auditorias import rgpd as rgpd_auditorias
     auditorias = rgpd_auditorias.suprimir(db, user)
     # 30-11-2026 (F5b del motor analitico): sus comentarios de panel se tachan y sus reacciones se
     # quitan (tabla y JSON en ajustes); antes de seudonimizar la ficha (docs/MOTOR_ANALITICO.md §17.6).
+    # import tardío: ciclo con app.services.bi_collaboration_service
     from app.services.bi_collaboration_service import rgpd as rgpd_paneles
     paneles = rgpd_paneles.suprimir(db, user)
     # Migracion 204: datos personales en las variables de los procesos BPM (las
@@ -146,10 +154,12 @@ def _suprimir_en_modulos(db: Session, user) -> dict:
     procesos_bpm = bpmn_gobierno.suprimir(db, user)
     # Migracion 206: su id en la lista JSON de participantes de las PIR (no es
     # clave ajena) y su nombre en la satisfaccion; antes de seudonimizar la ficha.
+    # import tardío: ciclo con app.services.pir.rgpd
     from app.services.pir import rgpd as rgpd_pir
     pir = rgpd_pir.suprimir(db, user)
     # Migracion 200: sus llamadas al agente de voz (por la huella de su telefono),
     # antes de borrar el telefono de la ficha. El bloqueo legal ya se comprobo.
+    # import tardío: ciclo con app.services.service_desk.voice_agent_service
     from app.services.service_desk.voice_agent_service import suprimir_rgpd as suprimir_voz
     voz = 0
     for org in sorted(_empresas_de(db, user)):
@@ -254,8 +264,6 @@ def suprimir_persona(db: Session, user) -> dict:
 
     Bajo bloqueo legal activo lanza 409 sin tocar nada.
     """
-    from app.db.base import Base
-    from app.db.session import sin_filtro_de_tenant
 
     exigir_sin_bloqueo_legal(db, user)
     de_modulos = _suprimir_en_modulos(db, user)
@@ -269,6 +277,7 @@ def suprimir_persona(db: Session, user) -> dict:
     from app.services import bi_datos_personales
     informe["bloques_bi"] = bi_datos_personales.suprimir(db, user, empresas, originales)
     # PENDIENTE 27 (06-12-2026): su nombre en los documentos del expediente de demanda (ahora en `metadatos`).
+    # import tardío: ciclo con app.services.demanda.documentos
     from app.services.demanda import documentos as documentos_de_demanda
     informe["documentos_de_demanda"] = documentos_de_demanda.suprimir(
         db, empresas, {v: originales[v] for v in de_identidad})

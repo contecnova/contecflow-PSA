@@ -24,6 +24,7 @@ import EnlaceAFicha from '../../../fichas/EnlaceAFicha'
 import { ControlModal } from './Controles'
 import type { HallazgoBreve } from './Controles'
 import { redondeo, useEtiquetaSwr } from './comunRiesgo'
+import { fmtFijo } from '../../../../utils/helpers'
 
 const TAMANO = 50
 const SUPERFICIES: Superficie[] = ['internal', 'internet', 'container', 'cloud_vm', 'serverless']
@@ -196,8 +197,8 @@ export default function Superficies({ inicial }: { inicial?: FiltroInicial }) {
                     {h.title && <div className="u-text3-xs sw-recorte" title={h.title}>{h.title}</div>}
                   </td>}
                   {ver('severidad') && <td><SeveridadBadge s={h.severity} /></td>}
-                  {ver('cvss') && <td className="sw-num">{h.cvss_score != null ? h.cvss_score.toFixed(1) : '—'}</td>}
-                  {ver('epss') && <td className="sw-num">{h.epss_score != null ? `${(h.epss_score * 100).toFixed(1)} %` : '—'}</td>}
+                  {ver('cvss') && <td className="sw-num">{h.cvss_score != null ? fmtFijo(h.cvss_score, 1) : '—'}</td>}
+                  {ver('epss') && <td className="sw-num">{h.epss_score != null ? `${fmtFijo(h.epss_score * 100, 1)} %` : '—'}</td>}
                   {ver('sla') && <td><Semaforo h={h} /></td>}
                   {ver('software') && <td>{h.product_name ?? '—'} <span className="u-text3-xs"><VersionTexto v={h.affected_version} /></span></td>}
                   {ver('maquina') && <td>{h.ci_name ?? h.instance_name ?? '—'}</td>}
@@ -220,8 +221,8 @@ export default function Superficies({ inicial }: { inicial?: FiltroInicial }) {
                   <td>{g.vuln_id ? <Button variant="link" className="sw-enlace u-mono" onClick={() => verHallazgosDe(g.vuln_id ?? '')}>{g.vuln_id}</Button> : '—'}{g.kev && <> <StatusBadge kind="danger" caps={false}>KEV</StatusBadge></>}
                     {g.title && <div className="u-text3-xs sw-recorte" title={g.title}>{g.title}</div>}</td>
                   <td><SeveridadBadge s={g.severity} /></td>
-                  <td className="sw-num">{g.cvss_score != null ? g.cvss_score.toFixed(1) : '—'}</td>
-                  <td className="sw-num">{g.epss_score != null ? `${(g.epss_score * 100).toFixed(1)} %` : '—'}</td>
+                  <td className="sw-num">{g.cvss_score != null ? fmtFijo(g.cvss_score, 1) : '—'}</td>
+                  <td className="sw-num">{g.epss_score != null ? `${fmtFijo(g.epss_score * 100, 1)} %` : '—'}</td>
                   <td className="sw-num">{g.assets}</td><td className="sw-num">{g.findings}</td>
                   <td className="sw-num u-600">{redondeo(g.max_risk)}</td>
                   <td className="u-text3-xs">{g.products.join(', ') || '—'}</td>

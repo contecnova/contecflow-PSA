@@ -15,6 +15,10 @@ from app.core.codigos_de_error import error
 from app.models.clientes_internos import (ESTADOS_ADOPCION, TIPOS_ADOPCION, TIPOS_BENEFICIO, InternalAdoptionItem,
                                           ProjectBenefit)
 from app.services.audit import audit_log
+from app.models.nps import ClientNPS, NPSCategory
+from app.models.project import Project
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
 
 
 def _v(x):
@@ -30,7 +34,6 @@ def _periodo(desde: Optional[date], hasta: Optional[date]) -> tuple[date, date]:
 
 def sla(db: Session, unidad, desde: Optional[date] = None, hasta: Optional[date] = None) -> dict:
     """Tickets de la unidad creados en el periodo: resueltos, en plazo de resolución y OLA incumplidos."""
-    from app.models.service_desk.tickets import Ticket
     desde, hasta = _periodo(desde, hasta)
     ini = datetime.combine(desde, time.min, tzinfo=timezone.utc)
     fin = datetime.combine(hasta, time.max, tzinfo=timezone.utc)
@@ -56,7 +59,6 @@ def sla(db: Session, unidad, desde: Optional[date] = None, hasta: Optional[date]
 
 def satisfaccion(db: Session, unidad, con_items: bool = False) -> dict:
     """NPS (0-10) y CSAT (1-5, % de 4 y 5) del último año. Sin nombres de empleados."""
-    from app.models.nps import ClientNPS
     desde = datetime.now(timezone.utc) - timedelta(days=365)
     filas = db.query(ClientNPS).filter(ClientNPS.client_id == unidad.id, ClientNPS.created_at >= desde) \
         .order_by(ClientNPS.created_at.desc()).all()
@@ -76,7 +78,6 @@ def satisfaccion(db: Session, unidad, con_items: bool = False) -> dict:
 
 def valorar(db: Session, usuario, unidad, score, comment: Optional[str], survey_type: str = "nps") -> dict:
     """Una respuesta por persona, unidad y mes (base legal: relación laboral; retención propia)."""
-    from app.models.nps import ClientNPS, NPSCategory
     if survey_type not in ("nps", "csat"):
         raise error(422, "interno_resultado_no_valido", valor=survey_type)
     minimo, maximo = (0, 10) if survey_type == "nps" else (1, 5)
@@ -108,7 +109,6 @@ def valorar(db: Session, usuario, unidad, score, comment: Optional[str], survey_
 # ── Plan de adopción ─────────────────────────────────────────────────────────
 
 def adopcion_dict(db: Session, a: InternalAdoptionItem) -> dict:
-    from app.models.project import Project
     p = db.get(Project, a.project_id) if a.project_id else None
     return {"id": a.id, "client_id": a.client_id, "kind": a.kind, "title": a.title,
             "due_date": str(a.due_date) if a.due_date else None, "status": a.status,
@@ -169,8 +169,6 @@ def _consecucion(b: ProjectBenefit) -> Optional[float]:
 
 
 def beneficio_dict(db: Session, b: ProjectBenefit) -> dict:
-    from app.models.project import Project
-    from app.models.user import User
     p = db.get(Project, b.project_id)
     o = db.get(User, b.owner_id) if b.owner_id else None
     return {"id": b.id, "project_id": b.project_id, "project_name": p.name if p else None, "name": b.name,
@@ -194,7 +192,6 @@ _CAMPOS_BENEFICIO = ("name", "kind", "unit", "baseline", "target", "actual", "ta
 
 def guardar_beneficio(db: Session, actor, datos: dict, project_id: Optional[str] = None,
                       bid: Optional[str] = None) -> dict:
-    from app.models.project import Project
     if bid:
         b = db.get(ProjectBenefit, bid)
         if b is None:

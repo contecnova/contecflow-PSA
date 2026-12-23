@@ -7,6 +7,8 @@ from app.services.sla_service import log_history
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.service_desk.asignacion import elegir, registrar_sugerencia_semantica
+from app.services.service_desk.ml_routing_service import record_routing_event
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +87,7 @@ def apply_auto_assignment(db: Session, ticket: Ticket, best_agent_id: str):
     ticket.assigned_to_user_id = best_agent_id
     if ticket.status == TicketStatus.new:
         # PENDIENTE 55 [A2]: por la máquina de estados (historial y auditoría encadenada).
+        # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
         from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
         cambiar_estado_por_automatismo(db, ticket, TicketStatus.assigned.value, origen="asignacion_automatica")
     return old_assignee
@@ -109,8 +112,6 @@ def auto_assign_ticket_ml_command(db: Session, ticket_id: str, current_user_id: 
     tiene activo y, si no, enrutado por datos). Registra el evento de enrutado y,
     si eligio la IA, su sugerencia pendiente.
     """
-    from app.services.service_desk.asignacion import elegir, registrar_sugerencia_semantica
-    from app.services.service_desk.ml_routing_service import record_routing_event
 
     ticket = get_ticket_for_auto_assign_or_404(db, ticket_id)
     members = get_group_members_or_400(db, ticket.assigned_group_id)

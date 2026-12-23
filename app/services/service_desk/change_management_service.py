@@ -22,13 +22,20 @@ from app.services.ai_provider_service import call_ai
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+import html
+import json as _json
+import re
+from app.core.codigos_de_error import error
+from app.models.service_desk import ChangeStatus, ITSMChangeRequest
+from app.models.service_desk._enums import ESTADOS_DE_CAMBIO_IMPLANTABLES
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.textos_de_salida import texto_para
 
 _log = logging.getLogger(__name__)
 
 
 def _esc(valor) -> str:
     """Texto escapado para el HTML de los correos (auditoria 2026-11-22, 4.3)."""
-    import html
     return html.escape(str(valor if valor is not None else ""))
 
 
@@ -114,7 +121,6 @@ class RiskLevel(str, Enum):
 
 def _t(db, clave: str, **datos) -> str:
     """Texto de este servicio en el idioma de la empresa del contexto (`db.info`)."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, clave, org_id=db.info.get("organization_id"), **datos)
 
 
@@ -347,7 +353,6 @@ def generate_rollback_automation_script(
     identificador solo admite `[A-Za-z0-9._-]` y el plan sale como
     comentarios: quien lo ejecuta revisa y activa cada paso.
     """
-    import re
     change_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(change_id or ""))[:64] or "unknown"
     rollback_plan = "\n".join(
         "# " + linea.replace("\r", "") for linea in str(rollback_plan or "").splitlines()
@@ -442,7 +447,6 @@ def _rollout_state_key(change_id: str) -> str:
 
 def _get_rollout_state(db: Session, change_id: str) -> dict | None:
     """Load rollout execution state from AppSetting JSON blob."""
-    import json as _json
     try:
         # 29-11-2026 (revisión multitenant): la propia antes que la global.
         from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
@@ -456,7 +460,6 @@ def _get_rollout_state(db: Session, change_id: str) -> dict | None:
 
 
 def _save_rollout_state(db: Session, change_id: str, state: dict) -> None:
-    import json as _json
     try:
         # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
         from app.services.settings_service.por_empresa import guardar_ajuste_propio
@@ -478,11 +481,7 @@ def start_rollout_execution(
 
     Each phase gets a status of 'pending'. Does NOT commit — caller must commit.
     """
-    import logging
     _log = logging.getLogger(__name__)
-    from app.core.codigos_de_error import error
-    from app.models.service_desk import ITSMChangeRequest, ChangeStatus
-    from app.models.service_desk._enums import ESTADOS_DE_CAMBIO_IMPLANTABLES
 
     # Auditoria 2026-11-22 (C-SD4): arrancar el despliegue ponia el cambio en
     # `in_progress` sin mirar su estado (aprobaba de hecho un borrador) y, si el
@@ -605,7 +604,6 @@ def advance_rollout_phase(
 
     **No confirma la transacción** — quien llama tiene que hacerlo.
     """
-    import logging
 
     _log = logging.getLogger(__name__)
 
@@ -654,7 +652,7 @@ def _update_change_status_on_rollback(db: Session, change_id: str) -> None:
             al_cambiar_estado_de_cambio(db, change, "closed_failed")
     # intentional: best-effort fallback, log noise outweighs diagnostic value
     except Exception:
-        _log.debug("_update_change_status_on_rollback: fallo best-effort ignorado", exc_info=True)
+        _log.warning("_update_change_status_on_rollback: no se pudo actualizar el estado del cambio", exc_info=True)
 
 
 def _update_change_status_on_complete(db: Session, change_id: str) -> None:
@@ -668,7 +666,7 @@ def _update_change_status_on_complete(db: Session, change_id: str) -> None:
             al_cambiar_estado_de_cambio(db, change, "implemented")
     # intentional: best-effort fallback, log noise outweighs diagnostic value
     except Exception:
-        _log.debug("_update_change_status_on_complete: fallo best-effort ignorado", exc_info=True)
+        _log.warning("_update_change_status_on_complete: no se pudo actualizar el estado del cambio", exc_info=True)
 
 
 def trigger_change_rollback(
@@ -681,7 +679,6 @@ def trigger_change_rollback(
 
     Updates rollout execution state and change status. Does NOT commit.
     """
-    import logging
     _log = logging.getLogger(__name__)
 
     state = _get_rollout_state(db, change_id)
@@ -730,8 +727,6 @@ def fast_track_emergency_cab(
     Sets change type to 'emergency' and status to 'approved' with an audit entry.
     Does NOT commit — caller must commit.
     """
-    import json as _json
-    import logging
     from app.models.service_desk import ITSMChangeRequest, ChangeType
 
     _log = logging.getLogger(__name__)
@@ -745,7 +740,6 @@ def fast_track_emergency_cab(
     if not change:
         raise ErrorConCodigo("no_encontrado", detail=f"Cambio {change_id} no encontrado", que="cambio")
 
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, change.requester_id, current_user, "itsm_change", change.id)
     # Auditoria 2026-11-22 (A-SD19): el fast-track aprobaba el cambio en el
     # acto con una sola persona (quien lo pulsaba); `approver_ids` solo se

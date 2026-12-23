@@ -17,6 +17,11 @@ from app.services.service_desk.scoping import (
 )
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error, desde_valor
+from app.core.umbrales import nivel_de_riesgo
+from app.models.service_desk import ConfigurationItem
+from app.models.service_desk._enums import TRANSICIONES_DE_CAMBIO
+from app.services.service_desk.change_calendar_service import exigir_ventana_libre
+from sqlalchemy.orm import object_session
 
 
 def cancelar_cambio(db, current_user, change_id: str) -> dict:
@@ -36,7 +41,6 @@ def cancelar_cambio(db, current_user, change_id: str) -> dict:
     recurso.
     """
 
-    from app.models.service_desk import ChangeStatus
 
     cambio = get_change_by_id(db, current_user, change_id)
     if not cambio:
@@ -219,7 +223,6 @@ def _resumenes_pir(db: Session, cambios_ids: list[str]) -> dict[str, dict]:
 
 def _resumen_pir(change: ITSMChangeRequest, full: bool, resumenes: Optional[dict] = None) -> dict:
     """Estado de la PIR del cambio. En la lista, solo lo compatible."""
-    from sqlalchemy.orm import object_session
     db = object_session(change)
     if resumenes is None and db is not None and change.id:
         resumenes = _resumenes_pir(db, [change.id])
@@ -239,11 +242,9 @@ def _detalles_de_cis(change: ITSMChangeRequest) -> list[dict]:
     ids = [str(x) for x in _lista_json(change.affected_cis)]
     if not ids:
         return []
-    from sqlalchemy.orm import object_session
     db = object_session(change)
     encontrados: dict = {}
     if db is not None:
-        from app.models.service_desk import ConfigurationItem
         filas = db.query(ConfigurationItem).filter(ConfigurationItem.id.in_(ids)).all()
         encontrados = {ci.id: ci for ci in filas}
     salida = []
@@ -267,8 +268,6 @@ def _score_to_label(score, change=None) -> str | None:
     # frente a 75/50/25 del ajuste).
     if score is None:
         return None
-    from sqlalchemy.orm import object_session
-    from app.core.umbrales import nivel_de_riesgo
     return nivel_de_riesgo(score, object_session(change) if change is not None else None, registro=change)
 
 
@@ -374,7 +373,6 @@ def exigir_transicion_de_cambio(actual, nuevo: str) -> None:
     salto valia (`draft → in_progress → closed_success`), asi que el CAB se
     evitaba con dos PATCH. La tabla es `TRANSICIONES_DE_CAMBIO`.
     """
-    from app.models.service_desk._enums import TRANSICIONES_DE_CAMBIO
     actual = getattr(actual, "value", actual)
     if nuevo not in TRANSICIONES_DE_CAMBIO:
         raise error(422, "estado_no_valido", estado=nuevo)
@@ -389,7 +387,6 @@ def _aplicar_estado(db: Session, change: ITSMChangeRequest, nuevo: str, current_
     con un PATCH, sin pasar por el comite. 2026-11-22: ademas, cualquier otro
     salto pasa por `exigir_transicion_de_cambio`.
     """
-    from app.services.service_desk.change_calendar_service import exigir_ventana_libre
 
     if nuevo in _SOLO_POR_EL_CAB:
         raise error(409, "cambio_aprobar_por_cab")
@@ -404,9 +401,11 @@ def _aplicar_estado(db: Session, change: ITSMChangeRequest, nuevo: str, current_
         exigir_ventana_libre(db, change)
     change.status = nuevo
     if nuevo in _CIERRES:
+        # import tardío: ciclo con app.services.service_desk.cambios_estandar_service
         from app.services.service_desk.cambios_estandar_service import anotar_cierre
         anotar_cierre(db, change, _CIERRES[nuevo], current_user)
     # Migración 206 (docs/PIR.md): al implantar o cerrar, la PIR obligatoria se programa sola.
+    # import tardío: ciclo con app.services.pir.programacion
     from app.services.pir.programacion import al_cambiar_estado_de_cambio
     al_cambiar_estado_de_cambio(db, change, nuevo, current_user)
 
@@ -444,7 +443,6 @@ def _maybe_auto_approve(
 
     Returns True if the change was auto-approved.
     """
-    from app.models.service_desk import ChangeStatus
     try:
         change_type_val = change.change_type.value if hasattr(change.change_type, "value") else change.change_type
     except Exception:
@@ -481,6 +479,7 @@ def create_change_record(db: Session, current_user: User, payload: dict) -> ITSM
         change.affected_cis = json.dumps(list(cis)) if isinstance(cis, (list, tuple)) else cis
     if change.organization_id is None and not current_user.is_superadmin:
         change.organization_id = current_user.organization_id
+    # import tardío: ciclo con app.services.service_desk.cambios_estandar_service
     from app.services.service_desk.cambios_estandar_service import aplicar_tipo_pedido
     aplicar_tipo_pedido(db, current_user, change, payload)
     enforce_change_org_constraints(db, current_user, change)
@@ -505,6 +504,7 @@ def update_change_record(db: Session, current_user: User, change_id: str, payloa
         raise error(409, "cambio_tipo_no_editable", estado=prev_status)
     apply_change_update(change, payload, current_user.id)
     if cambia_tipo:
+        # import tardío: ciclo con app.services.service_desk.cambios_estandar_service
         from app.services.service_desk.cambios_estandar_service import aplicar_tipo_pedido
         aplicar_tipo_pedido(db, current_user, change, payload)
     enforce_change_org_constraints(db, current_user, change)
@@ -532,6 +532,7 @@ def approve_change_record(db: Session, current_user: User, change_id: str, paylo
             raise desde_valor(422, exc) from exc
         if getattr(current_user.role, "value", current_user.role) != "admin" and not current_user.is_superadmin:
             raise error(403, "cab_solo_miembros")
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, change.requester_id, current_user, "itsm_change", change.id)
     approve_change_request(change, approved=aprobar, approver_id=current_user.id, reason=payload.get("reason"))

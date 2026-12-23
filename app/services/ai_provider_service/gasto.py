@@ -6,7 +6,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -14,6 +14,11 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.ai_providers import AIUsageLog
 from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
+import time
+from app.core.metricas_empresa import contar_presupuesto_de_ia_agotado, contar_uso_de_ia
+from app.db.empresa_obligatoria import empresa_para_registro
+from app.db.session import sin_filtro_de_tenant
+from app.models.user import User
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -32,7 +37,6 @@ def _registrar_uso(db: Session, p, result: dict, *, user_id, module,
     sesión) no se registra: el sellado cortaría el `commit` y el `rollback`
     de abajo se llevaría también el trabajo de quien llama.
     """
-    from app.db.empresa_obligatoria import empresa_para_registro
     organization_id = empresa_para_registro(db, organization_id)
     if not organization_id:
         _logger.warning("Uso de IA sin empresa (módulo %s): no se registra en AIUsageLog", module)
@@ -60,7 +64,6 @@ def _registrar_uso(db: Session, p, result: dict, *, user_id, module,
         _logger.warning("Failed to persist AIUsageLog entry; rolling back", exc_info=True)
         db.rollback()
     # Observabilidad (22-11-2026): uso y coste por empresa y módulo, en caliente.
-    from app.core.metricas_empresa import contar_uso_de_ia
     contar_uso_de_ia(organization_id, module, ok=error_msg is None, tokens_in=result.get("tokens_in", 0),
                      tokens_out=result.get("tokens_out", 0), coste_usd=result.get("cost_usd", 0))
 
@@ -83,22 +86,24 @@ class PresupuestoDeIAAgotado(RuntimeError):
 
 
 def _inicio_de_hoy() -> datetime:
-    return datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def gasto_de_hoy(db: Session, organization_id) -> float:
     """Coste (USD) de las llamadas con éxito de la empresa desde las 00:00 UTC."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         return float(db.query(func.sum(AIUsageLog.cost_usd)).filter(
             AIUsageLog.organization_id == organization_id,
             AIUsageLog.created_at >= _inicio_de_hoy(),
-            AIUsageLog.success == True,   # noqa: E712 — comparación SQL
+            AIUsageLog.success == True,  # comparación SQL
         ).scalar() or 0)
 
 
 def presupuesto_diario(db: Session, organization_id) -> float:
     """Tope diario de la empresa (0: sin tope)."""
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     return float(get_runtime_float(db, "AI_DAILY_BUDGET_USD", organization_id) or 0)
 
@@ -110,7 +115,6 @@ def _exigir_presupuesto(db: Session, organization_id) -> None:
         return
     tope = presupuesto_diario(db, organization_id)
     if tope > 0 and gasto_de_hoy(db, organization_id) >= tope:
-        from app.core.metricas_empresa import contar_presupuesto_de_ia_agotado
         contar_presupuesto_de_ia_agotado(organization_id)
         raise PresupuestoDeIAAgotado(
             f"La empresa ha alcanzado su límite diario de gasto en IA ({tope:.2f} USD). "
@@ -149,7 +153,6 @@ def turno_de_agente(db: Session, usuario, *, module: str = "nexusagent", **pedid
     y su gasto no se registraba. Ahora cada turno exige el tope antes y apunta
     tokens y coste después (también si falla).
     """
-    import time
     from app.services import ai_tools
     org = _org_de_la_llamada(db, getattr(usuario, "organization_id", None), getattr(usuario, "id", None))
     _exigir_presupuesto(db, org)
@@ -178,8 +181,6 @@ def _org_de_la_llamada(db: Session, organization_id, user_id):
     if db.info.get("organization_id"):
         return db.info["organization_id"]
     if user_id:
-        from app.models.user import User
-        from app.db.session import sin_filtro_de_tenant
         with sin_filtro_de_tenant(db):
             usuario = db.get(User, user_id)
         return getattr(usuario, "organization_id", None)
@@ -206,4 +207,4 @@ def _avisar_si_el_coste_diario_se_pasa(db: Session, result: dict, organization_i
                 organization_id, today_cost, threshold,
             )
     except Exception as alert_exc:
-        _logger.debug("Cost alert check failed (non-critical): %s", alert_exc)
+        _logger.warning("Cost alert check failed (non-critical): %s", alert_exc)

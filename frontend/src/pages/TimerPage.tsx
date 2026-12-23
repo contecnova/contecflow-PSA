@@ -24,7 +24,7 @@ import { useListaDeProyectos } from '../hooks/useListas'
 import { DEFAULT_PAGE_SIZE, LARGE_PAGE_SIZE, NOTIFICATIONS_POLL_MS, STALE_5_MIN_MS, POLL_DEFAULT_MS, CLOCK_TICK_MS } from '../constants/timings'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import AccionesDeImputacion from '../components/partes/AccionesDeImputacion'
-import { fmtDate, formateadorDeFecha, extractErr } from '../utils/helpers'
+import { fmtDate, formateadorDeFecha, extractErr, fmtFijo } from '../utils/helpers'
 import './TimerPage.css'
 
 type TimerData = SesionDeCronometro
@@ -362,7 +362,7 @@ export default function TimerPage() {
                   ) },
                   { key: 'hours', label: t('timer.col_horas'), render: (_v, s) => (
                     <span className="tm-cell-hours">
-                      {s.hours.toFixed(2)}h
+                      {fmtFijo(s.hours, 2)}h
                     </span>
                   ) },
                   { key: 'is_billable', label: t('timer.col_tipo'), render: (_v, s) => (

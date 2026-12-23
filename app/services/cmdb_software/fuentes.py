@@ -22,6 +22,8 @@ from app.models.cmdb_software import (SoftwareComponent, SoftwareInstance, Softw
                                       Vulnerability, VulnerabilitySyncRun)
 from app.services.cmdb_software import ajustes, avisos, identificadores as ids
 from app.services.cmdb_software.versiones import valida
+import json
+from app.core.reintentos_http import con_reintentos
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +37,8 @@ def _get(url: str, params: Optional[dict] = None, headers: Optional[dict] = None
     # SSRF: URL de ajustes de empresa (osv/nvd/...) o fija del proveedor; `peticion` valida URL, redirecciones
     # e IP conectada. Con cabeceras (p. ej. apiKey de NVD) no se siguen redirecciones.
     # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (`app/core/reintentos_http.py`).
+    # import tardío: los tests sustituyen `peticion`
     from app.core.outbound_url import peticion
-    from app.core.reintentos_http import con_reintentos
     r = con_reintentos(lambda: peticion("GET", url, field="url", params=params, headers=headers, timeout=timeout,
                                         follow_redirects=not headers), que=url)
     r.raise_for_status()
@@ -44,8 +46,8 @@ def _get(url: str, params: Optional[dict] = None, headers: Optional[dict] = None
 
 
 def _post(url: str, json_: dict, headers: Optional[dict] = None, timeout: float = 20):
+    # import tardío: los tests sustituyen `peticion`
     from app.core.outbound_url import peticion  # SSRF: ver `_get`
-    from app.core.reintentos_http import con_reintentos
     r = con_reintentos(lambda: peticion("POST", url, field="url", json=json_, headers=headers, timeout=timeout),
                        que=url)
     r.raise_for_status()
@@ -138,6 +140,7 @@ def sincronizar_nvd(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> No
     clave = ajustes.secreto(db, org, "nvd_api_key")
     cabeceras = {"apiKey": clave} if clave else None
     from app.core.config import settings
+    # import tardío: los tests sustituyen `dormir`
     from app.core.reintentos_http import dormir
     # PENDIENTE 47: NVD limita a 5 peticiones cada 30 s sin clave y 50 con clave; sin pausa
     # la sexta petición daba 403/429. Y `max_queries` corta también el bucle de productos.
@@ -189,7 +192,6 @@ def sincronizar_ghsa(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> N
 # ── EPSS y KEV ───────────────────────────────────────────────────────────────
 
 def _cves(db, org) -> list[Vulnerability]:
-    import json
     salida = []
     for v in _q(db, Vulnerability, org).all():
         if v.vuln_id.startswith("CVE-") or any(a.startswith("CVE-") for a in json.loads(v.aliases or "[]")):
@@ -198,7 +200,6 @@ def _cves(db, org) -> list[Vulnerability]:
 
 
 def _cve_de(v: Vulnerability) -> Optional[str]:
-    import json
     if v.vuln_id.startswith("CVE-"):
         return v.vuln_id
     return next((a for a in json.loads(v.aliases or "[]") if a.startswith("CVE-")), None)
@@ -242,7 +243,7 @@ def sincronizar_kev(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> No
         if en_kev and kev[cve]:
             try:
                 v.kev_added = date.fromisoformat(kev[cve][:10])
-            except ValueError:
+            except ValueError:  # motivo: valor no valido: se ignora
                 pass
 
 
@@ -336,7 +337,7 @@ def sincronizar(db: Session, org, fuentes: Optional[list[str]] = None, usuario=N
             with db.begin_nested():
                 _FUNCIONES[f](db, org, conf, r)
             _cerrar(r, "ok")
-        except Exception as e:  # noqa: BLE001 - una fuente caída no para las demás
+        except Exception as e:  # una fuente caída no para las demás
             logger.warning("sincronizacion %s de %s: %s", f, org, e)
             _cerrar(r, "error", f"{type(e).__name__}: {e}")
         salida.append({"source": f, "status": r.status, "queries": r.queries, "vulnerabilities": r.vulnerabilities,
@@ -371,7 +372,7 @@ def probar(db: Session, org, fuente: str) -> dict:
             _get(f"{conf['eol_url_effective'].rstrip('/')}/nginx.json", timeout=conf["timeout_seconds"])
         else:
             raise error(422, "sw_valor_no_valido", campo="source", valor=fuente)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         if getattr(e, "code", None) == "sw_valor_no_valido":
             raise
         return {"ok": False, "error": f"{type(e).__name__}"}

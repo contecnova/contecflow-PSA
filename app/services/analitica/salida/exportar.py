@@ -37,6 +37,8 @@ from typing import Any, Iterable, Optional, Sequence
 from app.core.celdas_seguras import fila_segura, neutralizar_formula
 from app.core.codigos_de_error import error
 from app.core.descargas import Descarga
+from app.core.idioma_de_la_peticion import actual
+from app.services.formato_regional import separador_decimal
 
 #: Formatos de tabla (`respuesta_tabular`, las pantallas de exportación: CSV o XLSX).
 FORMATOS = ("csv", "xlsx")
@@ -69,8 +71,6 @@ def formato_csv(idioma: Optional[str] = None) -> tuple[str, str]:
     `,` los decimales van siempre con punto (si no, cada importe quedaría partido o entre comillas).
     """
     from app.core.config import settings
-    from app.core.idioma_de_la_peticion import actual
-    from app.services.formato_regional import separador_decimal
     coma = separador_decimal(idioma or actual())
     ajuste = (getattr(settings, "CSV_SEPARADOR", "auto") or "auto").strip().lower()
     separador = _SEPARADORES_CSV.get(ajuste) or (";" if coma == "," else ",")
@@ -136,7 +136,9 @@ class HojaDeLibro:
 
 def _escribir_hoja(hoja, cabecera: Sequence[str], filas: Iterable[Sequence[Any]], *,
                    preambulo: Sequence[Sequence[Any]] = (), si_vacia: Optional[Sequence[Any]] = None) -> None:
+    # import tardío: openpyxl.styles no se carga al arrancar
     from openpyxl.styles import Alignment, Font
+    # import tardío: openpyxl.utils no se carga al arrancar
     from openpyxl.utils import get_column_letter
 
     for fila in preambulo:
@@ -169,6 +171,7 @@ def _nombre_de_hoja(texto: str) -> str:
 
 def libro_xlsx(hojas: Sequence[HojaDeLibro]) -> bytes:
     """Un libro XLSX de una o varias hojas (los informes de BI con resumen, previsión, anomalías…)."""
+    # import tardío: openpyxl no se carga al arrancar
     from openpyxl import Workbook
 
     libro = Workbook()
@@ -188,6 +191,7 @@ def _xlsx(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], titulo: str) 
 def _pdf(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], titulo: str, *, subtitulo: str = "",
          resumen: Optional[dict] = None, filtros: Optional[dict] = None, **regional) -> bytes:
     """El PDF tabular común (primeras filas y nota con el resto; para todo, XLSX o CSV)."""
+    # import tardío: app.services.report_pdf_service carga reportlab.lib, que no se carga al arrancar
     from app.services.report_pdf_service import generate_report_pdf
     datos = [dict(zip(cabecera, f)) for f in filas]  # noqa: B905
     return generate_report_pdf(title=titulo, metric_label=subtitulo or titulo, data=datos, summary=resumen,
@@ -275,6 +279,7 @@ def _valor_de_serie(serie: SerieDePanel, i: int) -> Any:
 
 
 def _cabecera_xlsx(hoja, fila: int) -> None:
+    # import tardío: openpyxl.styles no se carga al arrancar
     from openpyxl.styles import Font, PatternFill
     for celda in hoja[fila]:
         celda.fill = PatternFill(start_color="1565C0", end_color="1565C0", fill_type="solid")
@@ -283,7 +288,9 @@ def _cabecera_xlsx(hoja, fila: int) -> None:
 
 def _hoja_de_resumen_xlsx(libro, panel: Panel) -> None:
     """Título, subtítulo y la tabla de indicadores."""
+    # import tardío: openpyxl.styles no se carga al arrancar
     from openpyxl.styles import Font
+    # import tardío: openpyxl.worksheet.table no se carga al arrancar
     from openpyxl.worksheet.table import Table, TableStyleInfo
     resumen = libro.active
     resumen.title = _nombre_de_hoja(panel.hoja_de_resumen)
@@ -307,7 +314,9 @@ def _hoja_de_resumen_xlsx(libro, panel: Panel) -> None:
 def _totales_xlsx(datos, panel: Panel, n: int) -> None:
     """Totales como FÓRMULAS (propias, no texto del usuario): quien edite una fila ve el total actualizarse.
     Los porcentajes se promedian: sumarlos no significa nada."""
+    # import tardío: openpyxl.styles no se carga al arrancar
     from openpyxl.styles import Font
+    # import tardío: openpyxl.utils no se carga al arrancar
     from openpyxl.utils import get_column_letter
     total = n + 2
     datos.cell(row=total, column=1, value=neutralizar_formula(panel.rotulo_total)).font = Font(bold=True)
@@ -318,6 +327,7 @@ def _totales_xlsx(datos, panel: Panel, n: int) -> None:
 
 
 def _grafico_xlsx(serie: SerieDePanel):
+    # import tardío: openpyxl.chart no se carga al arrancar
     from openpyxl.chart import BarChart, LineChart
     if serie.grafico == "linea":
         return LineChart()
@@ -328,7 +338,9 @@ def _grafico_xlsx(serie: SerieDePanel):
 
 def _graficos_xlsx(datos, panel: Panel, n: int) -> None:
     """Un gráfico por serie, a la derecha de la tabla."""
+    # import tardío: openpyxl.chart no se carga al arrancar
     from openpyxl.chart import Reference
+    # import tardío: openpyxl.utils no se carga al arrancar
     from openpyxl.utils import get_column_letter
     categorias = Reference(datos, min_col=1, min_row=2, max_row=n + 1)
     columna_de_graficos = get_column_letter(len(panel.series) + 3)
@@ -343,7 +355,9 @@ def _graficos_xlsx(datos, panel: Panel, n: int) -> None:
 
 def _hoja_de_datos_xlsx(libro, panel: Panel) -> None:
     """Las series por categoría, con fila de totales, tabla y gráficos."""
+    # import tardío: openpyxl.utils no se carga al arrancar
     from openpyxl.utils import get_column_letter
+    # import tardío: openpyxl.worksheet.table no se carga al arrancar
     from openpyxl.worksheet.table import Table, TableStyleInfo
     datos = libro.create_sheet(_nombre_de_hoja(panel.hoja_de_datos))
     datos.append(fila_segura([panel.categoria, *[s.nombre for s in panel.series]]))
@@ -455,6 +469,7 @@ def auditar_exportacion(db, usuario, origen: str, formato: str, filas: int, *, o
 
     `confirmar=True` (01-12-2026): la llamada desde un endpoint cierra aquí la transacción (la capa API no
     hace `commit`; `tests/test_sin_commits_en_la_api.py`)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "EXPORT", "exportaciones", objeto, origen,
               metadata={"evento": f"exportar.{origen}", "formato": formato, "filas": int(filas), **(extra or {})})

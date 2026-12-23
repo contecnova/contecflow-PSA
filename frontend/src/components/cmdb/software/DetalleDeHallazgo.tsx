@@ -13,7 +13,7 @@ import { useAppT } from '../../../i18n/AppLangContext'
 import { useToast } from '../../../context/ToastContext'
 import { useAuth } from '../../../context/AuthContext'
 import { confirmar } from '../../../context/ConfirmContext'
-import { fmtDate, fmtDateTime } from '../../../utils/helpers'
+import { fmtDate, fmtDateTime, fmtFijo } from '../../../utils/helpers'
 import { projectsApi } from '../../../services/api'
 import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { EstadoHallazgo } from '../../../services/api/cmdbSoftware'
@@ -56,7 +56,7 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
   const { data: h, isLoading } = useQuery({ queryKey: ['sw', 'hallazgo', id], queryFn: () => cmdbSoftwareApi.hallazgo(id) })
   const proyectos = useQuery({
     queryKey: ['projects', 'selector-sw'],
-    queryFn: () => projectsApi.list({ status: 'active' }).then(r => r.data),
+    queryFn: () => projectsApi.opciones({ status: 'active' }),
     enabled: remedio === 'task' && pestana === 'remediar',
   })
   const refrescar = () => qc.invalidateQueries({ queryKey: ['sw'] })
@@ -110,9 +110,9 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
               {h.title && <div className="u-text1-sm-600">{h.title}</div>}
               {h.vulnerability.description && <div className="u-text2-sm sdm-pre">{h.vulnerability.description}</div>}
               <ListaKv filas={[
-                ['CVSS', h.cvss_score != null ? `${h.cvss_score.toFixed(1)}${h.vulnerability.cvss_version ? ` (v${h.vulnerability.cvss_version})` : ''}` : '—'],
+                ['CVSS', h.cvss_score != null ? `${fmtFijo(h.cvss_score, 1)}${h.vulnerability.cvss_version ? ` (v${h.vulnerability.cvss_version})` : ''}` : '—'],
                 [t('sw.vector'), h.vulnerability.cvss_vector ? <span className="u-mono">{h.vulnerability.cvss_vector}</span> : '—'],
-                ['EPSS', h.epss_score != null ? `${(h.epss_score * 100).toFixed(2)} %${h.vulnerability.epss_percentile != null ? ` · ${t('sw.percentil', { n: Math.round(h.vulnerability.epss_percentile * 100) })}` : ''}` : '—'],
+                ['EPSS', h.epss_score != null ? `${fmtFijo(h.epss_score * 100, 2)} %${h.vulnerability.epss_percentile != null ? ` · ${t('sw.percentil', { n: Math.round(h.vulnerability.epss_percentile * 100) })}` : ''}` : '—'],
                 ['KEV', h.kev ? t('sw.kev_desde', { fecha: fmtDate(h.vulnerability.kev_added) }) : t('sw.no')],
                 [t('sw.alias'), h.aliases.length ? <span className="u-mono">{h.aliases.join(', ')}</span> : '—'],
                 ['CWE', h.vulnerability.cwe.length ? <span className="u-mono">{h.vulnerability.cwe.join(', ')}</span> : '—'],

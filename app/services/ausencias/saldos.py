@@ -47,6 +47,13 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.models.ausencias import TipoDeAusencia
 from app.models.resources import Absence, AbsenceStatus
+from app.models.advanced_config import Office, UserVacationBalance
+from app.models.horario import MovimientoDeSaldo
+from app.models.user import User
+from app.services.ausencias import catalogo
+from app.services.horario import efectivo as hor
+from app.services.politicas.condiciones import cargar_tablas
+from sqlalchemy.orm import defaultload, lazyload
 
 SALDOS = ("vacaciones", "propio", "bolsa")
 PERIODOS = ("anual", "semestral", "trimestral", "mensual", "sin_periodo")
@@ -152,7 +159,6 @@ def gobernante(db: Session, tipo: TipoDeAusencia, cache: Optional[dict] = None) 
         return tipo
     if cache is not None and "_gobernante_vacaciones" in cache:
         return cache["_gobernante_vacaciones"] or tipo
-    from sqlalchemy.orm import lazyload
     otro = db.query(TipoDeAusencia).options(lazyload(TipoDeAusencia.requisitos)).filter(
                                            TipoDeAusencia.saldo == "vacaciones",
                                            TipoDeAusencia.descuenta_saldo.is_(True),
@@ -240,9 +246,6 @@ def precargar_personas(db: Session, user_ids, cache: dict, anios=(), ausencias: 
     todas para cada periodo; medido, 300 ms más). `anios`: los de las fichas de vacaciones que se leerán (todas
     en una consulta, no una por año). `ausencias`: las que cuentan de esas personas si quien llama ya las leyó;
     con `rango_de_ausencias` (desde, hasta), solo las que empiezan en él (un saldo de otro periodo las lee aparte)."""
-    from sqlalchemy.orm import defaultload
-    from app.models.advanced_config import UserVacationBalance
-    from app.models.horario import MovimientoDeSaldo
     ids = sorted({u for u in user_ids if u})
     if not ids:
         return
@@ -273,6 +276,7 @@ def rango_de_lectura(db: Session, tipo: Optional[TipoDeAusencia], fecha: date, c
     """(desde, hasta) del horario que `saldo` leerá para `tipo` en `fecha`: su periodo (la media diaria) y los
     anteriores de los que puede arrastrar. Para declarar el ámbito de lectura (`memo_de_lectura`); si se queda
     corto, lo de fuera se lee como siempre."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     if tipo is None or not tipo.descuenta_saldo or tipo.saldo not in SALDOS:
         return None
@@ -308,8 +312,6 @@ def _ausencias(db: Session, user_id: str, tipo: TipoDeAusencia, desde: date, has
 def _de_tabla(db: Session, tabla_id: str, usuario, categorias: list[str], fecha: date) -> Optional[float]:
     """El valor de una tabla de referencia para la sede (país, ciudad) y la
     categoría más concreta de la persona, vigente en `fecha`."""
-    from app.models.advanced_config import Office
-    from app.services.politicas.condiciones import cargar_tablas
     tablas = cargar_tablas(db, [tabla_id])
     if tabla_id not in tablas:
         return None
@@ -337,13 +339,13 @@ def _de_tabla(db: Session, tabla_id: str, usuario, categorias: list[str], fecha:
 def derecho(db: Session, usuario, cfg: TipoDeAusencia, desde: date, hasta: date, unidad: str,
             media: float, cache: Optional[dict] = None) -> tuple[float, str, Optional[float]]:
     """(derecho del periodo en la unidad del saldo, de dónde sale, arrastre fijado a mano o None)."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     clase = cfg.periodo_saldo or "anual"
     fraccion = MESES_DE_PERIODO.get(clase, 12) / 12
     valor, origen, en_dias, arrastre_fijo = 0.0, "ninguno", True, None
     ficha = None
     if cfg.saldo == "vacaciones" and clase == "anual":
-        from app.models.advanced_config import UserVacationBalance
         fichas = _en_lote(cache, ("_fichas", desde.year), usuario.id, lambda ids: db.query(UserVacationBalance).filter(
             UserVacationBalance.user_id.in_(ids), UserVacationBalance.year == desde.year).all())
         ficha = fichas[0] if fichas else None
@@ -379,7 +381,6 @@ def _media(db: Session, user_id: str, desde: date, hasta: date, cache: dict) -> 
     horario efectivo con sus cinco consultas por persona)."""
     clave = (user_id, desde, hasta)
     if clave not in cache:
-        from app.services.horario import efectivo as hor
         d0 = max(desde, timeutil.today() - timedelta(days=366)) if desde == INICIO_SIN_PERIODO else desde
         d1 = min(hasta, d0 + timedelta(days=365))
         personas = [user_id] if cache.get("_media_de_una_persona") else (cache.get("_personas") or [user_id])
@@ -394,7 +395,6 @@ def _sumar_movimientos(db: Session, user_id: str, clave: str, rango: tuple[date,
                       lotes: list[Lote], consumos: list[Consumo], cache: Optional[dict] = None) -> float:
     """Los movimientos (ajustes, bolsa) del periodo en la unidad del saldo: los positivos
     son lotes y los negativos consumos. Devuelve su neto."""
-    from app.models.horario import MovimientoDeSaldo
     desde, hasta = rango
     precargados = _precargadas(cache, user_id, "movimientos")
     if precargados is not None:
@@ -442,7 +442,7 @@ def saldo(db: Session, user_id: str, tipo: TipoDeAusencia, fecha: Optional[date]
           excluir: Optional[str] = None, *, _profundidad: int = 0, _cache: Optional[dict] = None) -> Optional[dict]:
     """El saldo del que descuenta `tipo` para la persona en el periodo de
     `fecha` (hoy por defecto), medido en `fecha`. None si el tipo no descuenta."""
-    from app.models.user import User
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     if not tipo.descuenta_saldo or tipo.saldo not in SALDOS:
         return None
@@ -518,7 +518,6 @@ def de_tipo(db: Session, user_id: str, ref, tipo: Optional[TipoDeAusencia], excl
 
 def vacaciones(db: Session, user_id: str, year: int, excluir: Optional[str] = None) -> dict:
     """El saldo de vacaciones de un año (formato de siempre más lo nuevo)."""
-    from app.services.ausencias import catalogo
     tipo = next((t for t in catalogo.tipos(db) if t.descuenta_saldo and t.saldo == "vacaciones"), None)
     if tipo is None:
         return {"saldo": "vacaciones", "unidad": "dias", "year": year, "disponible": 0.0, "derecho": 0.0,
@@ -530,7 +529,6 @@ def _precarga(db: Session, user_id: str) -> dict:
     """PENDIENTE 79 (rendimiento): las ausencias que cuentan y los movimientos de saldo de UNA persona, de una vez;
     cada saldo (y su arrastre del periodo anterior) filtra lo suyo en memoria. Antes, dos consultas por saldo y
     periodo (43 en «Mis saldos»)."""
-    from app.models.horario import MovimientoDeSaldo
     return {"user_id": user_id,
             "ausencias": db.query(Absence).filter(Absence.user_id == user_id, Absence.is_active.is_(True),
                                                   Absence.status.in_(CUENTAN)).all(),
@@ -541,7 +539,6 @@ def todos(db: Session, user_id: str, ref=None, *, _cache: Optional[dict] = None)
     """Todos los saldos de una persona: el de vacaciones y uno por tipo con saldo propio o bolsa.
 
     PENDIENTE 55: `_cache` lo comparte `saldos_de_personas` entre personas (tipos, tipo que manda y medias)."""
-    from app.services.ausencias import catalogo
     fecha = ref if isinstance(ref, date) else (date(ref, 1, 1) if isinstance(ref, int) and ref != timeutil.today().year
                                                else timeutil.today())
     cache: dict = _cache if _cache is not None else {}

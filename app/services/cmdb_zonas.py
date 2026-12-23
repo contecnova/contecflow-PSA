@@ -16,12 +16,17 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.models.cmdb_zonas import REQUISITOS_FUNDAMENTALES as FR
 from app.services.audit import audit_log
+from app.models.cmdb_zonas import ConductoDeSeguridad as C, ZonaDeSeguridad as Z
+from app.models.service_desk.cmdb import ConfigurationItem as CI
+from app.models.user import User
+from sqlalchemy import func
 
 _CODIGO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,29}")
 
 
 def _objetivo_por_defecto(db, org) -> int:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     leido = get_runtime_int(db, "CMDB_ZONA_SL_OBJETIVO_POR_DEFECTO", org)
     valor = int(leido if leido is not None else settings.CMDB_ZONA_SL_OBJETIVO_POR_DEFECTO)
@@ -61,10 +66,6 @@ def _ver_zona(z, cis: int, nombres: dict) -> dict:
 
 
 def listar(db, org) -> dict:
-    from sqlalchemy import func
-    from app.models.cmdb_zonas import ConductoDeSeguridad as C, ZonaDeSeguridad as Z
-    from app.models.service_desk.cmdb import ConfigurationItem as CI
-    from app.models.user import User
     zonas = db.query(Z).filter(Z.organization_id == org, Z.is_active.is_(True)).order_by(Z.code).all()
     por_zona = dict(db.query(CI.zona_id, func.count(CI.id)).filter(CI.organization_id == org, CI.is_active.is_(True),
                                                                    CI.zona_id.isnot(None)).group_by(CI.zona_id).all())
@@ -88,7 +89,6 @@ def listar(db, org) -> dict:
 
 
 def _zona(db, org, code: str, obligatoria: bool = True):
-    from app.models.cmdb_zonas import ZonaDeSeguridad as Z
     z = db.query(Z).filter(Z.organization_id == org, Z.code == code, Z.is_active.is_(True)).first()
     if z is None and obligatoria:
         raise error(404, "cmdb_zona_no_encontrada", zona=code)
@@ -97,7 +97,6 @@ def _zona(db, org, code: str, obligatoria: bool = True):
 
 def cis_de_la_zona(db, org, code: str) -> list[dict]:
     """Los CI activos de una zona, por nombre (PENDIENTE 88: antes solo se veía cuántos eran)."""
-    from app.models.service_desk.cmdb import ConfigurationItem as CI
     z = _zona(db, org, code)
     filas = db.query(CI.id, CI.code, CI.name).filter(
         CI.organization_id == org, CI.is_active.is_(True), CI.zona_id == z.id).order_by(CI.name).limit(500)
@@ -105,7 +104,6 @@ def cis_de_la_zona(db, org, code: str) -> list[dict]:
 
 
 def guardar_zona(db, user, code: str, datos: dict) -> dict:
-    from app.models.cmdb_zonas import ZonaDeSeguridad as Z
     org = user.organization_id
     code = _codigo(code)
     nombre = (datos.get("name") or "").strip()
@@ -130,8 +128,6 @@ def guardar_zona(db, user, code: str, datos: dict) -> dict:
 
 def borrar_zona(db, user, code: str) -> None:
     """Baja lógica: los CI de la zona quedan sin zona y sus conductos se dan de baja (con su rastro)."""
-    from app.models.cmdb_zonas import ConductoDeSeguridad as C
-    from app.models.service_desk.cmdb import ConfigurationItem as CI
     org = user.organization_id
     z = _zona(db, org, code)
     z.is_active = False
@@ -149,7 +145,6 @@ def borrar_zona(db, user, code: str) -> None:
 
 
 def guardar_conducto(db, user, code: str, datos: dict) -> dict:
-    from app.models.cmdb_zonas import ConductoDeSeguridad as C
     org = user.organization_id
     code = _codigo(code)
     nombre = (datos.get("name") or "").strip()
@@ -181,7 +176,6 @@ def guardar_conducto(db, user, code: str, datos: dict) -> dict:
 
 
 def borrar_conducto(db, user, code: str) -> None:
-    from app.models.cmdb_zonas import ConductoDeSeguridad as C
     org = user.organization_id
     c = db.query(C).filter(C.organization_id == org, C.code == code, C.is_active.is_(True)).first()
     if c is None:
@@ -192,7 +186,6 @@ def borrar_conducto(db, user, code: str) -> None:
 
 
 def asignar_ci(db, user, ci_code: str, zona_code: Optional[str]) -> dict:
-    from app.models.service_desk.cmdb import ConfigurationItem as CI
     org = user.organization_id
     ci = db.query(CI).filter(CI.organization_id == org, CI.code == ci_code, CI.is_active.is_(True)).first()
     if ci is None:

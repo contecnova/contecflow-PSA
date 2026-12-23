@@ -25,6 +25,8 @@ from app.services.ai_provider_service.catalogo import (
 )
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+import time as _time
+from urllib.parse import urlparse
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -41,7 +43,6 @@ _logger = logging.getLogger("ai_provider_service")
 # el destino es de plataforma (si no, sería un oráculo para sondear la red).
 
 def _origenes_de_plataforma() -> set[tuple]:
-    from urllib.parse import urlparse
 
     origenes = set()
     for clave in ("ANTHROPIC_API_URL", "OPENAI_API_URL", "GEMINI_API_URL", "DEEPSEEK_API_URL",
@@ -53,7 +54,6 @@ def _origenes_de_plataforma() -> set[tuple]:
 
 
 def _es_de_plataforma(url: str) -> bool:
-    from urllib.parse import urlparse
 
     u = urlparse(str(url))
     return (u.scheme.lower(), (u.hostname or "").lower(), u.port) in _origenes_de_plataforma()
@@ -63,6 +63,7 @@ def _http(metodo: str, url: str, **kwargs) -> httpx.Response:
     """Petición a un proveedor de IA: destino de plataforma o guardia SSRF."""
     if _es_de_plataforma(url):
         return getattr(httpx, metodo.lower())(url, **kwargs)
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx, validar_url_o_valueerror
 
     validar_url_o_valueerror(url, field="api_base_url")
@@ -76,7 +77,7 @@ def _cuerpo(resp: httpx.Response, n: int = 200) -> str:
     try:
         if _es_de_plataforma(str(resp.request.url)):
             return resp.text[:n]
-    except Exception:  # noqa: BLE001 — sin petición asociada (tests)
+    except Exception:  # sin petición asociada (tests
         _logger.debug("_cuerpo: excepcion ignorada", exc_info=True)
         return resp.text[:n]
     return texto("ia.respuesta.omitida")
@@ -255,7 +256,6 @@ def espera_de_ia(clave: str) -> float:
     Baja (auditoría 22-11-2026): el valor se guarda 60 s por clave; antes cada
     llamada HTTP a un proveedor abría una sesión de base de datos nueva.
     """
-    import time as _time
     guardado = _ESPERAS.get(clave)
     if guardado and _time.monotonic() - guardado[1] < 60:
         return guardado[0]
@@ -277,7 +277,7 @@ def _espera_de_ia_sin_cache(clave: str) -> float:
             v = get_runtime_float(_db, clave)
         if v:
             return float(v)
-    except Exception:
+    except Exception:  # motivo: ajuste no disponible: se usa el valor del entorno
         _logger.debug("Ajuste %s no disponible; uso .env", clave, exc_info=True)
     return float(getattr(settings, clave))
 

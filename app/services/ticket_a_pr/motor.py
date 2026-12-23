@@ -19,6 +19,7 @@ from typing import Callable, Optional
 
 from app.services.ticket_a_pr.diff import Arbol, Fichero
 from app.services.ticket_a_pr.sandbox import Limites
+from app.core.codigos_de_error import ErrorConCodigo
 
 
 @dataclass
@@ -127,6 +128,7 @@ class MotorSimulado(MotorDeAgente):
 
 
 def _opencode() -> MotorDeAgente:
+    # import tardío: ciclo con app.services.ticket_a_pr.opencode
     from app.services.ticket_a_pr.opencode import MotorOpenCode
     return MotorOpenCode()
 
@@ -148,7 +150,6 @@ def obtener_motor(nombre: str) -> MotorDeAgente:
         return _forzado
     fabrica = MOTORES.get(nombre)
     if fabrica is None:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("ticket_pr_motor_desconocido", motor=nombre[:40])
     return fabrica()
 

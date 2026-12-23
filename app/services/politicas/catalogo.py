@@ -30,11 +30,17 @@ from app.core.codigos_de_error import error
 def _cargar_dominios_incluidos() -> None:
     # Los dominios del repositorio se registran al importarse. Uno nuevo se
     # añade a esta lista (y a DOCS.md); ver «Extension points» en el README.
+    # import tardío: ciclo con app.services.politicas.dominios
     from app.services.politicas.dominios import gastos  # noqa: F401
+    # import tardío: ciclo con app.services.politicas.dominios
     from app.services.politicas.dominios import ausencias  # noqa: F401
+    # import tardío: ciclo con app.services.politicas.dominios
     from app.services.politicas.dominios import catalogo  # noqa: F401  (service desk, 16-11-2026)
+    # import tardío: ciclo con app.services.politicas.dominios
     from app.services.politicas.dominios import licencias  # noqa: F401  (fase 2 de licencias: recuperación)
+    # import tardío: ciclo con app.services.politicas.dominios
     from app.services.politicas.dominios import horas_extra  # noqa: F401  (horas extra, 18-11-2026)
+    # import tardío: ciclo con app.services.politicas.dominios
     from app.services.politicas.dominios import demanda  # noqa: F401  (flujo de demanda, rev. 195)
 
 

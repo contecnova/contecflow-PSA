@@ -34,6 +34,7 @@ from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org, assert_conversation_access
 from app.services.traffic_control_service import consume_quota
 from app.core.codigos_de_error import error
+from app.services.collaboration import portal_chat
 
 #: Ventana de los topes de frecuencia, en segundos. Un minuto: es la unidad en
 #: la que estan expresados los dos limites.
@@ -85,7 +86,6 @@ def start_call(db: Session, user, *, conversation_id: str, kind: str) -> Collabo
     assert_conversation_access(db, user, conversation_id)
     # 24-11-2026 (docs/portal/CHAT_DEL_PORTAL.md): con clientes en la conversación,
     # solo con `clientes.llamar` y si la empresa tiene activadas llamadas (y vídeo).
-    from app.services.collaboration import portal_chat
     portal_chat.exigir_llamada_permitida(db, user, conversation_id, kind)
     org = _org(user)
     _exigir_cuota(
@@ -115,6 +115,7 @@ def start_call(db: Session, user, *, conversation_id: str, kind: str) -> Collabo
         payload={"conversation_id": conversation_id, "kind": kind},
     )
     db.commit()
+    # import tardío: ciclo con app.services.collaboration.aviso_de_llamada
     from app.services.collaboration import aviso_de_llamada
     con_clientes = portal_chat.conversacion_con_clientes(db, conversation_id)
     aviso_de_llamada.anunciar(db, user, call, con_tarjeta=not con_clientes)
@@ -175,7 +176,7 @@ def leave_call(db: Session, user, call_id: str) -> None:
         .filter(
             CollaborationCallParticipant.call_id == call_id,
             CollaborationCallParticipant.user_id == user.id,
-            CollaborationCallParticipant.left_at == None,  # noqa: E711
+            CollaborationCallParticipant.left_at == None,
         )
         .first()
     )
@@ -191,13 +192,14 @@ def end_call(db: Session, user, call_id: str) -> bool:
     es un error —dos participantes pueden colgar a la vez— pero tampoco debe
     recalcular la duración ni volver a encolar el resumen.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion as _grabacion_del_portal
     org = _org(user)
     call = _llamada_de_la_org(db, call_id, org)
     if call.status == "ended":
         return False
 
     # 24-11-2026 (migración 214): si se grababa con consentimiento de clientes, se para.
-    from app.services.portal_conversation_service import grabacion as _grabacion_del_portal
     _grabacion_del_portal.al_terminar_llamada(db, "colaboracion", call.id, org)
     ahora = utcnow()
     call.status = "ended"
@@ -210,6 +212,7 @@ def end_call(db: Session, user, call_id: str) -> bool:
         payload={"duration_seconds": call.duration_seconds},
     )
     db.commit()
+    # import tardío: ciclo con app.services.collaboration.aviso_de_llamada
     from app.services.collaboration import aviso_de_llamada
     aviso_de_llamada.dar_por_terminada(db, call)
     return True
@@ -222,7 +225,6 @@ def start_recording(db: Session, user, call_id: str) -> str:
     # 24-11-2026 (migración 214, docs/portal/CHAT_DEL_PORTAL.md §11): con clientes en
     # la conversación, solo si la empresa lo permite y todos han consentido; la
     # grabación ya la abrió la ronda consentida (no se crea otra).
-    from app.services.collaboration import portal_chat
     consentida = portal_chat.exigir_grabacion_consentida(db, call.id)
     if consentida:
         return consentida
@@ -295,6 +297,7 @@ def append_transcript_segment(
     trabaja en otro idioma recibia sus transcripciones etiquetadas como
     españolas, y la etiqueta es lo que usa después el resumen automático.
     """
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
     org = _org(user)
     call = _llamada_de_la_org(db, call_id, org)

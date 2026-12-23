@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.core import dinero as _dinero
 from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.db.session import is_postgres
@@ -58,7 +59,8 @@ def de_la_factura(db: Session, inv: Invoice) -> list[Invoice]:
 
 
 def resumen(inv: Invoice) -> dict:
-    return {"id": inv.id, "number": inv.number, "status": _estado(inv), "total": inv.total, "issue_date": inv.issue_date}
+    return {"id": inv.id, "number": inv.number, "status": _estado(inv), "total": _dinero.a_float(inv.total),
+            "issue_date": inv.issue_date}
 
 
 def _numero(db: Session) -> str:
@@ -81,13 +83,13 @@ def _lineas_por_rectificar(original: Invoice, previas: list[Invoice]) -> list[di
         if queda > 0:
             filas.append({"description": linea.description, "quantity": -queda, "unit": linea.unit,
                           "unit_price": linea.unit_price, "discount_pct": linea.discount_pct,
-                          "amount": None if hechas.get(linea.id) else -float(linea.amount or 0), "origen": [linea.id]})
+                          "amount": None if hechas.get(linea.id) else -dinero(linea.amount), "origen": [linea.id]})
     if filas:
         return filas
     # Sin líneas (factura importada) o rectificadas por importe y no por cantidad: lo que falta, en una línea.
-    proporcion = float(por_rectificar(original)) / float(original.total)
+    precio = _dinero.proporcion(original.subtotal or 0, por_rectificar(original), original.total or 0)
     return [{"description": original.number, "quantity": -1, "unit": "ud", "discount_pct": 0, "amount": None,
-             "unit_price": round(float(original.subtotal or 0) * proporcion, 2), "origen": []}]
+             "unit_price": precio, "origen": []}]
 
 
 def _hoy(factura: Invoice) -> date:
@@ -105,7 +107,9 @@ def _fecha_valida(original: Invoice, fecha: date) -> date:
 
 def crear(db: Session, user, invoice_id: str, datos: dict) -> dict:
     """Borrador de rectificativa con todo lo que le queda por rectificar a la factura."""
+    # import tardío: ciclo con app.services.billing_reports_service
     from app.services.billing_reports_service import facturas
+    # import tardío: ciclo con app.services.billing_reports_service._comun
     from app.services.billing_reports_service._comun import _set_serializable_if_postgres
     _set_serializable_if_postgres(db)
     original = facturas._factura(db, invoice_id, bloquear=True)
@@ -132,11 +136,10 @@ def crear(db: Session, user, invoice_id: str, datos: dict) -> dict:
         issue_date=_fecha_valida(original, datos.get("issue_date") or _hoy(original)), due_date=None,
         notes=datos.get("notes") or None, created_by=getattr(user, "id", None))
     if previas:
-        inv.subtotal = round(sum(float(linea["amount"]) for linea in lineas), 2)
-        inv.tax_amount = round(inv.subtotal * float(inv.tax_rate or 0) / 100, 2)
-        inv.total = round(inv.subtotal + inv.tax_amount, 2)
+        inv.subtotal, inv.tax_amount, inv.total = _dinero.totales((linea["amount"] for linea in lineas),
+                                                                  inv.tax_rate or 0)
     else:   # entera: los importes de la original tal cual, sin redondear otra vez
-        inv.subtotal, inv.tax_amount, inv.total = (-float(v or 0) for v in
+        inv.subtotal, inv.tax_amount, inv.total = (-dinero(v) for v in
                                                    (original.subtotal, original.tax_amount, original.total))
     db.add(inv)
     db.flush()
@@ -144,7 +147,7 @@ def crear(db: Session, user, invoice_id: str, datos: dict) -> dict:
         db.add(InvoiceLine(invoice_id=inv.id, organization_id=inv.organization_id, order=orden,
                            source_type=ORIGEN_DE_LINEA, source_ids=json.dumps(linea.pop("origen")), **linea))
     audit_log(db, user, "CREATE", "invoices", inv.id, inv.number,
-              new_values={"rectifica": original.number, "motivo": motivo, "total": float(inv.total),
+              new_values={"rectifica": original.number, "motivo": motivo, "total": _dinero.a_float(inv.total),
                           "volver_a_facturar": inv.rectificacion_libera}, organization_id=inv.organization_id)
     facturas._commit_financiero(db)
     db.expire_all()
@@ -172,16 +175,18 @@ def al_emitir(db: Session, inv: Invoice, user) -> None:
     La llaman el cambio de estado y la bandeja de aprobaciones, en su misma transacción."""
     original = validar_borrador(db, inv)
     inv.due_date = None
-    original.importe_rectificado = float(min(dinero(original.importe_rectificado) - dinero(inv.total),
-                                             dinero(original.total)))
+    original.importe_rectificado = min(dinero(original.importe_rectificado) - dinero(inv.total),
+                                       dinero(original.total))
     compensar(db, original, user)
     recalcular_factura(db, inv)
     if inv.rectificacion_libera:
+        # import tardío: ciclo con app.services.billing_reports_service.facturas
         from app.services.billing_reports_service.facturas import liberar_lo_facturado
         liberar_lo_facturado(db, original)
     audit_log(db, user, "UPDATE", "invoices", original.id, original.number,
               new_values={"rectificada_por": inv.number, "motivo": inv.motivo_rectificacion,
-                          "importe_rectificado": original.importe_rectificado, "estado": _estado(original)},
+                          "importe_rectificado": _dinero.a_float(original.importe_rectificado),
+                          "estado": _estado(original)},
               organization_id=original.organization_id)
 
 
@@ -204,7 +209,8 @@ def compensar(db: Session, original: Invoice, user=None) -> None:
                          registrado_por=getattr(user, "id", None)))
             recalcular_factura(db, factura)
         audit_log(db, user, "CREATE", "cobros", original.id, original.number,
-                  new_values={"factura": original.number, "compensada_con": r.number, "importe": float(importe)},
+                  new_values={"factura": original.number, "compensada_con": r.number,
+                              "importe": _dinero.a_float(importe)},
                   organization_id=original.organization_id)
 
 

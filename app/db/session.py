@@ -14,6 +14,12 @@ from app.core.config import settings
 from app.db import contexto_de_tenant as _ctx
 import logging
 import threading
+from app.core.codigos_de_error import error
+from app.db.base import Base
+from app.db.empresa_obligatoria import empresa_deducida, exigir_empresa
+from fastapi import Depends as _Depends
+from sqlalchemy import Table, and_, false, false as sql_false, inspect as _inspeccionar, or_, select
+from sqlalchemy.sql import Select, visitors
 
 logger = logging.getLogger(__name__)
 
@@ -29,14 +35,14 @@ def _extract_model_class(entity):
     if hasattr(entity, "property") and hasattr(entity.property, "parent"):
         try:
             return entity.property.parent.class_
-        except Exception:
+        except Exception:  # motivo: deteccion opcional de empresa/modelo: se continua sin ella
             logger.debug("_extract_model_class: fallo best-effort ignorado", exc_info=True)
     return None
 
 
 # `TenantIsolationError` vive en `contexto_de_tenant` (que la lanza y que esta
 # sesión importa): así no hay import diferido de vuelta. Se reexporta aquí.
-from app.db.contexto_de_tenant import TenantIsolationError  # noqa: E402,F401
+from app.db.contexto_de_tenant import TenantIsolationError
 
 
 def _is_tenant_exempt(model) -> bool:
@@ -57,7 +63,7 @@ def _miembros_de(model, org_id):
     por `users.organization_id` escondia en la empresa activa a sus miembros
     de otra ficha (y al propio usuario, al recargarlo tras un commit).
     """
-    from sqlalchemy import or_, select
+    # import tardío: ciclo con app.models.user
     from app.models.user import UserOrganizationMembership
     return or_(
         model.organization_id == org_id,
@@ -94,7 +100,6 @@ def _tenant_filter_for_model(query, model, org_id):
         # Some models (e.g. AppSetting) mark themselves to also include
         # global (org_id IS NULL) rows alongside tenant-specific ones.
         if getattr(model, "_tenant_filter_include_global", False):
-            from sqlalchemy import or_
             return query.filter(
                 or_(model.organization_id == org_id, model.organization_id.is_(None))
             )
@@ -147,7 +152,6 @@ def _extract_models_from_select(stmt):
     Resolves Table objects from stmt.froms back to their mapped class via
     SA 2.0's public registry API (Base.registry.mappers).
     """
-    from sqlalchemy import Table
 
     models: list = []
     seen: set = set()
@@ -187,7 +191,6 @@ def _tenant_where_for_model(stmt, model, org_id):
         if getattr(model, "_tenant_filter_members", False):
             return stmt.where(_miembros_de(model, org_id))
         if getattr(model, "_tenant_filter_include_global", False):
-            from sqlalchemy import or_
             return stmt.where(or_(model.organization_id == org_id, model.organization_id.is_(None)))
         return stmt.where(model.organization_id == org_id)
 
@@ -238,7 +241,6 @@ class TenantSession(Session):
         if org_id is None:
             # Regular user with no organisation assigned — block cross-tenant leakage
             # by returning an empty result set instead of bypassing all filters.
-            from sqlalchemy import false as sql_false
             return q.filter(sql_false())
 
         # Resolve all entities to mapped model classes (handles both class
@@ -277,8 +279,9 @@ class TenantSession(Session):
         UPDATE/DELETE masivos: los acota el escuchador `do_orm_execute`
         (auditoria 22-11-2026; antes pasaban sin filtro). SQL a mano: RLS.
         """
-        from sqlalchemy.sql import Select
+        # import tardío: sqlalchemy.sql.dml no se carga al arrancar
         from sqlalchemy.sql.dml import Insert, Update
+        # import tardío: sqlalchemy.sql.selectable no se carga al arrancar
         from sqlalchemy.sql.selectable import CompoundSelect
         estado = _ctx.estado(self.info)
         if estado == _ctx.LIBRE:
@@ -293,7 +296,6 @@ class TenantSession(Session):
 
 def _acotar_lectura(session, statement, estado):
     """SELECT de una sesión de empresa (o sin contexto) por `execute`: ver `TenantSession.execute`."""
-    from sqlalchemy.sql import Select
     if estado == _ctx.SIN_CONTEXTO:
         # Las entidades ORM las cierra el escuchador; las tablas Core sin modelo ORM delante, aquí.
         modelos = _modelos_de_tablas_planas(statement)
@@ -306,7 +308,6 @@ def _acotar_lectura(session, statement, estado):
     statement = _acotar_tablas_planas(statement, org_id)
     if isinstance(statement, Select):
         if org_id is None:
-            from sqlalchemy import false as sql_false
             statement = statement.where(sql_false())
         else:
             # Fail-closed, igual que en query(). Ver el comentario de allí.
@@ -327,7 +328,7 @@ def _acotar_lectura(session, statement, estado):
 
 def _tabla_plana(desde):
     """El modelo de empresa de una tabla Core (o alias de tabla) sin ORM delante, o None."""
-    from sqlalchemy import Table
+    # import tardío: sqlalchemy.sql.selectable no se carga al arrancar
     from sqlalchemy.sql.selectable import Alias
     base = desde.element if isinstance(desde, Alias) else desde
     if not isinstance(base, Table) or getattr(base, "_annotations", None):
@@ -358,7 +359,7 @@ def _modelos_de_tablas_planas(statement) -> list:
         clave = statement._generate_cache_key()
         clave = None if clave is None else clave.key
         hash(clave)
-    except Exception:  # noqa: BLE001 — sentencia sin clave de caché: se recorre siempre
+    except Exception:  # sentencia sin clave de caché: se recorre siempre
         logging.getLogger(__name__).debug("session: sentencia sin clave de caché; se recorre sin memo", exc_info=True)
         clave = None
     if clave is not None and clave in _PLANAS_POR_CLAVE:
@@ -389,7 +390,6 @@ def _candidatas(elemento) -> tuple:
 
 
 def _recorrer_tablas_planas(statement) -> list:
-    from sqlalchemy.sql import visitors
     modelos = []
     for elemento in visitors.iterate(statement):
         for tabla in _candidatas(elemento):
@@ -400,11 +400,11 @@ def _recorrer_tablas_planas(statement) -> list:
 
 
 def _condicion_de_lectura(desde, modelo, org_id):
-    from sqlalchemy import false, or_, select
     if org_id is None:
         return false()
     col = desde.c.organization_id if "organization_id" in desde.c else desde.c.org_id
     if getattr(modelo, "_tenant_filter_members", False):
+        # import tardío: ciclo con app.models.user
         from app.models.user import UserOrganizationMembership as _P
         return or_(col == org_id, desde.c.id.in_(select(_P.user_id).where(_P.organization_id == org_id)))
     if getattr(modelo, "_tenant_filter_include_global", False):
@@ -413,6 +413,7 @@ def _condicion_de_lectura(desde, modelo, org_id):
 
 
 def _primera_del_from(desde):
+    # import tardío: sqlalchemy.sql.selectable no se carga al arrancar
     from sqlalchemy.sql.selectable import Join
     while isinstance(desde, Join):
         desde = desde.left
@@ -423,8 +424,6 @@ def _acotar_tablas_planas(statement, org_id):
     """Cada tabla de empresa sin ORM delante, en cualquier nivel de la sentencia, con su condición."""
     if not _modelos_de_tablas_planas(statement):
         return statement   # lo normal (consultas ORM): ni se clona
-    from sqlalchemy import and_
-    from sqlalchemy.sql import visitors
 
     def _condicion(desde):
         modelo = _tabla_plana(desde)
@@ -465,6 +464,7 @@ _NO_DEMOSTRABLE = object()
 
 
 def _valor_literal(valor):
+    # import tardío: sqlalchemy.sql.elements no se carga al arrancar
     from sqlalchemy.sql.elements import BindParameter, ClauseElement, Null
     if isinstance(valor, BindParameter):
         return valor.effective_value
@@ -494,6 +494,7 @@ def _filas_de_la_escritura(statement, args, kwargs) -> list:
 
 
 def _vigilar_escritura_masiva(session, statement, args, kwargs, estado) -> None:
+    # import tardío: sqlalchemy.sql.dml no se carga al arrancar
     from sqlalchemy.sql.dml import Insert
     tabla = getattr(statement, "table", None)
     if tabla is None:
@@ -563,6 +564,8 @@ def _recarga_legitima(execute_state) -> bool:
 _url = settings.DATABASE_URL
 _is_sqlite = _url.startswith("sqlite")
 
+from app.db import tiempos_limite as _tiempos_limite
+
 
 def _nombre_de_conexion(nombre: str) -> dict:
     """`connect_args` con el `application_name` de PostgreSQL (máx. 63 bytes); vacío si no hay nombre."""
@@ -604,6 +607,8 @@ else:
         connect_args=_nombre_de_conexion(settings.DB_APPLICATION_NAME),
         echo=False,
     )
+    # PENDIENTE 100: statement_timeout e idle_in_transaction_session_timeout en cada conexión (perfil api/tareas).
+    _tiempos_limite.instalar(engine)
 
 
 _engine_analitica = None
@@ -630,6 +635,7 @@ def motor_de_analitica(*, principal: bool = False):
         return engine
     replica = "" if principal else _url_de_replica_analitica()
     if replica:
+        # import tardío: ciclo con app.db.lectura
         from app.db import lectura as _lectura
         if _engine_analitica_replica is None:
             with _engine_analitica_lock:
@@ -653,6 +659,7 @@ def motor_de_analitica(*, principal: bool = False):
                     connect_args=_nombre_de_conexion(f"{settings.DB_APPLICATION_NAME}-analitica"),
                     echo=False,
                 )
+                _tiempos_limite.instalar(_engine_analitica)   # PENDIENTE 100 (su SET LOCAL sigue mandando)
                 _contar_consultas(_engine_analitica)
     return _engine_analitica
 
@@ -660,7 +667,7 @@ def motor_de_analitica(*, principal: bool = False):
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, class_=TenantSession)
 
 # 02-12-2026: consultas por petición (registro, aviso y métrica; app/core/consultas_por_peticion.py).
-from app.core.consultas_por_peticion import registrar_motor as _contar_consultas  # noqa: E402
+from app.core.consultas_por_peticion import registrar_motor as _contar_consultas
 _contar_consultas(engine)
 
 
@@ -726,12 +733,14 @@ def _iter_org_id_models():
 
 # Revisión 2026-11: la misma decisión del filtro, también en la base (RLS).
 # Ver app/db/rls.py. En SQLite no hace nada.
-from app.db import rls as _rls  # noqa: E402
+from app.db import rls as _rls
 
 
 @_sa_event.listens_for(TenantSession, "after_begin")
 def _rls_transaccion_nueva(session, transaction, connection) -> None:
     session.info.pop("_rls_marca", None)   # `set_config(..., true)` muere con la transacción
+    # PENDIENTE 100: una `worker_db_session` dentro de la API lleva los tiempos límite de tareas.
+    _tiempos_limite.en_transaccion(session, connection)
 
 
 @_sa_event.listens_for(TenantSession, "do_orm_execute")
@@ -751,7 +760,6 @@ def _rls_antes_de_escribir(session, flush_context, instances) -> None:
 
 
 def _modelo_de_tabla(tabla):
-    from app.db.base import Base
     for mapper in Base.registry.mappers:
         if mapper.persist_selectable is tabla:
             return mapper.class_
@@ -783,7 +791,7 @@ def _tablas_de_la_sentencia(statement) -> Optional[set]:
             if nombre:
                 nombres.add(nombre)
         return nombres or None
-    except Exception:  # noqa: BLE001 — ante la duda, el comportamiento seguro de siempre
+    except Exception:  # ante la duda, el comportamiento seguro de siempre
         logger.debug("_tablas_de_la_sentencia: no se pudo recorrer", exc_info=True)
         return None
 
@@ -834,7 +842,7 @@ def _modelos_de_empresa_de(execute_state) -> list:
     modelos = []
     try:
         modelos = [m.class_ for m in execute_state.all_mappers]
-    except Exception:
+    except Exception:  # motivo: deteccion opcional de empresa/modelo: se continua sin ella
         logger.debug("_modelos_de_empresa_de: sin mappers", exc_info=True)
     tabla = getattr(execute_state.statement, "table", None)
     if tabla is not None:
@@ -848,7 +856,6 @@ def _acotar_core(statement, org_id):
     Misma semantica que el filtro ORM (estricto, globales, miembros); sin
     empresa, ninguna fila. Una tabla sin modelo o exenta pasa igual.
     """
-    from sqlalchemy import false, or_, select
     tabla = getattr(statement, "table", None)
     modelo = _modelo_de_tabla(tabla) if tabla is not None else None
     if not _tiene_empresa(modelo):
@@ -857,6 +864,7 @@ def _acotar_core(statement, org_id):
         return statement.where(false())
     col = tabla.c.organization_id if "organization_id" in tabla.c else tabla.c.org_id
     if getattr(modelo, "_tenant_filter_members", False):
+        # import tardío: ciclo con app.models.user
         from app.models.user import UserOrganizationMembership as _P
         return statement.where(or_(col == org_id, tabla.c.id.in_(
             select(_P.user_id).where(_P.organization_id == org_id))))
@@ -896,6 +904,7 @@ if _TENANT_AUTO_FILTER_GLOBAL:
         include_global = getattr(model, "_tenant_filter_include_global", False) and not es_masivo
         if getattr(model, "_tenant_filter_members", False):
             from sqlalchemy import or_ as _or_m, select as _select_m
+            # import tardío: ciclo con app.models.user
             from app.models.user import UserOrganizationMembership as _Pertenencia
             return _with_loader_criteria(
                 model,
@@ -1044,8 +1053,11 @@ def worker_db_session() -> Generator[Session, None, None]:
 
         with worker_db_session() as db:
             do_work(db)
+
+    PENDIENTE 100: la sesión lleva el perfil «tareas» de tiempos límite (`DB_TAREAS_*`) aunque corra en la API.
     """
     db = SessionLocal()
+    db.info[_tiempos_limite.MARCA_DE_SESION] = _tiempos_limite.TAREAS
     try:
         yield db
     finally:
@@ -1138,7 +1150,7 @@ def sin_filtro_de_tenant(session):
 
 # Auditoria 22-11-2026: los contextos explicitos viven en `contexto_de_tenant`;
 # se reexportan aqui, junto a `sin_filtro_de_tenant`.
-from app.db.contexto_de_tenant import (  # noqa: E402,F401
+from app.db.contexto_de_tenant import (  # noqa: F401
     con_empresa, contexto_de_sistema, declarar_sistema, fijar_contexto, trabajo_de_sistema,
 )
 
@@ -1220,7 +1232,6 @@ def sesion_de_sistema(motivo: str):
     en `get_db`, así que la sesión es la misma que la del resto del grafo y los
     `dependency_overrides` de los tests se siguen aplicando.
     """
-    from fastapi import Depends as _Depends
 
     if not motivo:
         raise ValueError("sesion_de_sistema necesita un motivo")
@@ -1244,12 +1255,12 @@ def exigir_organizacion_activa(session, organization_id) -> None:
         return
     if not hasattr(session, "get"):
         return  # dobles de sesion de las pruebas
+    # import tardío: ciclo con app.models.mfa
     from app.models.mfa import Organization
     org = session.get(Organization, organization_id)
     if org is not None and not org.is_active:
         # Auditoria 2026-11 (item 36): tambien corre fuera de HTTP (Celery,
         # scripts); `main.py` lo traduce al mismo 403.
-        from app.core.codigos_de_error import error
         raise error(403, "empresa_desactivada", detail="La organización está desactivada")
 
 
@@ -1264,7 +1275,6 @@ def _org_del_registro(session, obj):
     # 24-11-2026 (migración 208, `organization_id` obligatorio): cualquier padre
     # con empresa (proyecto, ticket y usuario primero), y el que esté en memoria
     # aunque sea nuevo en este mismo flush. Ver `app/db/empresa_obligatoria.py`.
-    from app.db.empresa_obligatoria import empresa_deducida
     return empresa_deducida(session, obj)
 
 
@@ -1292,7 +1302,7 @@ def _sellar_por_el_registro(session, info: dict) -> None:
             derivada = _org_del_registro(session, obj) or _org_del_superadmin(info)
             if derivada:
                 obj.organization_id = derivada
-        except Exception:
+        except Exception:  # motivo: deteccion opcional de empresa/modelo: se continua sin ella
             logging.getLogger(__name__).debug("sin organizacion derivable en %s", cls.__name__, exc_info=True)
 
 
@@ -1326,7 +1336,6 @@ def _sellar_organizacion(session) -> None:
     `TABLAS_SIN_EMPRESA_PERMITIDA`. Lo que siga sin empresa al final corta el
     flush con `fila_sin_empresa` y la tabla (`exigir_empresa`).
     """
-    from app.db.empresa_obligatoria import exigir_empresa
     info = getattr(session, "info", {}) or {}
     org_id = info.get("organization_id")
     if org_id is None:
@@ -1414,7 +1423,6 @@ def _exigir_misma_empresa(grupo: str, obj, tabla: str, col: str, valor, historia
 
 def _vigilar_escritura(session, grupo: str, obj, org: str) -> None:
     """Una fila nueva, cambiada o borrada en una sesión de empresa: corta lo que sale de ella."""
-    from sqlalchemy import inspect as _inspeccionar
     cls = type(obj)
     col = _columna_de_empresa(cls)
     tabla = getattr(getattr(cls, "__table__", None), "name", cls.__name__)
@@ -1433,7 +1441,6 @@ def _vigilar_escritura(session, grupo: str, obj, org: str) -> None:
     # propósito dentro de `sin_filtro_de_tenant` (sesiones y dispositivos de una
     # persona con pertenencia en varias): es una decisión declarada y no se corta.
     if valor is None and getattr(cls, "_tenant_filter_include_global", False):
-        from app.core.codigos_de_error import error
         logger.warning("tenant: la empresa %s intenta cambiar la fila global %s de %s",
                        org, getattr(obj, "id", "?"), tabla)
         raise error(403, "valor_sistema_no_editable")
@@ -1463,4 +1470,4 @@ def _vigilar_escrituras_al_guardar(session, flush_context, instances) -> None:
 
 # PENDIENTE 14 (06-12-2026): la caché corta de rol/GRC/ABAC registra al cargar sus avisos de escritura; se carga con
 # la sesión para que un proceso que solo escribe (worker, script) también avise a los demás.
-from app.core import cache_de_politicas as _cache_de_politicas  # noqa: E402,F401
+from app.core import cache_de_politicas as _cache_de_politicas  # noqa: F401

@@ -23,6 +23,17 @@ from app.db.session import get_db
 from app.models.user import User
 from app.core.codigos_de_error import desde_valor
 from app.core.topes_de_texto import TextoId
+from app.models.service_desk import Ticket
+from app.services.etiquetas_legibles import etiquetas
+from app.services.service_desk.alert_correlation_service import (
+    _enrich_cluster_score,
+    get_correlation_stats,
+    merge_cluster_to_problem as _merge,
+    run_correlation_scan_job,
+    tickets_por_id,
+)
+from app.services.service_desk.incident_intelligence_service import deduplicate_new_ticket
+from app.services.service_desk.ticket_ops_service import commit_or_rollback
 
 router = APIRouter(tags=["Service Desk - Alert Correlation"])
 
@@ -67,9 +78,9 @@ def list_alert_clusters(
     Clusters are scored using CI affinity, category, priority, temporal proximity,
     and semantic title similarity (when embeddings are available).
     """
+    # import tardío: los tests sustituyen `cluster_open_alerts`
     from app.services.service_desk.alert_correlation_service import (
         cluster_open_alerts,
-        _enrich_cluster_score,
     )
 
     org = _org_objetivo(current_user, organization_id)
@@ -82,17 +93,12 @@ def list_alert_clusters(
 
     # Semantic enrichment
     if clusters:
-        from app.services.service_desk.alert_correlation_service import (
-            _enrich_cluster_score,
-            tickets_por_id,
-        )
 
         tickets_map = tickets_por_id(
             db, [tid for c in clusters for tid in c.ticket_ids])
         clusters = [_enrich_cluster_score(c, tickets_map, db, org) for c in clusters]
 
     # Sin ids a la vista (30-11-2026): el CI por «código · nombre».
-    from app.services.etiquetas_legibles import etiquetas
     rotulos_ci = etiquetas(db, org, "ci", [c.ci_id for c in clusters] + [x for c in clusters for x in c.root_ci_ids])
     return APIResponse.ok(data={
         "window_hours": window_hours,
@@ -129,7 +135,6 @@ def alert_cluster_stats(
     db: Session = Depends(get_db),
 ):
     """Return aggregate correlation stats for the current window."""
-    from app.services.service_desk.alert_correlation_service import get_correlation_stats
 
     org = _org_objetivo(current_user, organization_id)
     return APIResponse.ok(data=get_correlation_stats(db, organization_id=org))
@@ -153,8 +158,6 @@ def merge_cluster_to_problem(
     an AI-generated RCA suggestion.
     """
 
-    from app.services.service_desk.alert_correlation_service import merge_cluster_to_problem as _merge
-    from app.services.service_desk.ticket_ops_service import commit_or_rollback
 
     try:
         result = _merge(db, ticket_ids=payload.ticket_ids, current_user=current_user, auto_rca=payload.auto_rca)
@@ -182,12 +185,12 @@ def run_correlation_scan(
     generate Problem records if none already exist.
     """
 
-    from app.services.service_desk.alert_correlation_service import run_correlation_scan_job
 
     org = _org_objetivo(current_user, organization_id)
     # Segunda auditoria 2026-11 (n.º 20): el escaneo (puntuacion semantica y
     # RCA con IA por cada Problem creado) va al worker. Con cola: 202
     # `{status: "queued"}`. Sin cola, como siempre.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     resultado = encolar(run_correlation_scan_job, organization_id=org, _sesion=db)
     if resultado is EN_COLA:
@@ -215,9 +218,6 @@ def deduplicate_ticket(
 
     Returns: {is_duplicate, parent_ticket_id, parent_number}
     """
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.incident_intelligence_service import deduplicate_new_ticket
-    from app.services.service_desk.ticket_ops_service import commit_or_rollback
 
     ticket = org_scoped_or_404(db, Ticket, ticket_id, current_user, detail="Ticket not found")
 

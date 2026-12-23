@@ -9,7 +9,6 @@ import enum
 import json
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.exc import OperationalError
-from typing import Optional
 from app.core.config import settings
 from app.services.settings_service.por_empresa import iva_de_empresa, moneda_de_empresa
 from app.models.user import User
@@ -20,7 +19,7 @@ from app.services.numbering import next_numbered_code
 from app.schemas.billing_reports import InvoiceOut, InvoiceLineOut
 from app.models.billing_reports import InvoiceLine as _InvoiceLine
 from app.db.session import is_postgres
-from app.core import timeutil
+from app.core import dinero, timeutil
 from app.core.errores import ErrorDeDominio
 
 from app.services.billing_reports_service._comun import (
@@ -33,6 +32,11 @@ from app.services.billing_reports_service._comun import (
 )
 from app.core.codigos_de_error import error
 from app.services.textos_guardados import pintar_campo
+from app.models.billing_reports import InvoiceStatus
+from app.models.financial import ProjectMilestone
+from app.models.project import Project
+from app.services.approval_engine._base import elegir_flujo
+from app.services.currency_rates_service import tipo_exacto
 
 
 # Obtener una factura por ID
@@ -45,8 +49,9 @@ def crear_enlace_de_pago(db: Session, invoice_id: str) -> dict:
 
     Reutiliza el enlace ya generado (idempotente de cara al usuario).
     """
-    from app.models.billing_reports import InvoiceStatus
-    from app.services import stripe_service
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cobros_service import por_cobrar
+    from app.services import stripe_service  # import tardío: ídem
 
     invoice = get_invoice_by_id(db, invoice_id)
     if not invoice:
@@ -59,8 +64,7 @@ def crear_enlace_de_pago(db: Session, invoice_id: str) -> dict:
         raise error(501, "integracion_no_configurada", detail="El cobro con Stripe no está disponible: configura STRIPE_SECRET_KEY.", nombre="Stripe")
     if invoice.status == InvoiceStatus.paid:
         raise error(409, "factura_ya_pagada")
-    from app.services.cobros_service import por_cobrar
-    pendiente = float(por_cobrar(invoice))   # con cobros a cuenta o rectificada en parte, solo lo que falta
+    pendiente = por_cobrar(invoice)   # Decimal: con cobros a cuenta o rectificada en parte, solo lo que falta
     if pendiente <= 0:
         raise error(409, "factura_sin_nada_por_cobrar")
     moneda_factura = invoice.currency or moneda_de_empresa(db, registro=invoice)
@@ -124,6 +128,7 @@ def next_invoice_number(db: Session) -> str:
 
 
 def invoice_out(inv: Invoice) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.rectificativas_service import se_puede_rectificar
     return InvoiceOut(
         id=inv.id,
@@ -172,9 +177,10 @@ def invoice_out(inv: Invoice) -> dict:
 
 def _estado_de_cobro_vigente(inv: Invoice):
     """El estado de cobro a hoy (lo guardado puede haber vencido desde el último cobro)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cobros_service import estado_de_cobro
     if _estado(inv) in ("draft", "cancelled"):
         return None
-    from app.services.cobros_service import estado_de_cobro
     return estado_de_cobro(inv.total, inv.importe_cobrado or 0, inv.due_date)
 
 
@@ -197,14 +203,13 @@ def create_invoice(payload, current_user: User, db: Session) -> dict:
     # aceptaba el `amount` que mandara el navegador).
     for l in payload.lines:
         l["amount"] = importe_de_linea(l)
-    subtotal = sum(l.get("amount", 0) for l in payload.lines)
     org_id = (getattr(current_user, "organization_id", None) if not getattr(current_user, "is_superadmin", False) else getattr(project, "organization_id", None))
     # 18-11-2026: sin IVA ni moneda en la petición, los de la empresa de la factura
     # (antes el esquema ponía `settings.DEFAULT_TAX_RATE`/`DEFAULT_CURRENCY` globales).
     tax_rate = payload.tax_rate if payload.tax_rate is not None else iva_de_empresa(db, org_id)
     currency = payload.currency or getattr(project, "currency", None) or moneda_de_empresa(db, org_id)
-    tax_amount = round(subtotal * tax_rate / 100, 2)
-    total = round(subtotal + tax_amount, 2)
+    # PENDIENTE 105: en Decimal, un solo redondeo comercial por importe (antes float y `round`, que va al par).
+    subtotal, tax_amount, total = dinero.totales((l["amount"] for l in payload.lines), tax_rate)
 
     inv = Invoice(
         number=next_invoice_number(db),
@@ -219,7 +224,7 @@ def create_invoice(payload, current_user: User, db: Session) -> dict:
         due_date=payload.due_date,
         tax_rate=tax_rate,
         tax_amount=tax_amount,
-        subtotal=round(subtotal, 2),
+        subtotal=subtotal,
         total=total,
         currency=currency,
         notes=payload.notes,
@@ -258,7 +263,7 @@ def create_invoice(payload, current_user: User, db: Session) -> dict:
             tenant_id=etiqueta_de_empresa(getattr(inv, "organization_id", None)),
             status=str(getattr(_status, "value", _status) or "draft"),
         ).inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; la factura ya esta creada
         _logger.debug("create_invoice: fallo best-effort ignorado", exc_info=True)
     inv = db.query(Invoice).options(
         joinedload(Invoice.project), joinedload(Invoice.lines)
@@ -266,12 +271,13 @@ def create_invoice(payload, current_user: User, db: Session) -> dict:
     return invoice_out(inv)
 
 
-def importe_de_linea(linea: dict) -> float:
-    """cantidad × precio × (1 − descuento %), redondeado a céntimos."""
-    cantidad = float(linea.get("quantity", 1) or 0)
-    precio = float(linea.get("unit_price", 0) or 0)
-    descuento = float(linea.get("discount_pct", 0) or 0)
-    return round(cantidad * precio * (1 - descuento / 100), 2)
+def importe_de_linea(linea: dict):
+    """cantidad × precio × (1 − descuento %), en `Decimal` redondeado una vez al céntimo (`app/core/dinero.py`)."""
+    try:
+        return dinero.importe_de_linea(linea.get("quantity", 1) or 0, linea.get("unit_price", 0) or 0,
+                                       linea.get("discount_pct", 0) or 0)
+    except ValueError:
+        raise error(422, "dem_valor_no_valido", campo="lines")
 
 
 # ── Ficha, edición y borrado (revisión 2026-11) ─────────────────────────────
@@ -312,7 +318,6 @@ def marcar_imputaciones_facturadas(db: Session, inv, imp_ids) -> None:
     ids = {str(i) for i in (imp_ids or []) if i}
     if not ids:
         return
-    from app.models.project import Project
     q = db.query(Imputation).filter(
         Imputation.id.in_(ids),
         Imputation.is_active.is_(True),
@@ -355,7 +360,7 @@ def editar_factura(db: Session, current_user: User, invoice_id: str, datos: dict
         datos = {k: v for k, v in datos.items() if k not in ("tax_rate", "currency", "due_date")}
     elif any(float(l.get("quantity", 1) or 0) < 0 for l in datos.get("lines") or []):
         raise error(422, "factura_cantidad_negativa")
-    antes = {"total": float(inv.total or 0), "lines": len(inv.lines)}
+    antes = {"total": dinero.a_float(inv.total), "lines": len(inv.lines)}
     for campo in _CABECERA_EDITABLE:
         if campo in datos:
             setattr(inv, campo, datos[campo])
@@ -378,18 +383,16 @@ def editar_factura(db: Session, current_user: User, invoice_id: str, datos: dict
                                                      else json.loads(l["source_ids"])),
                                organization_id=inv.organization_id))
         marcar_imputaciones_facturadas(db, inv, _imputaciones_de(nuevas))
-        subtotal = round(sum(importe_de_linea(l) for l in nuevas), 2)
+        importes = [importe_de_linea(l) for l in nuevas]
     else:
-        subtotal = round(sum(float(l.amount or 0) for l in inv.lines), 2)
-    inv.subtotal = subtotal
-    inv.tax_amount = round(subtotal * float(inv.tax_rate or 0) / 100, 2)
-    inv.total = round(subtotal + float(inv.tax_amount), 2)
+        importes = [l.amount for l in inv.lines]
+    inv.subtotal, inv.tax_amount, inv.total = dinero.totales(importes, inv.tax_rate or 0)
     if rectificativa:
         db.flush()
         db.expire(inv, ["lines"])
         rectificativas.validar_borrador(db, inv)
     audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number, old_values=antes,
-              new_values={"total": float(inv.total), "lines": len(datos.get("lines", inv.lines))})
+              new_values={"total": dinero.a_float(inv.total), "lines": len(datos.get("lines", inv.lines))})
     db.commit()
     db.expire_all()
     return obtener_factura(db, invoice_id)
@@ -403,7 +406,6 @@ def liberar_lo_facturado(db: Session, inv) -> None:
     que no se podían volver a facturar nunca; borrar un borrador soltaba las
     horas pero no los hitos. Ahora borrar y anular pasan por aquí.
     """
-    from app.models.financial import ProjectMilestone
     db.query(Imputation).filter(Imputation.invoiced_invoice_id == inv.id).update(
         {"is_invoiced": False, "invoiced_invoice_id": None}, synchronize_session=False)
     db.query(ProjectMilestone).filter(ProjectMilestone.invoice_id == inv.id).update(
@@ -415,7 +417,7 @@ def borrar_factura(db: Session, current_user: User, invoice_id: str) -> None:
     inv = _factura(db, invoice_id, bloquear=True)
     _exigir_borrador(inv)
     liberar_lo_facturado(db, inv)
-    audit_log(db, current_user, "DELETE", "invoices", inv.id, inv.number, old_values={"total": float(inv.total or 0)})
+    audit_log(db, current_user, "DELETE", "invoices", inv.id, inv.number, old_values={"total": dinero.a_float(inv.total)})
     db.delete(inv)
     db.commit()
 
@@ -428,10 +430,10 @@ def _aprobacion_antes_de_enviar(inv, current_user: User, db: Session) -> None:
     la solicitud y la factura se queda en borrador (409 con el motivo); al
     aprobarse en la bandeja pasa a enviada.
     """
-    from app.services.approval_engine import fuentes
-    from app.services.approval_engine._base import elegir_flujo
     # Una rectificativa se aprueba por su importe, sin signo.
-    if not elegir_flujo(db, "invoice", {"amount": abs(float(inv.total or 0)),
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
+    if not elegir_flujo(db, "invoice", {"amount": abs(dinero.a_float(inv.total)),
                                         "department": getattr(current_user, "department", None)}):
         return
     estado = fuentes.estado(db, "invoice", inv.id)
@@ -441,7 +443,7 @@ def _aprobacion_antes_de_enviar(inv, current_user: User, db: Session) -> None:
         raise error(409, "factura_pendiente_aprobacion")
     db.rollback()
     fuentes.abrir(db, "invoice", inv.id, f"Factura {inv.number} — {inv.client_name or ''}".strip(" —"),
-                  current_user.id, {"amount": abs(float(inv.total or 0)), "project_id": inv.project_id})
+                  current_user.id, {"amount": abs(dinero.a_float(inv.total)), "project_id": inv.project_id})
     raise error(409, "factura_enviada_a_aprobacion")
 
 
@@ -473,7 +475,6 @@ def _commit_financiero(db: Session) -> None:
 
 def _poner_estado(inv: Invoice, new_status: str) -> None:
     """Asigna el estado como enum si es uno válido; si no, como texto (y se avisa en el log)."""
-    from app.models.billing_reports import InvoiceStatus
     try:
         inv.status = InvoiceStatus(new_status)
     except Exception:
@@ -516,7 +517,7 @@ def _cambiar_estado(db: Session, inv: Invoice, old_status: str, new_status: str,
     # PENDIENTE 74: lo cobrado manda. «Pagada» sin detalle = un cobro por lo pendiente (queda en `cobros`);
     # una factura con cobros no se anula (se rectifica); el resto recalcula el estado de cobro.
     from app.services import cobros_service
-    if new_status == "cancelled" and float(inv.importe_cobrado or 0) > 0:
+    if new_status == "cancelled" and (inv.importe_cobrado or 0) > 0:
         raise error(409, "factura_con_cobros_no_se_anula")
     if new_status == "paid":
         cobros_service.cobro_de_sistema(db, inv, medio="otro", user=current_user)
@@ -529,16 +530,15 @@ def _cambiar_estado(db: Session, inv: Invoice, old_status: str, new_status: str,
         liberar_lo_facturado(db, inv)
 
 
-def _a_moneda_base(db: Session, importe: float, moneda: str, base: str, fecha) -> Optional[float]:
-    """El importe en la moneda de la empresa con el tipo vigente en la fecha; None si no hay tipo."""
-    from app.services.currency_rates_service import get_rate, get_rate_inverse
+def _a_moneda_base(db: Session, importe, moneda: str, base: str, fecha):
+    """El importe (`Decimal`) en la moneda de la empresa con el tipo vigente en la fecha; None si no hay tipo.
+
+    PENDIENTE 129 (22-12-2026): por el resolutor único (`tipo_exacto`, en `Decimal`); antes leía las filas por su
+    cuenta (directo → inverso) y una moneda sin par directo con la base pero con EUR se quedaba sin convertir."""
     if not importe or (moneda or base) == base:
-        return float(importe or 0)
-    r = get_rate(db, moneda, base, fecha)
-    if r and r.rate:
-        return float(importe) * r.rate
-    r = get_rate_inverse(db, moneda, base, fecha)
-    return float(importe) / r.rate if r and r.rate else None
+        return dinero.redondear(importe or 0)
+    tipo = tipo_exacto(db, moneda, base, fecha)
+    return dinero.convertir(importe, tipo) if tipo else None
 
 
 def get_invoice_summary(db: Session) -> dict:
@@ -547,6 +547,7 @@ def get_invoice_summary(db: Session) -> dict:
     Revisión 2026-11: antes se sumaban los importes tal cual, en la moneda de
     cada factura. Ahora cada una se convierte con el tipo de su fecha de emisión;
     la que no tiene tipo de cambio no se suma y se dice aparte, por moneda.
+    PENDIENTE 105: las sumas y la proporción cobrada, en `Decimal`; a JSON, número.
     """
     org_id = _tenant_org_id(db)
     base = moneda_de_empresa(db, org_id)
@@ -558,32 +559,32 @@ def get_invoice_summary(db: Session) -> dict:
     for inv in invoices:
         v = _a_moneda_base(db, inv.total or 0, (inv.currency or base).upper(), base, inv.issue_date or hoy)
         if v is None:
-            sin_tipo[inv.currency] = round(sin_tipo.get(inv.currency, 0) + float(inv.total or 0), 2)
-        convertido[inv.id] = v or 0.0
-        e = by_status.setdefault(inv.status, {"count": 0, "total": 0.0})
+            sin_tipo[inv.currency] = sin_tipo.get(inv.currency, dinero.CERO) + dinero.a_decimal(inv.total)
+        convertido[inv.id] = v or dinero.CERO
+        e = by_status.setdefault(inv.status, {"count": 0, "total": dinero.CERO})
         e["count"] += 1
         e["total"] += convertido[inv.id]
 
-    def suma(lista):
-        return round(sum(convertido[i.id] for i in lista), 2)
-
     # PENDIENTE 74: lo cobrado sale de los cobros (también los parciales); lo pendiente, del saldo. Una factura
     # cobrada cuenta entera aunque no tenga el detalle de sus cobros (datos importados o anteriores a la 350).
-    def cobrado(i) -> float:
+    def cobrado(i):
         if _estado(i) == "paid":
             return convertido[i.id]
-        return convertido[i.id] * (float(i.importe_cobrado or 0) / float(i.total)) if i.total else 0.0
+        return dinero.proporcion(convertido[i.id], i.importe_cobrado or 0, i.total or 0)
+
+    def suma(importes) -> float:
+        return dinero.a_float(dinero.sumar(importes))
     abiertas = [i for i in invoices if _estado(i) in ("sent", "overdue")]
     overdue = [i for i in abiertas if i.due_date and i.due_date < hoy]
     return {
         "currency": base,
-        "by_status": {k: {"count": v["count"], "total": round(v["total"], 2)} for k, v in by_status.items()},
-        "total_invoiced": suma(invoices),
-        "total_paid": round(sum(cobrado(i) for i in invoices if _estado(i) not in ("draft", "cancelled")), 2),
-        "total_pending": round(sum(convertido[i.id] - cobrado(i) for i in abiertas), 2),
+        "by_status": {k: {"count": v["count"], "total": dinero.a_float(v["total"])} for k, v in by_status.items()},
+        "total_invoiced": suma(convertido[i.id] for i in invoices),
+        "total_paid": suma(cobrado(i) for i in invoices if _estado(i) not in ("draft", "cancelled")),
+        "total_pending": suma(convertido[i.id] - cobrado(i) for i in abiertas),
         "overdue_count": len(overdue),
-        "overdue_amount": round(sum(convertido[i.id] - cobrado(i) for i in overdue), 2),
-        "sin_tipo_de_cambio": sin_tipo,
+        "overdue_amount": suma(convertido[i.id] - cobrado(i) for i in overdue),
+        "sin_tipo_de_cambio": {m: dinero.a_float(v) for m, v in sin_tipo.items()},
     }
 
 

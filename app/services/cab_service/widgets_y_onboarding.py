@@ -12,6 +12,7 @@ from app.models.cab import DashboardWidget
 from app.models.cab import OnboardingState
 from app.models.user import UserRole
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import rotulo, texto
 
 
 # ─── Dashboard widget helpers ─────────────────────────────────────────────────
@@ -35,7 +36,6 @@ AVAILABLE_WIDGETS = [
 
 def catalogo_de_widgets() -> list[dict]:
     """`AVAILABLE_WIDGETS` con la etiqueta en el idioma de la petición."""
-    from app.services.textos_de_salida import rotulo
     return [{**w, "label": rotulo("widget", w["type"])} for w in AVAILABLE_WIDGETS]
 
 
@@ -118,7 +118,6 @@ ONBOARDING_STEPS = [
 
 def pasos_de_onboarding() -> list[dict]:
     """Los pasos con su título y descripción en el idioma de la petición."""
-    from app.services.textos_de_salida import texto
     return [{**p, "title": texto(f"onboarding.{p['id']}.titulo"), "description": texto(f"onboarding.{p['id']}.descripcion")}
             for p in ONBOARDING_STEPS]
 

@@ -54,7 +54,7 @@
 /* Por el ancho del hueco del panel (antes @media por el de la ventana):
    menos de 880 px → KPIs a media fila y tablas a fila entera; menos de 560 px
    → todo a fila entera. */
-@container sdp-rejilla (max-width: 880px) {
+@container sdp-rejilla (width <= 900px) {
   .sdp-widget[data-tamano='4'] { grid-column: span 6; }
   .sdp-widget[data-tamano='8'] { grid-column: span 12; }
 }

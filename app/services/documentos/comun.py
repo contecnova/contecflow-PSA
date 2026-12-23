@@ -32,7 +32,9 @@ RECURSO_TIPO = "documentos_tipos"
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def hoy() -> date:
@@ -48,10 +50,6 @@ def aware(valor: Optional[datetime]) -> Optional[datetime]:
 
 def valor(enum_o_texto) -> str:
     return getattr(enum_o_texto, "value", enum_o_texto) or ""
-
-
-def indice_de_nivel(nivel) -> int:
-    return NIVELES.index(valor(nivel))
 
 
 # ── Clasificación ────────────────────────────────────────────────────────────
@@ -80,12 +78,14 @@ def por_encima(nivel: str, tope: str) -> bool:
 
 def _ajuste_str(db, clave: str, org) -> Optional[str]:
     from app.core.config import settings
+    # import tardío: ciclo con app.services.settings_service
     from app.services.settings_service import get_runtime_str
     return get_runtime_str(db, clave, org) or getattr(settings, clave, None)
 
 
 def _ajuste_int(db, clave: str, org) -> int:
     from app.core.config import settings
+    # import tardío: ciclo con app.services.settings_service
     from app.services.settings_service import get_runtime_int
     leido = get_runtime_int(db, clave, org)
     return int(leido if leido is not None else getattr(settings, clave))
@@ -114,6 +114,7 @@ def auditar(db, usuario, accion: str, recurso: str, ident, nombre=None, *, antes
 
     Desde un trabajo de fondo no hay sesión de empresa: la entrada se sella con `org`.
     """
+    # import tardío: ciclo con app.services.audit
     from app.services.audit import audit_log
     entrada = audit_log(db, usuario, accion, recurso, str(ident) if ident is not None else None, nombre,
                         old_values=antes, new_values=despues, metadata=metadatos)
@@ -130,6 +131,7 @@ def empresa_de(db, usuario) -> Optional[str]:
 def tiene_capacidad(db, usuario, capacidad: str) -> bool:
     if getattr(usuario, "is_superadmin", False):
         return True
+    # import tardío: ciclo con app.core.capacidades
     from app.core.capacidades import tiene
     try:
         return tiene(db, usuario, capacidad)

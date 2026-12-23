@@ -9,9 +9,12 @@ from datetime import datetime, timezone
 
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
+from app.core import dinero
 from app.models.billing_reports import Invoice, InvoiceLine
 from app.models.cab import IntegrationConfig
 from app.models.clients import Client
+from app.services.integration_credentials_service import config_de_conexion, guardar_config_de_conexion
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +37,6 @@ def config_contable(db: Session, fila) -> dict:
     en la cadena de auditoría, `guardar_secreto_de_conexion`) y confirma, para no perderlos
     aunque la operación que los pidió falle después.
     """
-    from app.services.integration_credentials_service import config_de_conexion, guardar_config_de_conexion
     cfg = config_de_conexion(db, fila)
 
     def al_renovar(tokens: dict) -> None:
@@ -95,8 +97,8 @@ def import_xero_contacts(db: Session, contacts: list, actor=None) -> int:
     """Crea clientes desde contactos Xero; omite duplicados por nombre. Devuelve el número importado.
 
     PENDIENTE 55 [A2]: cada alta deja rastro en la cadena de auditoría (antes, ninguno)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.textos_de_salida import texto
     imported = 0
     for c in contacts:
         existing = db.query(Client).filter(Client.name == c["name"]).first()
@@ -170,6 +172,7 @@ def enviar_facturas_pendientes(db: Session, provider: str, cfg: dict, limit: int
     Integraciones (antes este ultimo solo contaba facturas y no enviaba nada).
     Devuelve una fila por factura: `synced`, `already_synced` o `error`.
     """
+    # import tardío: los tests sustituyen `push_invoice_to_quickbooks`
     from app.services.integrations import push_invoice_to_quickbooks, push_invoice_to_xero
     push_fn = push_invoice_to_xero if provider == "xero" else push_invoice_to_quickbooks
     results = []
@@ -184,7 +187,6 @@ def enviar_facturas_pendientes(db: Session, provider: str, cfg: dict, limit: int
         if not inv.client_name:
             results.append({"invoice_number": inv.number, "status": "error", "error": "sin_cliente"})
             continue
-        from app.models.billing_reports import InvoiceLine
         lineas = db.query(InvoiceLine).filter(InvoiceLine.invoice_id == inv.id).order_by(InvoiceLine.order).all()
         inv_data = {
             "number":       inv.number,
@@ -193,13 +195,13 @@ def enviar_facturas_pendientes(db: Session, provider: str, cfg: dict, limit: int
             "currency":     inv.currency,
             "issue_date":   str(inv.issue_date) if inv.issue_date else "",
             "due_date":     str(inv.due_date)   if inv.due_date   else "",
-            "subtotal":     inv.subtotal or 0,
-            "total":        inv.total    or 0,
+            "subtotal":     dinero.a_float(inv.subtotal),   # PENDIENTE 105: Decimal → número JSON
+            "total":        dinero.a_float(inv.total),
             "notes":        inv.notes    or "",
             "rectificativa": bool(inv.motivo_rectificacion),
             "lines": [{"description": li.description, "quantity": li.quantity or 1,
-                       "unit_price": round(float(li.amount or 0) / float(li.quantity or 1), 2)
-                       if li.amount is not None else (li.unit_price or 0)} for li in lineas],
+                       "unit_price": dinero.a_float(dinero.proporcion(li.amount, 1, li.quantity or 1))
+                       if li.amount is not None else dinero.a_float(li.unit_price)} for li in lineas],
         }
         r = push_fn(cfg, inv_data)
         if r.get("ok"):

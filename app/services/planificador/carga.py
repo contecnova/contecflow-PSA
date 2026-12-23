@@ -21,6 +21,10 @@ from app.core.invalidacion_por_tablas import vigilar
 from app.models.task import Task, TaskStatus
 from app.services.planificador.calendario import cargar_calendarios
 from app.services.planificador.nivelacion import _horas_por_dia
+from app.models.user import User
+from app.services.dashboard_service import con_cache_del_panel
+from app.services.planificador.servicio import proyecto_visible
+from app.services.politica_de_visibilidad import ids_de_personas_visibles
 
 
 #: Lo que cambia la carga: tareas, personas y todo lo que decide su horario. Al confirmar una escritura en
@@ -43,8 +47,7 @@ def carga_por_semana(db: Session, user, project_id: Optional[str] = None,
     **todas** sus tareas (una persona sobrecargada lo está por la suma); el
     detalle `project_hours` dice cuánto es de este proyecto.
     """
-    from app.models.user import User
-    from app.services.politica_de_visibilidad import ids_de_personas_visibles
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     org = getattr(user, "organization_id", None)
@@ -53,7 +56,6 @@ def carga_por_semana(db: Session, user, project_id: Optional[str] = None,
     fin = inicio + timedelta(weeks=semanas) - timedelta(days=1)
 
     if project_id:
-        from app.services.planificador.servicio import proyecto_visible
         proyecto_visible(db, user, project_id)
         personas = {u for (u,) in db.query(Task.assignee_id).filter(
             Task.project_id == project_id, Task.assignee_id.isnot(None), Task.is_active.is_(True)).distinct()}
@@ -64,7 +66,6 @@ def carga_por_semana(db: Session, user, project_id: Optional[str] = None,
         personas &= set(visibles)
     if not personas:
         return {"from": inicio.isoformat(), "weeks": semanas, "people": []}
-    from app.services.dashboard_service import con_cache_del_panel
     # Las personas van en la clave: dos jefes con equipos distintos no comparten respuesta.
     quienes = hashlib.sha256(",".join(sorted(personas)).encode()).hexdigest()
     return con_cache_del_panel(_CACHE, db, org, lambda: _calcular(db, org, personas, inicio, fin, semanas, project_id),
@@ -73,7 +74,7 @@ def carga_por_semana(db: Session, user, project_id: Optional[str] = None,
 
 def _calcular(db: Session, org: Optional[str], personas: set, inicio: date, fin: date, semanas: int,
               project_id: Optional[str]) -> dict:
-    from app.models.user import User
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
 
     nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(personas)).all())

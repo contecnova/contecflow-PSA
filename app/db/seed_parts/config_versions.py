@@ -3,12 +3,14 @@ import json
 import os
 
 from app.core.config import settings
+import datetime
+from app.db.base import Base
+from app.models.ai_chat import AIGovernanceConfig
+from app.models.cab import EmailTemplate
+from app.models.mfa import Budget, BudgetLine, SlackConfig
 
 def seed_v14(db):
     """Seed v14 — email templates, onboarding states for existing users, demo widget layouts."""
-    from app.models.cab import EmailTemplate
-    import json
-    from app.db.base import Base
     from app.db.session import engine as _eng_v14
     Base.metadata.create_all(bind=_eng_v14)
 
@@ -67,8 +69,6 @@ def seed_v14(db):
 
 def seed_v15(db):
     """Seed v15 — default Slack config, sample budget."""
-    from app.models.mfa import SlackConfig, Budget, BudgetLine
-    import datetime
 
     if db.query(SlackConfig).count() == 0:
         db.add(SlackConfig(
@@ -101,7 +101,6 @@ def seed_v15(db):
 
 def seed_v16(db):
     """Seed v16 — AI governance config defaults."""
-    from app.models.ai_chat import AIGovernanceConfig
     modules = [
         "nexusassist", "nexusagent", "nexusoracle",
         "meeting_assistant", "contract_intelligence", "knowledge_base", "voice",

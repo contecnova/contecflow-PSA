@@ -43,10 +43,23 @@ import re
 import shutil
 import subprocess
 import tempfile
-from datetime import datetime, timezone
 from typing import Optional
 
 from app.services.conocimiento import ajustes
+import httpx
+from app.core.codigos_de_error import error
+from app.core.reintentos_http import con_reintentos
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.models.conocimiento import DocumentoTranscripcion as T
+from app.models.documents import Document, DocumentVersion
+from app.services.conocimiento import proveedores
+from app.services.conocimiento.extraer import Bloque, Extraccion, TRANSCRIPCION_PENDIENTE, es_medio
+from app.services.conocimiento.idioma import de_la_empresa
+from app.services.documentos.comun import CLASIFICACIONES, RECURSO, auditar, por_encima, tope_ia_externa
+from app.services.settings_service import outbound_ai_timeout
+from app.services.stt.base import cuerpo_de_transcripcion
+from sqlalchemy import event, or_
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +70,9 @@ _FRASE = re.compile(r"(?<=[.!?。！？])\s+")
 
 
 def _ahora():
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 # ── Lo que pide la fuente `documento` ────────────────────────────────────────
@@ -67,13 +82,11 @@ def activo(db, org) -> bool:
 
 
 def de_la_version(db, org, version_id):
-    from app.models.conocimiento import DocumentoTranscripcion as T
     return db.query(T).filter(T.organization_id == org, T.version_id == version_id).first()
 
 
 def asegurar(db, org, doc, version, *, usuario=None, reiniciar: bool = False):
     """La fila de la transcripción de `version` (nueva en `pendiente` si no había). No confirma."""
-    from app.models.conocimiento import DocumentoTranscripcion as T
     fila = de_la_version(db, org, version.id)
     if fila is None:
         fila = T(organization_id=org, documento_id=doc.id, version_id=version.id, estado="pendiente", intentos=0,
@@ -88,16 +101,16 @@ def asegurar(db, org, doc, version, *, usuario=None, reiniciar: bool = False):
 
 def encolar_transcripcion(db, org, transcripcion_id: str) -> None:
     """Tras confirmar: a la cola `documentos`; sin Redis, a la tarea periódica (no en la petición)."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import SIN_COLA_PLANIFICADOR, encolar
     try:
         encolar(transcribir_en_fondo, transcripcion_id, _organizacion=org, _sin_cola=SIN_COLA_PLANIFICADOR)
-    except Exception:  # noqa: BLE001  la tarea periódica la recoge igual
+    except Exception:  # la tarea periódica la recoge igual
         logger.warning("medios: no se pudo encolar la transcripción %s", transcripcion_id, exc_info=True)
 
 
 def extraccion_de(db, org, doc, version):
     """La `Extraccion` de un medio: sus segmentos si está transcrito; si no, la pide y avisa."""
-    from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE, Bloque, Extraccion
     if not activo(db, org):
         return Extraccion(aviso="transcripcion_desactivada")
     aj = ajustes.entero(db, "CONOCIMIENTO_MEDIO_MB_MAX", org, 1)
@@ -114,7 +127,6 @@ def extraccion_de(db, org, doc, version):
     nueva = fila is None
     fila = asegurar(db, org, doc, version)
     if nueva:
-        from sqlalchemy import event
         sesion = db
 
         @event.listens_for(sesion, "after_commit", once=True)
@@ -133,7 +145,6 @@ def _num(v) -> Optional[float]:
 # ── Proveedores ──────────────────────────────────────────────────────────────
 
 def _idioma_de(db, org, doc) -> Optional[str]:
-    from app.services.conocimiento.idioma import de_la_empresa
     return de_la_empresa(db, org)
 
 
@@ -150,7 +161,7 @@ def _ffmpeg_a_wav(raw: bytes, nombre: str) -> Optional[bytes]:
         try:
             subprocess.run([binario, "-y", "-loglevel", "error", "-i", entrada, "-vn", "-ac", "1", "-ar", "16000",
                             salida], check=True, capture_output=True, timeout=1800)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.info("medios: ffmpeg no pudo sacar el audio", exc_info=True)
             return None
         with open(salida, "rb") as f:
@@ -170,7 +181,7 @@ def _duracion(raw: bytes, nombre: str) -> Optional[float]:
             r = subprocess.run([binario, "-v", "error", "-show_entries", "format=duration", "-of",
                                 "default=noprint_wrappers=1:nokey=1", ruta], check=True, capture_output=True, timeout=120)
             return float(r.stdout.decode().strip() or 0) or None
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.debug("_duracion: excepcion ignorada", exc_info=True)
             return None
 
@@ -189,7 +200,7 @@ def _segmentos_de(lista) -> list[dict]:
 def _faster_whisper(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[dict]:
     try:
         from faster_whisper import WhisperModel
-    except Exception:  # noqa: BLE001  extra opcional
+    except Exception:  # extra opcional
         logger.debug("_faster_whisper: excepcion ignorada", exc_info=True)
         return None
     from app.core.config import settings
@@ -214,7 +225,9 @@ def segmentos_de_whisper_cpp(datos: dict) -> dict:
 
 
 def _whisper_cli(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[dict]:
-    from app.core.config import settings
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.stt.whisper_local_stt import es_whisper_cpp
+    from app.core.config import settings  # import tardío: ídem
     binario = settings.WHISPER_LOCAL_BIN or settings.WHISPER_BIN or "whisper"
     if not shutil.which(binario):
         return None
@@ -224,7 +237,6 @@ def _whisper_cli(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[dic
         ruta = os.path.join(td, f"entrada{ext}")
         with open(ruta, "wb") as f:
             f.write(raw)
-        from app.services.stt.whisper_local_stt import es_whisper_cpp
         cpp = es_whisper_cpp(binario)
         if cpp:  # PENDIENTE 47: whisper.cpp (`whisper-cli`) tiene otras opciones y otro JSON (probado en Docker)
             cmd = [binario, "-m", modelo, "-oj", "-of", os.path.join(td, "entrada"), "-np", "-f", ruta,
@@ -248,7 +260,6 @@ def _whisper_cli(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[dic
 
 def _url_local(db, org) -> Optional[str]:
     """Servidor de transcripción local: el ajuste o la dirección de un proveedor LOCAL del Hub de IA."""
-    from app.services.conocimiento import proveedores
     url = ajustes.texto(db, "CONOCIMIENTO_STT_URL_LOCAL", org)
     if url:
         return url.rstrip("/") if proveedores._host_local(url) else None
@@ -261,9 +272,7 @@ def _servidor_local(db, org, raw: bytes, nombre: str, idioma: Optional[str]) -> 
     url = _url_local(db, org)
     if not url:
         return None
-    import httpx
     from app.core.config import settings
-    from app.services.settings_service import outbound_ai_timeout
     modelo = settings.STT_MODELO or settings.WHISPER_LOCAL_MODEL or settings.WHISPER_MODEL  # PENDIENTE 8: sin modelo fijo
     audio = _ffmpeg_a_wav(raw, nombre)
     datos = {"model": modelo, "response_format": "verbose_json"}
@@ -271,8 +280,6 @@ def _servidor_local(db, org, raw: bytes, nombre: str, idioma: Optional[str]) -> 
         datos["language"] = idioma
     ficheros = {"file": ("audio.wav", audio, "audio/wav") if audio else (nombre or "medio", raw,
                                                                        "application/octet-stream")}
-    from app.core.reintentos_http import con_reintentos
-    from app.services.stt.base import cuerpo_de_transcripcion
     # PENDIENTE 47: 429/503 con `Retry-After` se reintentan; un 200 con `error` (whisper.cpp) es un fallo, no vacío.
     r = con_reintentos(lambda: httpx.post(f"{url}/audio/transcriptions", data=datos, files=ficheros,
                                           timeout=outbound_ai_timeout(db, default=3600)), que="STT local")
@@ -302,6 +309,7 @@ def repartir(texto: str, duracion: Optional[float]) -> list[dict]:
 
 def _stt_de_la_empresa(db, org, raw: bytes, nombre: str, mime: Optional[str], idioma: Optional[str]) -> Optional[dict]:
     """STT configurado (puede ser externo): solo se llama si la clasificación lo permite (D6)."""
+    # import tardío: los tests sustituyen `transcribe_audio`
     from app.services.stt import STTError, transcribe_audio
     audio = _ffmpeg_a_wav(raw, nombre)
     try:
@@ -339,11 +347,9 @@ def _transcribir_bytes(db, org, raw: bytes, nombre: str, mime: Optional[str], id
 
 def transcribir(db, org: str, transcripcion_id: str) -> dict:
     """Transcribe una versión. Solo avanza desde `pendiente`/`sin_proveedor` (idempotente). Confirma."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.conocimiento import DocumentoTranscripcion as T
-    from app.models.documents import Document, DocumentVersion
-    from app.services.documentos.comun import CLASIFICACIONES, RECURSO, auditar, por_encima, tope_ia_externa
+    # import tardío: los tests sustituyen `clasificacion_efectiva`
     from app.services.documentos.servicio import clasificacion_efectiva
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
 
     fila = db.query(T).filter(T.id == transcripcion_id, T.organization_id == org).first()
@@ -366,7 +372,7 @@ def transcribir(db, org: str, transcripcion_id: str) -> dict:
         raw = file_storage.get_file_bytes(version.file_key)
         resultado, motivo = _transcribir_bytes(db, org, raw, version.file_name or "", version.file_mime_type,
                                                _idioma_de(db, org, doc), externo_permitido)
-    except Exception as exc:  # noqa: BLE001  binario roto, servidor caído, fichero perdido: se reintenta
+    except Exception as exc:  # binario roto, servidor caído, fichero perdido: se reintenta
         db.rollback()
         fila = db.get(T, transcripcion_id)
         fila.estado = "fallida" if (fila.intentos or 0) >= maximo else "pendiente"
@@ -394,13 +400,14 @@ def transcribir(db, org: str, transcripcion_id: str) -> dict:
         "version_id": version.id, "estado": "hecha", "proveedor": fila.proveedor, "local": fila.local,
         "segmentos": len(fila.segmentos), "duracion_s": fila.duracion_s, "aproximada": fila.aproximada,
         "clasificacion": clasificacion})
+    # import tardío: ciclo con app.services.conocimiento.indice
     from app.services.conocimiento import indice
     indice.marcar_pendiente(db, org, "documento", doc.id)
     db.commit()
     try:
         from app.core.segundo_plano import encolar
         encolar(indice.indexar_en_fondo, "documento", doc.id, _organizacion=org)
-    except Exception:  # noqa: BLE001  lo recoge `conocimiento-reintentar`
+    except Exception:  # lo recoge `conocimiento-reintentar`
         logger.warning("medios: no se pudo encolar el indexado de %s", doc.id, exc_info=True)
     return {"estado": "hecha", "segmentos": len(fila.segmentos), "local": fila.local}
 
@@ -415,7 +422,6 @@ def transcribir_en_fondo(db, transcripcion_id: str) -> dict:
 
 def transcribir_pendientes(db, org: str) -> dict:
     """Tarea `documentos-transcribir`: las pendientes (y las sin proveedor) por lotes."""
-    from app.models.conocimiento import DocumentoTranscripcion as T
     if not activo(db, org):
         return {"hechas": 0, "motivo": "desactivada"}
     lote = ajustes.entero(db, "CONOCIMIENTO_LOTE_TRANSCRIPCION", org, 1)
@@ -425,7 +431,7 @@ def transcribir_pendientes(db, org: str) -> dict:
     for i in ids:
         try:
             r = transcribir(db, org, i)
-        except Exception:  # noqa: BLE001  una rota no frena al resto
+        except Exception:  # una rota no frena al resto
             db.rollback()
             logger.warning("medios: transcripción %s rota", i, exc_info=True)
             r = {"estado": "error"}
@@ -436,7 +442,6 @@ def transcribir_pendientes(db, org: str) -> dict:
 # ── Pantalla, RGPD y purga ───────────────────────────────────────────────────
 
 def es_medio_de(version) -> bool:
-    from app.services.conocimiento.extraer import es_medio
     return version is not None and es_medio(version.file_name or "", version.file_mime_type)
 
 
@@ -456,8 +461,6 @@ def estado(db, org, doc, version) -> dict:
 
 def pedir(db, usuario, org, doc, version) -> dict:
     """Transcribir de nuevo (editor del documento). Auditado. Confirma."""
-    from app.core.codigos_de_error import error
-    from app.services.documentos.comun import RECURSO, auditar
     if not es_medio_de(version):
         raise error(422, "documento_no_es_medio")
     if not activo(db, org):
@@ -472,11 +475,8 @@ def pedir(db, usuario, org, doc, version) -> dict:
 def borrar(db, usuario, org, doc) -> dict:
     """Borra las transcripciones del documento y sus fragmentos (RGPD: voz de personas), salvo bloqueo
     legal (409). Quedan como `borrada` (sin segmentos) para no volver a transcribir solas. Confirma."""
-    from app.core.codigos_de_error import error
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.models.conocimiento import DocumentoTranscripcion as T
+    # import tardío: ciclo con app.services.conocimiento.indice
     from app.services.conocimiento import indice
-    from app.services.documentos.comun import RECURSO, auditar
     filas = db.query(T).filter(T.organization_id == org, T.documento_id == doc.id).all()
     bloqueos = bloqueos_activos(db, org) if filas else []
     if any(bloqueos and _bloqueo_de("documentos_transcripciones", f, bloqueos) for f in filas):
@@ -493,8 +493,6 @@ def borrar(db, usuario, org, doc) -> dict:
 
 def al_purgar(db, org, documento_id: str) -> int:
     """El documento se purgó: sus transcripciones se van con él (salvo bloqueo legal). No confirma."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.models.conocimiento import DocumentoTranscripcion as T
     filas = db.query(T).filter(T.organization_id == org, T.documento_id == documento_id).all()
     bloqueos = bloqueos_activos(db, org) if filas else []
     n = 0
@@ -508,9 +506,6 @@ def al_purgar(db, org, documento_id: str) -> int:
 
 def copia_rgpd(db, user_id: str) -> list[dict]:
     """Dónde hay transcripciones de lo que la persona subió o pidió transcribir (ubicación, no texto)."""
-    from sqlalchemy import or_
-    from app.models.conocimiento import DocumentoTranscripcion as T
-    from app.models.documents import DocumentVersion
     subidas = db.query(DocumentVersion.id).filter(DocumentVersion.created_by == user_id)
     filas = db.query(T).filter(or_(T.solicitada_por == user_id, T.version_id.in_(subidas))).all()
     return [{"documento_id": f.documento_id, "version_id": f.version_id, "estado": f.estado,
@@ -521,6 +516,5 @@ def copia_rgpd(db, user_id: str) -> list[dict]:
 def suprimir_rgpd(db, user_id: str) -> int:
     """Anonimiza quién pidió la transcripción. La transcripción es de la empresa (sigue a su documento,
     art. 17.3.b/e); si la voz de la persona debe borrarse, se usa `borrar` sobre el documento."""
-    from app.models.conocimiento import DocumentoTranscripcion as T
     return db.query(T).filter(T.solicitada_por == user_id).update({T.solicitada_por: None},
                                                                   synchronize_session=False)

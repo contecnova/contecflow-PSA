@@ -45,6 +45,27 @@ from app.core.codigos_de_error import error
 from app.core.errores import ErrorDeDominio
 from app.services.portal_valor import asistente as cuenta
 from app.services.portal_valor import comun
+from app.core.modulos_ia import comprobar_modulo
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.ai_chat import (
+    AIClientChatMessage,
+    AIClientChatMessage as M,
+    AIClientChatSession,
+    AIClientChatSession as S,
+)
+from app.services.conocimiento.portal import citas_del_portal
+from app.services.service_desk.asistente_del_portal import (
+    _ajuste,
+    _exigir,
+    _servicios_visibles,
+    idioma_de_la_respuesta,
+)
+from app.services.service_desk.duplicados import similitud_de_texto
+from app.services.service_desk.kb_calidad import buscar_correccion, fuentes, registrar_hueco
+from app.services.traduccion.idiomas import IDIOMAS
+from app.services.traduccion.kb import localizar
+from app.services.valoracion_de_respuestas import valorar_del_portal
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +137,6 @@ _PETICION = ('"peticion": {"titulo": "...", "descripcion": "..."} only if the cu
 # ── Conversación ────────────────────────────────────────────────────────────────────────────────────────────────────
 def _sesion(db, cliente, sesion_id: Optional[str]):
     """La conversación del cliente (la suya y de su empresa) o una nueva."""
-    from app.models.ai_chat import AIClientChatSession
     sesion = None
     if sesion_id:
         sesion = db.query(AIClientChatSession).filter(
@@ -131,14 +151,12 @@ def _sesion(db, cliente, sesion_id: Optional[str]):
 
 def _turnos(db, sesion) -> list[dict]:
     """Los últimos turnos de la conversación como contexto de la IA (el primero, del cliente)."""
-    from app.models.ai_chat import AIClientChatMessage as M
     filas = (db.query(M.role, M.content).filter(M.organization_id == sesion.organization_id, M.session_id == sesion.id)
              .order_by(M.created_at.desc()).limit(comun.MAX_TURNOS * 2).all())
     return comun.turnos_para_la_ia([{"role": r, "content": c} for r, c in reversed(filas)])
 
 
 def _guardar(db, sesion, rol: str, texto: str):
-    from app.models.ai_chat import AIClientChatMessage
     fila = AIClientChatMessage(organization_id=sesion.organization_id, session_id=sesion.id, role=rol,
                                content=(texto or "—")[:8000])
     db.add(fila)
@@ -175,7 +193,6 @@ class _Contexto:
 
     def servicios(self) -> list:
         if self._servicios is None:
-            from app.services.service_desk.asistente_del_portal import _servicios_visibles
             self._servicios = _servicios_visibles(self.db, self.cliente.organization_id)
         return self._servicios
 
@@ -191,7 +208,6 @@ def _empresa(db, cliente) -> bool:
 
 # ── Con IA: una sola llamada ────────────────────────────────────────────────────────────────────────────────────────
 def _prompt(ctx: _Contexto) -> str:
-    from app.services.traduccion.idiomas import IDIOMAS
     herramientas = [{"nombre": n, "descripcion": d, "args": a} for n, (_p, d, a) in SOPORTE.items()]
     herramientas += [{"nombre": h.nombre, "descripcion": h.descripcion, "args": h.propiedades}
                      for h in ctx.utiles.values()]
@@ -205,7 +221,6 @@ def _prompt(ctx: _Contexto) -> str:
 
 def _plan_de_la_ia(db, cliente, ctx: _Contexto, historial: list) -> tuple[Optional[dict], Optional[str]]:
     """`(plan, aviso)`: lo que pide la IA en su ÚNICA llamada, o None (sin IA; aviso si estaba encendida y falló)."""
-    from app.services.service_desk.asistente_del_portal import _ajuste
     if not _ajuste(db, "SD_PORTAL_ASSISTANT_AI", cliente.organization_id, "bool"):
         return None, None
     crudo = cuenta._ia(db, cliente, [*historial, {"role": "user", "content": ctx.texto}], _prompt(ctx))
@@ -238,7 +253,6 @@ def _por_palabras(db, cliente, ctx: _Contexto) -> list[tuple[str, dict]]:
 
 def _soporte_por_palabras(db, cliente, ctx: _Contexto, completo: str, n: str) -> list[tuple[str, dict]]:
     from app.services.service_desk import asistente_del_portal as sd
-    from app.services.service_desk.duplicados import similitud_de_texto
     minimo = float(sd._ajuste(db, "SD_PORTAL_ASSISTANT_MIN_MATCH", cliente.organization_id, "float") or 0)
     parecido, servicio = max(((similitud_de_texto(completo, f"{s.name} {s.description or ''}"), s.id)
                               for s in ctx.servicios()), default=(0, None))
@@ -268,10 +282,6 @@ def _tickets(db, cliente, args: dict, ctx: _Contexto, r: dict) -> Optional[str]:
 
 def _conocimiento(db, cliente, args: dict, ctx: _Contexto, r: dict) -> Optional[str]:
     """Base de conocimiento pública (corrección validada y artículos) y documentación publicada, con su cita."""
-    from datetime import datetime, timezone
-    from app.services.conocimiento.portal import citas_del_portal
-    from app.services.service_desk.kb_calidad import buscar_correccion, fuentes, registrar_hueco
-    from app.services.traduccion.kb import localizar
     consulta = str(args.get("consulta") or "").strip()[:300] or ctx.texto
     correccion = buscar_correccion(db, consulta, solo_publica=True)
     articulos = fuentes(db, consulta, solo_publico=True)
@@ -331,7 +341,6 @@ MANEJADORES = {"soporte_tickets": _tickets, "buscar_conocimiento": _conocimiento
 
 def _ejecutar(db, cliente, pedidas: list[tuple[str, dict]], ctx: _Contexto, r: dict) -> Optional[str]:
     """Ejecuta lo pedido (como mucho `MAX_HERRAMIENTAS`) y devuelve la intención de soporte (la primera)."""
-    from app.services.service_desk.asistente_del_portal import _exigir
     intencion = None
     for nombre, args in pedidas[:MAX_HERRAMIENTAS]:
         if nombre in SOPORTE:
@@ -351,12 +360,10 @@ def _ejecutar(db, cliente, pedidas: list[tuple[str, dict]], ctx: _Contexto, r: d
 
 def preguntar(db, cliente, mensaje: str, sesion_id: Optional[str] = None, idioma: Optional[str] = None) -> dict:
     """Responde al cliente con lo que haga falta (soporte, cuenta, proyectos, base de conocimiento, documentación)."""
-    from app.services.service_desk.asistente_del_portal import idioma_de_la_respuesta
     texto = (mensaje or "").strip()[:2000]
     if not texto:
         raise error(422, "mensaje_vacio")
     # El interruptor «portal_ai» de Gobierno de IA apaga el asistente del portal (403 `modulo_ia_desactivado`).
-    from app.core.modulos_ia import comprobar_modulo
     comprobar_modulo(db, cliente.organization_id, "portal_ai")
     idioma = idioma_de_la_respuesta(cliente, idioma)
     sesion = _sesion(db, cliente, sesion_id)
@@ -416,13 +423,13 @@ def cancelar(db, cliente, accion_id: str) -> dict:
 
 def historial(db, cliente, sesion_id: str) -> list:
     """Los mensajes de SU conversación (vacío si no es suya o ya no existe)."""
+    # import tardío: ciclo con app.services.ai_modules.client_portal
     from app.services.ai_modules.client_portal import list_client_chat_messages
     return list_client_chat_messages(db, cliente, sesion_id)
 
 
 def valorar(db, cliente, mensaje_id: str, util: bool, comentario: Optional[str] = None) -> dict:
     """👍/👎 de una respuesta suya; un 👎 apunta la pregunta en «Preguntas sin respuesta» de la base."""
-    from app.services.valoracion_de_respuestas import valorar_del_portal
     try:
         hecho = valorar_del_portal(db, cliente, mensaje_id, util, comentario)
     except LookupError:
@@ -445,7 +452,6 @@ def _ids(cuentas: list) -> list[str]:
 
 def rgpd_copia(db, cuentas: list, org) -> dict:
     """Sus conversaciones con el asistente del portal (preguntas y respuestas), para la copia del titular."""
-    from app.models.ai_chat import AIClientChatMessage as M, AIClientChatSession as S
     ids = _ids(cuentas)
     if not ids:
         return {}
@@ -463,8 +469,6 @@ def rgpd_copia(db, cuentas: list, org) -> dict:
 
 def rgpd_suprimir(db, cuentas: list, org) -> dict:
     """Borra sus conversaciones; las retenidas por un bloqueo legal (tipo `ai_client_chats`) se quedan."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.models.ai_chat import AIClientChatSession as S
     ids = _ids(cuentas)
     if not ids:
         return {}

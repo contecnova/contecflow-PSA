@@ -31,6 +31,9 @@ from typing import Optional
 
 from app.services.conocimiento import ajustes, proveedores, vectores
 from app.services.conocimiento.extraer import Bloque, Imagen
+from app.models.ai_providers import AIProvider
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, instruccion_de_idioma
+from sqlalchemy import or_
 
 logger = logging.getLogger(__name__)
 
@@ -74,9 +77,7 @@ def _con_vision(p) -> bool:
 
 
 def _configurado(db, org):
-    from sqlalchemy import or_
 
-    from app.models.ai_providers import AIProvider
     ident = ajustes.texto(db, "CONOCIMIENTO_VISION_PROVEEDOR_ID", org)
     if ident:
         return db.query(AIProvider).filter(
@@ -85,7 +86,7 @@ def _configurado(db, org):
     from app.services.ai_provider_service import get_default_provider
     try:
         return get_default_provider(db, is_superadmin=False, organization_id=org)
-    except Exception:  # noqa: BLE001  sin proveedores: se mira el local
+    except Exception:  # sin proveedores: se mira el local
         logger.debug("vision: sin proveedor por defecto", exc_info=True)
         return None
 
@@ -112,6 +113,7 @@ def proveedor_de_vision(db, org, clasificacion: Optional[str]) -> tuple[Optional
 # ── Imagen ───────────────────────────────────────────────────────────────────
 
 def _pil(imagen: Imagen, lado: int):
+    # import tardío: PIL no se carga al arrancar
     from PIL import Image
     pil = Image.open(io.BytesIO(imagen.datos))
     pil.load()
@@ -128,7 +130,6 @@ def _jpeg(pil) -> str:
 
 
 def _instruccion(idioma: Optional[str]) -> str:
-    from app.services.formato_regional import IDIOMA_DE_RESPALDO, instruccion_de_idioma
     return ("Describe esta imagen para un buscador de documentos de empresa: qué es (foto, esquema, plano, "
             "captura, gráfico…), qué se ve y el texto legible importante, en 2 a 5 frases. No identifiques a "
             "personas por su cara ni supongas nombres. " + instruccion_de_idioma(idioma or IDIOMA_DE_RESPALDO))
@@ -166,7 +167,7 @@ def fotogramas(raw: bytes, nombre: str, cada: int, maximo: int) -> tuple[list[Im
             subprocess.run([binario, "-nostdin", "-loglevel", "error", "-i", origen, "-vf", f"fps=1/{int(cada)}",  # nosec B603
                             "-frames:v", str(int(maximo)), "-q:v", "4", patron],
                            check=True, capture_output=True, timeout=max(60, maximo * 10))
-        except Exception:  # noqa: BLE001  vídeo raro, sin pista de vídeo o ffmpeg roto
+        except Exception:  # vídeo raro, sin pista de vídeo o ffmpeg roto
             logger.info("vision: ffmpeg no pudo sacar fotogramas", exc_info=True)
             return [], "fotogramas_fallidos"
         salida = []
@@ -185,7 +186,7 @@ def _legibles(imagenes: list[Imagen], lado: int, a: Analisis) -> tuple[list, lis
         try:
             pils.append(_pil(img, lado))
             validas.append(img)
-        except Exception:  # noqa: BLE001  imagen ilegible (formato raro): fuera, con aviso
+        except Exception:  # imagen ilegible (formato raro): fuera, con aviso
             logger.info("vision: imagen ilegible", exc_info=True)
             if "imagen_ilegible" not in a.avisos:
                 a.avisos.append("imagen_ilegible")
@@ -211,7 +212,7 @@ def _descripciones(db, org, pils: list, clasificacion: Optional[str], idioma: Op
         except PresupuestoDeIAAgotado:
             a.avisos.append("vision_tope_de_gasto")
             return salida
-        except Exception:  # noqa: BLE001  una imagen que falla no tumba el resto
+        except Exception:  # una imagen que falla no tumba el resto
             logger.warning("vision: la descripción falló", exc_info=True)
     if any(d is None for d in salida):
         a.avisos.append("vision_fallida")

@@ -25,6 +25,7 @@ from typing import Any, Iterable, Optional
 
 from app.core.codigos_de_error import error
 from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, normalizar
+from app.models.settings import AppSetting
 
 GRUPO = "portal_idiomas"
 CLAVE_ACTIVOS = "PORTAL_LANGUAGES"
@@ -33,6 +34,7 @@ CLAVES = (CLAVE_ACTIVOS, CLAVE_POR_DEFECTO)
 
 
 def _ss():
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service import runtime
     return runtime
 
@@ -127,7 +129,7 @@ def validar_clave(db, clave: str, valor: str, org_id: Optional[str]) -> str:
 def guardar(db, org_id: str, lista_pedida: Any, defecto_pedido: Optional[str], *, usuario=None,
             ip: Optional[str] = None, agente: Optional[str] = None) -> dict:
     """Guarda los dos ajustes JUNTOS (una transacción), deja rastro en la cadena y limpia la caché."""
-    from app.models.settings import AppSetting
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     lista, defecto = validar(lista_pedida, defecto_pedido)
     antes = ficha(db, org_id)

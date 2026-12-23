@@ -52,7 +52,7 @@ Una métrica es una cifra con una definición única. Sirve para que «horas fac
 
 ### Certificarla
 
-La certifica dirección, y nunca quien la creó. En su ficha, pulsa {{analitica.certificar}} y confirma: pasa a ser la cifra oficial en preguntas e informes. Si alguien la cambia, vuelve a borrador y hay que ensayarla y certificarla otra vez. {{analitica.retirar}} la saca de circulación.
+La certifica dirección, y nunca quien la creó. En su ficha, pulsa {{analitica.certificar}} y confirma: pasa a ser la cifra oficial en preguntas e informes. Si alguien la cambia, vuelve a borrador y hay que ensayarla y certificarla otra vez. {{analitica.retirar}} la saca de circulación. Las métricas que vienen con contecflow ya llegan certificadas por el producto (en la ficha, {{analitica.certificada}} dice «El producto»); si la empresa cambia una, vuelve a borrador y sigue estos mismos pasos.
 
 ## Enseñar a la aplicación cómo habláis
 

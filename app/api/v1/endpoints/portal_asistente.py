@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.client_portal import get_current_client
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.client_portal import ClientUser
@@ -22,7 +23,7 @@ router = APIRouter()
 
 
 @router.post("", summary="Preguntar al asistente del portal (cuenta, proyectos, soporte y base de conocimiento)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_PREGUNTA)
 def preguntar(request: Request, payload: s.PreguntaIn, db: Session = Depends(get_db),
               cliente: ClientUser = Depends(get_current_client)):
     return APIResponse.ok(data=asistente.preguntar(db, cliente, payload.mensaje, payload.sesion, payload.idioma))

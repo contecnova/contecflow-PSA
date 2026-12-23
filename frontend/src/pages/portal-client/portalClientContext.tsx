@@ -6,7 +6,7 @@ import { PRODUCT_FULL_NAME, PRODUCT_NAME } from '../../constants/brand'
 import React, { createContext, useContext, useState, useEffect, useId } from 'react'
 import { type AxiosResponse } from 'axios'
 import { useQuery } from '@tanstack/react-query'
-import { PORTAL_TRANSLATIONS as T, IDIOMA_FUENTE, idiomasActivosDelPortal } from '../../i18n/portalTranslations'
+import { IDIOMA_FUENTE, diccionarioDelPortal, idiomaDelPortalListo, idiomasActivosDelPortal, prepararIdiomaDelPortal } from '../../i18n/portalIdiomas'
 import { STATUS_CFG } from '../../constants/sharedStatus'
 import { useIdleTimeout } from '../../hooks/useIdleTimeout'
 import { crearClienteDeApi, desenvolverSobre } from '../../services/api/clienteBase'
@@ -115,10 +115,31 @@ export const LangContext = createContext('en')
 export type TraduccionesDelPortal = Record<string, Record<string, string>>
 export const PortalCustomContext = createContext<TraduccionesDelPortal>({})
 
-/** `T` con el tipo que el codigo ya usa: se indexa por codigo de idioma, que
- *  viene de la configuracion del usuario y no de la lista literal de hoy. El
- *  respaldo a espanol de mas abajo es justo el caso «no esta». */
-const TRADUCCIONES = T as unknown as Record<string, Record<string, string> | undefined>
+/** PENDIENTE 131 (22-12-2026): los diccionarios se cargan por idioma (`portalIdiomas.ts`); aquí solo se lee lo
+ *  cargado. `ProveedorDeIdiomaDelPortal` no pinta el portal hasta tener el idioma activo y el fuente. */
+
+/**
+ * Da el idioma del portal a sus hijos cuando su diccionario (y el castellano, respaldo de las claves) ya está
+ * descargado. Al cambiar de idioma sigue enseñando el anterior hasta que llega el nuevo, sin parpadeo; la primera vez
+ * no pinta nada (el chunk del idioma tarda lo que una petición pequeña). Sustituye a `<LangContext.Provider>`.
+ */
+export function ProveedorDeIdiomaDelPortal({ lang, children }: { lang: string; children?: React.ReactNode }) {
+  const [listo, setListo] = useState<string | null>(() => (idiomaDelPortalListo(lang) ? lang : null))
+  useEffect(() => {
+    if (idiomaDelPortalListo(lang)) { setListo(lang); return }
+    let vigente = true
+    prepararIdiomaDelPortal(lang)
+      .then(() => { if (vigente) setListo(lang) })
+      .catch((e: unknown) => {
+        // Sin red para el chunk: se sigue con lo que haya (el fuente, si llegó) en vez de dejar la pantalla en blanco.
+        console.warn('[portal] no se ha podido cargar el idioma', lang, e)
+        if (vigente) setListo(lang)
+      })
+    return () => { vigente = false }
+  }, [lang])
+  if (listo == null) return null
+  return <LangContext.Provider value={listo}>{children}</LangContext.Provider>
+}
 
 /** Código del idioma de la pantalla del portal (traducción en tiempo real, 16-11-2026):
  *  se manda como `?lang=` a la KB para recibir la versión publicada en ese idioma. */
@@ -140,8 +161,8 @@ export type TraductorDelPortal = (key: string, vars?: VariablesDelPortal) => str
 export function textoDelPortal(lang: string, key: string, custom: TraduccionesDelPortal = {}): string {
   if (custom[lang]?.[key]) return custom[lang][key]
   // PENDIENTE 70: el último respaldo es el idioma fuente de los textos (antes 'es' escrito aquí).
-  if (custom[IDIOMA_FUENTE]?.[key] && !TRADUCCIONES[lang]?.[key]) return custom[IDIOMA_FUENTE][key]
-  return TRADUCCIONES[lang]?.[key] || TRADUCCIONES[IDIOMA_FUENTE]?.[key] || key
+  if (custom[IDIOMA_FUENTE]?.[key] && !diccionarioDelPortal(lang)?.[key]) return custom[IDIOMA_FUENTE][key]
+  return diccionarioDelPortal(lang)?.[key] || diccionarioDelPortal(IDIOMA_FUENTE)?.[key] || key
 }
 
 /** Traductor del portal de clientes: lee los diccionarios `i18n/portal/*` (8
@@ -279,11 +300,25 @@ const borrarAlmacen = (clave: string) => {
   try { localStorage.removeItem(clave) } catch { /* accesorio: sin almacenamiento */ }
 }
 
+/** PENDIENTE 150 (22-12-2026): en el navegador solo queda una PISTA de que hubo sesión y las preferencias de idioma
+ *  (para abrir en el idioma bueno antes de que responda el servidor). Nada de la persona: ni nombre, ni correo, ni
+ *  ids; el perfil vive en memoria y se pide a `/portal/auth/me` al abrir (la sesión es la cookie del servidor). */
+export const CLAVE_PISTA_DEL_PORTAL = 'portal_sesion'
+export function pistaDelPortal(ficha: Record<string, unknown> | null | undefined): string {
+  const f = ficha || {}
+  return JSON.stringify({
+    language: f.language ?? null,
+    idioma_de_la_empresa: f.idioma_de_la_empresa ?? null,
+    idioma_de_la_instalacion: f.idioma_de_la_instalacion ?? null,
+    idiomas_activos: Array.isArray(f.idiomas_activos) ? f.idiomas_activos : null,
+    idioma_por_defecto: f.idioma_por_defecto ?? null,
+  })
+}
+
 export function ClientAuthProvider({ children }: { children?: React.ReactNode }) {
   const traducir = useLang()
-  const [client, setClient] = useState<ClienteDelPortal | null>(() => {
-    try { return JSON.parse(leerAlmacen('client_user') || 'null') } catch { /* accesorio: dato guardado corrupto; se pide entrar de nuevo */ return null }
-  })
+  // PENDIENTE 150: el perfil no se guarda en el navegador; hasta que responde `/me` se muestra la carga.
+  const [client, setClient] = useState<ClienteDelPortal | null>(null)
   const [isReady, setIsReady] = useState(false)
   const [idleEnabled, setIdleEnabled] = useState(false)
   const [idleMinutes, setIdleMinutes] = useState(30)
@@ -292,7 +327,8 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
     // Only probe /portal/auth/me when localStorage has a hint that a portal
     // session existed in this browser. First-time visitors of /portal go
     // straight to the login screen without a noisy 401 in the console.
-    const hasPortalHint = !!leerAlmacen('client_user')
+    borrarAlmacen('client_user')   // lo que guardaban las versiones anteriores (con datos de la persona)
+    const hasPortalHint = !!leerAlmacen(CLAVE_PISTA_DEL_PORTAL)
     if (!hasPortalHint) {
       setIsReady(true)
       return () => { mounted = false }
@@ -302,15 +338,15 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
         if (!mounted) return
         const me = _pickClientUiFields(res?.data)
         setClient(me)
-        if (me) guardarAlmacen('client_user', JSON.stringify(me))
-        else borrarAlmacen('client_user')
+        if (me) guardarAlmacen(CLAVE_PISTA_DEL_PORTAL, pistaDelPortal(me))
+        else borrarAlmacen(CLAVE_PISTA_DEL_PORTAL)
         setIsReady(true)
       })
       .catch(() => {
         // Caso esperado: la sesión caducó (401); se vuelve a la pantalla de entrada sin avisar.
         if (!mounted) return
         setClient(null)
-        borrarAlmacen('client_user')
+        borrarAlmacen(CLAVE_PISTA_DEL_PORTAL)
         setIsReady(true)
       })
     return () => { mounted = false }
@@ -337,7 +373,7 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
     const clientData = _pickClientUiFields(res.data.client)
     // 29-11-2026 (revisión multitenant): nada de la sesión anterior en la caché.
     vaciarCacheDeConsultas()
-    guardarAlmacen('client_user', JSON.stringify(clientData))
+    guardarAlmacen(CLAVE_PISTA_DEL_PORTAL, pistaDelPortal(clientData))
     if (res.data.client?.language) {
       guardarAlmacen('portal_lang', res.data.client.language)
     }
@@ -347,9 +383,7 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
   const contrasenaCambiada = () => {
     setClient((c) => {
       if (!c) return c
-      const siguiente = { ...c, must_change_password: false }
-      guardarAlmacen('client_user', JSON.stringify(siguiente))
-      return siguiente
+      return { ...c, must_change_password: false }
     })
   }
   const logout = async () => {
@@ -594,7 +628,7 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
       </div>
 
       <style>{`
-        @media (max-width: 880px) {
+        @media (width <= 900px) {
           .portal-login-brand { display: none !important; }
         }
       `}</style>

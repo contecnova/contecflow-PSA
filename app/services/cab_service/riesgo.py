@@ -18,6 +18,9 @@ from app.models.pipeline import Risk
 from app.models.cab import ProjectRiskScore
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.ml_features import carga_del_equipo_en_bloque, costes_reales
+from app.services.settings_service import get_runtime_namespace
+from app.services.textos_de_salida import texto
 
 
 # ─── Project risk scoring ─────────────────────────────────────────────────────
@@ -40,7 +43,6 @@ def _ajustes_de_riesgo(db: Session, org_id=None) -> SimpleNamespace:
     Revision 2026-11: estaban escritos en las funciones de abajo. Se leen una
     vez por calculo, no una por regla.
     """
-    from app.services.settings_service import get_runtime_namespace
     leidos = get_runtime_namespace(db, _CLAVES_DE_RIESGO, org_id)
     return SimpleNamespace(**{
         k: (getattr(leidos, k, None) if getattr(leidos, k, None) is not None else getattr(settings, k))
@@ -62,7 +64,6 @@ class DatosDeRiesgo:
 def datos_de_riesgo(db: Session, proyectos: list, today: date | None = None) -> DatosDeRiesgo:
     """15-12-2026: un número FIJO de consultas para uno o cien proyectos. La lista de riesgos puntuaba proyecto a
     proyecto: 880 consultas y 6,4 s con los 113 de la demo."""
-    from app.services.ml_features import carga_del_equipo_en_bloque, costes_reales
     ids = [p.id for p in proyectos]
     tareas = {pid: (total, int(hechas or 0)) for pid, total, hechas in db.query(
         Task.project_id, func.count(Task.id), func.sum(case((Task.status == "done", 1), else_=0)))
@@ -119,7 +120,6 @@ def _risk_resource(project: Project, datos: DatosDeRiesgo, aj) -> float:
 
 def _risk_recommendation(level: str) -> str:
     """Recomendación para un nivel de riesgo, del catálogo en el idioma de la petición (30-11-2026)."""
-    from app.services.textos_de_salida import texto
     return texto(f"riesgo.recomendacion.{level if level in ('critical', 'high', 'medium') else 'low'}")
 
 
@@ -180,6 +180,7 @@ def _is_risk_cache_fresh(cached, ttl_minutes: int = 60) -> bool:
 def get_risk_scores(refresh: bool, db: Session) -> dict:
     """D-32 (01-12-2026): la lista sale de la fuente única (`riesgo_de_proyecto.vigente`), con los dos
     componentes (estado actual y previsión) y el semáforo único `nivel`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.riesgo_de_proyecto import vigentes
     projects = db.query(Project).filter(
         Project.status.in_(["active", "planning"])
@@ -209,11 +210,13 @@ def get_risk_scores(refresh: bool, db: Session) -> dict:
 
 
 def get_project_risk_score(project_id: str, db: Session) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.riesgo_de_proyecto import calcular
+    from app.services.riesgo_de_proyecto import guardar  # import tardío: ídem
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise ErrorConCodigo("no_encontrado", detail="Proyecto no encontrado", que="proyecto")
     # D-32 (01-12-2026): los dos componentes y el semáforo único de la fuente común.
-    from app.services.riesgo_de_proyecto import calcular, guardar
     score_data = calcular(db, project)
     aj = _ajustes_de_riesgo(db, project.organization_id)
     previas = db.query(ProjectRiskScore).filter(

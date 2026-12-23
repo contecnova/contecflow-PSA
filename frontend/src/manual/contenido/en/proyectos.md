@@ -15,6 +15,8 @@ You see the projects you take part in. Management and project managers create an
 
 ![Ana's projects](captura:proyectos-lista)
 
+Each ongoing project shows its risk ("High risk", "Low risk"…), the one set when it is created or edited. Closed, completed or cancelled projects don't show it, and the {{proyectos_ui.stat_en_riesgo}} and {{proyectos_ui.stat_sobre_presupuesto}} figures only count those still ongoing. The figures at the top count every project in the filter, not just the ones on screen: the list brings them 50 at a time and, when you scroll to the end, the next ones appear (or press {{uikit.cargar_mas}}). In the project card, next to the risk, you see the overrun forecast the model works out from the hours and the plan.
+
 ## Creating a project
 
 Acme Industries has commissioned an online shop. **Done by Ana.**

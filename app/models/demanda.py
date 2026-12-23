@@ -191,7 +191,7 @@ class RegistroInmutable(Exception):
     """Se intentó cambiar o borrar una fila del log de transiciones o de versiones."""
 
 
-def _rechazar(mapper, connection, target):  # noqa: ARG001
+def _rechazar(mapper, connection, target):
     raise RegistroInmutable(f"{target.__tablename__} es de solo añadir: no se modifica ni se borra")
 
 

@@ -60,7 +60,10 @@ export default function FichaDeMetrica({ clave, onClose }: { clave: string; onCl
     [t('analitica.grano'), m.grano ? t(`analitica.grano_${m.grano}`) : '—'],
     [t('analitica.grafico_defecto'), m.grafico_defecto ? t(`analitica.grafico_${m.grafico_defecto}`) : t('analitica.grafico_auto')],
     [t('analitica.version'), <span key="version" className="u-mono">{m.version || '—'}</span>],
-    [t('analitica.certificada'), m.certificada_en ? t('analitica.certificada_por_en', { quien: nombre(m.certificada_por), fecha: fmtDateTime(m.certificada_en) }) : '—'],
+    // PENDIENTE 102: sin persona que certifique = la certifica el producto (definición de fábrica tal cual).
+    [t('analitica.certificada'), !m.certificada_en ? '—'
+      : !m.certificada_por ? t('analitica.certificada_por_producto', { fecha: fmtDateTime(m.certificada_en) })
+        : t('analitica.certificada_por_en', { quien: nombre(m.certificada_por), fecha: fmtDateTime(m.certificada_en) })],
     [t('analitica.propietario'), nombre(m.propietario_id)],
     ...(catalogo ? [
       [t('analitica.creada_por'), m.origen === 'semilla' ? t('analitica.origen_semilla') : nombre(m.creada_por)] as [string, ReactNode],

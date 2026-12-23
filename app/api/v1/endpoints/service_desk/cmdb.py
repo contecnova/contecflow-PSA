@@ -41,8 +41,13 @@ from app.services.service_desk.cmdb_discovery_service import (
     deduplicate_candidates,
     auto_merge_duplicates,
 )
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR, MAX_LISTA_LARGA, MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.services.cmdb.discovery import probar_proveedor
+from app.services.cmdb.fusion import fusionar_por_id
+from app.services.cmdb.parser import guardar_config, load_config
+from app.services.service_desk.cmdb_discovery_service import discover_snmp_network, reconcile_cis
+from datetime import timedelta
 
 router = APIRouter()
 
@@ -58,7 +63,7 @@ def _org(user: User) -> Optional[str]:
     return user.organization_id or "-"
 
 
-from app.services.cmdb.parser import config_sin_secretos, load_config as cargar_config_del_proveedor  # noqa: E402
+from app.services.cmdb.parser import config_sin_secretos, load_config as cargar_config_del_proveedor
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
 from pydantic import Field
 
@@ -115,7 +120,7 @@ def _serialize_discovery_job(j: CMDBDiscoveryJob) -> dict:
 
 @router.get("/cmdb", summary="Inventario CMDB")
 def list_cmdb(
-    page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500),
+    page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=MAX_LISTA_LARGA),
     q: Optional[str] = Query(None, description="Busca en nombre, codigo, host e IP"),
     ci_type: Optional[str] = Query(None), status: Optional[str] = Query(None),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
@@ -170,7 +175,7 @@ def get_ci_detail(ci_id: str, db: Session = Depends(get_db), current_user: User 
 
 
 @router.get("/cmdb/{ci_id}/changelog", summary="Historial de cambios del CI")
-def get_ci_changelog(ci_id: str, limit: int = Query(100, ge=1, le=500),
+def get_ci_changelog(ci_id: str, limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
                      db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIListResponse.ok(items=ci_changelog(db, get_scoped_ci_or_404(db, current_user, ci_id), limit))
 
@@ -198,7 +203,7 @@ def remove_ci_relation(relation_id: str, db: Session = Depends(get_db), current_
 def get_ci_impact(
     ci_id: str,
     max_depth: int = Query(5, ge=1, le=10),
-    limit: int = Query(500, ge=1, le=2000),
+    limit: int = Query(500, ge=1, le=MAX_LISTA_SIN_PAGINAR),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
     return APIResponse.ok(data=get_ci_impact_payload(db, current_user, ci_id, max_depth=max_depth, limit=limit))
@@ -208,7 +213,7 @@ def get_ci_impact(
 def get_ci_topology(
     ci_id: str,
     radius: int = Query(2, ge=1, le=5),
-    limit: int = Query(300, ge=1, le=2000),
+    limit: int = Query(300, ge=1, le=MAX_LISTA_SIN_PAGINAR),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
     return APIResponse.ok(data=get_ci_topology_graph_payload(db, current_user, ci_id, radius=radius, limit=limit))
@@ -249,7 +254,6 @@ def patch_discovery_provider(
     if "is_active" in data:
         provider.is_active = data["is_active"]
     if "config" in data:
-        from app.services.cmdb.parser import guardar_config, load_config
         nueva = dict(data["config"] or {})
         # Un secreto que vuelve como «***» (la pantalla no lo conoce) se conserva.
         anterior = load_config(provider)
@@ -259,7 +263,6 @@ def patch_discovery_provider(
         provider.scan_interval_minutes = max(1, data["scan_interval_minutes"])
         # Recalculate next_run_at if provider has already run
         if provider.last_run_at:
-            from datetime import timedelta
             provider.next_run_at = provider.last_run_at + timedelta(
                 minutes=provider.scan_interval_minutes
             )
@@ -286,7 +289,6 @@ def test_discovery_provider(
     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("cmdb.administrar"))
 ):
     """PENDIENTE 47: prueba de conexión sin guardar nada (Kubernetes y conexiones de escaneo)."""
-    from app.services.cmdb.discovery import probar_proveedor
     provider = org_scoped_or_404(db, CMDBDiscoveryProvider, provider_id, current_user, detail="Provider not found")
     return APIResponse.ok(data=probar_proveedor(provider))
 
@@ -312,6 +314,7 @@ def _discovery_en_segundo_plano(trabajo, db: Session):
     (llamadas a nubes, escaneos) iba dentro de la peticion. Con cola: 202
     `{status: "queued", results: []}`; cada ejecucion queda en los jobs de su
     proveedor. Sin cola, como siempre: `{ok, results}`."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     resultados = encolar(trabajo, _sesion=db)
     if resultados is EN_COLA:
@@ -351,7 +354,7 @@ def reconciliation_candidates(
 def reconciliation_merge(
     provider_type: Optional[str] = Query(None),
     min_confidence: float = Query(0.9, ge=0.5, le=1.0),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cmdb.administrar")),
 ):
@@ -374,7 +377,6 @@ def fusionar_ci(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cmdb.administrar")),
 ):
-    from app.services.cmdb.fusion import fusionar_por_id
     return APIResponse.ok(data=fusionar_por_id(db, current_user, ci_id, payload.duplicado_id))
 
 
@@ -384,7 +386,7 @@ def fusionar_ci(
 def get_dependency_graph(
     ci_id: str,
     depth: int = Query(3, ge=1, le=6),
-    limit: int = Query(300, ge=1, le=2000),
+    limit: int = Query(300, ge=1, le=MAX_LISTA_SIN_PAGINAR),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -410,7 +412,7 @@ def get_ci_blast_radius(
 def get_ci_deprecation_impact(
     ci_id: str,
     max_depth: int = Query(5, ge=1, le=10),
-    limit: int = Query(500, ge=1, le=2000),
+    limit: int = Query(500, ge=1, le=MAX_LISTA_SIN_PAGINAR),
     include_root_assets: bool = Query(True, description="Incluir activos vinculados al CI origen"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -621,6 +623,7 @@ def rotate_agent(
     """Invalidate the current token and generate a new one.  Returned once only."""
     result = rotate_agent_token(db, agent_id, _org(current_user))
     # Revisión GRC 2026-11b: rotar el token del agente no dejaba rastro.
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "SECRET_ROTATED", "cmdb_agent", agent_id, result.get("name"),
               new_values={"token_prefix": result.get("token_prefix")})
@@ -658,9 +661,6 @@ def snmp_network_scan(
     When `persist=true` (default), discovered devices are upserted into CMDB
     via the same reconcile_cis() logic as the scheduled discovery jobs.
     """
-    from app.services.service_desk.cmdb_discovery_service import (
-        discover_snmp_network, reconcile_cis,
-    )
 
     if not payload.hosts:
         raise error_http(400, "hosts_obligatorios", detail="hosts list is required")

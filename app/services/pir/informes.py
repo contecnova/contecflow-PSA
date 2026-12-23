@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.models.pir import PirRevision
 from app.services.pir import servicio
+from app.models.service_desk import ITSMChangeRequest
+from app.services.service_desk.change_service import scope_change_query
 
 
 def _periodo(desde: Optional[date], hasta: Optional[date]) -> tuple[date, date]:
@@ -87,8 +89,6 @@ def cumplimiento(db: Session, usuario, desde: Optional[date] = None, hasta: Opti
 
 
 def vista_del_cab(db: Session, usuario, desde: Optional[date] = None, hasta: Optional[date] = None) -> dict:
-    from app.models.service_desk import ITSMChangeRequest
-    from app.services.service_desk.change_service import scope_change_query
     desde, hasta = _periodo(desde, hasta)
     q = scope_change_query(db.query(ITSMChangeRequest), db, usuario)
     if not getattr(usuario, "is_superadmin", False):

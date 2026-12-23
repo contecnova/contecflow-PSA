@@ -28,11 +28,12 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
+from app.models.settings import AppSetting
+from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer, guardar_ajuste_propio
 
 logger = logging.getLogger(__name__)
 
@@ -42,14 +43,15 @@ _MAX_VERSIONS = 50  # keep at most N snapshots per dataset per org
 
 
 def _utcnow() -> str:
-    return datetime.now(tz=timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 # ── AppSetting helpers ────────────────────────────────────────────────────────
 
 def _get_row(db: Session, key: str):
     # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
-    from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
     return fila_de_ajuste_para_leer(db, key)
 
 
@@ -65,7 +67,6 @@ def _get_json(db: Session, key: str, default: Any = None) -> Any:
 
 def _set_json(db: Session, key: str, value: Any, description: str = "") -> None:
     # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
-    from app.services.settings_service.por_empresa import guardar_ajuste_propio
     guardar_ajuste_propio(db, key, json.dumps(value, ensure_ascii=False), description)
     db.flush()
 
@@ -155,6 +156,7 @@ def create_version_snapshot(
     meta["versions"] = versions
     _set_json(db, meta_k, meta, f"BI versioning metadata: {dataset_key}")
     if usuario is not None:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, usuario, "CREATE", "bi_dataset_version", version_id, dataset_key,
                   metadata={"evento": "bi.versioning.snapshot", "filas": len(records)})
@@ -171,7 +173,6 @@ def list_versions(db: Session, org_id: str, dataset_key: str) -> list[dict]:
     # caducadas (docs/MOTOR_ANALITICO.md §17.6); su entrada se marca `purgada` en vez de ofrecer una
     # versión que ya no se puede leer ni comparar. Como mucho `_MAX_VERSIONS` lecturas.
     if versiones:
-        from app.models.settings import AppSetting
         claves = {_data_key(dataset_key, v["version_id"], org_id): v for v in versiones if v.get("version_id")}
         vivas = {k for (k,) in db.query(AppSetting.key).filter(AppSetting.key.in_(list(claves))).all()}
         versiones = [{**v, "purgada": True} if k not in vivas else v for k, v in claves.items()]

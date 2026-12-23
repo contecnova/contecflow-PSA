@@ -22,6 +22,7 @@ from datetime import date, time, timedelta
 from sqlalchemy import func, select
 
 from app.db.seed_parts.historia._util_b import M, Recuento, festivos_nacionales, js, plantilla, utc
+from app.db.seed_parts.historia._util_b import pascua
 
 ORDEN = 30
 
@@ -66,6 +67,7 @@ def sembrar(db, ctx) -> dict[str, int]:
 
 def _tipos(db, ctx, r: Recuento) -> dict[str, str]:
     """clave → id de los tipos de ausencia (los de sistema y los propios de la demo)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias.catalogo import asegurar
     T = M("tipos_de_ausencia")
     asegurar(db, ctx.org_id)
@@ -212,7 +214,6 @@ class _Ausencias:
 
 
 def _pascua_lunes(anio: int) -> date:
-    from app.db.seed_parts.historia._util_b import pascua
     return pascua(anio) + timedelta(days=1)
 
 

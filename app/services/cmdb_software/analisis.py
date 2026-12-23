@@ -23,6 +23,18 @@ from app.services.cmdb_software import ajustes, catalogo as cat, configuracion a
 from app.services.cmdb_software import licencias as lic
 from app.services.cmdb_software.correlacion import ABIERTOS, ORDEN_SEV, VIVOS
 from app.services.cmdb_software.versiones import Version, cumple
+from app.models.alm import ALMAsset, ALMLicense
+from app.models.clients import Client
+from app.models.cmdb import CMDBDiscoveryProvider
+from app.models.project import Project
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_EN_CURSO
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
+from app.services.analitica.salida.exportar import csv_texto
+from app.services.etiquetas_legibles import etiquetas
+from app.services.service_desk.historial_del_ci import entradas as _entradas_ci, serializar as _ser_ci
+from app.services.textos_de_salida import texto
+from datetime import datetime, timezone
 
 
 def _q(db, modelo, org):
@@ -138,7 +150,6 @@ def listar_productos(db: Session, org, q: Optional[str] = None, categoria: Optio
 
 
 def ficha(db: Session, org, p: SoftwareProduct) -> dict:
-    from app.models.user import User
     conf = ajustes.leer(db, org)
     ciclos = _Ciclos(db, org, int(conf.get("eol_warning_days") or 90))
     versiones = _q(db, SoftwareVersion, org).filter(SoftwareVersion.product_id == p.id).all()
@@ -416,7 +427,6 @@ def _dependientes_en_cascada(db: Session, org, instancia_id: str, instancias: di
 
 def _clientes_afectados(db: Session, org, instancias: dict, cis: dict, prods: dict) -> set:
     """Clientes de las instancias y de los proyectos de los CIs y productos."""
-    from app.models.project import Project
     clientes = {i.client_id for i in instancias.values() if i.client_id}
     proyectos = {c.project_id for c in cis.values() if c.project_id} | {p.project_id for p in prods.values()
                                                                         if p.project_id}
@@ -429,8 +439,6 @@ def _clientes_afectados(db: Session, org, instancias: dict, cis: dict, prods: di
 def impacto(db: Session, org, product_id: Optional[str] = None, instance_id: Optional[str] = None,
             vulnerability_id: Optional[str] = None, finding_id: Optional[str] = None) -> dict:
     """Software, versiones, máquinas, servicios, clientes y responsables afectados."""
-    from app.models.clients import Client
-    from app.models.user import User
     instancias: dict[str, SoftwareInstance] = {}
     versiones_padre: set[str] = set()
     productos_afectados: set[str] = set()
@@ -636,7 +644,6 @@ def licencias(db: Session, org, leido: Optional[_Lectura] = None) -> dict:
 
 def _hallazgos(db: Session, org, productos: dict) -> dict:
     """Las cifras de vulnerabilidades del cuadro de mando."""
-    from datetime import datetime, timezone
     vivos = _q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.status.in_(VIVOS))
     por_sev: dict = {}
     por_estado: dict = {}
@@ -688,7 +695,7 @@ def cuadro_de_mando(db: Session, org) -> dict:
 
 def _escaneos(db: Session, org) -> dict:
     """Conexiones de escaneo: cuántas, activas y la última ejecución (para los avisos de la pantalla)."""
-    from app.models.cmdb import CMDBDiscoveryProvider
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cmdb_software.escaneos import TIPOS
     filas = (db.query(CMDBDiscoveryProvider).filter(CMDBDiscoveryProvider.provider_type.in_(TIPOS),
                                                     *([CMDBDiscoveryProvider.organization_id == org] if org else []))
@@ -702,9 +709,6 @@ def _escaneos(db: Session, org) -> dict:
 # ── Vista por máquina ────────────────────────────────────────────────────────
 
 def maquina(db: Session, org, ci_id: str) -> dict:
-    from app.models.alm import ALMAsset
-    from app.models.service_desk.tickets import Ticket
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_EN_CURSO
     c = cat.ci(db, org, ci_id)
     conf = ajustes.leer(db, org)
     ciclos = _Ciclos(db, org, int(conf.get("eol_warning_days") or 90))
@@ -744,14 +748,12 @@ def maquina(db: Session, org, ci_id: str) -> dict:
     licencias_ids = {i.license_id for i in instancias if i.license_id}
     for pl in _q(db, SoftwareProductLicense, org).filter(SoftwareProductLicense.product_id.in_(list(prods) or [""])):
         licencias_ids.add(pl.license_id)
-    from app.models.alm import ALMLicense
     licencias_ = [{"id": l.id, "name": l.name, "status": _valor(l.status),
                    "expiry_date": l.expiry_date.isoformat() if l.expiry_date else None}
                   for l in _q(db, ALMLicense, org).filter(ALMLicense.id.in_(licencias_ids or {""}))]
     tickets = _q(db, Ticket, org).filter(Ticket.ci_id == c.id, Ticket.status.in_(ESTADOS_DE_TICKET_EN_CURSO)).count() \
         if hasattr(Ticket, "ci_id") else 0
     # Migracion 256: el historial del CI vive en la auditoria comun encadenada (misma forma).
-    from app.services.service_desk.historial_del_ci import entradas as _entradas_ci, serializar as _ser_ci
     historial = [{k: v for k, v in fila.items() if k not in ("id", "action")}
                  for fila in _ser_ci(db, _entradas_ci(db, c.id, limite=30, organization_id=org,
                                                       campo_empieza_por="software"), con_usuario=False)]
@@ -907,12 +909,10 @@ def grafo(db: Session, org, product_id: Optional[str] = None, instance_id: Optio
 # ── Exportación ──────────────────────────────────────────────────────────────
 
 def exportar_hallazgos_csv(db: Session, org, idioma: Optional[str] = None) -> str:
-    from app.services.cmdb_software.gestion import serializar_varios
-    from app.services.analitica.salida.exportar import csv_texto
     # Sin ids a la vista (30-11-2026): cabecera de negocio y la remediación por su número/código
     # (antes, los UUID del ticket, el cambio, el problema y la tarea).
-    from app.services.etiquetas_legibles import etiquetas
-    from app.services.textos_de_salida import texto
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cmdb_software.gestion import serializar_varios
     cabecera = [texto(f"sw_export.{c}", idioma) for c in (
         "vulnerabilidad", "severidad", "prioridad", "estado", "kev", "cvss", "epss", "producto", "version_afectada",
         "version_corregida", "dentro_de", "maquina", "entorno", "detectada", "vence_sla", "sla_incumplido",
@@ -935,8 +935,6 @@ def exportar_hallazgos_csv(db: Session, org, idioma: Optional[str] = None) -> st
 def exportar_inventario_csv(db: Session, org, idioma: Optional[str] = None) -> str:
     conf = ajustes.leer(db, org)
     ciclos = _Ciclos(db, org, int(conf.get("eol_warning_days") or 90))
-    from app.services.analitica.salida.exportar import csv_texto
-    from app.services.textos_de_salida import texto
     # Sin nombres técnicos (30-11-2026): cabecera en el idioma de quien exporta, como la de hallazgos.
     cabecera = [texto(f"sw_export.{c}", idioma) for c in (
         "producto", "fabricante", "categoria", "origen", "version", "purl", "cpe", "maquina", "nombre_de_equipo",

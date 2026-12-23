@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare, X, ExternalLink, Plus, User, Minus, Volume2, VolumeX, Hash, Users } from 'lucide-react'
-import { Button, Buscador, Checkbox, Contador, EmptyState, IconButton, Pulsable, Select, TextoConEnlaces } from '../ui'
+import { Button, Buscador, Checkbox, Contador, EmptyState, IconButton, Pulsable, Select, TextoConEnlaces, ventanaHasta } from '../ui'
 import { EditorDeChat, Escribiendo, FilaDeMensaje, SeparadorDeDia, cambiaDeDia } from '../chat'
 import { collabApi } from '../../services/collaborationApi'
 import { useToast } from '../../context/ToastContext'
@@ -12,6 +12,7 @@ import { NOTIFICATION_BEEP_MS, POLL_ACTIVE_CHAT_MS, POLL_FREQUENT_MS, STALE_DEFA
 import { CHAT_MESSAGES_PAGE_SIZE, MENTION_SUGGESTIONS_COMPACT_LIMIT } from '../../constants/pagination'
 import { useBorradorDelChat } from '../../hooks/useBorradorDelChat'
 import './GlobalChatPanel.css'
+import { registrarFallo } from '../../utils/registrarFallo'
 
 const LS_MIN_KEY = 'chat_global_minimized'
 const LS_LAST_CONV_KEY = 'chat_global_last_conversation'
@@ -125,7 +126,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
   const qc = useQueryClient()
   const realtime = useChatRealtime()
 
-  const [isMobile, setIsMobile] = useState<boolean>(() => (typeof window !== 'undefined' ? window.innerWidth <= 860 : false))
+  const [isMobile, setIsMobile] = useState<boolean>(() => ventanaHasta('tabletaAncha'))
   const [visible, setVisible] = useState<boolean>(false)
   const [minimized, setMinimized] = useState<boolean>(() => safeLsGet(LS_MIN_KEY, '0') === '1')
 
@@ -181,7 +182,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
           osc.start()
           setTimeout(() => {
             osc.stop()
-            ctx.close().catch(() => {})
+            ctx.close().catch(registrarFallo('chat: cerrar el sonido de aviso'))
           }, NOTIFICATION_BEEP_MS)
         }
       } catch {
@@ -200,7 +201,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
   useEffect(() => {
     if (!open) return undefined
-    const onResize = () => setIsMobile(window.innerWidth <= 860)
+    const onResize = () => setIsMobile(ventanaHasta('tabletaAncha'))
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [open])
@@ -255,7 +256,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
     if (conv.last_message_id) {
       collabApi.markRead(conv.id, conv.last_message_id)
-        .catch(() => {})
+        .catch(registrarFallo('chat: marcar la conversación como leída'))
         .finally(() => {
           qc.invalidateQueries({ queryKey: ['collab-conversations'] })
           qc.invalidateQueries({ queryKey: ['collab-notifications'] })
@@ -382,7 +383,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
   useEffect(() => {
     if (!open || minimized || !activeConvId || messages.length === 0) return
     const last = messages[messages.length - 1]
-    collabApi.markRead(activeConvId, last.id).catch(() => {})
+    collabApi.markRead(activeConvId, last.id).catch(registrarFallo('chat: marcar el último mensaje como leído'))
   }, [open, minimized, activeConvId, messages])
 
   useEffect(() => {
@@ -407,7 +408,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
     if (!open || minimized) return
     realtime.clearUnread()
     collabApi.markAllRead()
-      .catch(() => {})
+      .catch(registrarFallo('chat: marcar todo como leído'))
       .finally(() => {
         qc.invalidateQueries({ queryKey: ['collab-notifications'] })
         qc.invalidateQueries({ queryKey: ['collab-conversations'] })

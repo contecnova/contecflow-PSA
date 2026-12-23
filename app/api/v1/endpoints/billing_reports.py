@@ -19,6 +19,8 @@ from app.services.billing_reports.history_service import (
 from app.core.constantes import NOMBRE_COMPLETO_DEL_PRODUCTO
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.billing_reports_service import invoice_out
+from app.services.scheduled_reports import destinatarios_del_informe, execute_report_now
 
 
 def _company_display_name(db) -> str:
@@ -46,6 +48,7 @@ def _marca_del_documento(db, current_user, *, base):
     El nombre de la plataforma queda como respaldo para la organización que
     nunca la configuró y para el superadministrador, que no tiene una.
     """
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion
 
     return marca_de_organizacion(
@@ -130,7 +133,6 @@ def list_invoices(
         response.headers["X-Total-Count"] = str(total)
         response.headers["X-Page"] = str(page)
         response.headers["X-Page-Size"] = str(page_size)
-    from app.services.billing_reports_service import invoice_out
     items = [invoice_out(inv) for inv in invoices]
     return APIListResponse.ok(items=items, total=total, page=page, page_size=page_size)
 
@@ -181,6 +183,7 @@ def download_invoice_pdf(
 ):
     from fastapi.responses import Response
     from app.services import invoice_pdf as _invoice_pdf
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import PALETA_DE_FACTURA
 
     inv, lines = _svc.get_invoice_for_pdf(invoice_id, db)
@@ -419,8 +422,8 @@ def run_scheduled_report(
     # Segunda auditoria 2026-11 (n.º 20): generar el PDF y mandarlo por SMTP
     # va al worker. Con cola: 202 `{status: "queued", recipients}`; el resultado
     # queda en `last_status`/`last_error` del informe. Sin cola, como siempre.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
-    from app.services.scheduled_reports import destinatarios_del_informe, execute_report_now
     destinatarios = destinatarios_del_informe(report_id, db)
     if destinatarios is None:
         raise error_http(404, "no_encontrado", detail="Informe no encontrado", que="informe")
@@ -449,6 +452,7 @@ def preview_report_pdf(
 ):
     # Revisión 2026-11: pintaba filas de ejemplo; ahora es el PDF que se envía.
     from fastapi.responses import Response
+    # import tardío: app.services.report_pdf_service carga reportlab.lib, que no se carga al arrancar
     from app.services.report_pdf_service import build_report_pdf
 
     r = _svc.get_scheduled_report_by_id(report_id, db)

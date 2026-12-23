@@ -13,6 +13,9 @@ from app.schemas.service_desk import StatusComponentIn, StatusIncidentIn, Status
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.mfa import Organization
+from app.models.service_desk import Ticket
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -24,10 +27,9 @@ def organizacion_de_la_pagina(db: Session, slug: Optional[str]) -> Optional[str]
     organizaciones (es anonima: no hay filtro de tenant). Ahora va por
     organizacion: `?org=<slug>`. Sin slug solo se sirve si hay una sola.
     """
-    from app.models.mfa import Organization
 
     if slug:
-        org = db.query(Organization).filter(Organization.slug == slug, Organization.is_active == True).first()  # noqa: E712
+        org = db.query(Organization).filter(Organization.slug == slug, Organization.is_active == True).first()
         if org is None:
             raise error(404, "no_encontrado", detail="Página de estado no encontrada", que="pagina_de_estado")
         return org.id
@@ -37,11 +39,11 @@ def organizacion_de_la_pagina(db: Session, slug: Optional[str]) -> Optional[str]
     raise error(422, "pagina_estado_sin_empresa", detail="Indica la organización: ?org=<slug>")
 
 
-from app.services.service_desk.pagina_de_estado_publica import idioma_de  # noqa: E402
+from app.services.service_desk.pagina_de_estado_publica import idioma_de
 
 
 def build_public_status_page_payload(db: Session, org_id: Optional[str] = None) -> dict:
-    q = db.query(StatusPageComponent).filter(StatusPageComponent.is_public == True)  # noqa: E712
+    q = db.query(StatusPageComponent).filter(StatusPageComponent.is_public == True)
     if org_id is not None:
         q = q.filter(StatusPageComponent.organization_id == org_id)
     components = q.order_by(StatusPageComponent.sort_order, StatusPageComponent.name).all()
@@ -115,7 +117,6 @@ def list_status_components(db: Session):
 
 
 def list_status_components_payload(db: Session) -> list[dict]:
-    from sqlalchemy import func
     components = list_status_components(db)
     abiertas = dict(db.query(StatusPageIncident.component_id, func.count(StatusPageIncident.id)).filter(
         StatusPageIncident.resolved_at.is_(None)).group_by(StatusPageIncident.component_id).all())
@@ -124,7 +125,6 @@ def list_status_components_payload(db: Session) -> list[dict]:
 
 def incidencias_del_componente(db: Session, component_id: str, limite: int = 50) -> list[dict]:
     """Lo publicado sobre un componente: primero lo abierto, luego lo último, con todas sus novedades."""
-    from app.models.service_desk import Ticket
     get_status_component_or_404(db, component_id)
     filas = db.query(StatusPageIncident, Ticket.number).outerjoin(Ticket, Ticket.id == StatusPageIncident.ticket_id).filter(
         StatusPageIncident.component_id == component_id,
@@ -263,7 +263,6 @@ def add_status_incident_update_record(db: Session, incident_id: str, payload: St
 def enlace_publico(db: Session, org_id: Optional[str]) -> dict:
     """La direccion de la pagina publica de la organizacion (va por su slug)."""
     from app.core.config import settings
-    from app.models.mfa import Organization
 
     org = db.get(Organization, org_id) if org_id else None
     if org is None:

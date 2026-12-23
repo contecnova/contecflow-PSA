@@ -61,6 +61,24 @@ from app.services.collaboration import audit_log
 from app.services.collaboration._bus import bus, client_user_channel, conv_channel
 from app.services.collaboration._permissions import is_client_conversation_participant
 from app.services.portal_conversation_service import ajustes as _ajustes
+from app.core.uploads import read_upload_within_limit_sync
+from app.models.collaboration import CollaborationRead
+from app.services.collaboration import adjuntos as _adjuntos_del_chat
+from app.services.collaboration._search import search_engine
+from app.services.collaboration._storage import scan_dlp
+from app.services.collaboration.adjuntos import (
+    borrar as _borrar_adjunto,
+    de_clientes,
+    de_mensajes,
+    uno as _adjunto_del_chat,
+)
+from app.services.collaboration.compliance import _purgar_adjuntos, legal_held_message_ids
+from app.services.collaboration.livekit import issue_access_token, url
+from app.services.collaboration.messages import _publish_async
+from app.services.documentos import adjuntos as _gestor
+from app.services.portal_conversation_service.adjuntos import validar_fichero
+from app.services.portal_conversation_service.interaccion import MAX_LONGITUD_DE_REACCION, _REACCION_NO_VALIDA
+from sqlalchemy import func
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +130,7 @@ def exigir_llamada_permitida(db: Session, user, conversation_id: str, kind: str)
     """`calls.start_call`: en una conversación con clientes, solo con permiso y si la empresa lo deja."""
     if not conversacion_con_clientes(db, conversation_id):
         return
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     aj = _ajustes.leer(db, getattr(user, "organization_id", None))
     if not aj.llamadas:
@@ -130,15 +149,17 @@ def exigir_grabacion_consentida(db: Session, call_id: str, *, transcripcion: boo
     `portal_grabacion_desactivada` / `portal_transcripcion_desactivada` /
     `portal_grabacion_sin_consentimiento`.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.portal_conversation_service import grabacion
     call = db.query(CollaborationCall).filter(CollaborationCall.id == call_id).first()
     if call is None or not conversacion_con_clientes(db, call.conversation_id):
         return None
-    from app.services.portal_conversation_service import grabacion
     return grabacion.exigir_consentimiento(db, "colaboracion", call.id, call.organization_id,
                                            transcripcion=transcripcion)
 
 
 def _grabando(db: Session, call) -> bool:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_conversation_service import grabacion
     return grabacion.grabando(db, "colaboracion", call.id, call.organization_id)
 
@@ -152,7 +173,6 @@ def validar_si_hay_clientes(db: Session, organization_id: str, conversation_id: 
     """
     if not conversacion_con_clientes(db, conversation_id):
         return None
-    from app.services.portal_conversation_service.adjuntos import validar_fichero
     aj = _ajustes.leer(db, organization_id)
     if not aj.adjuntos:
         raise error(403, "portal_adjuntos_desactivados")
@@ -176,11 +196,12 @@ def _validar_padre(db: Session, conversation_id: str, parent_id: Optional[str]) 
 
 def subir_adjunto(db: Session, client, conversation_id: str, fichero, caption: Optional[str],
                   parent_message_id: Optional[str]) -> CollaborationMessage:
-    from app.core.uploads import read_upload_within_limit_sync
+    # import tardío: ciclo con app.services.collaboration.portal
     from app.services.collaboration import portal as _portal
+    # import tardío: los tests sustituyen `storage`
     from app.services.collaboration._storage import storage
+    # import tardío: ciclo con app.services.collaboration.files
     from app.services.collaboration.files import _atajo_de_cuarentena, escanear, nombre_para_clave_de_objeto
-    from app.services.portal_conversation_service.adjuntos import validar_fichero
 
     _exigir_participa(db, client, conversation_id)
     org = client.organization_id
@@ -196,7 +217,6 @@ def subir_adjunto(db: Session, client, conversation_id: str, fichero, caption: O
     clave = f"{org}/{conversation_id}/{utcnow().strftime('%Y%m%d%H%M%S%f')}_portal_{nombre_para_clave_de_objeto(nombre)}"
     guardado = storage.save_bytes(clave, datos)
     # D-27 (migración 257): el adjunto es un documento del gestor del módulo `chat` (con su versión 1).
-    from app.services.collaboration import adjuntos as _adjuntos_del_chat
     att = _adjuntos_del_chat.crear(
         db, org=org, conversation_id=conversation_id, message_id=None, nombre=nombre[:500], mime_type=mime,
         guardado=guardado, user_id=None, client_id=client.id, av_status=av_status, dlp_status=dlp_status,
@@ -226,8 +246,6 @@ def subir_adjunto(db: Session, client, conversation_id: str, fichero, caption: O
 
 
 def descargar_adjunto(db: Session, client, attachment_id: str) -> tuple[bytes, str, str]:
-    from app.services.collaboration.adjuntos import uno as _adjunto_del_chat
-    from app.services.documentos import adjuntos as _gestor
     att = _adjunto_del_chat(db, attachment_id, client.organization_id)
     if att is None or not _participa(db, client, att.conversation_id):
         raise error(404, "portal_adjunto_no_encontrado")
@@ -281,8 +299,6 @@ def _version(db: Session, msg: CollaborationMessage, tipo: str, *, client_id=Non
 
 
 def editar(db: Session, client, message_id: str, body: str) -> CollaborationMessage:
-    from app.services.collaboration._search import search_engine
-    from app.services.collaboration._storage import scan_dlp
     texto = (body or "").strip()
     if not texto:
         raise error(422, "mensaje_vacio")
@@ -303,16 +319,13 @@ def editar(db: Session, client, message_id: str, body: str) -> CollaborationMess
     db.commit()
     try:
         search_engine.index(db, msg.id)
-    except Exception:
+    except Exception:  # motivo: aviso en vivo/indexado opcional: el mensaje ya esta guardado
         log.debug("chat del portal: indexado best-effort", exc_info=True)
     _publicar(msg.conversation_id, "message.updated", msg.id)
     return msg
 
 
 def borrar(db: Session, client, message_id: str) -> CollaborationMessage:
-    from app.services.collaboration._search import search_engine
-    from app.services.collaboration.adjuntos import de_mensajes
-    from app.services.collaboration.compliance import _purgar_adjuntos, legal_held_message_ids
     msg = _mensaje_propio(db, client, message_id)
     if msg.id in legal_held_message_ids(db, msg.organization_id):
         raise error(409, "portal_mensaje_bajo_bloqueo_legal", caso="collaboration")
@@ -338,14 +351,13 @@ def borrar(db: Session, client, message_id: str) -> CollaborationMessage:
     db.commit()
     try:
         search_engine.remove(db, msg.id)
-    except Exception:
+    except Exception:  # motivo: aviso en vivo/indexado opcional: el mensaje ya esta guardado
         log.debug("chat del portal: quitar del índice best-effort", exc_info=True)
     _publicar(msg.conversation_id, "message.deleted", msg.id)
     return msg
 
 
 def reaccionar(db: Session, client, message_id: str, emoji: str) -> dict:
-    from app.services.portal_conversation_service.interaccion import MAX_LONGITUD_DE_REACCION, _REACCION_NO_VALIDA
     emoji = (emoji or "").strip()
     if not emoji or len(emoji) > MAX_LONGITUD_DE_REACCION or _REACCION_NO_VALIDA.search(emoji):
         raise error(422, "portal_reaccion_no_valida")
@@ -392,8 +404,6 @@ def versiones_del_cliente(db: Session, client, message_id: str) -> list[Collabor
 
 def leido_por_el_equipo(db: Session, conversation_ids: list[str]) -> dict[str, Optional[str]]:
     """Hasta cuándo ha leído el equipo cada conversación (indicador «Leído» del cliente)."""
-    from sqlalchemy import func
-    from app.models.collaboration import CollaborationRead
     if not conversation_ids:
         return {}
     filas = db.query(CollaborationRead.conversation_id, func.max(CollaborationRead.last_read_at)).filter(
@@ -429,6 +439,7 @@ def _estado(call) -> str:
 
 def sonando(db: Session, client) -> list[dict]:
     """Llamadas del equipo que suenan para el cliente: en curso, recientes y sin contestar por él."""
+    # import tardío: ciclo con app.services.collaboration.portal
     from app.services.collaboration.portal import conversaciones_del_cliente
     ids = list(conversaciones_del_cliente(db, client))
     if not ids:
@@ -459,7 +470,6 @@ def _llamada(db: Session, client, call_id: str) -> CollaborationCall:
 
 
 def aceptar(db: Session, client, call_id: str) -> dict:
-    from app.services.collaboration.livekit import issue_access_token, url
     call = _llamada(db, client, call_id)
     if _estado(call) != "active":
         raise error(409, "portal_llamada_terminada")
@@ -525,11 +535,10 @@ def colgar(db: Session, client, call_id: str) -> dict:
 # ── Tiempo real ──────────────────────────────────────────────────────────────
 
 def _publicar(conversation_id: str, tipo: str, message_id: Optional[str], payload: Optional[dict] = None) -> None:
-    from app.services.collaboration.messages import _publish_async
     try:
         _publish_async(conv_channel(conversation_id), {
             "type": tipo, "conversation_id": conversation_id, "message_id": message_id, "payload": payload or {}})
-    except Exception:
+    except Exception:  # motivo: aviso en vivo/indexado opcional: el mensaje ya esta guardado
         log.debug("chat del portal: publicación best-effort", exc_info=True)
 
 
@@ -573,12 +582,12 @@ async def reenviar_al_portal(websocket, client_id: str, conversation_ids: list[s
                 await websocket.send_text(json.dumps(aviso, default=str))
     except asyncio.CancelledError:
         raise
-    except Exception:
+    except Exception:  # motivo: aviso en vivo/indexado opcional: el mensaje ya esta guardado
         log.debug("chat del portal: reenvío del bus terminado", exc_info=True)
     finally:
         try:
             await sub.close()
-        except Exception:
+        except Exception:  # motivo: aviso en vivo/indexado opcional: el mensaje ya esta guardado
             log.debug("chat del portal: cierre de suscripción", exc_info=True)
 
 
@@ -596,7 +605,6 @@ def copia_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
         CollaborationMessageVersion.organization_id == org,
         or_(CollaborationMessageVersion.edited_by_client_id.in_(client_ids),
             CollaborationMessageVersion.message_id.in_([m.id for m in mensajes] or [""]))).all()
-    from app.services.collaboration.adjuntos import de_clientes
     adjuntos = de_clientes(db, org, client_ids)     # D-27: documentos del módulo `chat` que subieron
     reacciones = db.query(CollaborationReaction).filter(
         CollaborationReaction.organization_id == org, CollaborationReaction.client_user_id.in_(client_ids)).all()
@@ -620,7 +628,6 @@ def copia_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
 
 
 def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: list[str], org: str) -> None:
-    from app.services.collaboration.compliance import legal_held_message_ids
     if not client_ids:
         return
     retenidos = legal_held_message_ids(db, org)
@@ -634,8 +641,6 @@ def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: list[str], org: str) 
 
 def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
     """«[ERASED]» en sus mensajes; fuera versiones, adjuntos (y ficheros) y reacciones. No hace commit."""
-    from app.services.collaboration.adjuntos import borrar as _borrar_adjunto, de_clientes
-    from app.services.collaboration.compliance import _purgar_adjuntos
     if not client_ids:
         return {"messages": 0, "attachments": 0, "reactions": 0, "edits": 0}
     exigir_sin_bloqueo_legal_rgpd(db, client_ids, org)

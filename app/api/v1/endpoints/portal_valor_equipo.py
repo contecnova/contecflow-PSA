@@ -18,13 +18,13 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas import portal_valor as s
 from app.services.portal_valor import aprobaciones, equipo, informes
+from app.services.fde.comun import exigir_cuenta
 
 router = APIRouter()
 _TRABAJO = requiere_capacidad("fde.trabajo")
 
 
 def _exigir(db, user, client_id: str) -> None:
-    from app.services.fde.comun import exigir_cuenta
     exigir_cuenta(db, user, client_id)
 
 

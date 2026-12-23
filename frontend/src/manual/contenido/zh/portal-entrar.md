@@ -25,7 +25,7 @@ resumen: 激活您的访问权限，找到等待您答复的事项，并把门�
 
 ## 迈出第一步
 
-登录后您会看到 {{portal:ps.srv.primeros_pasos}}，这是一份简短的指南，帮助您把一切准备就绪。
+登录后，您会在问候语下方看到 {{portal:ps.srv.primeros_pasos}}，这是一份简短的指南，帮助您把一切准备就绪。
 
 1. 在每一步中，点击 {{portal:ps.srv.ir}} 打开对应页面。
 2. 完成后，点击 {{portal:ps.srv.marcar_hecho}}。

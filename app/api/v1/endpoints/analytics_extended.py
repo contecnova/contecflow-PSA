@@ -27,6 +27,12 @@ from app.services.textos_de_salida import texto
 
 # Unificar todos los endpoints bajo un solo router
 from app.api.v1.ruta_rgpd import RutaConRgpd
+from app.core.codigos_de_error import error_http
+from app.services.audit import auditar_y_confirmar
+from app.services.bi_gdpr_service import aplicar_mascaras
+from app.services.documentos.tipos import categoria_de
+from app.services.project_service import proyectos_para_exportar
+from app.services.textos_de_salida import rotulo
 router = APIRouter(prefix="/analytics", tags=["analytics"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 logger = logging.getLogger(__name__)
 
@@ -54,7 +60,6 @@ def adhoc_analytics(
     # ImportError al arrancar y no un endpoint que miente en silencio.
     from app.core import capacidades as _capacidades
     if payload.get("metric") == "revenue" and not getattr(current_user, "is_superadmin", False)             and not _capacidades.tiene(db, current_user, "finanzas.ver"):
-        from app.core.codigos_de_error import error_http
         raise error_http(403, "capacidad_requerida", capacidad="finanzas.ver")
     try:
         metric = payload.get("metric")
@@ -345,7 +350,6 @@ def get_document_analytics(
     docs = analytics_service.get_documents_for_analytics(db, p.desde, p.hasta)
 
     # By category (F5, docs/DOCUMENTOS.md §27.6: la clave del tipo documental)
-    from app.services.documentos.tipos import categoria_de
     category_counts = {}
     for doc in docs:
         cat = categoria_de(doc).value
@@ -469,7 +473,6 @@ def export_imputations_csv(
 
     # 01-12-2026 (barrido de cabeceras técnicas): cabecera y «Yes/No» en inglés fijo; ahora en el
     # idioma de quien descarga.
-    from app.services.textos_de_salida import texto
     cabecera = [texto(f"export.col.{c}") for c in ("fecha", "persona", "proyecto", "tarea", "horas", "facturable",
                                                     "aprobada")]
     if con_costes:
@@ -480,7 +483,6 @@ def export_imputations_csv(
 
 
 def _filas_de_imputaciones(imputations, con_costes: bool) -> list:
-    from app.services.textos_de_salida import texto
     si, no = texto("export.si"), texto("export.no")
     filas = []
     for imp in imputations:
@@ -538,7 +540,6 @@ def export_projects_csv(
     org = getattr(current_user, "organization_id", None)
 
     # 01-12-2026 (barrido de cabeceras técnicas): cabecera en el idioma de quien descarga.
-    from app.services.textos_de_salida import texto
     cabecera = [texto(f"export.col.{c}") for c in ("codigo", "nombre", "cliente", "tipo", "estado", "inicio",
                                                     "fin_previsto", "responsable", "clasificacion")]
     if include_costs:
@@ -547,14 +548,12 @@ def export_projects_csv(
     # 01-12-2026: las máscaras RGPD del conjunto `projects` (Gobierno del dato → Máscaras). Las
     # aplicaba solo el constructor de entidades retirado (`/reports/*`); desde entonces se guardaban
     # y ninguna exportación las respetaba. Cada columna se nombra con su campo del modelo.
-    from app.services.bi_gdpr_service import aplicar_mascaras
     campos = ["code", "name", "client_name", "project_type", "status", "start_date", "end_date_planned",
               "project_manager", "clasificacion"]
     if include_costs:
         campos += ["budget_amount", "contract_amount", "currency"]
     con_mascara = aplicar_mascaras(db, org, "projects", [dict(zip(campos, f, strict=False)) for f in filas])
     filas = [[d[c] for c in campos] for d in con_mascara]
-    from app.services.audit import auditar_y_confirmar
     auditar_y_confirmar(db, current_user, "EXPORT", "projects", None, "projects-csv",
                         new_values={"filas": len(filas), "excluidas_por_clasificacion": excluidos,
                                     "formato": formato}, organization_id=org)
@@ -567,8 +566,6 @@ def _filas_de_proyectos(db: Session, current_user: User, include_costs: bool) ->
     """(filas, cuántos excluidos por clasificación, `include_costs` efectivo) de la exportación de proyectos. Solo lee.
 
     El ámbito sale de `proyectos_para_exportar` (`scope_projects_query`, el del listado de proyectos)."""
-    from app.services.project_service import proyectos_para_exportar
-    from app.services.textos_de_salida import rotulo
 
     proyectos = proyectos_para_exportar(db, current_user)
     # PENDIENTE 54 (docs/seguridad/clasificacion_de_la_informacion.md): no salen los proyectos de un nivel no
@@ -620,7 +617,6 @@ def export_resources_csv(
                   s.utilization_pct or "", s.billable_pct or ""] for s in snapshots]
     # F5 del motor analítico (29-11-2026): por el exportador único (antes un `csv.writer` propio).
     # 01-12-2026 (barrido de cabeceras técnicas): en el idioma de quien descarga (antes, inglés fijo).
-    from app.services.textos_de_salida import texto
     cabecera = [texto(f"export.col.{c}") for c in ("persona", "semana", "horas_previstas", "horas_reales",
                                                     "horas_facturables", "ocupacion", "facturable_pct")]
     return respuesta_de_descarga(respuesta_tabular("csv", nombre="resources", cabecera=cabecera, filas=filas))

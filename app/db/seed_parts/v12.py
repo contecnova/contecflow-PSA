@@ -1,19 +1,29 @@
 """Seed v12: plantillas de proyecto, workflows, facturas de ejemplo, informes."""
 from app.core.config import settings
+import json
+import json as _json
+from app.db.base import Base as _Base
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.advanced_config import ProjectTemplate, TemplatePhase, TemplateTask
+from app.models.billing_reports import (
+    AutomationWorkflow,
+    Invoice,
+    InvoiceLine,
+    InvoiceStatus,
+    ReportDefinition,
+    StepType,
+    WorkflowStatus,
+    WorkflowStep,
+)
+from app.models.project import Project
+from app.models.user import User
+from datetime import date, timedelta
 
 def seed_v12():
     """Seed v12 demo data: project templates, workflows, sample invoices."""
-    import json
-    from datetime import date, timedelta
-    from app.models.user import User
-    from app.models.project import Project
-    from app.models.advanced_config import ProjectTemplate, TemplatePhase, TemplateTask
-    from app.models.billing_reports import AutomationWorkflow, WorkflowStep, WorkflowStatus, StepType, Invoice, InvoiceLine, InvoiceStatus, ReportDefinition
 
-    from app.db.base import Base as _Base
     from app.db.session import engine as _eng
     _Base.metadata.create_all(bind=_eng)
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
     print("  Seeding v12 modules...")
 
@@ -150,7 +160,6 @@ def seed_v12():
         db.add(InvoiceLine(invoice_id=inv2.id, order=0, description="Consultor Senior (100h × 95€/h)", quantity=100, unit="h", unit_price=95, amount=9500, source_type="timesheet"))
 
     # ── Saved Reports (24-11-2026: informes del generador único sobre el catálogo del motor) ──
-    import json as _json
     db.add(ReportDefinition(
         name="Rentabilidad por proyecto", description="Margen de los proyectos en los últimos 12 meses",
         category="finanzas", icon="", is_public=True, data_source="analitica", chart_type="bar_chart",

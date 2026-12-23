@@ -23,6 +23,11 @@ from app.models.ausencias import (AccesoEspecialAusencias, RequisitoDocumentalDe
                                   TipoDeDocumentoDeAusencia)
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.models.ausencias import DocumentoDeAusencia, RequisitoDeAusencia
+from app.models.billing_reports import ApprovalWorkflow
+from app.models.politicas import TablaDeReferencia
+from app.models.resources import Absence
+from app.models.user import User
 
 UNIDADES = ("dias", "medios_dias", "horas")
 VISIBILIDADES = ("todos", "equipo", "privada")
@@ -165,11 +170,6 @@ def tipo_dict(t: TipoDeAusencia, *, con_requisitos: bool = True) -> dict:
     return d
 
 
-def nombre_en(t, lang: Optional[str]) -> str:
-    """El nombre del tipo (o del tipo de documento) en el idioma pedido, o el principal."""
-    return (_json(getattr(t, "nombres", None), {}) or {}).get(lang or "") or t.nombre
-
-
 def _nombres(datos: dict) -> dict:
     nombres = {k: str(v).strip()[:120] for k, v in (datos.get("nombres") or {}).items() if k in IDIOMAS and str(v or "").strip()}
     if not (datos.get("nombre") or "").strip() and not nombres:
@@ -235,7 +235,6 @@ def _errores_de_tabla(db: Session, datos: dict, errores: list[str]) -> None:
     """La tabla de derecho, si se indica, debe existir y ser numérica."""
     if not datos.get("derecho_tabla_id"):
         return
-    from app.models.politicas import TablaDeReferencia
     tabla = db.query(TablaDeReferencia).filter(TablaDeReferencia.id == datos["derecho_tabla_id"]).first()
     if tabla is None or tabla.tipo_de_valor != "numero":
         errores.append(texto("aus.tipo.tabla"))
@@ -256,7 +255,6 @@ def _errores_de_flujo(db: Session, datos: dict, errores: list[str]) -> None:
     """El flujo de aprobación, si se indica, debe existir y ser de ausencias."""
     if not datos.get("workflow_id"):
         return
-    from app.models.billing_reports import ApprovalWorkflow
     wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == datos["workflow_id"]).first()
     if wf is None or wf.entity_type != "leave":
         errores.append(texto("aus.tipo.flujo"))
@@ -350,7 +348,6 @@ def guardar_tipo(db: Session, usuario, datos: dict, tipo_id: Optional[str] = Non
 
 def borrar_tipo(db: Session, usuario, tipo_id: str) -> dict:
     """Un tipo en uso o de sistema se desactiva (las ausencias lo conservan); uno sin uso se borra."""
-    from app.models.resources import Absence
     t = tipo(db, tipo_id)
     en_uso = db.query(Absence.id).filter(Absence.absence_type_id == t.id).first() is not None
     if en_uso or t.de_sistema:
@@ -411,7 +408,6 @@ def guardar_documento(db: Session, usuario, datos: dict, doc_id: Optional[str] =
 
 
 def borrar_documento(db: Session, usuario, doc_id: str) -> dict:
-    from app.models.ausencias import DocumentoDeAusencia, RequisitoDeAusencia
     d = documento(db, doc_id)
     usado = any(db.query(M.id).filter(M.tipo_id == d.id).first() for M in (DocumentoDeAusencia, RequisitoDeAusencia)) \
         or db.query(RequisitoDocumentalDeTipo.id).filter(RequisitoDocumentalDeTipo.tipo_de_documento_id == d.id).first()
@@ -428,14 +424,13 @@ def borrar_documento(db: Session, usuario, doc_id: str) -> dict:
 # ── Acceso especial (categoría especial, RGPD art. 9) ────────────────────────
 
 def accesos(db: Session) -> list[dict]:
-    from app.models.user import User
     filas = db.query(AccesoEspecialAusencias, User.full_name).join(User, User.id == AccesoEspecialAusencias.user_id).all()
     return [{"id": a.id, "user_id": a.user_id, "nombre": n, "concedido_por": a.concedido_por,
              "created_at": a.created_at.isoformat() if a.created_at else None} for a, n in filas]
 
 
 def conceder_acceso(db: Session, usuario, user_id: str) -> list[dict]:
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if db.query(User.id).filter(User.id == user_id, User.is_active.is_(True)).first() is None:
         raise error(422, "persona_no_activa_en_empresa")
@@ -448,6 +443,7 @@ def conceder_acceso(db: Session, usuario, user_id: str) -> list[dict]:
 
 
 def retirar_acceso(db: Session, usuario, user_id: str) -> list[dict]:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     for a in db.query(AccesoEspecialAusencias).filter(AccesoEspecialAusencias.user_id == user_id).all():
         db.delete(a)

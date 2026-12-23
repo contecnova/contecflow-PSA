@@ -35,6 +35,7 @@ from app.models.user import User
 from app.services import bpmn_engine as motor
 from app.services import bpmn_gobierno
 from app.core.topes_de_texto import TextoId
+from app.core.constantes import MAX_LISTA_LARGA
 
 procesos = APIRouter(tags=["BPMN Processes"])
 router = APIRouter(tags=["BPMN Instances"])
@@ -92,7 +93,7 @@ def start_instance(process_id: str, payload: Arranque = Body(default_factory=Arr
 def list_instances(status: Optional[Literal[motor.ESTADOS_DE_INSTANCIA]] = None,  # type: ignore[valid-type]
                    process_id: Optional[str] = None,
                    q: Optional[str] = Query(None, max_length=100),
-                   limit: int = Query(100, ge=1, le=500),
+                   limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
                    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("bpm.usar"))):
     return APIListResponse.ok(items=motor.listar(db, current_user, status, process_id, limit, q))
 

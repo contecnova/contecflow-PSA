@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
-from app.db.session import sesion_de_sistema
+from app.db.session import publicar_empresa, sesion_de_sistema
 
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.async_db import run_db
@@ -49,6 +49,8 @@ from app.services.git_service import (
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 from app.schemas._fechas import MomentoOpcional
+from app.services.git_service import direcciones_de_la_empresa
+from app.services.webhooks_entrantes import procesar_de_proveedor
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -84,6 +86,9 @@ async def _github(request: Request, evento: str, firma: str, db: Session, slug: 
     body = await request.body()
     if not _verify_github_signature(body, firma, secreto):
         raise error_http(403, "git_firma_no_valida", detail="Invalid GitHub webhook signature", servicio="GitHub")
+    # PENDIENTE 106 (22-12-2026): verificada la firma, la empresa del webhook manda en el resto de la petición
+    # (registro de la llamada y proceso: filtro y RLS), no solo dentro de `como_organizacion`.
+    await run_db(publicar_empresa, db, org)
     try:
         payload = await request.json()
     except Exception:
@@ -91,7 +96,6 @@ async def _github(request: Request, evento: str, firma: str, db: Session, slug: 
         raise error_http(400, "json_no_valido", detail="Invalid JSON payload")
     # D-17: la llamada se anota en el sitio común (recepción + auditoría); un reenvío de GitHub con el
     # mismo X-GitHub-Delivery ya procesado no se procesa otra vez.
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     try:
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="github", organization_id=org, evento=evento,
@@ -113,12 +117,14 @@ async def _gitlab(request: Request, token: str, db: Session, slug: Optional[str]
         raise error_http(403, "webhook_secreto_no_configurado", detail="La empresa no tiene secreto de GitLab (Credenciales → Inbound webhooks)", servicio="GitLab")
     if not _verify_gitlab_token(token, secreto):
         raise error_http(403, "git_firma_no_valida", detail="Invalid GitLab webhook token", servicio="GitLab")
+    # PENDIENTE 106 (22-12-2026): verificada la firma, la empresa del webhook manda en el resto de la petición
+    # (registro de la llamada y proceso: filtro y RLS), no solo dentro de `como_organizacion`.
+    await run_db(publicar_empresa, db, org)
     try:
         payload = await request.json()
     except Exception:
         _logger.warning("GitLab webhook rejected: invalid JSON payload", exc_info=True)
         raise error_http(400, "json_no_valido", detail="Invalid JSON payload")
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     try:
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="gitlab", organization_id=org, evento=payload.get("object_kind", ""),
@@ -156,7 +162,6 @@ async def gitlab_webhook(request: Request, x_gitlab_token: str = Header(default=
 
 @router.get("/webhooks", summary="Direcciones de webhook de mi empresa y si tienen secreto")
 def mis_webhooks(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("integraciones.gestionar"))):
-    from app.services.git_service import direcciones_de_la_empresa
     return APIResponse.ok(data=direcciones_de_la_empresa(db, current_user.organization_id))
 
 

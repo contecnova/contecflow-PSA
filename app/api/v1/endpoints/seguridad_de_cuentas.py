@@ -24,6 +24,8 @@ from app.models.user import User
 from app.services.seguridad_de_cuentas import administracion as adm, mfa as _mfa
 from app.services.seguridad_de_cuentas.auditoria import Origen
 from app.schemas._fechas import MomentoOpcional
+from app.services.etiquetas_legibles import nombre_de_fichero
+from app.services.seguridad_de_cuentas import mfa, recertificacion, sesiones
 
 router = APIRouter()
 
@@ -128,7 +130,6 @@ def revoke_user_sessions(user_id: str, request: Request, db: Session = Depends(g
 
 @router.get("/sessions", summary="Sesiones activas de la empresa")
 def list_sessions(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("seguridad.administrar"))):
-    from app.services.seguridad_de_cuentas import sesiones
     items = sesiones.de_la_empresa(db, _org(db, current_user))
     return {"items": items, "total": len(items)}
 
@@ -177,7 +178,6 @@ class CampanaIn(BaseModel):
 @router.get("/access-reviews", summary="Campañas de recertificación de accesos")
 def list_access_reviews(db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("seguridad.administrar"))):
-    from app.services.seguridad_de_cuentas import recertificacion
     items = recertificacion.listar(db, _org(db, current_user))
     return {"items": items, "total": len(items)}
 
@@ -198,7 +198,6 @@ def my_access_reviews(db: Session = Depends(get_db),
 @router.get("/access-reviews/{campaign_id}/items", summary="Elementos de una campaña")
 def access_review_items(campaign_id: str, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("seguridad.administrar"))):
-    from app.services.seguridad_de_cuentas import recertificacion
     items = recertificacion.elementos(db, _org(db, current_user), campaign_id)
     return {"items": items, "total": len(items)}
 
@@ -235,7 +234,6 @@ def export_access_review(campaign_id: str, request: Request, format: str = Query
     contenido, tipo = adm.exportar_campana(db, _org(db, current_user), current_user, campaign_id, format,
                                            Origen.de(request))
     # Sin ids a la vista (30-11-2026): el nombre de la campaña, no su id.
-    from app.services.etiquetas_legibles import nombre_de_fichero
     nombre = nombre_de_fichero("access-review", adm.nombre_de_campana(db, _org(db, current_user), campaign_id),
                                extension=format)
     return Response(contenido, media_type=tipo, headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
@@ -245,7 +243,6 @@ def export_access_review(campaign_id: str, request: Request, format: str = Query
 
 @router.get("/me/devices", summary="Mis dispositivos de confianza (sin reto MFA)")
 def my_devices(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    from app.services.seguridad_de_cuentas import mfa
     items = mfa.dispositivos(db, current_user.id)
     return {"items": items, "total": len(items)}
 

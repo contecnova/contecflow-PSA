@@ -16,20 +16,23 @@ from sqlalchemy.orm import Session
 from app.services.traduccion.proveedores.base import (  # noqa: F401
     ErrorDeTraduccion, ProveedorDeTraduccion, Traducido, credenciales_de_la_empresa,
 )
+from app.services.traduccion.ajustes import max_tokens_ia
 
 
 def _ia(db: Session, org_id: Optional[str], user_id: Optional[str]):
-    from app.services.traduccion.ajustes import max_tokens_ia
+    # import tardío: ciclo con app.services.traduccion.proveedores.ia
     from app.services.traduccion.proveedores.ia import ProveedorIA
     return ProveedorIA(db, org_id, user_id, max_tokens=max_tokens_ia(db, org_id))
 
 
 def _deepl(db: Session, org_id: Optional[str], user_id: Optional[str]):
+    # import tardío: ciclo con app.services.traduccion.proveedores.deepl
     from app.services.traduccion.proveedores.deepl import ProveedorDeepL
     return ProveedorDeepL(db, org_id)
 
 
 def _azure(db: Session, org_id: Optional[str], user_id: Optional[str]):
+    # import tardío: ciclo con app.services.traduccion.proveedores.azure
     from app.services.traduccion.proveedores.azure import ProveedorAzure
     return ProveedorAzure(db, org_id)
 

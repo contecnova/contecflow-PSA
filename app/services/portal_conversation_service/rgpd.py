@@ -34,8 +34,9 @@ from app.models.portal_conversations import (
     PortalConversationReaction,
 )
 
-from app.services.documentos import adjuntos as _gestor  # noqa: E402
-from app.services.portal_conversation_service.vista_de_adjuntos import de_clientes  # noqa: E402
+from app.services.documentos import adjuntos as _gestor
+from app.services.portal_conversation_service.vista_de_adjuntos import de_clientes
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
 
 BORRADO = "[ERASED]"
 
@@ -86,7 +87,6 @@ def copia(db: Session, client_ids: Iterable[str], org: str) -> dict:
 
 
 def exigir_sin_bloqueo_legal(db: Session, client_ids: Iterable[str], org: str) -> None:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     ids = list(client_ids)
     if not ids:
         return

@@ -36,6 +36,16 @@ from app.services.cuaderno import acceso
 from app.services.cuaderno.acceso import EDITAR, LEER
 from app.services.documentos import adjuntos as _adjuntos
 from app.services.documentos.adjuntos import Campo, Vista
+import hashlib
+from app.core.uploads import (
+    UploadProfile,
+    read_and_validate_upload_sync,
+    read_upload_within_limit_sync,
+    safe_filename,
+    validate_audio_upload,
+)
+from app.models.documents import Document
+from app.services.cuaderno import config
 
 MODULO = "cuaderno"
 
@@ -60,14 +70,12 @@ def adjunto(db: Session, adjunto_id: str) -> Optional[AdjuntoDelCuaderno]:
 
 def de_la_pagina(db: Session, page_id: str) -> list:
     """Los adjuntos de la página, del más antiguo al más nuevo."""
-    from app.models.documents import Document
     return AdjuntoDelCuaderno.de(_adjuntos.consulta(db, MODULO, entidad="notebook_page", entidad_id=page_id)
                                  .order_by(Document.created_at, Document.id).all())
 
 
 def _crear(db: Session, p, usuario, *, kind: str, clave: str, nombre: str, mime: str, tam: int,
            datos: bytes, meta: Optional[str] = None) -> AdjuntoDelCuaderno:
-    import hashlib
     doc = _adjuntos.crear(
         db, MODULO, org=p.organization_id, titulo=nombre, creado_por=usuario.id,
         enlaces=[("notebook_page", p.id), ("user", p.owner_id, "dueno")], metadatos={"clase": kind, "meta": meta},
@@ -94,6 +102,7 @@ def _a_dict(a) -> dict:
 
 
 def _guardar_fichero(contenido: bytes, nombre: str, carpeta: str, mime: str, org: Optional[str] = None) -> tuple[str, int]:
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     return file_storage.upload_file(file_content=contenido, file_name=nombre, document_id=carpeta, version_num=1,
                                     content_type=mime or "application/octet-stream",
@@ -101,7 +110,6 @@ def _guardar_fichero(contenido: bytes, nombre: str, carpeta: str, mime: str, org
 
 
 def subir(db: Session, usuario, page_id: str, fichero: FicheroSubido) -> dict:
-    from app.core.uploads import UploadProfile, read_and_validate_upload_sync, safe_filename
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     datos = read_and_validate_upload_sync(fichero, UploadProfile.ATTACHMENT)
     nombre = safe_filename(fichero.filename, fallback="adjunto")
@@ -175,7 +183,7 @@ def dibujo(db: Session, usuario, page_id: str, datos: dict, adjunto_id: Optional
         a.file_key, a.size_bytes, a.meta = clave, tam, json.dumps(limpio)
         try:
             _adjuntos.borrar_fichero(_adjuntos.ALMACEN_DOCUMENTOS, anterior)
-        except Exception:  # noqa: BLE001
+        except Exception:  # motivo: el fichero anterior huérfano lo recoge la limpieza de almacenamiento
             logging.getLogger(__name__).debug("dibujo: excepcion ignorada", exc_info=True)
         accion = "UPDATE"
     else:
@@ -224,8 +232,7 @@ def transcribir(db: Session, usuario, page_id: str, fichero: FicheroSubido, idio
                 guardar_audio: bool = False) -> dict:
     """Transcribe una nota de voz con la transcripción de la empresa."""
     from app.core.config import settings
-    from app.core.uploads import read_upload_within_limit_sync, safe_filename, validate_audio_upload
-    from app.services.cuaderno import config
+    # import tardío: los tests sustituyen `transcribir`
     from app.services.reuniones.transcripcion import transcribir as stt
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     if not config.leer(db, _org(usuario)).get("voice_enabled", True):

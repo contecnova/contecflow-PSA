@@ -47,6 +47,10 @@ import sys
 import time
 from app.core.entorno import en_pruebas
 from typing import Any, Callable, Optional
+from app.core.codigos_de_error import error
+from app.db.contexto_de_tenant import fijar_contexto
+from celery import Celery
+from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +173,6 @@ def _celery():
     if worker is not None and hasattr(worker, "celery_app"):
         return worker.celery_app
     if _cliente_celery is None:
-        from celery import Celery
         from app.core.config import settings
 
         _cliente_celery = Celery("contecflow", broker=settings.REDIS_URL, backend=settings.REDIS_URL)
@@ -186,6 +189,7 @@ def enviar_tarea(nombre: str, args: list | tuple = (), kwargs: Optional[dict] = 
     Redis caído, cada escritura de un ticket pagaba la espera de la conexión.
     """
     global _sin_cola_hasta
+    # import tardío: kombu.exceptions no se carga al arrancar
     from kombu.exceptions import OperationalError
     from app.core.config import settings
 
@@ -238,7 +242,6 @@ def respuesta_en_cola(**datos: Any):
     `status: "queued"` es la forma que la interfaz ya entiende (auto-resolucion
     del service desk). Sin cola el endpoint devuelve el resultado de siempre.
     """
-    from fastapi.responses import JSONResponse
 
     return JSONResponse(status_code=202, content={
         "data": {"ok": True, "status": "queued", **datos}, "meta": None})
@@ -267,7 +270,6 @@ def _parametro_db(funcion: Callable) -> Optional[str]:
 def _publicar(sesion, organizacion: Optional[str]) -> None:
     # Auditoría 22-11-2026 (M8, `TENANT_SESION_SIN_CONTEXTO=cerrar`): sin empresa,
     # trabajo de sistema declarado (el que encola sin empresa trabaja por id).
-    from app.db.contexto_de_tenant import fijar_contexto
     fijar_contexto(sesion, organizacion, "trabajo en segundo plano sin empresa")
 
 
@@ -340,7 +342,6 @@ def encolar(funcion: Callable, *args: Any, _organizacion: Optional[str] = None,
         # empresa ahora, en su propia petición (409 `empresa_requerida`).
         sujeto = getattr(_sesion, "info", {}).get("current_user")
         if sujeto is not None and getattr(sujeto, "is_superadmin", False)                 and not getattr(sujeto, "organization_id", None):
-            from app.core.codigos_de_error import error
             raise error(409, "empresa_requerida", tabla=ruta_de(funcion))
     # Una closure no se puede mandar a la cola; en linea si se puede ejecutar.
     # Fuera de la lista blanca tampoco: el worker la rechazaría (01 M5).

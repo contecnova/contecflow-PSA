@@ -13,6 +13,7 @@ editables: son ejemplos, no constantes del producto.
   más de aprobación y motivo obligatorio a partir de 2 h.
 """
 from __future__ import annotations
+from app.services.textos_de_salida import texto as _texto
 
 
 def _c(campo, operador, valor=None, valor2=None):
@@ -43,7 +44,6 @@ NOMBRE_COMPENSACION = "horas_extra.ej.compensacion.nombre"
 
 
 def politicas(idioma=None) -> list[dict]:
-    from app.services.textos_de_salida import texto as _texto
 
     def t(clave):
         return _texto(f"horas_extra.ej.{clave}", idioma)

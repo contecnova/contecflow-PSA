@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.core.escalas import accion_por_correlacion
 from app.models.service_desk import Ticket, TicketStatus, TicketPriority
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.service_desk.problem_service import create_problem_from_correlation
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ def _category_hash(category: Optional[str]) -> float:
 # `incident_intelligence_service`, idénticas y las dos con la misma nota de
 # `FIX:` sobre el mismo defecto. Ahora vive en un solo sitio; el alias conserva
 # el nombre para no tocar los cuatro sitios de llamada de este modulo.
-from app.services.service_desk.ticket_category import (  # noqa: E402
+from app.services.service_desk.ticket_category import (
     ticket_category as _ticket_category,
 )
 
@@ -320,7 +321,6 @@ def merge_cluster_to_problem(
     Delegates to problem_service.create_problem_from_correlation.
     Does NOT commit — caller must commit.
     """
-    from app.services.service_desk.problem_service import create_problem_from_correlation
 
     # Infer category and priority from the tickets
     tickets = db.query(Ticket).filter(Ticket.id.in_(ticket_ids)).all()
@@ -423,7 +423,6 @@ def tickets_por_id(db, ticket_ids):
     devuelve este mismo servicio, asi que el ambito llega por la procedencia de
     los ids.
     """
-    from app.models.service_desk import Ticket
 
     if not ticket_ids:
         return {}

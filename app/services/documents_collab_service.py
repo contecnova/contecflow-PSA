@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 from app.models.document_collab import DocumentCollabSnapshot
 from app.models.documents import Document
 from app.core.codigos_de_error import error
+from app.core.uploads import UploadProfile, max_bytes_for
+from app.db.session import is_postgres
 
 
 def get_document_or_404(db: Session, doc_id: str) -> Document:
@@ -46,11 +48,9 @@ def save_collab_snapshot(
     historial se poda a las últimas `DOC_COLLAB_HISTORY_MAX` instantáneas. El
     acceso lo comprueba el endpoint (permiso del documento y reserva).
     """
-    from app.core.uploads import UploadProfile, max_bytes_for
     tope = max_bytes_for(UploadProfile.DOCUMENT)
     if len(snapshot_bytes) > tope:
         raise error(413, "fichero_demasiado_grande", max=tope // (1024 * 1024))
-    from app.db.session import is_postgres
     if is_postgres():
         db.query(Document.id).filter(Document.id == doc_id).with_for_update().first()
     prev = (

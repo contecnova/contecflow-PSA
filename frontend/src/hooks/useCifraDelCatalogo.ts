@@ -62,7 +62,14 @@ export interface CifraDelCatalogo {
   motivo: string | null
   /** Texto del motivo ya traducido (el del servidor, `err_srv.*`, si lo hay). */
   textoMotivo: string | null
+  /** Clave de la métrica pedida (para enlazar su ficha del catálogo; nunca se enseña). */
+  clave?: string
 }
+
+/** Motivos de GOBIERNO del catálogo (métrica sin certificar o retirada): jerga para quien no gestiona el
+ *  catálogo. PENDIENTE 102: sin `analitica.catalogo` la tesela dice solo que es el dato del panel; con ella,
+ *  el motivo y el enlace a la ficha de la métrica. */
+export const MOTIVOS_DE_GOBIERNO: ReadonlySet<string> = new Set(['analitica_metrica_no_certificada', 'analitica_metrica_retirada'])
 
 /** La consulta gobernada de una tesela: sin dimensiones (una cifra), con su ventana y filtros. */
 export function consultaDeCifra(p: Pick<PeticionDeCifra, 'clave' | 'desde' | 'hasta' | 'filtros'>): ConsultaMetrica {
@@ -121,6 +128,7 @@ export function useCifraDelCatalogo(p: PeticionDeCifra, respaldo: number | null 
   const panel = respaldo ?? null
   const operativo = (motivo: string, textoMotivo: string | null): CifraDelCatalogo => ({
     origen: 'operativo', valor: panel, metrica: null, motor: null, recibo: null, preguntaId: null, motivo, textoMotivo,
+    clave: p.clave,
   })
   if (!puede) return operativo(MOTIVO_SIN_CAPACIDAD, null)
   if (!activa) return operativo(p.motivoInactiva ?? MOTIVO_SIN_VENTANA, null)

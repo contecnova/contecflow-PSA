@@ -13,6 +13,9 @@ from app.models.enterprise import SSOConfig
 
 from app.services.auth_service._comun import logger
 from app.core.codigos_de_error import error
+import json as _json
+from app.services.organizations_service import check_org_user_limit
+from sqlalchemy import func as _func, or_, select
 
 
 # ── SSO helpers ───────────────────────────────────────────────────────────────
@@ -45,6 +48,7 @@ def validate_https_discovery_url(discovery_url: str) -> str:
     central (`app.core.outbound_url`). Quien la descarga usa `abrir()`, que
     además comprueba la IP conectada.
     """
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     return validate_outbound_url(discovery_url, field="oidc_discovery_url", require_https=True)
@@ -78,13 +82,11 @@ def get_active_sso_providers(db: Session, request=None, dominio: Optional[str] =
     """
     # Auditoria 2026-11: leia `c.name`, que no existia, y la excepcion dejaba
     # el login sin botones. 23-11-2026: SAML implementado, se ofrece como los demas.
-    from sqlalchemy import or_, select
-    from app.models.mfa import Organization
     consulta = db.query(SSOConfig).filter(
         SSOConfig.is_active == True, SSOConfig.is_deleted == False, SSOConfig.ambito == ambito,  # PENDIENTE 63
         # Revision multitenant 2026-11b: ni los de empresas desactivadas…
         or_(SSOConfig.organization_id.is_(None),
-            SSOConfig.organization_id.in_(select(Organization.id).where(Organization.is_active == True))))  # noqa: E712
+            SSOConfig.organization_id.in_(select(Organization.id).where(Organization.is_active == True))))
     if request is not None:
         # …ni, en modo subdominio, los de otras empresas: el host ya dice cual.
         from app.services import entrada_service as _entrada
@@ -154,7 +156,7 @@ def get_sso_config_or_404(db: Session, config_id: str, ambito: Optional[str] = N
     no abre sesión de personal ni al revés.
     """
     consulta = db.query(SSOConfig).filter(
-        SSOConfig.id == config_id, SSOConfig.is_active == True, SSOConfig.is_deleted == False  # noqa: E712
+        SSOConfig.id == config_id, SSOConfig.is_active == True, SSOConfig.is_deleted == False
     )
     if ambito is not None:
         consulta = consulta.filter(SSOConfig.ambito == ambito)
@@ -169,7 +171,6 @@ def rol_desde_grupos(config, claims: dict):
 
     Si varios grupos casan, gana el rol con mas privilegios. Adaptado a `UserRole`.
     """
-    import json as _json
     try:
         mapa = _json.loads(config.role_mapping) if config.role_mapping else {}
     except ValueError:
@@ -196,7 +197,6 @@ def _crear_usuario_sso(db: Session, config, email: str, name, claims: dict, rol_
     org_id = resolve_sso_organization_id(db, config, email)
     org = db.query(Organization).filter(Organization.id == org_id).first()
     if org is not None:
-        from app.services.organizations_service import check_org_user_limit
         check_org_user_limit(org, db)
     user = User(
         id=str(uuid.uuid4()),
@@ -216,7 +216,7 @@ def _crear_usuario_sso(db: Session, config, email: str, name, claims: dict, rol_
         from app.models.user import UserOrganizationMembership
         db.add(UserOrganizationMembership(user_id=user.id, organization_id=org_id))
     except Exception:
-        logger.debug("sin pertenencia para el usuario SSO", exc_info=True)
+        logger.warning("SSO: no se pudo crear la pertenencia a la organizacion del usuario nuevo", exc_info=True)
     db.commit()
     db.refresh(user)
     return user
@@ -269,7 +269,6 @@ def create_or_update_sso_user(db: Session, config, email: str, name, claims: dic
     if not _dominio_permitido(config, email):
         raise error(403, "sso_dominio_no_permitido")
     email = email.strip().lower()
-    from sqlalchemy import func as _func
     q = db.query(User).filter(_func.lower(User.email) == email)
     user = q.first()
     if user is not None and config.organization_id and user.organization_id != config.organization_id:

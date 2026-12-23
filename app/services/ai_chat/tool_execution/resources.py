@@ -13,13 +13,18 @@ from app.models.project import Project
 from app.models.resources import Skill, UserSkill
 from app.models.user import User
 from app.services.ai_chat.tool_execution.politica import buscar_persona, buscar_proyecto, por_proyecto_visible
+from app.core.abac_enforce import enforce_abac
+from app.core.permisos_de_proyecto import proyectos_sin_tarifas
+from app.models.financial import CapacityPlan
+from app.services.imputation_service.consultas_y_edicion import list_imputations_query
+from app.services.user_service import scope_users_query
+from datetime import date as _date
 
 
 def _personas(db, user):
     """Las personas que ve `user`: su empresa (`scope_users_query`) acotada por
     `politica_de_visibilidad` (segunda auditoría 2026-11)."""
     from app.services import politica_de_visibilidad
-    from app.services.user_service import scope_users_query
     from app.services import rgpd_tratamiento as rt
     q = politica_de_visibilidad.acotar_personas(scope_users_query(db.query(User), user), db, user)
     # PENDIENTE 7b: las personas fuera del tratamiento con IA no llegan a las herramientas del agente.
@@ -82,8 +87,6 @@ def _filtrar_imputaciones(tool_input, db, user):
     proyectos y personas que ve; si no encaja nada, ese filtro no se aplica (el
     alcance del listado sí).
     """
-    from datetime import date as _date
-    from app.services.imputation_service.consultas_y_edicion import list_imputations_query
 
     proyecto = buscar_proyecto(db, user, tool_input.get("project_id"))
     persona = buscar_persona(db, user, tool_input["user_name"]) if tool_input.get("user_name") else None
@@ -101,7 +104,6 @@ def _filtrar_imputaciones(tool_input, db, user):
 
 def _costes_ocultos(db, user) -> set:
     """Proyectos cuyo coste ajeno no ve `user` (`can_see_rates = false`), como `GET /imputations`."""
-    from app.core.permisos_de_proyecto import proyectos_sin_tarifas
     return set(proyectos_sin_tarifas(db, user) or ())
 
 
@@ -178,7 +180,6 @@ def _get_imputations(tool_input, db, user, now, is_financial_role):
 
 def _get_absences(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: el listado de `GET /absences` (el empleado, solo las suyas).
-    from datetime import date as _date
     from app.services import absence_service
     persona = buscar_persona(db, user, tool_input["user_name"]) if tool_input.get("user_name") else None
     status = tool_input.get("status", "")
@@ -205,7 +206,6 @@ def _get_absences(tool_input, db, user, now, is_financial_role):
 def _get_timesheets(tool_input, db, user, now, is_financial_role):
     # Como `GET /timesheets/team`: rol en la política y ABAC `timesheet/read`;
     # solo de las personas que ve.
-    from app.core.abac_enforce import enforce_abac
     enforce_abac(db, user, "timesheet", action="read")
     q = db.query(Timesheet).filter(Timesheet.user_id.in_(_ids_de_personas(db, user)))
     status = tool_input.get("status", "")
@@ -214,7 +214,6 @@ def _get_timesheets(tool_input, db, user, now, is_financial_role):
         u = buscar_persona(db, user, tool_input["user_name"])
         if u: q = q.filter(Timesheet.user_id == u.id)
     if tool_input.get("week_from"):
-        from datetime import date as _date
         q = q.filter(Timesheet.week_start >= _date.fromisoformat(tool_input["week_from"]))
     timesheets = q.order_by(Timesheet.week_start.desc()).limit(tool_input.get("limit", 30)).all()
     user_ids = {t.user_id for t in timesheets}
@@ -250,8 +249,6 @@ def _get_skills(tool_input, db, user, now, is_financial_role):
 
 
 def _get_capacity_plans(tool_input, db, user, now, is_financial_role):
-    from app.models.financial import CapacityPlan
-    from datetime import date as _date
     q = db.query(CapacityPlan).filter(CapacityPlan.user_id.in_(_ids_de_personas(db, user)))
     if tool_input.get("user_name"):
         u = buscar_persona(db, user, tool_input["user_name"])

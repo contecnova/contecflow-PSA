@@ -23,6 +23,8 @@ from app.services.performance_service.guardas import pregunta_propia
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formularios.traduccion import traducir_definicion
+from app.services.textos_de_salida import TEXTOS
 
 
 # Plantilla por defecto que se siembra al crear un ciclo (clonable después).
@@ -118,8 +120,8 @@ def list_questions(db: Session, cycle_id: str) -> list[PreguntaDeCiclo]:
 def seed_default_questions_for_cycle(db: Session, cycle: ReviewCycle) -> None:
     # 24-11-2026 (barrido de traducciones): las preguntas se escriben en el idioma de la
     # empresa (`evaluacion.pregunta.<clave>` en textos_de_salida); castellano si falta.
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
-    from app.services.textos_de_salida import TEXTOS
     lengua = idioma(db, org_id=cycle.organization_id)
 
     def _texto(clave: str, respaldo: str) -> str:
@@ -252,6 +254,7 @@ def clonar_preguntas(db: Session, cycle_id: str, source_cycle_id: str) -> int:
 
 def _ciclo_propio(db: Session, user, cycle_id: str) -> ReviewCycle:
     """El ciclo de la organización de quien llama (404 si no es suyo)."""
+    # import tardío: ciclo con app.services.performance_service.guardas
     from app.services.performance_service.guardas import _org_de
     c = db.query(ReviewCycle).filter(ReviewCycle.id == cycle_id,
                                      ReviewCycle.organization_id == _org_de(user)).first()
@@ -268,6 +271,7 @@ def formulario_del_ciclo(db: Session, user, cycle_id: str) -> dict:
 def guardar_cuestionario(db: Session, user, cycle_id: str, preguntas: list) -> dict:
     """Escribe el cuestionario entero desde el constructor común (cierre de F7). Solo en borrador: un ciclo
     activo o cerrado está congelado (400 `preguntas_solo_borrador`, como las rutas de una en una)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     c = _ciclo_propio(db, user, cycle_id)
     _exigir_borrador(c)
@@ -287,7 +291,6 @@ def guardar_cuestionario(db: Session, user, cycle_id: str, preguntas: list) -> d
 def traducir_cuestionario(db: Session, user, cycle_id: str, preguntas: list, *, origen: Optional[str] = None,
                           destinos: Optional[list] = None, usar_servicio: bool = False) -> dict:
     """Propuesta de traducción del cuestionario (no guarda): el constructor la enseña y la persona guarda."""
-    from app.services.formularios.traduccion import traducir_definicion
     c = _ciclo_propio(db, user, cycle_id)
     _exigir_borrador(c)
     return traducir_definicion(db, user, {"secciones": [{"clave": motor.SECCION, "titulos": {},
@@ -302,6 +305,7 @@ def get_cycle(db: Session, cycle_id: str):
 
 def update_cycle(db: Session, actor, cycle_id: str, cambios: dict) -> ReviewCycle:
     """Corrige nombre, descripción y fechas mientras el ciclo no esté cerrado (PENDIENTE 88)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     c = get_cycle(db, cycle_id)
     if not c:

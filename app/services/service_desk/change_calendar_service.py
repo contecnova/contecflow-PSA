@@ -42,7 +42,7 @@ def _v(x):
 
 def congelaciones_que_pisa(db: Session, inicio: datetime, fin: datetime) -> list[ChangeBlackout]:
     return db.query(ChangeBlackout).filter(
-        ChangeBlackout.is_active == True,  # noqa: E712
+        ChangeBlackout.is_active == True,
         ChangeBlackout.start_at < fin, ChangeBlackout.end_at > inicio,
     ).all()
 
@@ -93,11 +93,11 @@ def calendario(db: Session, desde: datetime, hasta: datetime) -> dict:
         or_(ITSMChangeRequest.planned_end.is_(None), ITSMChangeRequest.planned_end > desde),
     ).order_by(ITSMChangeRequest.planned_start).all()
     congelaciones = db.query(ChangeBlackout).filter(
-        ChangeBlackout.is_active == True,  # noqa: E712
+        ChangeBlackout.is_active == True,
         ChangeBlackout.start_at < hasta, ChangeBlackout.end_at > desde,
     ).order_by(ChangeBlackout.start_at).all()
     versiones = db.query(Release).filter(
-        Release.is_active == True,  # noqa: E712
+        Release.is_active == True,
         Release.planned_date.isnot(None),
         and_(Release.planned_date >= desde, Release.planned_date < hasta),
     ).order_by(Release.planned_date).all()
@@ -125,7 +125,7 @@ def serializar_congelacion(b: ChangeBlackout) -> dict:
 
 
 def listar_congelaciones(db: Session) -> list[dict]:
-    filas = db.query(ChangeBlackout).filter(ChangeBlackout.is_active == True).order_by(  # noqa: E712
+    filas = db.query(ChangeBlackout).filter(ChangeBlackout.is_active == True).order_by(
         ChangeBlackout.start_at.desc()).all()
     return [serializar_congelacion(b) for b in filas]
 

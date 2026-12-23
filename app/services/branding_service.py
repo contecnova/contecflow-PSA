@@ -18,6 +18,10 @@ from sqlalchemy.orm import Session
 
 from app.core.tenancy import assert_org_id_is_own
 from app.core.codigos_de_error import error
+from app.models.mfa import Organization
+from app.models.settings import AppSetting
+from app.models.white_label import OrgBranding
+from app.services.identificadores_reclamables import comprobar_dominio
 
 #: Un nombre de variable CSS y su valor, acotados. Vienen del cliente y acaban
 #: en una hoja de estilo: sin tope, una sola variable puede pesar megas.
@@ -26,7 +30,6 @@ MAX_LONGITUD_VALOR_CSS = 100
 
 
 def _organizacion(db: Session, org_id: str):
-    from app.models.mfa import Organization
 
     fila = db.query(Organization).filter(Organization.id == org_id).first()
     if not fila:
@@ -35,7 +38,6 @@ def _organizacion(db: Session, org_id: str):
 
 
 def _marca(db: Session, org_id: str):
-    from app.models.white_label import OrgBranding
 
     return (
         db.query(OrgBranding)
@@ -95,7 +97,6 @@ def guardar_traducciones_del_portal(
     Devuelve el diccionario resultante, que es lo que hace falta para poder
     comprobarlo sin volver a leer.
     """
-    from app.models.white_label import OrgBranding
 
     marca = _marca(db, org_id)
     if not marca:
@@ -141,7 +142,6 @@ CLAVE_TRADUCCIONES_BACK_OFFICE = "app_translations"
 
 
 def _fila_back_office(db: Session, org_id: str):
-    from app.models.settings import AppSetting
     return (db.query(AppSetting)
             .filter(AppSetting.key == CLAVE_TRADUCCIONES_BACK_OFFICE, AppSetting.organization_id == org_id)
             .first())
@@ -156,7 +156,6 @@ def traducciones_del_back_office(db: Session, org_id: str) -> dict:
 
 
 def guardar_traducciones_del_back_office(db: Session, org_id: str, cambios: dict) -> dict:
-    from app.models.settings import AppSetting
     fila = _fila_back_office(db, org_id)
     if fila is None:
         fila = AppSetting(key=CLAVE_TRADUCCIONES_BACK_OFFICE, organization_id=org_id)
@@ -200,7 +199,6 @@ def guardar_marca(db: Session, user, org_id: str, cambios: dict):
     `TenantSession`— y se cae en la rama de creación, cuyo `INSERT` no filtra
     nada. Se escribiría la marca de otro cliente.
     """
-    from app.models.white_label import OrgBranding
 
     assert_org_id_is_own(user, org_id, detail="Organization not found")
     _organizacion(db, org_id)
@@ -214,7 +212,6 @@ def guardar_marca(db: Session, user, org_id: str, cambios: dict):
     if "custom_domain" in cambios:
         # 29-11-2026 (multitenant §6.1): el dominio propio enruta el portal y el login
         # hacia una empresa; el de otra se rechaza (409 `identificador_ya_reclamado`).
-        from app.services.identificadores_reclamables import comprobar_dominio
         cambios["custom_domain"] = (cambios["custom_domain"] or "").strip().lower().rstrip(".") or None
         comprobar_dominio(db, cambios["custom_domain"], org_id)
     for campo, valor in cambios.items():
@@ -238,6 +235,8 @@ def restablecer_marca(db: Session, user, org_id: str) -> None:
     seguridad: en esta misma auditoría se comprobó que hay caminos donde no
     actúa.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.logotipo_de_empresa import al_restablecer_la_marca
     assert_org_id_is_own(user, org_id, detail="Organization not found")
     fila = _marca(db, org_id)
     if fila:
@@ -245,6 +244,5 @@ def restablecer_marca(db: Session, user, org_id: str) -> None:
         db.delete(fila)
         db.commit()
         # PENDIENTE 96: con la fila se va el logotipo subido; su fichero no se queda huérfano en el almacén.
-        from app.services.logotipo_de_empresa import al_restablecer_la_marca
         al_restablecer_la_marca(org_id, logotipo)
 

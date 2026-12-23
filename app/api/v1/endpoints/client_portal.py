@@ -37,6 +37,16 @@ from app.models.client_portal import (
 
 router = APIRouter()
 import app.services.client_portal_service as _svc
+from app.core.csrf import issue_csrf_cookie
+from app.core.network import extract_host
+from app.db.contexto_de_tenant import contexto_de_sistema
+from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
+from app.services.client_portal_service.clientes import reenviar_acceso_y_auditar
+from app.services.client_portal_service.usuarios import eliminar_o_archivar, restaurar
+from app.services.conocimiento import portal as _conocimiento_portal
+from app.services.seguridad_de_cuentas.auditoria import Origen
+from app.services.textos_de_salida import texto
+from app.services.traduccion import contenido_del_portal as _contenido
 
 CLIENT_TOKEN_EXPIRE_HOURS = _svc.CLIENT_TOKEN_EXPIRE_HOURS
 CLIENT_TOKEN_SECRET = _svc.CLIENT_TOKEN_SECRET
@@ -75,7 +85,6 @@ def get_current_client(
     # lanzaba `TenantIsolationError`: el login daba la cookie, pero `/portal/auth/me`
     # y las 41 rutas que cuelgan de aquí respondían 500. Se declara el contexto de
     # sistema solo para identificar al cliente, como `deps.get_current_client`.
-    from app.db.contexto_de_tenant import contexto_de_sistema
     with contexto_de_sistema(db, "portal: identidad del cliente"):
         client = _svc.get_active_client_by_id(db, client_id)
     if not client:
@@ -117,7 +126,7 @@ class ClientLoginIn(BaseModel):
     organization_code: Optional[str] = Field(None, max_length=100)
 
 # ClientCreateIn vive en app/schemas/client_portal.py (lo usa también client_service).
-from app.schemas.client_portal import ClientCreateIn  # noqa: E402
+from app.schemas.client_portal import ClientCreateIn
 from app.core.topes_de_texto import TextoCodigo, TextoNombre, largo_de_columna
 
 class FeatureRequestIn(BaseModel):
@@ -267,7 +276,6 @@ def send_client_access(
 ):
     """23-11-2026 (M10 del 04b): el equipo no fija ni ve la contraseña del cliente.
     Se genera, se envía a su correo y queda en auditoría (sin la contraseña)."""
-    from app.services.client_portal_service.clientes import reenviar_acceso_y_auditar
     try:
         resultado = reenviar_acceso_y_auditar(client_id, db, current_user)
     except ValueError as e:
@@ -299,8 +307,6 @@ def delete_client(
     verdad; con historial se archiva (no entra, sesiones cerradas, fuera de las
     listas por defecto, historial conservado con su nombre). La respuesta dice
     `resultado` (`eliminado`/`archivado`) y el `historial` por tabla. Auditado."""
-    from app.services.client_portal_service.usuarios import eliminar_o_archivar
-    from app.services.seguridad_de_cuentas.auditoria import Origen
     enforce_abac(db, current_user, "client_portal_client", client_id, action="delete")
     return APIResponse.ok(data=eliminar_o_archivar(db, current_user, client_id, origen=Origen.de(request)))
 
@@ -313,18 +319,14 @@ def restore_client(
     current_user: User = Depends(requiere_capacidad("clientes.gestionar")),
 ):
     """Vuelve a poder entrar con su contraseña (respeta el tope de usuarios del cliente). Auditado."""
-    from app.services.client_portal_service.usuarios import restaurar
-    from app.services.seguridad_de_cuentas.auditoria import Origen
     return APIResponse.ok(data=restaurar(db, current_user, client_id, origen=Origen.de(request)))
 
 
 # ── Client Auth ───────────────────────────────────────────────────────────────
 
 @router.post("/auth/login", summary="Login cliente portal")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def client_login(request: Request, response: Response, payload: ClientLoginIn, db: Session = Depends(sesion_de_sistema("portal: login de cliente"))):
-    from app.core.network import extract_host
-    from app.services.seguridad_de_cuentas.auditoria import Origen
     try:
         result = _svc.client_login(payload.email, payload.password, db, organization_id=payload.organization_id,
                                    codigo=payload.organization_code, host=extract_host(request),
@@ -339,8 +341,6 @@ def client_login(request: Request, response: Response, payload: ClientLoginIn, d
     # Auditoría 22-11-2026 (M3): la misma política de cookie que la sesión del
     # personal (`COOKIE_OPTS`: Secure también en staging, no solo en producción)
     # y su testigo CSRF para el doble envío.
-    from app.core.csrf import issue_csrf_cookie
-    from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
     response.set_cookie("portal_access_token", token, max_age=CLIENT_TOKEN_EXPIRE_HOURS * 3600, **COOKIE_OPTS)
     issue_csrf_cookie(response)
     return APIResponse.ok(data={"ok": True, "client": result["client"]})
@@ -356,9 +356,7 @@ def client_logout(
     # 72 h): una copia seguia entrando. Ahora se revoca su `jti`.
     token = authorization.split(" ", 1)[1] if authorization and authorization.startswith("Bearer ") else None
     _svc.revocar_token_de_cliente(token or portal_access_token)
-    from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
     response.delete_cookie("portal_access_token", path="/", **COOKIE_OPTS)
-    from app.services.textos_de_salida import texto
     return APIResponse.ok(data={"detail": texto("sesion.cerrada")})
 
 
@@ -841,7 +839,6 @@ def download_signed_pdf(
 @router.get("/wiki/pages", summary="Páginas wiki visibles al cliente")
 def portal_wiki_pages(lang: Optional[str] = Query(None, max_length=16),
                       db: Session = Depends(get_db), current_client=Depends(get_current_client)):
-    from app.services.traduccion import contenido_del_portal as _contenido
     items = _svc.portal_wiki_pages(current_client, db)
     _contenido.localizar(db, current_client.organization_id, items, ("title",),
                          _contenido.idioma_del_lector(current_client, lang))
@@ -850,7 +847,6 @@ def portal_wiki_pages(lang: Optional[str] = Query(None, max_length=16),
 @router.get("/wiki/pages/{page_id}", summary="Contenido de página wiki (portal)")
 def portal_wiki_page_detail(page_id: str, lang: Optional[str] = Query(None, max_length=16),
                             db: Session = Depends(get_db), current_client=Depends(get_current_client)):
-    from app.services.traduccion import contenido_del_portal as _contenido
     try:
         pagina = _svc.portal_wiki_page_detail(page_id, current_client, db)
     except ValueError as e:
@@ -884,15 +880,13 @@ class _ValoracionPortalIn(BaseModel):
 
 @router.get("/conocimiento/estado", summary="¿Puede preguntar este cliente a la documentación?")
 def portal_conocimiento_estado(db: Session = Depends(get_db), current_client=Depends(get_current_client)):
-    from app.services.conocimiento import portal as _conocimiento_portal
     return APIResponse.ok(data={"activo": _conocimiento_portal.activo(db, current_client.organization_id)})
 
 
 @router.post("/conocimiento/preguntar", summary="Pregunta con cita sobre lo publicado para el cliente")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_PREGUNTA)
 def portal_conocimiento_preguntar(request: Request, payload: _PreguntaPortalIn, db: Session = Depends(get_db),
                                   current_client=Depends(get_current_client)):
-    from app.services.conocimiento import portal as _conocimiento_portal
     return APIResponse.ok(data=_conocimiento_portal.preguntar_portal(db, current_client, payload.pregunta,
                                                                      lang=payload.lang))
 
@@ -900,7 +894,6 @@ def portal_conocimiento_preguntar(request: Request, payload: _PreguntaPortalIn, 
 @router.get("/conocimiento/preguntas", summary="Mis preguntas a la documentación (portal)")
 def portal_conocimiento_preguntas(page: int = Query(1, ge=1, le=10_000), db: Session = Depends(get_db),
                                   current_client=Depends(get_current_client)):
-    from app.services.conocimiento import portal as _conocimiento_portal
     r = _conocimiento_portal.mis_preguntas(db, current_client, pagina=page)
     return APIListResponse.ok(items=r["items"], total=r["total"])
 
@@ -908,7 +901,6 @@ def portal_conocimiento_preguntas(page: int = Query(1, ge=1, le=10_000), db: Ses
 @router.post("/conocimiento/preguntas/{pregunta_id}/valorar", summary="Valorar una respuesta (portal)")
 def portal_conocimiento_valorar(pregunta_id: str, payload: _ValoracionPortalIn, db: Session = Depends(get_db),
                                 current_client=Depends(get_current_client)):
-    from app.services.conocimiento import portal as _conocimiento_portal
     return APIResponse.ok(data=_conocimiento_portal.valorar(db, current_client, pregunta_id, payload.valor,
                                                             payload.comentario))
 
@@ -969,7 +961,7 @@ def get_portal_stats(
 # estaban aquí; viven en `services/branding_service.py`, junto al resto de
 # `OrgBranding`. El filtro por organización ya estaba bien puesto, así que esto
 # es un movimiento y no un arreglo.
-from app.services.branding_service import (  # noqa: E402
+from app.services.branding_service import (
     guardar_traducciones_del_portal,
     traducciones_del_portal,
 )

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.services.documentos import adjuntos as _gestor
 from app.services.documentos.adjuntos import AdjuntoDeConversacion, Campo
+from app.models.documents import Document
 
 MODULO = "chat_portal"
 
@@ -40,7 +41,6 @@ def de_clientes(db: Session, org: str, client_ids) -> list:
 
 
 def de_conversaciones(db: Session, conversation_ids, org: Optional[str] = None) -> list:
-    from app.models.documents import Document
     return AdjuntoDelPortal.de(_gestor.consulta(db, MODULO, org=org)
                                .filter(_gestor.enlazado("portal_conversation", conversation_ids))
                                .order_by(Document.created_at, Document.id).all())

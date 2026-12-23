@@ -65,6 +65,11 @@ from app.core.timeutil import utcnow
 from app.models.clients import Client
 from app.models.nps import ClientNPS
 from app.services.settings_service import get_runtime_namespace
+from app.models.client_portal import ClientSession, ClientUser
+from app.models.financial import ProjectMilestone
+from app.models.project import Project, ProjectStatus
+from app.models.service_desk import Ticket
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_RESUELTOS
 
 _HEALTH_KEYS = {
     "HEALTH_NPS_LOOKBACK_DAYS": "int",
@@ -171,7 +176,6 @@ def medir_nps_en_lote(db: Session, client_ids: list, desde) -> Dict[str, Dict[st
 
 
 def _proyectos_del_cliente(db: Session, client_id: str) -> list:
-    from app.models.project import Project, ProjectStatus
     return db.query(Project).filter(
         Project.client_id == client_id,
         Project.is_active.is_(True),
@@ -180,7 +184,6 @@ def _proyectos_del_cliente(db: Session, client_id: str) -> list:
 
 
 def _medir_entrega(db: Session, proyectos: list, desde, hoy) -> Dict[str, Any]:
-    from app.models.financial import ProjectMilestone
     if not proyectos:
         return {"value": None, "evaluated": 0, "on_time": 0}
     hitos = db.query(ProjectMilestone).filter(
@@ -195,7 +198,7 @@ def _medir_entrega(db: Session, proyectos: list, desde, hoy) -> Dict[str, Any]:
 
 
 def _medir_presupuesto(db: Session, proyectos: list) -> Dict[str, Any]:
-    from app.models.project import ProjectStatus
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     en_curso = (ProjectStatus.active, ProjectStatus.on_hold, ProjectStatus.paused)
     con_presupuesto = [p for p in proyectos
@@ -214,8 +217,6 @@ def _medir_tickets(db: Session, client_id: str, desde) -> Dict[str, Any]:
 
 def medir_tickets_en_lote(db: Session, client_ids: list, desde) -> Dict[str, Dict[str, Any]]:
     """Resolución en plazo de varios clientes en DOS consultas (antes, dos por cliente)."""
-    from app.models.service_desk import Ticket
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_RESUELTOS
     resueltos: Dict[str, list] = {c: [] for c in client_ids}
     abiertos: Dict[str, int] = {}
     if client_ids:
@@ -246,7 +247,6 @@ def medir_portal_en_lote(db: Session, client_ids: list, desde, s) -> Dict[str, D
     """Actividad del portal de varios clientes en DOS consultas agrupadas."""
     # `ClientSession.client_id` apunta a `client_users.id`; la cadena es
     # Client.id <- ClientUser.client_org_id <- ClientSession.client_id.
-    from app.models.client_portal import ClientSession, ClientUser
     usuarios: Dict[str, int] = {}
     sesiones: Dict[str, int] = {}
     if client_ids:

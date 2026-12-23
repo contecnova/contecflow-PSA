@@ -44,6 +44,7 @@ TEXTOS = {
 
 
 def idioma_de(db, org_id) -> str:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     idioma = (get_runtime_str(db, "DEFAULT_LANGUAGE", org_id) or IDIOMA_DE_RESPALDO)[:2]
     return idioma if idioma in TEXTOS else IDIOMA_DE_RESPALDO

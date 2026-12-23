@@ -2,24 +2,36 @@
 from datetime import datetime, timezone, timedelta
 
 from app.core.config import settings
+from app.db.base import Base as _Base
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.service_desk import (
+    AgentGroup,
+    AgentGroupMember,
+    Announcement,
+    CIStatus,
+    CIType,
+    ConfigurationItem,
+    KBArticle,
+    KBStatus,
+    SLAPolicy,
+    ServiceCategory,
+    ServiceItem,
+    SupportLevel,
+    Ticket,
+    TicketImpact,
+    TicketPriority,
+    TicketStatus,
+    TicketType,
+    TicketUrgency,
+)
+from app.models.user import User
+from sqlalchemy import text
 
 def seed_service_desk():
     """Seed Service Desk with realistic demo data."""
-    from app.models.service_desk import (
-        ServiceCategory, ServiceItem, SLAPolicy,
-        ConfigurationItem, CIType, CIStatus,
-        AgentGroup, AgentGroupMember,
-        Ticket, TicketType, TicketStatus, TicketPriority,
-        TicketUrgency, TicketImpact, SupportLevel,
-        KBArticle, KBStatus, Announcement
-    )
-    from app.models.user import User
-    from sqlalchemy import text
 
-    from app.db.base import Base as _Base
     from app.db.session import engine as _eng
     _Base.metadata.create_all(bind=_eng)
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
 
     if db.query(ServiceCategory).count() > 0:

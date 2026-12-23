@@ -12,6 +12,7 @@ from app.core.deps import get_current_user
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.models.user import User
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.schemas.service_desk import (
@@ -69,6 +70,27 @@ from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 
 from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
+from app.db.session import publicar_empresa
+from app.services.service_desk.alert_correlation_service import (
+    get_correlation_stats,
+    merge_cluster_to_problem as _svc,
+)
+from app.services.service_desk.change_impact_service import score_and_persist
+from app.services.service_desk.change_management_service import (
+    advance_rollout_phase,
+    fast_track_emergency_cab,
+    get_rollout_execution_state,
+    start_rollout_execution,
+    trigger_change_rollback,
+)
+from app.services.service_desk.ml_routing_service import get_routing_stats, run_outcome_scan
+from app.services.service_desk.status_page_service import (
+    enlace_publico,
+    incidencias_del_componente,
+    organizacion_de_la_pagina,
+)
+from app.services.traduccion import contenido_del_portal as _contenido, versiones_del_portal as _versiones
+from app.services.traduccion.versiones_del_portal import avisar_si_desactualizadas
 
 router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 logger = logging.getLogger(__name__)
@@ -92,8 +114,6 @@ def get_catalog(public_only: bool = False, lang: Optional[str] = Query(None, max
     (`traduccion.versiones_del_portal`); sin ella, la automatica (marcada)."""
     items = list_catalog_payload(db, public_only or lector.solo_publico)
     if lector.cliente is not None:
-        from app.services.traduccion import contenido_del_portal as _contenido
-        from app.services.traduccion import versiones_del_portal as _versiones
         _versiones.localizar_para_el_portal(db, lector.cliente.organization_id, "catalog_category", items,
                                             _contenido.idioma_del_lector(lector.cliente, lang),
                                             clave_hijos="catalog_service", hijos="services")
@@ -107,7 +127,6 @@ def create_category(payload: ServiceCategoryIn, db: Session = Depends(get_db), _
 
 @router.patch("/catalog/categories/{cat_id}", summary="Actualizar categoría")
 def update_category(cat_id: str, payload: ServiceCategoryIn, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.administrar"))):
-    from app.services.traduccion.versiones_del_portal import avisar_si_desactualizadas
     c = update_category_record(db, cat_id, payload)
     _commit_or_rollback(db)
     # 17-11-2026: si cambia el texto, sus versiones en otros idiomas quedan desactualizadas (y se avisa).
@@ -129,7 +148,6 @@ def create_service(payload: ServiceItemIn, db: Session = Depends(get_db), _: Use
 
 @router.patch("/catalog/services/{service_id}", summary="Actualizar servicio")
 def update_service(service_id: str, payload: ServiceItemUpdate, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.administrar"))):
-    from app.services.traduccion.versiones_del_portal import avisar_si_desactualizadas
     s = update_service_record(db, service_id, payload)
     _commit_or_rollback(db)
     n = avisar_si_desactualizadas(db, current_user, "catalog_service", s)
@@ -192,7 +210,7 @@ def get_group_workload(group_id: str, db: Session = Depends(get_db), _: User = D
 # PATCH /problems/{id} and the link-ticket route below remain unique to this module.
 
 @router.patch("/problems/{problem_id}", summary="Actualizar problema")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def update_problem(request: Request, problem_id: str, payload: ProblemUpdateIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
@@ -202,7 +220,7 @@ def update_problem(request: Request, problem_id: str, payload: ProblemUpdateIn, 
     return APIResponse.ok(data={"ok": True})
 
 @router.delete("/problems/{problem_id}", summary="Cerrar problema")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def close_problem(request: Request, problem_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
@@ -218,7 +236,7 @@ def close_problem(request: Request, problem_id: str, db: Session = Depends(get_d
     return APIResponse.ok(data=datos)
 
 @router.post("/problems/{problem_id}/link-ticket/{ticket_id}", summary="Vincular ticket a problema")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def link_ticket_to_problem(request: Request, problem_id: str, ticket_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
@@ -227,7 +245,7 @@ def link_ticket_to_problem(request: Request, problem_id: str, ticket_id: str, db
     return APIResponse.ok(data={"ok": True})
 
 @router.delete("/problems/{problem_id}/link-ticket/{ticket_id}", summary="Desvincular ticket de un problema")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def unlink_ticket_from_problem(request: Request, problem_id: str, ticket_id: str, db: Session = Depends(get_db),
                                current_user: User = Depends(requiere_capacidad("sd.administrar"))):
     unlink_ticket_from_problem_record(db, current_user, problem_id, ticket_id)
@@ -247,8 +265,6 @@ def list_announcements(page: int = Query(1, ge=1), page_size: int = Query(50, ge
     if lector.cliente is not None:
         # 16-11-2026: el cliente los lee en el idioma de su pantalla, si la empresa traduce.
         # 17-11-2026: la version publicada por un revisor; si no la hay, la automatica (marcada).
-        from app.services.traduccion import contenido_del_portal as _contenido
-        from app.services.traduccion import versiones_del_portal as _versiones
         _versiones.localizar_para_el_portal(db, lector.cliente.organization_id, "announcement", items,
                                             _contenido.idioma_del_lector(lector.cliente, lang))
     return APIListResponse.ok(items=items, page=page, page_size=page_size)
@@ -264,7 +280,6 @@ def update_announcement(ann_id: str, payload: AnnouncementUpdate, db: Session = 
                         current_user: User = Depends(requiere_capacidad("sd.administrar"))):
     """17-11-2026: un aviso se puede corregir. Si cambian titulo o cuerpo, sus
     versiones en otros idiomas quedan desactualizadas y se avisa a los revisores."""
-    from app.services.traduccion.versiones_del_portal import avisar_si_desactualizadas
     enforce_abac(db, current_user, "sd_announcement", ann_id, action="update")
     a = update_announcement_record(db, ann_id, payload)
     _commit_or_rollback(db)
@@ -311,7 +326,6 @@ def routing_ml_stats(
     current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
     """Return aggregate ML routing statistics: coverage, avg resolution time, top agents."""
-    from app.services.service_desk.ml_routing_service import get_routing_stats
 
     return APIResponse.ok(data=get_routing_stats(db))
 
@@ -322,7 +336,6 @@ def run_routing_outcome_scan(
     current_user: User = Depends(requiere_capacidad("sd.administrar")),
 ):
     """Manually trigger the routing outcome backfill job."""
-    from app.services.service_desk.ml_routing_service import run_outcome_scan
 
     result = run_outcome_scan(db)
     return APIResponse.ok(data={"ok": True, **result})
@@ -410,7 +423,6 @@ def assess_change_risk(change_id: str, db: Session = Depends(get_db), current_us
     # impacto y ventana) y la IA anade su lectura encima. Antes la IA escribia
     # su propia cifra en `auto_risk_score` y machacaba el informe de impacto del
     # CAB en `impact_analysis_json` con su JSON.
-    from app.services.service_desk.change_impact_service import score_and_persist
     informe = score_and_persist(db, cr.id)
     riesgo = None
     if isinstance(informe, dict) and "error" not in informe:
@@ -547,14 +559,16 @@ def update_major_incident(mi_id: str, payload: MajorIncidentUpdateIn, db: Sessio
 
 @router.get("/status-page", summary="Estado público del servicio de una organización (?org=<slug>)")
 def get_status_page(response: Response, org: Optional[str] = Query(None, max_length=100), db: Session = Depends(sesion_de_sistema("status page pública por slug"))):
-    from app.services.service_desk.status_page_service import organizacion_de_la_pagina
     # Pública y sin credenciales: la lee el widget desde la web del cliente.
     response.headers["Access-Control-Allow-Origin"] = "*"
-    return APIResponse.ok(data=build_public_status_page_payload(db, organizacion_de_la_pagina(db, org)))
+    org_id = organizacion_de_la_pagina(db, org)
+    # PENDIENTE 106 (22-12-2026): resuelta la empresa por su slug, la lectura va en ella (filtro del ORM y RLS);
+    # antes solo la acotaba el WHERE del servicio y las incidencias se leían en contexto de sistema.
+    publicar_empresa(db, org_id)
+    return APIResponse.ok(data=build_public_status_page_payload(db, org_id))
 
 @router.get("/status-page/link", summary="Dirección pública de la página de estado de la organización")
 def status_page_link(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.gestionar"))):
-    from app.services.service_desk.status_page_service import enlace_publico
     return APIResponse.ok(data=enlace_publico(db, current_user.organization_id))
 
 
@@ -583,7 +597,6 @@ def delete_status_component(component_id: str, db: Session = Depends(get_db), cu
 
 @router.get("/status-page/components/{component_id}/incidents", summary="Incidencias publicadas de un componente, con sus novedades")
 def list_status_incidents(component_id: str, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("sd.gestionar"))):
-    from app.services.service_desk.status_page_service import incidencias_del_componente
     return APIListResponse.ok(items=incidencias_del_componente(db, component_id))
 
 
@@ -627,6 +640,7 @@ def correlate_alerts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # import tardío: los tests sustituyen `cluster_open_alerts`
     from app.services.service_desk.alert_correlation_service import cluster_open_alerts
     org_id = getattr(current_user, "organization_id", None)
     clusters = cluster_open_alerts(db, organization_id=org_id, window_hours=window_hours, min_cluster_size=min_cluster_size)
@@ -658,7 +672,6 @@ def correlation_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from app.services.service_desk.alert_correlation_service import get_correlation_stats
     org_id = getattr(current_user, "organization_id", None)
     return APIResponse.ok(data=get_correlation_stats(db, organization_id=org_id))
 
@@ -674,7 +687,6 @@ def merge_cluster_to_problem(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
-    from app.services.service_desk.alert_correlation_service import merge_cluster_to_problem as _svc
     try:
         result = _svc(db, ticket_ids=payload.ticket_ids, current_user=current_user, auto_rca=payload.auto_rca)
     except ValueError as exc:
@@ -710,7 +722,6 @@ def start_rollout(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
-    from app.services.service_desk.change_management_service import start_rollout_execution
     state = start_rollout_execution(db, change_id=change_id, rollout_plan=payload.rollout_plan, current_user=current_user)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True, "state": state})
@@ -722,7 +733,6 @@ def get_rollout_state(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from app.services.service_desk.change_management_service import get_rollout_execution_state
     state = get_rollout_execution_state(db, change_id)
     if not state:
         raise error_http(404, "rollout_sin_ejecucion")
@@ -737,7 +747,6 @@ def advance_phase(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
-    from app.services.service_desk.change_management_service import advance_rollout_phase
     try:
         state = advance_rollout_phase(db, change_id=change_id, phase_number=phase_number, phase_status=payload.status, notes=payload.notes, current_user=current_user)
     except ValueError as exc:
@@ -753,7 +762,6 @@ def trigger_rollback(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
-    from app.services.service_desk.change_management_service import trigger_change_rollback
     result = trigger_change_rollback(db, change_id=change_id, reason=payload.reason, current_user=current_user)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True, **result})
@@ -766,7 +774,6 @@ def emergency_cab_fast_track(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
-    from app.services.service_desk.change_management_service import fast_track_emergency_cab
     try:
         result = fast_track_emergency_cab(db, change_id=change_id, approver_ids=payload.approver_ids, justification=payload.justification, current_user=current_user)
     except ValueError as exc:

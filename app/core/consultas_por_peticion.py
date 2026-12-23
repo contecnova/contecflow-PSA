@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextvars
 from typing import Optional
+from sqlalchemy import event
 
 _contador: contextvars.ContextVar[Optional[list]] = contextvars.ContextVar("consultas_por_peticion", default=None)
 _motores: set[int] = set()
@@ -37,7 +38,6 @@ def _sumar(*_args, **_kwargs) -> None:
 
 def registrar_motor(engine) -> None:
     """Engancha el contador a un motor (idempotente)."""
-    from sqlalchemy import event
     if id(engine) in _motores:
         return
     event.listen(engine, "before_cursor_execute", _sumar)

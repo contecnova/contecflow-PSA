@@ -28,7 +28,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO  # noqa: E402,F401 (PENDIENTE 64: una sola constante, sin ciclo)
+from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO  # PENDIENTE 64: una sola constante, sin ciclo
 
 #: clave -> idioma -> plantilla (`str.format` con los datos).
 TEXTOS: dict[str, dict[str, str]] = {
@@ -489,64 +489,66 @@ TEXTOS: dict[str, dict[str, str]] = {
 
 # 19-11-2026: planes de cambio, playbooks de serie y bloqueos/cupos del sistema
 # (bloque propio en otro fichero; mismo formato, mismas reglas).
-from app.services.textos_de_salida_itsm import TEXTOS_ITSM as _TEXTOS_ITSM  # noqa: E402
+from app.services.textos_de_salida_itsm import TEXTOS_ITSM as _TEXTOS_ITSM
 
 TEXTOS.update(_TEXTOS_ITSM)
 
 # 23-11-2026: lo que los servicios a-l escribian en castellano fijo (bloque propio, mismo formato).
-from app.services.textos_de_salida_servicios_a_l import TEXTOS_SERVICIOS_A_L as _TEXTOS_A_L  # noqa: E402
+from app.services.textos_de_salida_servicios_a_l import TEXTOS_SERVICIOS_A_L as _TEXTOS_A_L
 
 TEXTOS.update(_TEXTOS_A_L)
 
 # 23-11-2026: textos de los servicios m-z (bloque propio en otro fichero).
-from app.services.textos_de_salida_servicios_m_z import TEXTOS_SERVICIOS_M_Z as _TEXTOS_M_Z  # noqa: E402
+from app.services.textos_de_salida_servicios_m_z import TEXTOS_SERVICIOS_M_Z as _TEXTOS_M_Z
 
 TEXTOS.update(_TEXTOS_M_Z)
 
 # 23-11-2026: revisión posterior a la implantación (PIR, migración 206, docs/PIR.md).
-from app.services.textos_de_salida_pir import TEXTOS_PIR as _TEXTOS_PIR  # noqa: E402
+from app.services.textos_de_salida_pir import TEXTOS_PIR as _TEXTOS_PIR
 
 TEXTOS.update(_TEXTOS_PIR)
 
 # 24-11-2026: certificaciones (migración 212, docs/CERTIFICACIONES.md): avisos y plantillas NIS2.
-from app.services.textos_de_salida_certificaciones import TEXTOS_CERTIFICACIONES as _TEXTOS_CERT  # noqa: E402
+from app.services.textos_de_salida_certificaciones import TEXTOS_CERTIFICACIONES as _TEXTOS_CERT
 
 TEXTOS.update(_TEXTOS_CERT)
 
 # 30-11-2026: gestor documental F1 (docs/DOCUMENTOS.md): avisos de disposición y revisión periódica.
-from app.services.textos_de_salida_documentos import TEXTOS_DOCUMENTOS as _TEXTOS_DOC  # noqa: E402
+from app.services.textos_de_salida_documentos import TEXTOS_DOCUMENTOS as _TEXTOS_DOC
 
 TEXTOS.update(_TEXTOS_DOC)
 
 # 30-11-2026: índice de conocimiento y preguntas con cita (F2 del gestor documental, docs/DOCUMENTOS.md §18).
-from app.services.textos_de_salida_conocimiento import TEXTOS_CONOCIMIENTO as _TEXTOS_CONOC  # noqa: E402
+from app.services.textos_de_salida_conocimiento import TEXTOS_CONOCIMIENTO as _TEXTOS_CONOC
 
 TEXTOS.update(_TEXTOS_CONOC)
 
 # 30-11-2026: auditorías F2 (docs/AUDITORIAS.md §11): avisos, informe PDF y reglas SoD del módulo.
-from app.services.textos_de_salida_auditorias import TEXTOS_AUDITORIAS as _TEXTOS_AUD  # noqa: E402
+from app.services.textos_de_salida_auditorias import TEXTOS_AUDITORIAS as _TEXTOS_AUD
 
 TEXTOS.update(_TEXTOS_AUD)
 
 # 30-11-2026 (duplicados, bloque 4): resumen ejecutivo de demanda (PDF y PPTX) en el idioma del usuario.
-from app.services.textos_de_salida_demanda import TEXTOS_DEMANDA as _TEXTOS_DEMANDA  # noqa: E402
+from app.services.textos_de_salida_demanda import TEXTOS_DEMANDA as _TEXTOS_DEMANDA
 
 TEXTOS.update(_TEXTOS_DEMANDA)
 
 # 30-11-2026 (barrido de frases fijas): mensajes, motivos, avisos y recomendaciones de las respuestas.
-from app.services.textos_de_salida_respuestas import TEXTOS_RESPUESTAS as _TEXTOS_RESP  # noqa: E402
+from app.services.textos_de_salida_respuestas import TEXTOS_RESPUESTAS as _TEXTOS_RESP
 
 TEXTOS.update(_TEXTOS_RESP)
 
 # 01-12-2026 (cierre del 12d): tablas código → etiqueta de los servicios y de las métricas, el contenido de
 # ejemplo que se copia a la empresa, «Del ticket al PR», Slack y las notas de adjuntos rechazados.
-from app.services.textos_de_salida_etiquetas import TEXTOS_ETIQUETAS as _TEXTOS_ETIQ  # noqa: E402
-from app.services.textos_de_salida_contenidos import TEXTOS_CONTENIDOS as _TEXTOS_CONT  # noqa: E402
+from app.services.textos_de_salida_etiquetas import TEXTOS_ETIQUETAS as _TEXTOS_ETIQ
+from app.services.textos_de_salida_contenidos import TEXTOS_CONTENIDOS as _TEXTOS_CONT
 
 TEXTOS.update(_TEXTOS_ETIQ)
 TEXTOS.update(_TEXTOS_CONT)
 # PENDIENTE 54 (09-12-2026): elevación temporal, cierre de periodos y clasificación en exportaciones.
-from app.services.textos_de_salida_certificar import TEXTOS_CERTIFICAR as _TEXTOS_CERTIFICAR  # noqa: E402
+from app.services.textos_de_salida_certificar import TEXTOS_CERTIFICAR as _TEXTOS_CERTIFICAR
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.services.traduccion.idiomas import normalizar
 TEXTOS.update(_TEXTOS_CERTIFICAR)
 # PENDIENTE 75 (13-12-2026, docs/FDE.md §3): alerta de cuenta FDE en rojo.
 TEXTOS.update({
@@ -640,8 +642,8 @@ def texto(clave: str, idioma: Optional[str] = None, /, **params) -> str:
     interfaz, `app/core/idioma_de_la_peticion.py`); fuera de una petición, el de
     la instalación (`DEFAULT_LANGUAGE`, PENDIENTE 64). Para escribir a OTRA persona, `texto_para` (su idioma).
     """
-    from app.services.traduccion.idiomas import normalizar
     if idioma is None:
+        # import tardío: ciclo con app.core.idioma_de_la_peticion
         from app.core.idioma_de_la_peticion import actual
         idioma = actual()
     variantes = TEXTOS.get(clave)
@@ -674,6 +676,7 @@ def rotulo(prefijo: str, codigo, idioma: Optional[str] = None) -> str:
 def texto_para(db, clave: str, /, *, user_id: Optional[str] = None, org_id: Optional[str] = None,
                preferido: Optional[str] = None, **params) -> str:
     """`clave` en el idioma del destinatario (`user_id`/`org_id`/`preferido`)."""
+    # import tardío: ciclo con app.services.formato_regional
     from app.services.formato_regional import idioma_de_salida
     return texto(clave, idioma_de_salida(db, user_id=user_id, org_id=org_id, preferido=preferido), **params)
 
@@ -697,9 +700,9 @@ def nombre_de_marca(db=None, org_id: Optional[str] = None) -> str:
     Sin `db` (envios a Slack/Jira desde codigo sin sesion) abre una propia.
     Nunca falla: si no se puede leer la marca, el nombre del producto.
     """
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
     if not org_id:
         return NOMBRE_DEL_PRODUCTO
+    # import tardío: ciclo con app.services._pdf_marca
     from app.services._pdf_marca import marca_de_organizacion
     propia = None
     try:
@@ -719,16 +722,16 @@ def nombre_de_marca(db=None, org_id: Optional[str] = None) -> str:
 
 
 # 13-12-2026: portal de valor (PENDIENTE 76, migración 330, docs/portal/PORTAL_DE_VALOR.md), 8 idiomas del portal.
-from app.services.textos_de_salida_portal_valor import TEXTOS_PORTAL_VALOR as _TEXTOS_PV  # noqa: E402
+from app.services.textos_de_salida_portal_valor import TEXTOS_PORTAL_VALOR as _TEXTOS_PV
 
 TEXTOS.update(_TEXTOS_PV)
 
 # 13-12-2026: bloques 5-7 del portal (PENDIENTE 76, migración 340, docs/portal/PORTAL_SERVICIO.md).
-from app.services.textos_de_salida_portal_servicio import TEXTOS_PORTAL_SERVICIO as _TEXTOS_PS  # noqa: E402
+from app.services.textos_de_salida_portal_servicio import TEXTOS_PORTAL_SERVICIO as _TEXTOS_PS
 
 TEXTOS.update(_TEXTOS_PS)
 
 # PENDIENTE 98 (21-12-2026, docs/IMPORTAR_DESDE_EXCEL.md): importar desde Excel (cabeceras, opciones y plantilla).
-from app.services.textos_de_salida_importar import TEXTOS_IMPORTAR as _TEXTOS_IMPORTAR  # noqa: E402
+from app.services.textos_de_salida_importar import TEXTOS_IMPORTAR as _TEXTOS_IMPORTAR
 
 TEXTOS.update(_TEXTOS_IMPORTAR)

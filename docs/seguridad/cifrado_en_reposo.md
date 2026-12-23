@@ -55,6 +55,20 @@ las pruebas conectan así un **KMS doble**. **La prueba con un KMS real (AWS, Az
 - **Comprobar** (`POST /cifrado/claves/comprobar`): desenvuelve cada versión con su KMS y compara la huella. `VERIFY`.
 - Los ficheros ya subidos se quedan con la versión con que se cifraron (la retirada los sigue abriendo).
 
+### 4.1 Llavero de los campos cifrados sin KMS (PENDIENTE 140, 22-12-2026)
+
+Lo que se cifra con `encrypt_value` sin KMS (secretos de integraciones, MFA, licencias, sesiones de voz, columnas
+`TextoCifrado`) usaba una clave derivada de `SECRET_KEY`: quien tuviera `SECRET_KEY` (firma de sesiones, presente en
+cada proceso) tenía también esos secretos, y cambiarla sin `SECRET_KEY_PREVIOUS` los dejaba ilegibles.
+
+- `FIELD_ENCRYPTION_KEYS` (lo genera `setup`): claves de 32 bytes en base64; la primera cifra (`v3:<id>:<sal>.<token>`,
+  HKDF por fila), todas descifran. Lo anterior (`v2:`, v1) se sigue leyendo con `SECRET_KEY`/`SECRET_KEY_PREVIOUS`.
+- `python scripts/recifrar_campos.py` cuenta lo que falta por pasar al llavero; `--aplicar` lo recifra (la rotación
+  de siempre y las columnas `TextoCifrado` en crudo; lo ilegible no se toca). Con la cuenta a 0, `SECRET_KEY` ya no
+  descifra nada guardado.
+- Rotar: clave nueva DELANTE, `--aplicar`, comprobar 0 y quitar la vieja.
+- Los prefijos de lo cifrado están en un solo sitio (`app.core.encryption.PREFIJOS_CIFRADOS`).
+
 ## 5. Informe verificable (`POST /cifrado/informe`)
 
 JSON `contecflow-cifrado-en-reposo/v1`: claves (versión, proveedor, referencia enmascarada, estado, huella corta,

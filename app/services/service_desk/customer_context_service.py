@@ -5,6 +5,11 @@ from sqlalchemy.orm import Session
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import Ticket
 import logging
+from app.models.clients import Client
+from app.models.pipeline import Contract
+from app.services.politica_de_visibilidad import ve_contacto_ajeno
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
+from sqlalchemy import func, or_
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +66,6 @@ TOPE_DEL_PANEL = 10
 
 def _historial_del_solicitante(db: Session, ticket: Ticket) -> tuple:
     """(abiertos, total, csat medio, recientes) de los tickets del mismo solicitante en la empresa."""
-    from sqlalchemy import func
     filtro = None
     if ticket.requester_user_id:
         filtro = Ticket.requester_user_id == ticket.requester_user_id
@@ -95,13 +99,11 @@ def _persona_solicitante(ticket: Ticket, ve_contacto: bool) -> dict:
 def _cliente_y_contrato(db: Session, ticket: Ticket) -> tuple:
     cliente = None
     if ticket.client_id:
-        from app.models.clients import Client
         c = db.get(Client, ticket.client_id)
         if c is not None:
             cliente = {"id": c.id, "name": getattr(c, "name", None)}
     contrato = None
     if ticket.contract_id:
-        from app.models.pipeline import Contract
         k = db.get(Contract, ticket.contract_id)
         if k is not None:
             contrato = {"id": k.id, "name": getattr(k, "title", None) or getattr(k, "name", None),
@@ -121,9 +123,6 @@ def contexto_del_ticket(db: Session, current_user, ticket_id: str) -> dict:
     Minimo privilegio: sin correo ni telefono de la persona salvo para quien
     puede ver contactos ajenos (`politica_de_visibilidad.ve_contacto_ajeno`).
     """
-    from sqlalchemy import or_
-    from app.services.politica_de_visibilidad import ve_contacto_ajeno
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
 
     ticket = get_scoped_ticket_or_404(db, current_user, ticket_id)
     abiertos, total, csat, recientes = _historial_del_solicitante(db, ticket)

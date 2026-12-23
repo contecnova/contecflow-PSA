@@ -8,28 +8,31 @@ apagarla es un cambio de política y necesita al segundo administrador.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.models.seguridad_de_cuentas import SecurityChangeRequest
+from app.models.user import User
+from app.services.seguridad_de_cuentas import alertas
+from app.services.seguridad_de_cuentas.politica import leer
 
 #: Una solicitud sin decidir caduca a los 7 días.
 CADUCIDAD_DIAS = 7
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def exige_segundo(db, org_id: str) -> bool:
-    from app.services.seguridad_de_cuentas.politica import leer
     return bool(leer(db, org_id).SECURITY_SOD_TWO_ADMINS)
 
 
 def pedir(db, org_id: str, actor, tipo: str, payload: dict, objetivo_id: Optional[str] = None,
           motivo: Optional[str] = None):
-    from app.models.seguridad_de_cuentas import SecurityChangeRequest
-    from app.services.seguridad_de_cuentas import alertas
     s = SecurityChangeRequest(organization_id=org_id, kind=tipo, target_user_id=objetivo_id,
                               payload=json.dumps(payload, default=str), reason=(motivo or None),
                               requested_by=actor.id, status="pending")
@@ -40,13 +43,13 @@ def pedir(db, org_id: str, actor, tipo: str, payload: dict, objetivo_id: Optiona
 
 
 def _caducar(db, org_id: str) -> None:
-    from app.models.seguridad_de_cuentas import SecurityChangeRequest
     limite = _ahora() - timedelta(days=CADUCIDAD_DIAS)
     for s in db.query(SecurityChangeRequest).filter(SecurityChangeRequest.organization_id == org_id,
                                                     SecurityChangeRequest.status == "pending",
                                                     SecurityChangeRequest.requested_at < limite).all():
         s.status = "expired"
         # PENDIENTE 55 [A2]: la caducidad (un cambio de estado) también deja rastro en la cadena.
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, None, "UPDATE", "security_change_request", s.id, s.kind,
                   old_values={"status": "pending"}, new_values={"status": "expired"},
@@ -54,8 +57,6 @@ def _caducar(db, org_id: str) -> None:
 
 
 def listar(db, org_id: str) -> list[dict]:
-    from app.models.seguridad_de_cuentas import SecurityChangeRequest
-    from app.models.user import User
     _caducar(db, org_id)
     filas = (db.query(SecurityChangeRequest).filter(SecurityChangeRequest.organization_id == org_id)
              .order_by(SecurityChangeRequest.requested_at.desc()).limit(200).all())
@@ -70,7 +71,6 @@ def listar(db, org_id: str) -> list[dict]:
 
 def decidir(db, org_id: str, solicitud_id: str, actor, aprobar: bool, comentario: Optional[str] = None):
     """Marca la solicitud (no aplica: lo hace el endpoint con el servicio que toque)."""
-    from app.models.seguridad_de_cuentas import SecurityChangeRequest
     _caducar(db, org_id)
     s = db.query(SecurityChangeRequest).filter(SecurityChangeRequest.id == solicitud_id,
                                                SecurityChangeRequest.organization_id == org_id).first()

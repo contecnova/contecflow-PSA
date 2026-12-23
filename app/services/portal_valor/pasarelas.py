@@ -16,6 +16,9 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.portal_valor import comun
+import secrets
+from app.services.cobros_service import por_cobrar
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 
 class Pasarela:
@@ -37,11 +40,10 @@ class PasarelaStripe(Pasarela):
 
     def iniciar(self, db, factura, pago, *, volver: str) -> str:
         from app.services import stripe_service
-        from app.services.cobros_service import por_cobrar
         try:
             sesion = stripe_service.create_checkout_session(
-                invoice_id=factura.id, invoice_number=factura.number, amount=float(por_cobrar(factura)),
-                currency=factura.currency, success_url=f"{volver}&pago=ok", cancel_url=f"{volver}&pago=cancelado",
+                invoice_id=factura.id, invoice_number=factura.number, amount=por_cobrar(factura),
+                currency=factura.currency or moneda_de_empresa(db, registro=factura), success_url=f"{volver}&pago=ok", cancel_url=f"{volver}&pago=cancelado",
                 customer_email=factura.client_email, db=db, org_id=factura.organization_id)
         except stripe_service.StripeError:
             raise error(502, "servicio_externo_fallo", servicio="Stripe")
@@ -61,7 +63,6 @@ class PasarelaDoble(Pasarela):
         return (settings.ENVIRONMENT or "").lower() != "production"
 
     def iniciar(self, db, factura, pago, *, volver: str) -> str:
-        import secrets
         pago.referencia_externa = f"doble_{secrets.token_hex(8)}"
         return f"{volver}&pago_doble={pago.codigo}"
 

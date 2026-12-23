@@ -42,6 +42,14 @@ from app.models.task import Task
 from app.core.errores import ErrorDeDominio
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error
+import base64
+import json as _json
+from app.core.async_db import run_db
+from app.core.outbound_url import mismo_origen
+from app.core.reintentos_http import con_reintentos, con_reintentos_async
+from app.db.session import _miembros_de
+from app.models.user import User
+from sqlalchemy import func
 
 GRAPH_BASE = f"{settings.MICROSOFT_GRAPH_BASE}/v1.0"
 
@@ -73,6 +81,7 @@ def credenciales_de_graph(db: Optional[Session], org_id: Optional[str]) -> Optio
     `origen` es `empresa` (su credencial cifrada o sus ajustes) o `plataforma`
     (los `AZURE_*`, solo con `M365_PLATFORM_CREDENTIALS_ENABLED`)."""
     if db is not None and org_id:
+        # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
         from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
         propias = {campo: secreto_propio_de_la_organizacion(db, "ms_graph", campo, ajuste, org_id)
                    for campo, ajuste in _CAMPOS}
@@ -89,6 +98,7 @@ def campos_configurados(db: Optional[Session], org_id: Optional[str], origen: Op
         return {ajuste: True for _, ajuste in _CAMPOS}
     if db is None or not org_id:
         return {ajuste: False for _, ajuste in _CAMPOS}
+    # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
     return {ajuste: bool(secreto_propio_de_la_organizacion(db, "ms_graph", campo, ajuste, org_id))
             for campo, ajuste in _CAMPOS}
@@ -188,7 +198,6 @@ async def token_de_graph(cred: dict) -> str:
 
 async def get_graph_token(db: Optional[Session] = None, org_id: Optional[str] = None) -> str:
     if db is not None:
-        from app.core.async_db import run_db
         cred = await run_db(require_m365, db, org_id)
     else:
         cred = require_m365(None, org_id)
@@ -213,7 +222,6 @@ def _url(path: str) -> str:
 
 
 async def graph_get(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> dict:
-    from app.core.reintentos_http import con_reintentos_async
     token = await get_graph_token(db, org_id)
     with track_external_call("ms_graph"):
         async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as client:
@@ -224,7 +232,6 @@ async def graph_get(path: str, *, db: Optional[Session] = None, org_id: Optional
 
 
 def _siguientes(datos: dict):
-    from app.core.outbound_url import mismo_origen
     siguiente = datos.get("@odata.nextLink")
     return siguiente if siguiente and mismo_origen(GRAPH_BASE, siguiente) else None
 
@@ -262,7 +269,6 @@ def todas_las_paginas_sync(obtener, path: str, **kw) -> dict:
 
 async def graph_post(path: str, payload: dict, *, db: Optional[Session] = None,
                      org_id: Optional[str] = None) -> dict:
-    from app.core.reintentos_http import con_reintentos_async
     token = await get_graph_token(db, org_id)
     with track_external_call("ms_graph"):
         async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as client:
@@ -274,7 +280,6 @@ async def graph_post(path: str, payload: dict, *, db: Optional[Session] = None,
 
 
 async def graph_delete(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> None:
-    from app.core.reintentos_http import con_reintentos_async
     token = await get_graph_token(db, org_id)
     with track_external_call("ms_graph"):
         async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as client:
@@ -285,7 +290,6 @@ async def graph_delete(path: str, *, db: Optional[Session] = None, org_id: Optio
 
 
 def graph_get_sync(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> dict:
-    from app.core.reintentos_http import con_reintentos
     token = get_graph_token_sync(db, org_id)
     with track_external_call("ms_graph"):
         with httpx.Client(timeout=outbound_http_timeout(default=20)) as client:
@@ -297,7 +301,6 @@ def graph_get_sync(path: str, *, db: Optional[Session] = None, org_id: Optional[
 
 def graph_post_sync(path: str, payload: dict, *, db: Optional[Session] = None,
                     org_id: Optional[str] = None) -> dict:
-    from app.core.reintentos_http import con_reintentos
     token = get_graph_token_sync(db, org_id)
     with track_external_call("ms_graph"):
         with httpx.Client(timeout=outbound_http_timeout(default=20)) as client:
@@ -317,8 +320,6 @@ def permisos_del_token(token: str) -> dict:
     diagnosticar (no se usa para autorizar nada: eso lo hace Graph), así que no se verifica la firma.
     Devuelve `{"roles": [...], "tid": ..., "appid": ...}`; con un token que no es JWT, `roles` vacío.
     """
-    import base64
-    import json as _json
     try:
         carga = token.split(".")[1]
         datos = _json.loads(base64.urlsafe_b64decode(carga + "=" * (-len(carga) % 4)))
@@ -348,7 +349,7 @@ def probar_conexion(db: Session, org_id: Optional[str]) -> dict:
         return {"ok": False, "verificado": "sin_credencial", "origen": None}
     try:
         token = token_de_graph_sync(cred)
-    except Exception as exc:  # noqa: BLE001 - se informa la clase, no el texto remoto
+    except Exception as exc:  # se informa la clase, no el texto remoto
         logging.getLogger(__name__).debug("probar_conexion: excepcion ignorada", exc_info=True)
         return {"ok": False, "verificado": "nada", "origen": cred["origen"], "error": type(exc).__name__}
     roles = permisos_del_token(token)["roles"]
@@ -373,9 +374,6 @@ def probar_conexion(db: Session, org_id: Optional[str]) -> dict:
 
 def _upns_de_la_organizacion(db: Session, user, upns: list[str]) -> set[str]:
     """De `upns`, los que son el correo de un usuario activo de la organizacion de `user`."""
-    from sqlalchemy import func
-    from app.db.session import _miembros_de
-    from app.models.user import User
 
     org_id = getattr(user, "organization_id", None)
     buscados = {(u or "").strip().lower() for u in upns if (u or "").strip()}
@@ -383,7 +381,7 @@ def _upns_de_la_organizacion(db: Session, user, upns: list[str]) -> set[str]:
         return set()
     filas = db.query(func.lower(User.email)).filter(
         func.lower(User.email).in_(buscados),
-        User.is_active == True,  # noqa: E712
+        User.is_active == True,
         _miembros_de(User, org_id),
     ).all()
     return {f[0] for f in filas if f[0]}
@@ -397,7 +395,6 @@ def buzon_de_la_organizacion(db: Session, user, upn: str) -> str:
     administrador de un cliente podia leer o escribir el calendario de
     cualquiera. Ahora solo buzones de usuarios de su organizacion.
     """
-    from urllib.parse import quote
 
     limpio = (upn or "").strip()
     if not limpio or limpio.lower() not in _upns_de_la_organizacion(db, user, [limpio]):
@@ -407,7 +404,6 @@ def buzon_de_la_organizacion(db: Session, user, upn: str) -> str:
 
 def upns_de_la_organizacion(db: Session, user, upns: list[str]) -> list[str]:
     """Los UPN de la lista que son de usuarios de la organizacion, codificados para Graph."""
-    from urllib.parse import quote
 
     permitidos = _upns_de_la_organizacion(db, user, upns)
     return [quote(u.strip(), safe="@") for u in upns if u.strip().lower() in permitidos]

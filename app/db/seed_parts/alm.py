@@ -11,17 +11,18 @@ D-19 (01-12-2026, migración 255): los fabricantes son terceros de la ficha úni
 from __future__ import annotations
 
 from datetime import timedelta
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.alm import ALMAsset, ALMContract, ALMLicense
+from app.models.enterprise import Subcontractor
+from app.models.service_desk import ConfigurationItem
+from app.models.user import User
 
 
 def seed_alm() -> None:
-    from app.core import timeutil
-    from app.models.alm import ALMAsset, ALMContract, ALMLicense
-    from app.models.enterprise import Subcontractor
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.enterprise_service.subcontratas import next_sub_code
-    from app.models.service_desk import ConfigurationItem
-    from app.models.user import User
+    from app.core import timeutil  # import tardío: ídem
 
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
     try:
         if db.query(ALMContract).first():

@@ -63,6 +63,41 @@ Si después se quita un cobro mal apuntado de la original, lo que vuelve a deber
 **Límites:** no se envía a la Agencia Tributaria ni a sistemas de factura electrónica (tampoco las facturas normales); el
 motivo es el del programa, no el código fiscal R1–R5. Que el documento cumpla la norma de cada país lo confirma la asesoría.
 
+## Dinero exacto (PENDIENTE 105, 22-12-2026)
+
+Todo importe de una factura se calcula en `Decimal` con **una sola utilidad**, `app/core/dinero.py`, y se redondea
+**una vez** con mitad hacia arriba (`ROUND_HALF_UP`, el redondeo comercial) a la escala de su columna (2 decimales).
+Antes: `float` y `round(…, 2)`, que redondea al par y arrastra el error binario (el IVA del 21 % de 12,50 € salía 2,62 y no 2,63; una
+factura de ¥1234,50 se cobraba en Stripe como ¥1234).
+
+| Función | Para qué |
+|---|---|
+| `importe_de_linea(cantidad, precio, descuento %)` | importe de cada línea (lo calcula siempre el servidor) |
+| `totales(importes, IVA %)` | (base, cuota, total): suma exacta de las líneas, IVA sobre la base y total = base + cuota |
+| `porcentaje`, `sumar`, `redondear`, `proporcion` | IVA, descuentos, sumas sin error acumulado, lo cobrado en proporción |
+| `convertir(importe, tipo, inverso=)` | importe en otra moneda con el tipo de cambio de su fecha |
+| `a_unidades_menores(importe, decimales)` | céntimos para la pasarela (Stripe: monedas sin decimales con 0) |
+| `a_float(valor)` | solo en la frontera JSON: la API sigue devolviendo **número**, no texto |
+
+- **Columnas**: `invoices.subtotal/tax_amount/total/importe_cobrado/importe_rectificado` e
+  `invoice_lines.unit_price/amount` son `MoneyExact` (NUMERIC(18, 2) leído como `Decimal`; mismo tipo en la base, sin
+  migración); `cobros.importe` ya lo era. Mezclar uno de estos importes con un `float` da `TypeError` en vez de perder
+  céntimos. `tax_rate` sigue en `Rate` (es un porcentaje).
+- **Dónde se usa**: alta y edición de facturas, resumen por estado convertido a la moneda de la empresa, cobros y pagos,
+  rectificativas (enteras: la original en negativo sin redondear otra vez; parciales: líneas y totales de nuevo),
+  facturas de hitos y recurrentes, vista previa desde imputaciones (mismo cálculo que al crear), enlace de pago y
+  aviso de Stripe (`to_minor_units`), portal del cliente (pendiente y pagado del año por moneda), envío a la contabilidad
+  externa (Xero, QuickBooks…), informe multimoneda y las cifras de facturas que ve el asistente.
+- **Moneda que falta** (PENDIENTE 114): un cobro o pago de una factura sin moneda toma la de su empresa
+  (`moneda_de_empresa`), no «EUR».
+- **Vigilantes**: `tests/test_dinero_decimal_105.py` (casos de céntimos; en los servicios de facturación y cobro, ni
+  `float(` sobre un importe ni `round(float(`; en el resto de `app/` una cuota que solo baja) y
+  `tests/test_dinero_sin_float.py` (columnas y esquemas).
+- **Queda** (fila 105 de `docs/auditoria/PENDIENTE.md`): el resto de columnas `Money` (gastos, presupuestos,
+  contratos, hitos, subcontratas, proveedores, rentabilidad, EVM) siguen leyéndose como `float`; su paso a `Decimal`
+  va por áreas. Los decimales por moneda (JPY sin decimales, KWD con tres) solo se aplican en la pasarela; las
+  facturas redondean a 2.
+
 ## API y pantalla
 
 | Ruta | Guarda |

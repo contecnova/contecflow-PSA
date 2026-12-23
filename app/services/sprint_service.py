@@ -11,6 +11,7 @@ from app.models.sprints import Sprint, SprintTask, SprintStatus
 from app.models.project import Project
 from datetime import timedelta
 from app.core import timeutil
+from app.services.numbering import siguiente_codigo
 
 
 def list_all_sprints(
@@ -59,7 +60,6 @@ def get_next_sprint_number(db: Session, project_id: str) -> int:
     D-05 (30-11-2026): por la numeración común (secuencia bloqueada por proyecto,
     que arranca en el mayor número ya usado y salta los ocupados). Antes
     `max(number)+1`: dos sprints creados a la vez sacaban el mismo número."""
-    from app.services.numbering import siguiente_codigo
 
     def _maximo() -> int:
         return db.query(func.max(Sprint.number)).filter(Sprint.project_id == project_id).scalar() or 0
@@ -75,6 +75,7 @@ def get_next_sprint_number(db: Session, project_id: str) -> int:
 def create_sprint(db: Session, sprint: Sprint) -> None:
     db.add(sprint)
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.SPRINT_CREATED,
          {"sprint_id": sprint.id, "name": sprint.name, "project_id": sprint.project_id,
@@ -205,6 +206,7 @@ def delete_sprint_task(db: Session, st: SprintTask) -> None:
     sprint_id = st.sprint_id
     st.is_active = False
     db.commit()
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.SPRINT_DELETED,
          {"sprint_task_removed": True, "sprint_id": sprint_id, "task_id": st.task_id},

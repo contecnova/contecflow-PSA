@@ -24,6 +24,21 @@ from app.core.codigos_de_error import error
 from app.core.errores import ErrorDeDominio
 from app.models.portal_autoservicio import PrimerAcceso, SuscripcionPushDelPortal
 from app.services.portal_servicio import comun
+from app.core.config import settings
+from app.core.entornos_admitidos import ENTORNOS_SEGUROS
+from app.models.clients import Client
+from app.models.portal_alertas import AcuseDeAlerta
+from app.models.portal_autoservicio import PeticionDelPortal
+from app.models.training import CourseEnrollment
+from app.models.white_label import OrgBranding
+from app.services.client_portal_service.clientes import respuesta_de_entrada
+from app.services.collaboration import _push
+from app.services.logotipo_de_empresa import url_del_portal
+from app.services.portal_servicio import agenda, alertas, formacion_avance
+from app.services.portal_servicio.alertas_destinos import _clientes_con_portal, opciones
+from app.services.portal_servicio.formacion_informe import adopcion
+from app.services.portal_valor.informes import _servicio
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +46,6 @@ PASOS = ("idioma", "avisos", "formacion", "alertas", "documentacion")
 
 
 def resumen_de_inicio(db, cliente) -> dict:
-    from app.models.portal_autoservicio import PeticionDelPortal
-    from app.services.portal_servicio import agenda, alertas, formacion_avance
     al = alertas.del_cliente(db, cliente)
     mia = formacion_avance.mi_formacion(db, cliente)
     pendientes = [f for f in mia["obligatorias"] + mia["recomendadas"] if not f["completado"]]
@@ -81,7 +94,6 @@ def marcar_paso(db, cliente, paso: Optional[str], terminar: bool = False) -> dic
 # ── Push de la PWA ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 def clave_publica() -> dict:
-    from app.services.collaboration import _push
     return {"configurado": _push.is_configured(), "clave": _push.public_key()}
 
 
@@ -110,13 +122,8 @@ def desuscribir(db, cliente, endpoint: str) -> dict:
 # ── Comparativa anónima ────────────────────────────────────────────────────────────────────────────────────────────
 
 def _metricas(db, org: str, client_id: str) -> dict:
-    from sqlalchemy import func
-    from app.models.portal_alertas import AcuseDeAlerta
-    from app.models.training import CourseEnrollment
-    from app.services.portal_servicio.formacion_informe import adopcion
-    from app.services.portal_valor.informes import _servicio
     hoy = comun.hoy()
-    sla = _servicio(db, org, client_id, hoy - timedelta(days=90), hoy + timedelta(days=1))
+    sla = _servicio(db, org, client_id, hoy - timedelta(days=settings.PORTAL_SLA_VENTANA_DIAS), hoy + timedelta(days=1))
     total, hechas = db.query(func.count(CourseEnrollment.id), func.count(CourseEnrollment.completado_at)).filter(
         CourseEnrollment.organization_id == org, CourseEnrollment.client_id == client_id).one()
     acuses, leidas = db.query(func.count(AcuseDeAlerta.id), func.count(AcuseDeAlerta.leida_at)).filter(
@@ -127,8 +134,6 @@ def _metricas(db, org: str, client_id: str) -> dict:
 
 
 def comparativa(db, cliente) -> dict:
-    from app.models.clients import Client
-    from app.services.portal_servicio.alertas_destinos import _clientes_con_portal
     org = cliente.organization_id
     client_id = comun.cliente_de(db, cliente)
     minimo = max(2, int(comun.ajustes(db, org).PORTAL_COMPARATIVA_MINIMO or 5))
@@ -160,7 +165,6 @@ def comparativa(db, cliente) -> dict:
 
 
 def adopcion_de_mi_empresa(db, cliente) -> dict:
-    from app.services.portal_servicio.formacion_informe import adopcion
     client_id = comun.cliente_de(db, cliente)
     datos = adopcion(db, cliente.organization_id, client_id)
     datos["formacion"] = _metricas(db, cliente.organization_id, client_id)["formacion_pct"]
@@ -171,7 +175,6 @@ def adopcion_de_mi_empresa(db, cliente) -> dict:
 
 def marca(db, cliente) -> dict:
     """La marca de la empresa para el portal (lo que `GET /portal/branding` no trae)."""
-    from app.models.white_label import OrgBranding
     b = db.query(OrgBranding).filter(OrgBranding.organization_id == cliente.organization_id).first()
     if b is None:
         return {}
@@ -180,7 +183,6 @@ def marca(db, cliente) -> dict:
     datos = {c: getattr(b, c, None) for c in campos}
     # PENDIENTE 96: el logotipo subido en Ajustes › Marca manda sobre el enlace externo; se sirve por la ruta del
     # portal (la empresa sale de la sesión del cliente).
-    from app.services.logotipo_de_empresa import url_del_portal
     datos["logo_url"] = url_del_portal(getattr(b, "logo_clave", None)) or datos["logo_url"]
     return datos
 
@@ -189,7 +191,6 @@ def marca(db, cliente) -> dict:
 
 def modo_demo_activo(db, org: str) -> bool:
     from app.core.config import settings
-    from app.core.entornos_admitidos import ENTORNOS_SEGUROS
     entorno = (settings.ENVIRONMENT or "").strip().lower()
     return entorno in ENTORNOS_SEGUROS and bool(comun.ajustes(db, org).PORTAL_MODO_DEMO)
 
@@ -197,13 +198,11 @@ def modo_demo_activo(db, org: str) -> bool:
 def clientes_de_demo(db, org: str) -> list[dict]:
     if not modo_demo_activo(db, org):
         return []
-    from app.services.portal_servicio.alertas_destinos import opciones
     return opciones(db, org)["clientes"]
 
 
 def sesion_demo(db, user, client_id: str) -> dict:
     """Usuario del portal de ese cliente para enseñar el portal en una venta (solo con el modo demo)."""
-    from app.services.client_portal_service.clientes import respuesta_de_entrada
     org = user.organization_id
     if not modo_demo_activo(db, org):
         raise error(403, "portal_modo_demo_apagado")

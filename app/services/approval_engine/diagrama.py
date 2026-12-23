@@ -35,6 +35,8 @@ from app.core.errores import ErrorDeDominio
 from app.models.billing_reports import ApprovalRequest, ApprovalStep, ApprovalWorkflow
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.services.politicas.catalogo import dominio_de_aprobacion
+from app.services.politicas.condiciones import validar_arbol
 
 TIPOS = ("start", "end", "approve", "inform", "condition", "split", "join")
 CAMPOS_DE_PASO = ("approver_type", "approver_role", "approver_user_id", "approver_department", "approver_group_id",
@@ -54,7 +56,6 @@ def _wf(db: Session, workflow_id: str) -> ApprovalWorkflow:
 
 
 def _dominio_de(wf):
-    from app.services.politicas.catalogo import dominio_de_aprobacion
     return dominio_de_aprobacion(wf.entity_type)
 
 
@@ -194,7 +195,6 @@ def _errores_de_condicion(i, n: dict, sal: list, dominio) -> list[dict]:
     if dominio is None:
         errores.append(_error(i, "aprob.diagrama.sin_catalogo"))
         return errores
-    from app.services.politicas.condiciones import validar_arbol
     errs: list = []
     arbol = (n.get("data") or {}).get("arbol")
     if not arbol or not (arbol.get("hijos") if arbol.get("tipo") == "grupo" else True):

@@ -23,6 +23,9 @@ from __future__ import annotations
 
 import logging
 from typing import Iterable
+from app.db.contexto_de_tenant import contexto_de_sistema
+from app.services.acceso_de_superadmin import fila_de_plataforma
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +46,6 @@ def sembrar_globales_si_faltan(db, modelo, filas: Iterable[dict], filtro=None) -
 
     if _consulta(db.query(modelo)).count() > 0:   # visibles: globales + propios de la empresa
         return 0
-    from sqlalchemy.exc import IntegrityError
-    from app.db.contexto_de_tenant import contexto_de_sistema
-    from app.services.acceso_de_superadmin import fila_de_plataforma
     filas = list(filas)
     try:
         with fila_de_plataforma(db), contexto_de_sistema(db, MOTIVO):

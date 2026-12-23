@@ -42,6 +42,12 @@ from typing import Optional
 from sqlalchemy import and_, cast, desc, exists, func, literal, literal_column, or_, select
 
 from app.services.conocimiento import ajustes, fuentes, vectores, vectores_pg
+from app.core.codigos_de_error import error
+from app.models.conocimiento import ConocimientoFragmento as F
+from app.services.conocimiento import idioma as _idioma
+from app.services.conocimiento.fuentes import documento
+from app.services.documentos.comun import CLASIFICACIONES, empresa_de, maxima, por_encima, tope_ia_externa
+from app.services.documentos.permisos import mapa as mapa_de
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +110,6 @@ class Busqueda:
 
     @property
     def clasificacion_max(self) -> Optional[str]:
-        from app.services.documentos.comun import maxima
         return maxima(r.clasificacion for r in self.resultados)
 
 
@@ -116,6 +121,7 @@ def huella_de(texto: str) -> str:
 
 def terminos(consulta: str) -> list[str]:
     """Palabras que distinguen algo (las vacías de la KB fuera), sin repetir, en minúsculas."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.kb_sugerencias import _VACIAS
     vistas: list[str] = []
     for p in _PALABRA.findall((consulta or "").lower()):
@@ -173,6 +179,7 @@ def _por_texto(db, F, condiciones, terms: list[str], limite: int, candidatos_max
         coincide = tsv.op("@@")(tsq)
         if configuracion and vectores_pg.hay_texto_por_idioma(db):
             # F5: también con raíces del idioma de quien busca (la configuración, como parámetro).
+            # import tardío: sqlalchemy.dialects.postgresql no se carga al arrancar
             from sqlalchemy.dialects.postgresql import REGCONFIG
             tsq_i = func.to_tsquery(cast(literal(configuracion), REGCONFIG), consulta)
             tsv_i = literal_column(_TSV_IDIOMA)
@@ -293,7 +300,6 @@ def _con_umbrales(similitudes: dict[str, float], firma_de: dict[str, str],
 
 def _acotado(db, org, documento_ids: Optional[list[str]], carpeta_id: Optional[str]) -> Optional[dict]:
     """Documentos a los que se limita la búsqueda (los pedidos, los de la carpeta o ambos); `None` = sin límite."""
-    from app.services.conocimiento.fuentes import documento
     if not (documento_ids or carpeta_id):
         return None
     ids = set(documento_ids or [])
@@ -352,10 +358,6 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
     `user=None` (F4): lector sin sesión de personal (portal de clientes o trabajo de sistema): solo
     la KB publicada responde (ver `fuentes/__init__`); la empresa sale de `org` o de la sesión.
     """
-    from app.models.conocimiento import ConocimientoFragmento as F
-    from app.services.documentos.comun import empresa_de
-    from app.services.documentos.permisos import mapa as mapa_de
-    from app.services.conocimiento.fuentes import documento
 
     org = org or (empresa_de(db, user) if user is not None else (getattr(db, "info", None) or {}).get("organization_id"))
     aj = ajustes.de_busqueda(db, org)
@@ -367,7 +369,6 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
     condiciones = _condiciones(db, user, org, F, m, fuentes_ids=acotado, fuentes_solo=fuentes_solo, alcance=alcance)
 
     terms = terminos(consulta)
-    from app.services.conocimiento import idioma as _idioma
     lengua = idioma or (_idioma.detectar(consulta, None, minimo=1) if consulta else None)
     configuracion = _idioma.configuracion(db, org, lengua) if lengua else None
     por_texto = _por_texto(db, F, condiciones, terms, k * 3, aj.candidatos_max, configuracion)
@@ -397,7 +398,6 @@ def retener(db, org, resultado: Resultado, canal: str) -> bool:
     """D6: ¿no se puede devolver en claro este resultado por este canal (lo lee otro modelo de IA)?"""
     if canal not in ajustes.CANALES_HACIA_IA:
         return False
-    from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
     return resultado.clasificacion in CLASIFICACIONES and por_encima(resultado.clasificacion, tope_ia_externa(db, org))
 
 
@@ -408,9 +408,8 @@ def buscar_auditado(db, user, consulta: str, *, canal: str, limite: Optional[int
     La auditoría lleva la huella de la consulta (no el texto), el canal y qué se devolvió (fuente,
     versión, página); nunca el contenido.
     """
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.documentos.comun import empresa_de
     texto = (consulta or "").strip()[:1000]
     if not texto:
         raise error(422, "conocimiento_consulta_vacia")
@@ -418,6 +417,7 @@ def buscar_auditado(db, user, consulta: str, *, canal: str, limite: Optional[int
     if not org:
         raise error(409, "empresa_requerida", tabla="conocimiento_fragmentos")
     aj = ajustes.de_busqueda(db, org)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     b = buscar(db, user, texto, limite=limite, documento_ids=documento_ids, carpeta_id=carpeta_id, org=org,
                idioma=idioma_de_salida(db, user_id=user.id, org_id=org))

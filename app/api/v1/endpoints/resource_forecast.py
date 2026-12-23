@@ -55,6 +55,9 @@ from app.services.resource_analytics import (
     week_label as _week_label,
     semanas_del_periodo,
 )
+from app.models.user import UserRole
+from app.services.dashboard_service import con_cache_del_panel
+from app.services.resource_analytics import capacidad_de_semana
 
 
 def _horizonte(sem_defecto: int):
@@ -85,7 +88,6 @@ def _periodo_dict(p: Periodo, semanas: list) -> dict:
 def _en_cache(vista: str, db: Session, usuario: User, semanas: list, department: Optional[str], calcular) -> dict:
     """`calcular()` desde la caché del panel (PENDIENTE 87): tareas, reservas, horarios y ausencias de todos. Las
     personas fuera de la analítica se quitan después, al responder (`RutaConRgpd`)."""
-    from app.services.dashboard_service import con_cache_del_panel
     return con_cache_del_panel("prevision." + vista, db, usuario.organization_id, calcular,
                                semanas=[str(w) for w in semanas], departamento=department)
 
@@ -102,7 +104,6 @@ def _capacidad(base: float, hw: dict) -> float:
     """
     # Revisión 2026-11: también los festivos de la empresa.
     # Rev. 180: la base es el horario efectivo de esa semana (turnos, jornada), no la semanal fija.
-    from app.services.resource_analytics import capacidad_de_semana
     return capacidad_de_semana(hw, base)
 
 
@@ -206,7 +207,6 @@ def forecast_user_detail(
 ):
     # Auditoria 2026-11: la ve un responsable (como el resto de la proyeccion)
     # o la propia persona; antes cualquiera leia la carga de cualquiera.
-    from app.models.user import UserRole
     if current_user.id != user_id and current_user.role not in (
             UserRole.admin, UserRole.pm, UserRole.team_lead, UserRole.hr):
         raise error_http(403, "sin_permiso", detail="Solo responsables o la propia persona")

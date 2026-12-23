@@ -25,17 +25,18 @@ from app.services.alm_uso._comun import aware, max_fecha, ahora
 from app.services.alm_uso.proveedores.base import (
     Aplicacion, ContextoDeLectura, Evidencia, ProveedorDeUso, ResultadoDeLectura,
 )
+from app.db.session import _miembros_de
+from app.models.cmdb import CMDBAgentRegistration
+from app.models.sessions import UserSession
+from app.models.user import User
 
 
 def _usuarios(ctx: ContextoDeLectura):
-    from app.db.session import _miembros_de
-    from app.models.user import User
     return ctx.db.query(User).filter(_miembros_de(User, ctx.organization_id)).all()
 
 
 def _sesiones(ctx: ContextoDeLectura, solo_sso: bool = False) -> dict:
     """{user_id: (último visto, días distintos con sesión en el periodo)} de las sesiones de la empresa."""
-    from app.models.sessions import UserSession
     desde = (ctx.ahora or ahora()) - timedelta(days=ctx.periodo_dias)
     q = ctx.db.query(UserSession.user_id, UserSession.last_seen_at, UserSession.created_at).filter(
         UserSession.organization_id == ctx.organization_id)
@@ -119,7 +120,6 @@ class AgenteInventario(ProveedorDeUso):
         return res
 
     def probar(self, ctx: ContextoDeLectura) -> dict:
-        from app.models.cmdb import CMDBAgentRegistration
         n, ultimo = ctx.db.query(func.count(CMDBAgentRegistration.id), func.max(CMDBAgentRegistration.last_checkin_at)) \
             .filter(CMDBAgentRegistration.organization_id == ctx.organization_id,
                     CMDBAgentRegistration.is_active.is_(True)).one()

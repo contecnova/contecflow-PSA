@@ -30,6 +30,12 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services._pdf_marca import PALETA_POR_DEFECTO, TINTES_DE_FIRMA
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+import hashlib
+import hmac
+from app.services.formato_regional import formato_de_fecha
+from app.services.traduccion.idiomas import normalizar
+from datetime import timezone
+from pathlib import Path
 
 #: Etiquetas del certificado en los 8 idiomas del portal (lo que falte, en castellano).
 ETIQUETAS = {
@@ -84,14 +90,11 @@ ETIQUETAS = {
 
 def etiquetas(idioma) -> dict:
     """Las etiquetas del certificado en `idioma` (castellano para lo que falte)."""
-    from app.services.traduccion.idiomas import normalizar
     return {**ETIQUETAS[IDIOMA_DE_RESPALDO], **ETIQUETAS.get(normalizar(idioma) or IDIOMA_DE_RESPALDO, {})}
 
 
 def _fecha_de_firma(signed_at: datetime, idioma, zona=None) -> str:
     """Fecha y hora (con segundos) de la firma en el formato del idioma y la zona, con su etiqueta."""
-    from datetime import timezone
-    from app.services.formato_regional import formato_de_fecha
     momento = signed_at if signed_at.tzinfo else signed_at.replace(tzinfo=timezone.utc)
     momento = momento.astimezone(zona or timezone.utc)
     return f"{momento.strftime(formato_de_fecha(idioma) + ' %H:%M:%S')} {momento.tzname() or 'UTC'}"
@@ -115,8 +118,6 @@ def codigo_de_evidencia(document_title: str, signer_email: str, signed_at: datet
     documento o cualquier dato da otro codigo, y solo el servidor lo emite y
     lo comprueba (`verificar_evidencia`).
     """
-    import hashlib
-    import hmac
     from app.core.config import settings
     datos = "|".join([huella_del_documento or "", document_title or "", signer_email or "",
                       signed_at.isoformat(), signature_ip or ""])
@@ -126,7 +127,6 @@ def codigo_de_evidencia(document_title: str, signer_email: str, signed_at: datet
 
 def verificar_evidencia(codigo: str, *args) -> bool:
     """¿Corresponde `codigo` a esos datos? (comparacion en tiempo constante)."""
-    import hmac
     return hmac.compare_digest((codigo or "").lower(), codigo_de_evidencia(*args))
 
 
@@ -137,8 +137,6 @@ def huella_del_documento(doc) -> str:
     no (enlace externo), la de su ficha (id, titulo, descripcion, nombre,
     enlace y tamaño): lo que el firmante vio y acepto.
     """
-    import hashlib
-    from pathlib import Path
     from app.core.config import settings
     url = getattr(doc, "file_url", None) or ""
     if url and not url.lower().startswith(("http://", "https://")):

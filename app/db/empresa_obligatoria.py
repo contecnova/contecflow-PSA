@@ -29,6 +29,9 @@ from functools import lru_cache
 from typing import Optional
 
 from sqlalchemy.orm.exc import UnmappedColumnError
+import sqlalchemy as sa
+from app.core.codigos_de_error import error
+from app.db.base import Base
 
 logger = logging.getLogger("contecflow.tenant")
 
@@ -72,7 +75,6 @@ def exceptuada(tabla: str) -> bool:
 
 
 def _clase_de_tabla(tabla) -> Optional[type]:
-    from app.db.base import Base
     for m in Base.registry.mappers:
         if m.local_table is tabla:
             return m.class_
@@ -82,7 +84,6 @@ def _clase_de_tabla(tabla) -> Optional[type]:
 @lru_cache(maxsize=None)
 def _enlaces(cls) -> tuple:
     """(atributo, clase padre) de cada clave ajena a una tabla con `organization_id`, por prioridad."""
-    import sqlalchemy as sa
     mapper = sa.inspect(cls)
     tabla = mapper.local_table
     enlaces = []
@@ -156,7 +157,6 @@ def exigir_empresa(session) -> None:
             logger.debug("no se pudo leer organization_id de %s", tabla, exc_info=True)
             continue
         if vacia:
-            from app.core.codigos_de_error import error
             if superadmin_sin_empresa(session):
                 # 24-11-2026: un superadmin sin empresa elegida que crea algo que
                 # no cuelga de ningún padre con empresa. No es un fallo del

@@ -36,6 +36,31 @@ from sqlalchemy.orm import Session
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS, TicketStatus
 from app.services.bpm.flujos import uso as U
 from app.services.bpm.flujos.grafo import Grafo, ficha, limpiar
+from app.models.automations import AutomationExecution as E, AutomationRule
+from app.models.billing_reports import (
+    ApprovalDecision as D,
+    ApprovalRequest as R,
+    ApprovalStep,
+    ApprovalStep as S,
+    ApprovalWorkflow,
+    ApprovalWorkflow as W,
+    AutomationWorkflow,
+    WorkflowStep,
+)
+from app.models.bookings import WorkflowQueueItem as Q
+from app.models.custom_fields import WorkflowState, WorkflowTransition
+from app.models.demanda import DemandFlow, DemandFlow as F
+from app.models.politicas import Politica as P, ReglaDePolitica
+from app.models.project import Project
+from app.models.service_desk.mercado import (
+    TicketLifecycle,
+    TicketLifecycle as L,
+    TicketLifecycleState,
+    TicketLifecycleTransition,
+)
+from app.models.service_desk.tickets import Ticket
+from app.models.task import Task
+from app.models.workflow_designer import WorkflowBlueprint, WorkflowBlueprint as B, WorkflowBlueprintVersion
 
 
 @dataclass
@@ -135,15 +160,12 @@ class Aprobacion(Adaptador):
     categoria = "admin"
 
     def modelos(self):
-        from app.models.billing_reports import ApprovalStep, ApprovalWorkflow
         return {ApprovalWorkflow: lambda o: o.id, ApprovalStep: lambda o: o.workflow_id}
 
     def ids(self, db, org):
-        from app.models.billing_reports import ApprovalWorkflow as W
         return [i for (i,) in db.query(W.id).filter(W.organization_id == org).order_by(W.id)]
 
     def leer(self, db, org, origen_id):
-        from app.models.billing_reports import ApprovalStep as S, ApprovalWorkflow as W
         w = db.query(W).filter(W.id == origen_id, W.organization_id == org).first()
         if w is None:
             return None
@@ -198,7 +220,6 @@ class Aprobacion(Adaptador):
                           editor={"seccion": "approval-workflows"})
 
     def uso(self, db, org, origen_id, desde):
-        from app.models.billing_reports import ApprovalDecision as D, ApprovalRequest as R, ApprovalStep as S
         u = U.Uso(con_ejecuciones=True, fuente="approval_requests")
         sols = (db.query(R).filter(R.organization_id == org, R.workflow_id == origen_id, R.created_at >= desde)
                 .order_by(R.created_at.desc()).limit(U.LIMITE_FILAS).all())
@@ -258,7 +279,6 @@ class AutomatizacionRegla(Adaptador):
     tipo = "automatizacion_regla"
 
     def modelos(self):
-        from app.models.automations import AutomationRule
         return {AutomationRule: lambda o: o.id}
 
     def ids(self, db, org):
@@ -287,7 +307,6 @@ class AutomatizacionRegla(Adaptador):
                           editor={"ruta": "/automations"})
 
     def uso(self, db, org, origen_id, desde):
-        from app.models.automations import AutomationExecution as E
         filas = (db.query(E.success).filter(E.organization_id == org, E.rule_id == origen_id, E.executed_at >= desde)
                  .order_by(E.executed_at.desc()).limit(U.LIMITE_FILAS).all())
         # Una regla se ejecuta de una vez: no hay duración ni pasos con espera que medir.
@@ -325,7 +344,6 @@ class AutomatizacionFlujo(Adaptador):
     tipo = "automatizacion_flujo"
 
     def modelos(self):
-        from app.models.billing_reports import AutomationWorkflow, WorkflowStep
         return {AutomationWorkflow: lambda o: o.id, WorkflowStep: lambda o: o.workflow_id}
 
     def ids(self, db, org):
@@ -342,6 +360,7 @@ class AutomatizacionFlujo(Adaptador):
         # BPMN). Antes se dibujaban las ramas sí/no de los pasos de condición y la condición del
         # disparador, que el motor nunca seguía (recorre los pasos en orden): ahora el BPM enseña lo
         # que de verdad se ejecuta.
+        # import tardío: ciclo con app.services.flujos_comunes.traduccion
         from app.services.flujos_comunes.traduccion import traducir_flujo_de_automatizacion
         g = traducir_flujo_de_automatizacion(_disparador(w.trigger_type), pasos).grafo
         return Definicion(nombre=w.name, descripcion=w.description, categoria=self.categoria, grafo=g,
@@ -352,6 +371,7 @@ class AutomatizacionFlujo(Adaptador):
         # FLUJOS_EN_BPM P4: las ejecuciones son instancias BPMN del proceso del flujo (las nuevas y,
         # tras la retirada P6, las copiadas del motor viejo). Mientras el motor viejo no se retira,
         # se suman las suyas (`workflow_executions` y la cola).
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.flujos_comunes import retirada
         u = U.Uso(con_ejecuciones=True, fuente="bpmn_instances")
         n, durs, esperas = U.de_instancias(db, org, self.tipo, origen_id, desde)
@@ -369,7 +389,6 @@ class AutomatizacionFlujo(Adaptador):
 
     def _uso_viejo(self, db, org, origen_id, desde) -> tuple[int, list, dict]:
         from app.models.billing_reports import WorkflowExecution as E, WorkflowStep as S
-        from app.models.bookings import WorkflowQueueItem as Q
         ejecs = (db.query(E).filter(E.organization_id == org, E.workflow_id == origen_id, E.started_at >= desde)
                  .order_by(E.started_at.desc()).limit(U.LIMITE_FILAS).all())
         # D-01 / FLUJOS_EN_BPM P0 (30-11-2026): el motor abre la ejecución al EMPEZAR y la cierra al
@@ -404,15 +423,12 @@ class Demanda(Adaptador):
     categoria = "proyectos"
 
     def modelos(self):
-        from app.models.demanda import DemandFlow
         return {DemandFlow: lambda o: o.id}
 
     def ids(self, db, org):
-        from app.models.demanda import DemandFlow as F
         return [i for (i,) in db.query(F.id).filter(F.organization_id == org).order_by(F.id)]
 
     def leer(self, db, org, origen_id):
-        from app.models.demanda import DemandFlow as F
         from app.services.demanda import definicion as D
         f = db.query(F).filter(F.id == origen_id, F.organization_id == org).first()
         if f is None:
@@ -420,7 +436,7 @@ class Demanda(Adaptador):
         defn = _json(f.definition, {})
         try:
             dia = D.diagrama(defn)
-        except Exception:  # noqa: BLE001 - una definición rota se documenta vacía, no rompe la sincronización
+        except Exception:  # una definición rota se documenta vacía, no rompe la sincronización
             logging.getLogger(__name__).debug("leer: excepcion ignorada", exc_info=True)
             dia = {"nodes": [], "edges": []}
         g = Grafo()
@@ -478,7 +494,6 @@ class EstadosProyecto(Adaptador):
     categoria = "proyectos"
 
     def modelos(self):
-        from app.models.custom_fields import WorkflowState, WorkflowTransition
         return {WorkflowState: lambda o: o.project_id, WorkflowTransition: lambda o: o.project_id}
 
     def ids(self, db, org):
@@ -489,7 +504,6 @@ class EstadosProyecto(Adaptador):
 
     def leer(self, db, org, origen_id):
         from app.models.custom_fields import WorkflowState as S, WorkflowTransition as T
-        from app.models.project import Project
         p = db.query(Project).filter(Project.id == origen_id, Project.organization_id == org).first()
         if p is None:
             return None
@@ -524,7 +538,6 @@ class EstadosProyecto(Adaptador):
 
     def uso(self, db, org, origen_id, desde):
         from app.models.custom_fields import WorkflowState as S
-        from app.models.task import Task
         u = U.Uso(con_ejecuciones=True, fuente="tasks")
         filas = (db.query(Task.status, Task.created_at, Task.completed_at)
                  .filter(Task.organization_id == org, Task.project_id == origen_id, Task.created_at >= desde)
@@ -567,15 +580,12 @@ class DisenadorSd(Adaptador):
     categoria = "servicedesk"
 
     def modelos(self):
-        from app.models.workflow_designer import WorkflowBlueprint, WorkflowBlueprintVersion
         return {WorkflowBlueprint: lambda o: o.id, WorkflowBlueprintVersion: lambda o: o.blueprint_id}
 
     def ids(self, db, org):
-        from app.models.workflow_designer import WorkflowBlueprint as B
         return [i for (i,) in db.query(B.id).filter(B.organization_id == org).order_by(B.id)]
 
     def leer(self, db, org, origen_id):
-        from app.models.workflow_designer import WorkflowBlueprint as B
         bp = db.query(B).filter(B.id == origen_id, B.organization_id == org).first()
         if bp is None:
             return None
@@ -583,6 +593,7 @@ class DisenadorSd(Adaptador):
         # FLUJOS_EN_BPM P4 (30-11-2026): el grafo es la traducción ejecutable del grafo publicado
         # (o del último, si aún no hay publicado): es el que corre el motor BPMN. Además de los nodos
         # del diseñador lleva la compuerta de la rama de cada nodo automático y los fines de error.
+        # import tardío: ciclo con app.services.flujos_comunes.traduccion
         from app.services.flujos_comunes.traduccion import traducir_disenador
         g = traducir_disenador(grafo).grafo
         return Definicion(nombre=bp.name, descripcion=bp.description, categoria=self.categoria, grafo=g,
@@ -593,6 +604,7 @@ class DisenadorSd(Adaptador):
     def uso(self, db, org, origen_id, desde):
         # FLUJOS_EN_BPM P4: instancias BPMN del proceso del flujo (+ las del motor viejo mientras no
         # se retire, P6).
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.flujos_comunes import retirada
         u = U.Uso(con_ejecuciones=True, fuente="bpmn_instances")
         n, durs, esperas = U.de_instancias(db, org, self.tipo, origen_id, desde)
@@ -634,22 +646,18 @@ class Politica(Adaptador):
     tipo = "politica"
 
     def modelos(self):
-        from app.models.politicas import Politica as P, ReglaDePolitica
         return {P: lambda o: o.familia_id, ReglaDePolitica: lambda o: f"v:{o.politica_id}" if o.politica_id else None}
 
     def resolver(self, db, clave):
         if not clave.startswith("v:"):
             return clave
-        from app.models.politicas import Politica as P
         fila = db.query(P.familia_id).filter(P.id == clave[2:]).first()
         return fila[0] if fila else None
 
     def ids(self, db, org):
-        from app.models.politicas import Politica as P
         return [i for (i,) in db.query(P.familia_id).filter(P.organization_id == org).distinct().order_by(P.familia_id)]
 
     def _vigente(self, db, org, familia):
-        from app.models.politicas import Politica as P
         versiones = (db.query(P).filter(P.familia_id == familia, P.organization_id == org)
                      .order_by(P.version.desc()).all())
         return next((v for v in versiones if v.estado == "publicada"), None) or (versiones[0] if versiones else None), versiones
@@ -712,12 +720,10 @@ class CicloTicket(Adaptador):
     categoria = "servicedesk"
 
     def modelos(self):
-        from app.models.service_desk.mercado import TicketLifecycle, TicketLifecycleState, TicketLifecycleTransition
         return {TicketLifecycle: lambda o: o.id, TicketLifecycleState: lambda o: o.lifecycle_id,
                 TicketLifecycleTransition: lambda o: o.lifecycle_id}
 
     def ids(self, db, org):
-        from app.models.service_desk.mercado import TicketLifecycle as L
         return [i for (i,) in db.query(L.id).filter(L.organization_id == org).order_by(L.id)]
 
     def leer(self, db, org, origen_id):
@@ -753,7 +759,6 @@ class CicloTicket(Adaptador):
 
     def uso(self, db, org, origen_id, desde):
         from app.models.service_desk.mercado import TicketLifecycle as L, TicketLifecycleState as S
-        from app.models.service_desk.tickets import Ticket
         u = U.Uso(con_ejecuciones=True, fuente="sd_tickets")
         c = db.query(L).filter(L.id == origen_id, L.organization_id == org).first()
         if c is None:

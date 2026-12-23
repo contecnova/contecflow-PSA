@@ -28,12 +28,12 @@ from app.core.config import settings
 from app.services.stt.base import STTError, STTProvider, STTResult
 import logging
 from app.services.settings_service import outbound_ai_timeout
+from app.services.formato_regional import a_bcp47
 
 logger = logging.getLogger(__name__)
 
 
 def _a_bcp47(codigo):
-    from app.services.formato_regional import a_bcp47
     return a_bcp47(codigo)
 
 
@@ -70,7 +70,7 @@ class GoogleSTTProvider(STTProvider):
                 from app.services.integration_credentials_service import get_credential
                 ui_key  = get_credential(db, "ai_providers", "google_stt_api_key", org_id=org_id)
                 ui_lang = get_runtime_str(db, "GOOGLE_STT_LANGUAGE", org_id)
-            except Exception:
+            except Exception:  # motivo: ajuste opcional: se usa el valor por defecto
                 logger.debug("__init__: fallo best-effort ignorado", exc_info=True)
         self._api_key = api_key or ui_key or _google_setting("GOOGLE_STT_API_KEY")
         self._default_language = language or ui_lang or (_google_setting("GOOGLE_STT_LANGUAGE")
@@ -83,7 +83,6 @@ class GoogleSTTProvider(STTProvider):
         if not self.is_available():
             raise STTError(self.name, "GOOGLE_STT_API_KEY no configurado")
 
-        from app.services.formato_regional import a_bcp47
         language = a_bcp47(language, self._default_language)
         body = {
             "config": {

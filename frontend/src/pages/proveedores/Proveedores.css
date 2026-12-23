@@ -23,7 +23,7 @@
 .prv-dimension { display: grid; grid-template-columns: minmax(120px, 1fr) 3fr auto; gap: var(--space-3); align-items: center; font-size: var(--text-sm); }
 .prv-tareas-seleccion { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-1); }
 .prv-proveedor-en-tarea { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); }
-@media (width <= 720px) {
+@media (width <= 640px) {
   .prv-bloques, .prv-eleccion, .prv-dimension { grid-template-columns: 1fr; }
 }
 .prv-mt { margin-top: var(--space-3); }

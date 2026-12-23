@@ -30,6 +30,7 @@ from app.services.alm_uso._comun import a_fecha_hora, ahora, max_fecha
 from app.services.alm_uso.proveedores.base import (
     Aplicacion, ContextoDeLectura, ErrorDeConector, Evidencia, ProveedorDeUso, ResultadoDeLectura,
 )
+import jwt
 
 ALCANCES = (
     "https://www.googleapis.com/auth/admin.directory.user.readonly",
@@ -43,7 +44,6 @@ RETRASO_DE_INFORMES = 3
 
 
 def token(ctx: ContextoDeLectura) -> str:
-    import jwt
     try:
         cuenta = json.loads(ctx.credenciales["service_account_json"])
     except (TypeError, ValueError) as exc:

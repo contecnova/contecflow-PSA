@@ -9,11 +9,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.ai_chat import AIActionLog
+from app.services.textos_de_salida import texto
 
 _logger = logging.getLogger("v16_core")
 
 
 def _idioma(db: Session, usuario) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=getattr(usuario, "id", None),
                             org_id=getattr(usuario, "organization_id", None))
@@ -37,7 +39,6 @@ def limite_de_uso(db: Session, user_id: str, module: str) -> Optional[tuple[str,
     `ia.limite_diario` de `textos_de_salida`), para quien no traduce el código
     (MCP, registros). Un fallo al comprobarlo no corta (como antes).
     """
-    from app.services.textos_de_salida import texto
     try:
         from app.models.user import User
         from app.services.governance_service import config_de_modulo

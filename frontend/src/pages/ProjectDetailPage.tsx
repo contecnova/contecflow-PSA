@@ -9,7 +9,7 @@ import PageHeader from '../components/layout/PageHeader'
 import SelectorDeClasificacion from '../components/clasificacion/SelectorDeClasificacion'
 import type { MarcaDeClasificacionDatos } from '../components/ui'
 import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
-import { extractErr, fmtDate, fmtCurrency, fmtHours } from '../utils/helpers'
+import { extractErr, fmtDate, fmtCurrency, fmtHours, fmtFijo } from '../utils/helpers'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -48,7 +48,7 @@ const STATUS_COLOR_MAP: Record<string, string> = {
   completed: 'var(--success)',
   closed:    'var(--success)',
   cancelled: 'var(--text-3)',
-  archived:  'var(--text-4)',
+  archived:  'var(--text-3)',
 }
 
 const RISK_COLOR: Record<string, string> = { low: 'var(--success)', medium: 'var(--warning)', high: 'var(--danger)', critical: 'var(--danger)' }
@@ -92,7 +92,7 @@ function OverviewTab({ project }: { project: Project }) {
       <div className="ds-card pd-card">
         <div className="pd-row">
           <span className="pd-text">{t('project_detail.project_progress')}</span>
-          <span className="pd-text-accent-strong-mono">{(project.progress_pct ?? 0).toFixed(0)}%</span>
+          <span className="pd-text-accent-strong-mono">{fmtFijo(project.progress_pct ?? 0, 0)}%</span>
         </div>
         <LoadBar value={project.progress_pct ?? 0} />
       </div>
@@ -119,7 +119,7 @@ function OverviewTab({ project }: { project: Project }) {
         <div className="ds-card pd-card">
           <div className="pd-row">
             <span className="pd-text">{t('project_detail.budget_execution')}</span>
-            <span className="pd-text-strong-mono pd-valor-coloreado" style={{ '--pd-valor-coloreado-color': budgetColor } as CSSProperties}>{budgetPct.toFixed(0)}%</span>
+            <span className="pd-text-strong-mono pd-valor-coloreado" style={{ '--pd-valor-coloreado-color': budgetColor } as CSSProperties}>{fmtFijo(budgetPct, 0)}%</span>
           </div>
           <LoadBar value={Math.min(budgetPct, 100)} color={budgetColor} />
           <div className="pd-text-muted-xs">

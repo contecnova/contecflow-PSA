@@ -318,7 +318,7 @@
 }
 
 .grc-flecha-paso {
-  color: var(--text-4);
+  color: var(--text-3);
   font-size: var(--text-md);
 }
 
@@ -523,7 +523,7 @@
   color: var(--danger);
 }
 .grc-page-estado-inactivo.grc-page-estado-inactivo {
-  color: var(--text-4);
+  color: var(--text-3);
 }
 .grc-page-celda-secundaria.grc-page-celda-secundaria {
   color: var(--text-3);

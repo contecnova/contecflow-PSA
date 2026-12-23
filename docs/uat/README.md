@@ -70,6 +70,9 @@ resultado). No son pruebas unitarias: cada flujo recorre la aplicación como lo 
   consola o respuestas 5xx vistos durante el flujo.
 - **Opciones**: `--ver` (navegador visible y a cámara lenta), `--historia` (con los 10 años de datos), y cualquier
   opción de pytest (`-k gastos`, `-x`).
+- **En teléfono** (PENDIENTE 143, 22-12-2026): `--movil` pasa los mismos flujos en 360×740 táctil (los recorridos
+  del manual, `test_2*`, se quedan en escritorio); informe en `e2e/resultados/ultima_pasada_movil.md`. Casos
+  UAT-TRV-080 a 082 en [03_transversales.md](03_transversales.md).
 - **Flujos nuevos**: un fichero `e2e/test_NN_<flujo>.py` por flujo de negocio, con `como("employee")` para abrir el
   navegador ya dentro con una persona y `api("pm")` para preparar o comprobar datos por la API. Cada flujo crea sus
   propios datos (nombres con un sufijo único) y no depende del orden ni de otros flujos.

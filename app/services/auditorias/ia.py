@@ -64,7 +64,7 @@ def clasificacion_de_auditoria(db: Session, a) -> str:
     for doc in db.query(Document).filter(Document.id.in_(ids)).all() if ids else []:
         try:
             niveles.append(clasificacion_efectiva(db, doc))
-        except Exception:  # noqa: BLE001 - si no se puede leer, cuenta como restringido (falla cerrado)
+        except Exception:  # si no se puede leer, cuenta como restringido (falla cerrado
             logger.debug("ia auditorías: clasificación no legible", exc_info=True)
             niveles.append("restringido")
     return maxima(niveles) or BASE
@@ -183,7 +183,7 @@ def proponer_preguntas(db: Session, usuario, datos: dict) -> dict:
         try:
             limpia = esquema.normalizar({"secciones": [{"clave": "ia", "titulos": {idioma: "IA"}, "preguntas": [p]}]})
             preguntas.append(limpia["secciones"][0]["preguntas"][0])
-        except Exception:  # noqa: BLE001 - una propuesta que no vale se descarta, no se arregla a ciegas
+        except Exception:  # una propuesta que no vale se descarta, no se arregla a ciegas
             logger.debug("proponer_preguntas: excepcion ignorada", exc_info=True)
             descartadas += 1
     return {"preguntas": preguntas, "descartadas": descartadas, "propuesta": True}

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Iterable, Optional, Union
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 #: Decisiones de un voto (vocabulario común de `votos_de_comite`).
 PENDIENTE, APROBADO, RECHAZADO, ABSTENCION = "pending", "approved", "rejected", "abstained"
@@ -106,7 +107,6 @@ def mayoria(a_favor: int, en_contra: int) -> Optional[str]:
 
 def exigir_segregacion(db, solicitante_id: Optional[str], usuario, modulo: str, entidad_id) -> None:
     """Quien pidió no decide (403 y la infracción registrada). Un solo registrador para todos."""
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, solicitante_id, usuario, modulo, entidad_id)
 
 

@@ -5,6 +5,7 @@ from sqlalchemy import Column, String, Text, Float, Integer, ForeignKey, Date, B
 from sqlalchemy import DateTime, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+from app.core import timeutil
 from app.db.base import Base
 
 
@@ -32,7 +33,7 @@ class Objective(Base):
     team_id     = Column(String(36), nullable=True)          # departamento libre
     project_id  = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
     period      = Column(Enum(OKRPeriod), default=OKRPeriod.q1)
-    year        = Column(Integer, nullable=False, default=lambda: __import__('datetime').datetime.now().year)
+    year        = Column(Integer, nullable=False, default=lambda: timeutil.today().year)   # PENDIENTE 114: sin la zona del servidor
     status      = Column(Enum(OKRStatus), default=OKRStatus.draft)
     progress    = Column(Float, default=0.0)   # 0-100, calculado de KRs
     is_active   = Column(Boolean, default=True, nullable=False)  # Soft delete

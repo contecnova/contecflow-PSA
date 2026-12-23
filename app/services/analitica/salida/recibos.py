@@ -20,6 +20,7 @@ import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Optional
+from app.services.textos_de_salida import texto
 
 FORMATO = 1
 #: 30-11-2026: el aviso sale del catálogo (`recibo.aviso`) en el idioma de quien pide el recibo.
@@ -56,7 +57,9 @@ def huella_datos(columnas: list[str], filas: list[list[Any]]) -> dict:
 # ── Claves ────────────────────────────────────────────────────────────────────
 
 def _clave_privada(material: Optional[str] = None):
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import serialization
+    # import tardío: cryptography.hazmat.primitives.asymmetric.ed25519 no se carga al arrancar
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     if material is None:
         from app.core.config import settings
@@ -71,6 +74,7 @@ def _clave_privada(material: Optional[str] = None):
 
 
 def _publica_cruda(privada) -> bytes:
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import serialization
     return privada.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
@@ -111,7 +115,9 @@ def verificar(payload: dict, firma: Optional[str], clave_publica_b64: str) -> bo
     """Lo que ejecuta un tercero, sin acceso al sistema."""
     if not firma:
         return False
+    # import tardío: cryptography.exceptions no se carga al arrancar
     from cryptography.exceptions import InvalidSignature
+    # import tardío: cryptography.hazmat.primitives.asymmetric.ed25519 no se carga al arrancar
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     try:
         Ed25519PublicKey.from_public_bytes(base64.b64decode(clave_publica_b64)).verify(
@@ -135,7 +141,6 @@ def verificar_con_despliegue(payload: dict, firma: Optional[str], kid: Optional[
             continue
         if verificar(payload, firma, clave):
             return {"valido": True, "kid": k}
-    from app.services.textos_de_salida import texto
     return {"valido": False, "kid": kid, "motivo": texto("recibo.sin_firma" if not firma else "recibo.firma_no_corresponde")}
 
 
@@ -145,7 +150,6 @@ def construir(*, org_id: str, usuario_id: Optional[str], pregunta: str, modo: st
               decision: Optional[dict], alcance: Optional[dict], columnas: list[str], filas: list[list[Any]],
               metrica: Optional[dict] = None, verificacion: Optional[dict] = None,
               auditoria: Optional[dict] = None, emitido: Optional[datetime] = None) -> dict:
-    from app.services.textos_de_salida import texto
     origen: dict = {"modo": modo}
     if metrica:
         origen["metrica"] = metrica

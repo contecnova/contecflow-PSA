@@ -28,8 +28,12 @@ from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.models.politicas import EvaluacionDePolitica, Politica, TablaDeReferencia
 from app.services.politicas import catalogo, resultados as res
-from app.services.politicas.condiciones import Evaluador, Indeterminado, cargar_tablas  # noqa: F401 (API de motor)
+from app.services.politicas.condiciones import Evaluador, Indeterminado, cargar_tablas  # API de motor
 from app.services.textos_de_salida import texto
+from app.models.billing_reports import ApprovalGroup
+from app.models.user import User
+from app.services.currency_rates_service import tipos_de_la_empresa
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -290,7 +294,6 @@ def evaluar(db: Session, dominio_clave: str, entidad=None, *, contexto: Optional
     politicas, tablas = compiladas if compiladas is not None else publicadas(db, org, dominio.clave)
     # 10-12-2026 (PENDIENTE 62): los tipos de cambio, los de la empresa evaluada (y los globales), no los de la
     # sesión: desde una tarea o una sesión sin empresa solo se veían los globales y el importe quedaba indeterminado.
-    from app.services.currency_rates_service import tipos_de_la_empresa
     with tipos_de_la_empresa(org):
         salida = evaluar_con(db, dominio, politicas, tablas, ctx)
     salida["contexto"] = _limpio(ctx)
@@ -357,7 +360,7 @@ def requisitos_pendientes(db: Session, dominio_clave: str, entidad, resultado: d
 
 
 def _destinatarios(db: Session, d: dict, solicitante_id: Optional[str], org: Optional[str]) -> set:
-    from app.models.user import User
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import responsable_de_nivel
     q = db.query(User.id).filter(User.is_active.is_(True))
     if org:
@@ -375,7 +378,6 @@ def _destinatarios(db: Session, d: dict, solicitante_id: Optional[str], org: Opt
         jefe = responsable_de_nivel(db, solicitante_id, int(d.get("nivel") or 1))
         return {jefe} if jefe else set()
     if t == "grupo" and v:
-        from app.models.billing_reports import ApprovalGroup
         g = db.query(ApprovalGroup).filter(ApprovalGroup.id == v).first()
         return set(_json(g.member_ids, [])) if g else set()
     return set()
@@ -389,8 +391,9 @@ def ejecutar_avisos(db: Session, resultado: dict, solicitante_id: Optional[str],
     (si el usuario lo quiere, en segundo plano) y `canal` (Slack/Teams de la
     empresa, `integrations.notify_event`). Devuelve cuántos avisos salieron.
     """
-    from app.models.user import User
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
+    # import tardío: los tests sustituyen `quiere`
     from app.services.preferencias_de_aviso import quiere
     n = 0
     for aviso in resultado.get("avisar") or []:
@@ -409,7 +412,9 @@ def ejecutar_avisos(db: Session, resultado: dict, solicitante_id: Optional[str],
             if "email" in aviso["canales"] and quiere(db, uid, "system", "email"):
                 fila = db.query(User.email).filter(User.id == uid).first()
                 if fila and fila[0]:
+                    # import tardío: los tests sustituyen `encolar`
                     from app.core.segundo_plano import encolar
+                    # import tardío: los tests sustituyen `send_email_notification`
                     from app.services.notification_service import send_email_notification
                     encolar(send_email_notification, fila[0], titulo, cuerpo)
                     n += 1
@@ -430,7 +435,7 @@ def condicion_de_rama(cond: dict, req) -> bool:
 
     Falla hacia «la rama está activa» (pide la firma), como `_step_condition_met`.
     """
-    from sqlalchemy.orm import object_session
+    # import tardío: ciclo con app.services.approval_engine.pasos
     from app.services.approval_engine.pasos import contexto_de
     try:
         dominio = catalogo.dominio(cond.get("dominio") or "")

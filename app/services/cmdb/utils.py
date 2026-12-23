@@ -3,7 +3,7 @@ CMDB Common Utilities — Constants and shared functions
 =========================================================
 Definiciones compartidas de constantes, funciones UTC, y tipos.
 """
-from datetime import datetime, timezone
+from app.core.timeutil import utcnow_aware as _utcnow_aware
 
 # Provider type constants
 PROVIDER_AWS = "aws"
@@ -31,6 +31,5 @@ AGENT_CI_TYPE_MAP = {
 }
 
 
-def utcnow() -> datetime:
-    """Return current UTC datetime."""
-    return datetime.now(tz=timezone.utc)
+# PENDIENTE 146: un único reloj (app/core/timeutil.py); el nombre local se conserva por compatibilidad.
+utcnow = _utcnow_aware

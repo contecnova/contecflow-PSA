@@ -22,6 +22,8 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
+from app.models.pam import ElevacionDePrivilegios as E
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +34,9 @@ _CACHE_SEGUNDOS = 30
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(valor: Optional[datetime]) -> Optional[datetime]:
@@ -43,6 +47,7 @@ def _aware(valor: Optional[datetime]) -> Optional[datetime]:
 
 def _ajuste(db, clave: str, org, tipo=int):
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool, get_runtime_int, get_runtime_str
     lector = {int: get_runtime_int, bool: get_runtime_bool, str: get_runtime_str}[tipo]
     leido = lector(db, clave, org)
@@ -56,6 +61,7 @@ def _olvidar(db) -> None:
 # ── Lo que se puede pedir ─────────────────────────────────────────────────────
 
 def elevables(db, user) -> list[str]:
+    # import tardío: ciclo con app.core.capacidades
     from app.core.capacidades import CAPACIDADES, capacidades_de
     propias = set(capacidades_de(db, user))
     lista = (_ajuste(db, "PAM_CAPACIDADES_ELEVABLES", user.organization_id, str) or "").strip()
@@ -73,7 +79,6 @@ def _activas_de(db, user) -> dict[str, tuple[str, str]]:
     guardada = cache.get(user.id)
     if guardada and guardada[0] > time.monotonic():
         return guardada[1]
-    from app.models.pam import ElevacionDePrivilegios as E
     ahora = _ahora()
     mapa: dict[str, tuple[str, str]] = {}
     caduca_antes = None
@@ -154,9 +159,9 @@ def registrar_uso(db, request, user, elevacion: tuple[str, str], capacidad: str)
 # ── Flujo ─────────────────────────────────────────────────────────────────────
 
 def _ver(db, e) -> dict:
-    from app.models.user import User
     ids = [x for x in (e.user_id, e.decidida_por_user_id, e.terminada_por_user_id) if x]
     nombres = {u.id: u.full_name for u in db.query(User).filter(User.organization_id == e.organization_id, User.id.in_(ids))}
+    # import tardío: ciclo con app.core.capacidades
     from app.core.capacidades import nombre_de_capacidad
     ahora = _ahora()
     vigente = e.estado == "activa" and _aware(e.caduca_el) is not None and _aware(e.caduca_el) > ahora
@@ -173,7 +178,6 @@ def _ver(db, e) -> dict:
 
 
 def _por_codigo(db, user, codigo: str):
-    from app.models.pam import ElevacionDePrivilegios as E
     e = db.query(E).filter(E.organization_id == user.organization_id, E.codigo == codigo).first()
     if e is None:
         raise error(404, "pam_elevacion_no_encontrada", elevacion=codigo)
@@ -181,13 +185,13 @@ def _por_codigo(db, user, codigo: str):
 
 
 def _puede_aprobar(db, user) -> bool:
+    # import tardío: ciclo con app.core.capacidades
     from app.core.capacidades import capacidades_de
     return "pam.aprobar" in capacidades_de(db, user)
 
 
 def listar(db, user) -> dict:
     """Las mías y, a quien aprueba, las de toda la empresa."""
-    from app.models.pam import ElevacionDePrivilegios as E
     caducar(db, user.organization_id)
     aprueba = _puede_aprobar(db, user)
     q = db.query(E).filter(E.organization_id == user.organization_id)
@@ -199,6 +203,7 @@ def listar(db, user) -> dict:
         d["es_mia"] = e.user_id == user.id
         filas.append(d)
     org = user.organization_id
+    # import tardío: ciclo con app.core.capacidades
     from app.core.capacidades import CAPACIDADES
     # Código y nombre de cada capacidad (la descripción del catálogo, como la pantalla de roles).
     return {"elevaciones": filas, "puede_aprobar": aprueba,
@@ -211,7 +216,6 @@ def listar(db, user) -> dict:
 
 
 def pedir(db, user, capacidades: list[str], motivo: str, minutos: Optional[int]) -> dict:
-    from app.models.pam import ElevacionDePrivilegios as E
     org = user.organization_id
     if not _ajuste(db, "PAM_ELEVACION_ACTIVA", org, bool):
         raise error(409, "pam_desactivada")
@@ -315,7 +319,6 @@ def terminar(db, user, codigo: str, motivo: Optional[str]) -> dict:
 
 def caducar(db, org) -> int:
     """Marca `caducada` lo que pasó su ventana o su plazo de decisión, con su rastro. Confirma si cambia algo."""
-    from app.models.pam import ElevacionDePrivilegios as E
     ahora = _ahora()
     cambiadas = 0
     for e in db.query(E).filter(E.organization_id == org, E.estado.in_(("pendiente", "activa"))).all():

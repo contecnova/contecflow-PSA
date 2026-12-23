@@ -9,7 +9,7 @@
  * cerrar con iconos lucide; vacíos con EmptyState e icono.
  */
 import { useState, type ReactNode } from 'react'
-import { extractErr, fmtDate, fmtDateTime, formateadorDeFecha } from '../utils/helpers'
+import { extractErr, fmtDate, fmtDateTime, formateadorDeFecha, fmtFijo } from '../utils/helpers'
 import { useTono } from '../hooks/useOrgSettings'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -188,8 +188,8 @@ function MLPredictionsTab() {
                       )}
                     </div>
                     <div className="rsc-ml-row__meta">
-                      {p.cpi != null && <span className="u-text3-xs">CPI {p.cpi?.toFixed(2)}</span>}
-                      {p.spi != null && <span className="u-text3-xs">SPI {p.spi?.toFixed(2)}</span>}
+                      {p.cpi != null && <span className="u-text3-xs">CPI {fmtFijo(p.cpi, 2)}</span>}
+                      {p.spi != null && <span className="u-text3-xs">SPI {fmtFijo(p.spi, 2)}</span>}
                       <span className="rsc-pill">{nivelMl(level)}</span>
                     </div>
                   </div>
@@ -228,7 +228,7 @@ function MLPredictionsTab() {
                   </div>
                   <div className="rsc-sub">
                     {t('risk_scores_page.n_muestras', { n: m.samples_used || 0 })} · {m.trained_at ? fmtDate(m.trained_at) : ''}
-                    {m.accuracy != null && <span> · AUC {Number(m.accuracy).toFixed(2)}</span>}
+                    {m.accuracy != null && <span> · AUC {fmtFijo(m.accuracy, 2)}</span>}
                   </div>
                 </div>
               ))}

@@ -7,6 +7,8 @@ from app.models.resources import Skill, UserSkill
 from app.models.user import User
 from app.core.codigos_de_error import error
 import logging
+from app.models.enterprise import AuditLog
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +216,6 @@ def anotar_nivel(db: Session, user_id: str, skill_id: str, antes, despues, recor
     if clave:
         meta["notes_key"] = clave
         if notas is None:
-            from app.services.textos_de_salida import texto
             meta["notes"] = texto(clave)
     return H.anotar(db, recurso=RECURSO_NIVEL, ficha_id=user_id, accion=ACCION_NIVEL,
                     organization_id=getattr(persona, "organization_id", None)
@@ -246,7 +247,6 @@ class CambioDeNivel:
 def get_skill_history(
     db: Session, user_id: str, skill_id: Optional[str] = None
 ) -> List[CambioDeNivel]:
-    from app.models.enterprise import AuditLog
     from app.services import historiales as H
     q = H.consulta(db, RECURSO_NIVEL, user_id, organization_id=(getattr(db, "info", None) or {}).get("organization_id"))
     if skill_id:

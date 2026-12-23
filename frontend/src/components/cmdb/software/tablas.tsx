@@ -7,6 +7,7 @@ import { useAppT } from '../../../i18n/AppLangContext'
 import type { Hallazgo, InstanciaSw } from '../../../services/api/cmdbSoftware'
 import { StatusBadge, TablaSimple, Button } from '../../ui'
 import { CicloBadge, ESTADO_KIND, PosibleBadge, Semaforo, SeveridadBadge, VersionTexto, useEtiquetaSw } from './comun'
+import { fmtFijo } from '../../../utils/helpers'
 
 /** Instancias: máquina, IP, entorno, puertos, TLS y ciclo de vida. */
 export function TablaInstancias({ instancias, conProducto, onAbrir }: { instancias: InstanciaSw[]; conProducto?: boolean; onAbrir?: (i: InstanciaSw) => void }) {
@@ -64,8 +65,8 @@ export function TablaHallazgos({ hallazgos, onAbrir }: { hallazgos: Hallazgo[]; 
               {h.title && <div className="u-text3-xs sw-recorte" title={h.title}>{h.title}</div>}
             </td>
             <td><SeveridadBadge s={h.severity} /> <PosibleBadge posible={h.possible} /></td>
-            <td className="sw-num">{h.cvss_score != null ? h.cvss_score.toFixed(1) : '—'}</td>
-            <td className="sw-num">{h.epss_score != null ? `${(h.epss_score * 100).toFixed(1)} %` : '—'}</td>
+            <td className="sw-num">{h.cvss_score != null ? fmtFijo(h.cvss_score, 1) : '—'}</td>
+            <td className="sw-num">{h.epss_score != null ? `${fmtFijo(h.epss_score * 100, 1)} %` : '—'}</td>
             <td><Semaforo h={h} /></td>
             <td>
               <div>{h.product_name ?? '—'} <span className="u-text3-xs"><VersionTexto v={h.affected_version} /></span></div>

@@ -26,6 +26,7 @@ from app.services.scim_service import (
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.db.session import contexto_de_sistema, publicar_empresa
 
 router = APIRouter(prefix="/scim/v2/{org_id}", tags=["SCIM"])
 
@@ -40,7 +41,6 @@ def _require_scim_token(
     # Auditoría 22-11-2026 (M8): el token se busca entre empresas (contexto
     # declarado); verificado, la sesión —la misma de todo el grafo— filtra por
     # la empresa del token.
-    from app.db.session import contexto_de_sistema, publicar_empresa
     with contexto_de_sistema(db, "scim: token de la empresa"):
         require_scim_token(db, authorization, org_id)
     publicar_empresa(db, org_id)

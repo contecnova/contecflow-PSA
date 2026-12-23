@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 import jwt
 from app.core.config import settings
+from app.models.client_portal import ClientUser
 
 logger = logging.getLogger(__name__)
 
@@ -13,11 +14,13 @@ logger = logging.getLogger(__name__)
 # Las claves JWT las gestiona un servicio (BD, rotacion). `app/core` no importa
 # servicios al cargarse (auditoria 2026-11, #43): se cargan al usarlas.
 def get_jwt_signing_key():
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.key_management import get_jwt_signing_key as _clave
     return _clave()
 
 
 def get_jwt_verification_keys(kid=None):
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.key_management import get_jwt_verification_keys as _claves
     return _claves(kid) if kid else _claves()
 
@@ -42,8 +45,9 @@ def validate_password_policy(password: str, db=None, org_id: Optional[str] = Non
     service (UI overrides → env fallback). When called without ``db`` (legacy
     callers) it falls back to the env values directly.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.settings_service import get_runtime_namespace
     if db is not None:
-        from app.services.settings_service import get_runtime_namespace
         _p = get_runtime_namespace(db, {
             "MIN_PASSWORD_LENGTH": "int",
             "PASSWORD_REQUIRE_UPPERCASE": "bool",
@@ -85,6 +89,7 @@ _JWT_RESERVED_CLAIMS = {"sub", "exp", "iat", "type", "jti"}
 
 def _token_ttl_minutes(db=None, org_id: Optional[str] = None) -> int:
     if db is not None:
+        # import tardío: los tests sustituyen `get_runtime_int`
         from app.services.settings_service import get_runtime_int
         expire = get_runtime_int(db, "ACCESS_TOKEN_EXPIRE_MINUTES", org_id) or settings.ACCESS_TOKEN_EXPIRE_MINUTES
         max_m  = get_runtime_int(db, "ACCESS_TOKEN_MAX_MINUTES",    org_id) or settings.ACCESS_TOKEN_MAX_MINUTES
@@ -96,6 +101,7 @@ def _token_ttl_minutes(db=None, org_id: Optional[str] = None) -> int:
 
 def _refresh_ttl_days(db=None, org_id: Optional[str] = None) -> int:
     if db is not None:
+        # import tardío: los tests sustituyen `get_runtime_int`
         from app.services.settings_service import get_runtime_int
         return get_runtime_int(db, "REFRESH_TOKEN_EXPIRE_DAYS", org_id) or settings.REFRESH_TOKEN_EXPIRE_DAYS
     return settings.REFRESH_TOKEN_EXPIRE_DAYS
@@ -174,7 +180,7 @@ def decode_token(token: str) -> Optional[dict]:
             try:
                 return jwt.decode(token, key, algorithms=[ALGORITHM])
             # intentional: best-effort fallback, log noise outweighs diagnostic value
-            except Exception:  # noqa: S112
+            except Exception:
                 logger.debug("decode_token: excepcion ignorada", exc_info=True)
                 continue
         return None
@@ -202,7 +208,7 @@ def decode_token_de_peticion(request, token: str) -> Optional[dict]:
         if estado is not None:
             try:
                 estado._jwt_memo = memo
-            except Exception:  # noqa: S110 - un estado sin atributos: sin memo
+            except Exception:  # un estado sin atributos: sin memo
                 logger.debug("decode_token_de_peticion: excepcion ignorada", exc_info=True)
     if token not in memo:
         memo[token] = decode_token(token)
@@ -217,7 +223,6 @@ def verify_client_token(token: str, db):
     JWT signing keys — so client tokens cannot be accepted as backend
     user tokens and vice-versa.
     """
-    from app.models.client_portal import ClientUser
     try:
         payload = jwt.decode(token, settings.CLIENT_PORTAL_SECRET, algorithms=[ALGORITHM])
         if payload.get("type") != "client":
@@ -230,7 +235,7 @@ def verify_client_token(token: str, db):
         from app.services.client_portal_service.autenticacion import token_de_cliente_revocado
         if token_de_cliente_revocado(payload):
             return None
-        return db.query(ClientUser).filter(ClientUser.id == uid, ClientUser.is_active == True).first()  # noqa: E712
+        return db.query(ClientUser).filter(ClientUser.id == uid, ClientUser.is_active == True).first()
     except Exception as e:
         logger.debug(f"Client token validation failed: {e}", exc_info=False)
         return None

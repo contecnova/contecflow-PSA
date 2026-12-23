@@ -29,6 +29,7 @@ def create_alert_rule(
     # prefijo y no vale si la empresa la retiró en el catálogo.
     # 24-11-2026: también las métricas DECLARATIVAS certificadas del catálogo (las evalúa el motor con
     # la identidad de sistema de la empresa).
+    # import tardío: los tests sustituyen `retiradas`
     from app.services.bi_smart_alerts.catalogo import declarativas_de_alerta, normalizar, retiradas
     metric = normalizar(payload.get("metric_key", ""))
     condition = str(payload.get("condition", "")).strip()

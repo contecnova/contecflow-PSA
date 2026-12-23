@@ -17,6 +17,7 @@ from app.core.codigos_de_error import error
 from app.services.cuaderno import contenido
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services.formato_regional import idioma_en_curso
+from app.models.cuaderno import NotebookTemplate
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{0,59}$")
 
@@ -65,7 +66,6 @@ def _fila_a_dict(t) -> dict:
 
 def listar(db: Session, org: Optional[str], idioma: Optional[str] = None, solo_activas: bool = False) -> list[dict]:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.models.cuaderno import NotebookTemplate
     filas = {t.key: t for t in db.query(NotebookTemplate).filter(NotebookTemplate.organization_id == org)}
     salida = []
     for i, clave in enumerate(CLAVES_DE_FABRICA):
@@ -90,7 +90,7 @@ def contenido_de(db: Session, org: Optional[str], clave: str, idioma: Optional[s
 
 def guardar(db: Session, org: Optional[str], usuario, datos: dict) -> dict:
     """Crea o cambia una plantilla (por su clave). Auditado. No confirma."""
-    from app.models.cuaderno import NotebookTemplate
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     clave = str(datos.get("key") or "").strip().lower()
     if not _CLAVE.match(clave):
@@ -119,7 +119,7 @@ def guardar(db: Session, org: Optional[str], usuario, datos: dict) -> dict:
 
 def borrar(db: Session, org: Optional[str], usuario, clave: str) -> None:
     """Borra la plantilla propia (una de fábrica vuelve a su versión del código)."""
-    from app.models.cuaderno import NotebookTemplate
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     t = db.query(NotebookTemplate).filter(NotebookTemplate.organization_id == org,
                                           NotebookTemplate.key == clave).first()

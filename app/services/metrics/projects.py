@@ -15,12 +15,11 @@ from app.models.resources import Deliverable
 from ._registro import metrica_fallida, register_metric
 from app.core import timeutil
 from app.services.textos_de_salida import texto
+from app.services.textos_de_salida import TEXTOS, texto_para
 
 
 def _etiqueta(db, org_id, grupo: str, valor, defecto=None) -> str:
     """Etiqueta de `valor` en el idioma de la empresa (`metricas.<grupo>.<valor>`); si no hay, el propio valor."""
-    from app.services.textos_de_salida import TEXTOS
-    from app.services.textos_de_salida import texto_para
     valor = getattr(valor, "value", valor)
     clave = f"metricas.{grupo}.{valor}"
     if clave not in TEXTOS:
@@ -202,7 +201,7 @@ def metric_tasks_lead_time(
             for t in done_tasks:
                 try:
                     lead_times.append((t.completed_at - t.created_at).days)
-                except Exception:  # noqa: S112
+                except Exception:
                     logging.getLogger(__name__).debug("metric_tasks_lead_time: excepcion ignorada", exc_info=True)
                     continue
 

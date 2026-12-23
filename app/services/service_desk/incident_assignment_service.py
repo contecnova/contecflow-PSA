@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -27,6 +26,11 @@ from app.services.settings_service.por_empresa import capacidad_semanal
 
 from app.models.settings import AppSetting
 from app.core.codigos_de_error import error
+from app.models.project import Project as _Project
+from app.models.service_desk import AgentGroupMember, Ticket, TicketStatus
+from app.models.user import User
+from app.services.service_desk.asignacion import candidatos, elegir
+from sqlalchemy import func as sqlfunc, or_ as _or
 
 # Ningun modelo entrenado: el metodo es por reglas (ver la cabecera).
 _LGBM_AVAILABLE = False
@@ -37,7 +41,9 @@ logger = logging.getLogger(__name__)
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _capacity_to_slots(raw_capacity: Any, por_defecto: float = 40.0) -> int:
@@ -88,8 +94,6 @@ def recommend_assignment(
         method_used, reasoning
       }
     """
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.asignacion import candidatos, elegir
 
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
@@ -187,10 +191,7 @@ def _acotar_a_la_organizacion(q, org_id: Optional[str]):
     """
     if not org_id:
         return q
-    from sqlalchemy import or_ as _or
 
-    from app.models.project import Project as _Project
-    from app.models.service_desk import Ticket
 
     return q.outerjoin(_Project, Ticket.project_id == _Project.id).filter(
         _or(Ticket.project_id.is_(None), _Project.organization_id == org_id)
@@ -216,15 +217,13 @@ def _intentar(db: Session, descripcion: str, org_id: Optional[str], accion, por_
         try:
             db.rollback()
         # intentional: cleanup path, logging would cascade
-        except Exception:
+        except Exception:  # motivo: estadistica opcional
             logger.debug("get_assignment_stats: fallo best-effort ignorado", exc_info=True)
         return por_defecto
 
 
 def _agentes_del_service_desk(db: Session, org_id: Optional[str]) -> list:
     """Los miembros de cualquier grupo de agentes, con su usuario y su grupo."""
-    from app.models.service_desk import AgentGroupMember
-    from app.models.user import User
 
     def consulta():
         q = db.query(AgentGroupMember).options(
@@ -240,9 +239,7 @@ def _agentes_del_service_desk(db: Session, org_id: Optional[str]) -> list:
 
 def _carga_por_agente(db: Session, org_id: Optional[str], estados_cerrados: list) -> dict:
     """Cuantos tickets abiertos tiene cada agente, en una sola consulta."""
-    from sqlalchemy import func as sqlfunc
 
-    from app.models.service_desk import Ticket
 
     def consulta():
         q = (
@@ -258,9 +255,7 @@ def _carga_por_agente(db: Session, org_id: Optional[str], estados_cerrados: list
 
 def _tickets_sin_asignar(db: Session, org_id: Optional[str], estados_cerrados: list) -> int:
     """Cuantos tickets abiertos no tienen a nadie asignado."""
-    from sqlalchemy import func as sqlfunc
 
-    from app.models.service_desk import Ticket
 
     def consulta():
         q = db.query(sqlfunc.count(Ticket.id)).filter(
@@ -320,7 +315,6 @@ def get_assignment_stats(db: Session, *, org_id: Optional[str]) -> dict:
     Cada consulta va envuelta en `_intentar`: es un panel, asi que un fallo en
     una parte devuelve esa parte a cero en vez de dejar la pantalla en blanco.
     """
-    from app.models.service_desk import TicketStatus
 
     try:
         stats = _get_setting(db, _KEY_ASSIGNMENT_STATS, org_id)
@@ -355,7 +349,7 @@ def get_assignment_stats(db: Session, *, org_id: Optional[str]) -> dict:
         try:
             db.rollback()
         # intentional: cleanup path, logging would cascade
-        except Exception:
+        except Exception:  # motivo: estadistica opcional
             logger.debug("get_assignment_stats: fallo best-effort ignorado", exc_info=True)
         return {
             "agent_loads": [],

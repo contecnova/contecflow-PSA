@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from app.core.config import settings
+from app.core.codigos_de_error import error_http
 
 
 @dataclass
@@ -51,7 +52,6 @@ def issue_access_token(
         # cualquier otro entorno sin credenciales se falla cerrado (antes se
         # entregaba un token inservible y la llamada «arrancaba» sin vídeo).
         if settings.ENVIRONMENT != "development":
-            from app.core.codigos_de_error import error_http
             raise error_http(503, "integracion_no_configurada",
                              detail="LiveKit sin LIVEKIT_API_KEY/LIVEKIT_API_SECRET", nombre="LiveKit")
         return f"dev:{room}:{identity}:{int(time.time()) + ttl_seconds}"

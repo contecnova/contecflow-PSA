@@ -39,6 +39,13 @@ from app.core.codigos_de_error import error
 from app.models.pir import PirConfiguracion, PirPlantilla
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services.formato_regional import idioma_en_curso
+import re
+from app.models.formularios import FrmPlantilla
+from app.models.project import Project
+from app.services.formularios import adaptadores, esquema, modulos
+from app.services.formularios.traduccion import traducir_definicion
+from app.services.service_desk.scoping import empresa_activa
+from sqlalchemy.orm import object_session
 
 AMBITOS = ("change", "project")
 TIPOS_DE_CAMBIO = ("standard", "normal", "emergency")
@@ -90,7 +97,6 @@ _PREGUNTA_RIESGOS = ("riesgos", "¿Qué riesgos se materializaron y cómo se tra
 
 def org_de(usuario) -> Optional[str]:
     """La empresa activa de la petición (no la de la ficha: hay usuarios en varias empresas)."""
-    from app.services.service_desk.scoping import empresa_activa
     # Siempre texto: la empresa de `db.info` puede venir como entero y se compara
     # con `organization_id` (String) de cambios y proyectos; 1 != "1" daba 404.
     org = empresa_activa(usuario)
@@ -106,7 +112,6 @@ def de_fabrica(ambito: str, idioma: Optional[str] = None) -> dict:
     """Criterios y preguntas de fábrica del ámbito, en el idioma pedido. Cierre de F7: también `formulario`, la
     definición para el constructor común con los textos en los tres idiomas (es/en/zh)."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.formularios import adaptadores
     criterios = _CRITERIOS_CAMBIO if ambito == "change" else _CRITERIOS_PROYECTO
     preguntas = _PREGUNTAS + ((_PREGUNTA_RIESGOS,) if ambito == "project" else ())
 
@@ -139,7 +144,6 @@ def _valor_de_config(db: Session, org, campo: str, tipo, valor):
     if campo == "proyecto_acciones_id":
         valor = valor or None
         if valor:
-            from app.models.project import Project
             if db.query(Project.id).filter(Project.id == valor, Project.organization_id == org).first() is None:
                 raise error(404, "no_encontrado", que="proyecto")
         return valor
@@ -154,6 +158,7 @@ def _valor_de_config(db: Session, org, campo: str, tipo, valor):
 
 
 def guardar_config(db: Session, usuario, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = org_de(usuario)
     fila = db.query(PirConfiguracion).filter(PirConfiguracion.organization_id == org).first()
@@ -193,18 +198,17 @@ def _lista(raw) -> list:
 
 
 def _motor(db: Session, p: PirPlantilla):
-    from app.models.formularios import FrmPlantilla
     return db.get(FrmPlantilla, p.id) if p is not None and p.id else None
 
 
 def _idioma_de(db: Session, org: Optional[str]) -> str:
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
     return idioma(db, org_id=org) or IDIOMA_DE_RESPALDO
 
 
 def _vigente(db: Session, p: Optional[PirPlantilla]):
     """(versión vigente del motor, su definición) de la plantilla, o (None, definición vacía)."""
-    from app.services.formularios import modulos
     fp = _motor(db, p) if db is not None and p is not None else None
     if fp is None:
         return None, {"secciones": []}
@@ -215,7 +219,6 @@ def _vigente(db: Session, p: Optional[PirPlantilla]):
 def cuestionario_de_plantilla(db: Session, p: PirPlantilla, idioma: Optional[str] = None) -> tuple[list, list]:
     """(criterios, preguntas) `[{clave, texto}]` de la plantilla, leídos del motor común (F7); el texto en
     `idioma` (por defecto, el de la empresa) si lo tiene."""
-    from app.services.formularios import adaptadores
     if db is None or p is None:
         return [], []
     _v, d = _vigente(db, p)
@@ -232,7 +235,6 @@ def definir_cuestionario(db: Session, org: str, plantilla_id: Optional[str], amb
     `definicion`: la del constructor común, ya con las reglas del módulo (gana a `criterios`/`preguntas`).
     `base`: la definición actual del cuestionario (de una PIR): lo que no cambia se conserva con sus
     traducciones (`adaptadores.pir_combinada`)."""
-    from app.services.formularios import adaptadores, modulos
     if plantilla_id:
         fp = modulos.plantilla_de_modulo(db, org, uso="pir", plantilla_id=plantilla_id,
                                          nombres={"es": nombre} if nombre else None, usuario_id=usuario_id)
@@ -250,7 +252,6 @@ def definir_cuestionario(db: Session, org: str, plantilla_id: Optional[str], amb
 
 def _formulario_de_editor(raw) -> dict:
     """La definición del constructor común con las reglas de la PIR; 422 si algo no vale."""
-    from app.services.formularios import adaptadores, esquema
     if not isinstance(raw, dict):
         raise error(422, "pir_plantilla_no_valida", campo="formulario")
     datos = adaptadores.pir_desde_editor(raw)
@@ -264,7 +265,6 @@ def _formulario_de_editor(raw) -> dict:
 
 def _limpiar_items(items, campo: str) -> list:
     """`[{clave, texto}]` sin vacíos ni claves repetidas; la clave sale del texto si falta."""
-    import re
     vistos, salida = set(), []
     for i, it in enumerate(items or []):
         if not isinstance(it, dict):
@@ -281,8 +281,6 @@ def _limpiar_items(items, campo: str) -> list:
 
 
 def plantilla_dict(p: PirPlantilla, db: Optional[Session] = None) -> dict:
-    from sqlalchemy.orm import object_session
-    from app.services.formularios import adaptadores
     db = db or object_session(p)
     v, d = _vigente(db, p) if db is not None else (None, {"secciones": []})
     criterios, preguntas = adaptadores.pir_desde_motor(d, idioma=_idioma_de(db, p.organization_id),
@@ -343,6 +341,7 @@ def _exigir_plantilla_valida(p) -> None:
 
 
 def guardar_plantilla(db: Session, usuario, datos: dict, pid: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     p = _cargar_plantilla(db, usuario, pid) if pid else PirPlantilla(organization_id=org_de(usuario),
                                                                      creado_por=usuario.id)
@@ -372,6 +371,7 @@ def guardar_plantilla(db: Session, usuario, datos: dict, pid: Optional[str] = No
 
 
 def borrar_plantilla(db: Session, usuario, pid: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     p = _cargar_plantilla(db, usuario, pid)
     audit_log(db, usuario, "DELETE", "pir_plantilla", p.id, p.nombre, old_values=_auditable(plantilla_dict(p, db)))
@@ -386,7 +386,6 @@ def borrar_plantilla(db: Session, usuario, pid: str) -> None:
 def traducir_formulario(db: Session, usuario, datos: dict, *, origen: Optional[str] = None,
                         destinos: Optional[list] = None, usar_servicio: bool = False) -> dict:
     """Propuesta de traducción de la plantilla que se está editando (no guarda; cierre de F7)."""
-    from app.services.formularios.traduccion import traducir_definicion
     org = org_de(usuario)
     return traducir_definicion(db, usuario, _formulario_de_editor(datos), origen=origen or _idioma_de(db, org),
                                destinos=destinos, usar_servicio=usar_servicio, org=org, que="pir_plantilla")
@@ -403,7 +402,6 @@ def resolver(db: Session, org: Optional[str], ambito: str, tipo: Optional[str], 
         or base.filter(PirPlantilla.tipo.is_(None)).order_by(PirPlantilla.created_at).first()
     fabrica = de_fabrica(ambito, idioma)
     v, d = _vigente(db, p) if p is not None else (None, {"secciones": []})
-    from app.services.formularios import adaptadores
     propios_c, propios_p = adaptadores.pir_desde_motor(d, idioma=idioma, con_respuestas=False)
     criterios = propios_c or fabrica["criterios"]
     preguntas = propios_p or fabrica["preguntas"]

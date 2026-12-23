@@ -13,13 +13,13 @@ mano o con la persona (RGPD) o la empresa (baja).
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from app.models.cierres_multitenant import BiEmbedToken, CodigoDeVerificacion, EnlaceDeEstadoDeProyecto
 
 #: Días que se guarda una fila después de caducar o usarse.
 DIAS_DE_RETENCION = 30
 
 
 def purgar(db, org_id: str) -> dict:
-    from app.models.cierres_multitenant import BiEmbedToken, CodigoDeVerificacion, EnlaceDeEstadoDeProyecto
 
     corte = datetime.now(timezone.utc) - timedelta(days=DIAS_DE_RETENCION)
     borrados = {

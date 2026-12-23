@@ -42,6 +42,10 @@ from app.models.service_desk import (
     TicketStatus,
     TicketType,
 )
+from app.core.config import settings
+from app.core.umbrales import umbral as _umbral
+from app.models.pir import PirRevision
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +79,6 @@ _CMM_NIVELES = (1, 2, 3, 4, 5)
 
 def _g(db: Session, clave: str, **datos) -> str:
     """Texto del informe en el idioma de la empresa del contexto (`gov.*` en `textos_de_salida`)."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, clave, org_id=db.info.get("organization_id"), **datos)
 
 
@@ -233,7 +236,6 @@ def audit_change_management(db: Session, days: int = 30) -> dict:
     Returns same structure as audit_incident_management.
     """
     since = datetime.now(tz=timezone.utc) - timedelta(days=days)
-    from app.core.umbrales import umbral as _umbral
     _riesgo_alto = _umbral("RISK_LEVEL_HIGH", db)
 
     changes = (
@@ -253,7 +255,6 @@ def audit_change_management(db: Session, days: int = 30) -> dict:
     emergency = [c for c in changes if c.change_type == ChangeType.emergency]
     # Migración 206 (docs/PIR.md): «con PIR» = una PIR aprobada o cerrada en `pir_revisiones`
     # (antes bastaba con texto en la columna `pir_notes`, que nadie rellenaba).
-    from app.models.pir import PirRevision
     con_pir = {cid for (cid,) in db.query(PirRevision.change_id).filter(
         PirRevision.change_id.in_([c.id for c in emergency] or [""]),
         PirRevision.estado.in_(("aprobado", "cerrado"))).all()}
@@ -342,7 +343,7 @@ def audit_problem_management(db: Session, days: int = 90) -> dict:
     Returns same structure.
     """
     since = datetime.now(tz=timezone.utc) - timedelta(days=days)
-    thirty_days_ago = datetime.now(tz=timezone.utc) - timedelta(days=30)
+    thirty_days_ago = datetime.now(tz=timezone.utc) - timedelta(days=settings.SD_GOBIERNO_VENTANA_DIAS)
 
     problems = db.query(Problem).filter(Problem.created_at >= since).all()
 
@@ -401,8 +402,8 @@ def audit_access_reviews(db: Session, days: int = 90) -> dict:
         }
     """
     since = datetime.now(tz=timezone.utc) - timedelta(days=days)
-    thirty_days_ago = datetime.now(tz=timezone.utc) - timedelta(days=30)
-    ninety_days_ago = datetime.now(tz=timezone.utc) - timedelta(days=90)
+    thirty_days_ago = datetime.now(tz=timezone.utc) - timedelta(days=settings.SD_GOBIERNO_VENTANA_DIAS)
+    ninety_days_ago = datetime.now(tz=timezone.utc) - timedelta(days=settings.SD_GOBIERNO_VENTANA_LARGA_DIAS)
 
     findings = []
     score = 100
@@ -432,7 +433,7 @@ def audit_access_reviews(db: Session, days: int = 90) -> dict:
                 "sample": [t.number for t in stale_access[:5]],
             })
     except Exception as exc:
-        logger.debug("Access ticket audit skipped: %s", exc)
+        logger.warning("Access ticket audit skipped: %s", exc)
 
     # ── Finding 2: Inactive users with active accounts ────────────────────────
     try:
@@ -460,7 +461,7 @@ def audit_access_reviews(db: Session, days: int = 90) -> dict:
                 "sample": [u.id for u in inactive_users[:5]],
             })
     except Exception as exc:
-        logger.debug("Inactive user audit skipped: %s", exc)
+        logger.warning("Inactive user audit skipped: %s", exc)
 
     # ── Finding 3: Privileged access tickets without timely review ─────────────
     try:
@@ -493,7 +494,7 @@ def audit_access_reviews(db: Session, days: int = 90) -> dict:
                 "sample": [t.number for t in unreviewed[:5]],
             })
     except Exception as exc:
-        logger.debug("Privileged access audit skipped: %s", exc)
+        logger.warning("Privileged access audit skipped: %s", exc)
 
     score = max(0, score)
     summary = _g(db, "gov.resumen.accesos", score=score, nivel=_cmm_level(score),
@@ -698,17 +699,17 @@ def schedule_compliance_check(db: Session) -> dict:
 # aparecio en el resumen de costes, y la correccion es la misma: el filtro no es
 # condicional.
 
-import json as _json  # noqa: E402
+import json as _json
 
-from sqlalchemy.orm import Session as _Session  # noqa: E402
+from sqlalchemy.orm import Session as _Session
 
-from app.models.service_desk_ai_governance import (  # noqa: E402
+from app.models.service_desk_ai_governance import (
     SDAIDriftSnapshot as _Drift,
 )
-from app.models.service_desk_ai_governance import (  # noqa: E402
+from app.models.service_desk_ai_governance import (
     SDAIEvaluationRun as _Eval,
 )
-from app.models.settings import AppSetting as _AppSetting  # noqa: E402
+from app.models.settings import AppSetting as _AppSetting
 
 #: Clave del contrato de calidad. Lleva version en el nombre porque su forma la
 #: consume el panel de release: cambiarla sin version romperia los guardados.

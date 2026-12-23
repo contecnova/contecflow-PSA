@@ -18,6 +18,7 @@ from app.services.service_desk.predictive_analytics_service import (
     run_predictive_scan,
 )
 import logging
+from app.models.service_desk import Ticket
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,6 @@ def predict_one_ticket(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from app.models.service_desk import Ticket
 
     ticket = org_scoped_or_404(db, Ticket, ticket_id, current_user, detail="Ticket not found")
 
@@ -59,7 +59,6 @@ def sla_breach_prediction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from app.models.service_desk import Ticket
 
     ticket = org_scoped_or_404(db, Ticket, ticket_id, current_user, detail="Ticket not found")
 

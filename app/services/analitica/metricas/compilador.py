@@ -35,18 +35,22 @@ from typing import Any, Optional
 from app.services.analitica.catalogo.esquema import Esquema
 from app.services.analitica.metricas.modelo import DefinicionMetrica, MetricQuery
 from app.services.formato_regional import idioma_en_curso
+from app.core.codigos_de_error import error
+from app.services.analitica.ajustes import cargar, texto
+from app.services.analitica.metricas.uniones import alcanzables, camino, describir, duplicaria_filas
 
 _LIMITE_POR_DEFECTO = 1000
 
 
 def _sqlglot():
+    # import tardío: sqlglot no se carga al arrancar
     import sqlglot
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     return sqlglot, exp
 
 
 def _fallo(motivo: str):
-    from app.core.codigos_de_error import error
     return error(422, "analitica_metrica_no_valida", motivo=motivo)
 
 
@@ -85,7 +89,7 @@ def fecha_del_limite(valor: str, que: str, hoy: Optional[date] = None) -> str:
     try:
         datetime.fromisoformat(crudo.replace("Z", "+00:00"))
         return crudo
-    except ValueError:
+    except ValueError:  # motivo: valor no válido: se ignora
         pass
     m = _RELATIVO.match(crudo)
     if m:
@@ -148,7 +152,6 @@ class _Compilacion:
     """Estado de una compilación: la entidad base y las entidades que habrá que unir (en orden de uso)."""
 
     def __init__(self, esquema: Esquema, base, visibles: Optional[dict]):
-        from app.services.analitica.metricas.uniones import camino
         self.esquema = esquema
         self.base = base
         self.visibles = visibles
@@ -195,7 +198,6 @@ class _Compilacion:
         return salida
 
     def _exigir_camino(self, ent, referencia: str, que: str) -> None:
-        from app.services.analitica.metricas.uniones import alcanzables, duplicaria_filas
         base = self.base
         if self.camino(self.esquema, base.clave, ent.clave) is not None:
             return
@@ -262,7 +264,7 @@ def _medida(definicion: DefinicionMetrica, base):
     sqlglot, exp = _sqlglot()
     try:
         medida = sqlglot.parse_one(definicion.expresion, read="postgres")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise _fallo(f"la expresión de '{definicion.clave}' no es SQL válido: {exc}") from exc
     _check(isinstance(medida, exp.Expression) and not isinstance(medida, (exp.Select, exp.Union)),
            f"la expresión de '{definicion.clave}' tiene que ser un agregado, no una consulta")
@@ -424,7 +426,6 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
     `personal` ni `salarial` ni piden capacidad.
     """
     sqlglot, exp = _sqlglot()
-    from app.services.analitica.metricas.uniones import describir
 
     base = _base_de(definicion, esquema)
     comp = _Compilacion(esquema, base, visibles)
@@ -459,7 +460,6 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
 def catalogo_para_prompt(metricas: list, idioma: Optional[str] = None) -> str:
     """Lo que el modelo puede ELEGIR (F2): nombre, para qué sirve y dimensiones. Nunca la expresión."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.ajustes import cargar, texto
     lineas = ["## Métricas disponibles (elige UNA por su clave; el sistema compone el SQL)"]
     for m in sorted(metricas, key=lambda x: x.clave):
         dims = cargar(m.dimensiones, []) or []

@@ -19,6 +19,7 @@ import logging
 
 import sqlalchemy as sa
 from sqlalchemy import event
+import importlib
 
 log = logging.getLogger(__name__)
 
@@ -58,7 +59,6 @@ _OYENTES: dict = {}
 
 
 def registrar() -> None:
-    import importlib
     for (modulo, clase), proveedores in MODELOS.items():
         modelo = getattr(importlib.import_module(modulo), clase)
         oyente = _OYENTES.setdefault((modulo, clase), _al_borrar(proveedores))

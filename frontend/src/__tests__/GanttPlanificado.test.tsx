@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const { api } = vi.hoisted(() => ({
   api: {
-    projectsApi: { list: vi.fn() },
+    projectsApi: { list: vi.fn(), opciones: vi.fn() },
     taskDependenciesApi: { getByProject: vi.fn(), bulkDates: vi.fn(), create: vi.fn() },
     aiCopilotApi: { ganttSuggestions: vi.fn() },
     planificacionApi: { gantt: vi.fn(), plan: vi.fn(), replanificar: vi.fn() },
@@ -36,7 +36,7 @@ const nodo = (id: string, es: string, ef: string, critica: boolean) => ({
 
 describe('Gantt con plan calculado', () => {
   it('tareas sin fechas ⇒ barras planificadas (sin fijar)', async () => {
-    api.projectsApi.list.mockResolvedValue({ data: [{ id: 'p1', code: 'PRJ-0001', name: 'Uno' }] })
+    api.projectsApi.opciones.mockResolvedValue([{ id: 'p1', code: 'PRJ-0001', name: 'Uno' }])
     api.planificacionApi.gantt.mockResolvedValue({ total: 2, items: [
       { id: 't1', title: 'Diseño', status: 'todo', project_id: 'p1', start_date: null, due_date: null },
       { id: 't2', title: 'Obra', status: 'todo', project_id: 'p1', start_date: null, due_date: null },

@@ -38,18 +38,20 @@ from app.services.service_desk.autonomous_agent_service import (
     update_playbook,
 )
 from app.core.topes_de_texto import TextoNombre
+from app.models.service_desk import Ticket
+from app.services.service_desk.scoping import empresa_activa
 
 router = APIRouter(prefix="/autonomous", tags=["Autonomous Agents"])
 
 
 def _org(user: User):
     # 23-11-2026 (A-SD13): la empresa ACTIVA, no la de la ficha.
-    from app.services.service_desk.scoping import empresa_activa
     return empresa_activa(user)
 
 
 def _idioma(db: Session, user: User) -> str:
     """Idioma de quien llama: nombres de los playbooks de serie y motivos (19-11-2026)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=str(user.id))
 
@@ -149,7 +151,6 @@ def delete_playbook(
 @router.post("/tickets/{ticket_id}/evaluate", summary="Evaluar si un ticket es apto para resolución autónoma")
 def evaluate_ticket(ticket_id: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.models.service_desk import Ticket
     ticket = org_scoped_or_404(db, Ticket, ticket_id, current_user, detail="Ticket not found")
     return APIResponse.ok(data=evaluate_ticket_for_autonomy(db, ticket, _idioma(db, current_user)))
 

@@ -13,10 +13,14 @@ from datetime import timedelta
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
+from app.core.config import settings
+from app.models.cab import CalendarEvent
+from app.models.clients import ClientContact
+from app.models.project import Project, ProjectMember
+from app.services.reuniones.eventos import evento
 
 
 def _evento(db: Session, reunion):
-    from app.models.cab import CalendarEvent
     if reunion.calendar_event_id:
         return db.get(CalendarEvent, reunion.calendar_event_id)
     if reunion.join_url:
@@ -26,7 +30,7 @@ def _evento(db: Session, reunion):
         if ev:
             return ev
     if reunion.meeting_date and reunion.title:
-        margen = timedelta(hours=2)
+        margen = timedelta(hours=settings.REUNIONES_VINCULACION_MARGEN_HORAS)
         return db.query(CalendarEvent).filter(
             func.lower(CalendarEvent.title) == reunion.title.strip().lower(),
             CalendarEvent.start_dt >= reunion.meeting_date - margen,
@@ -35,7 +39,6 @@ def _evento(db: Session, reunion):
 
 
 def _por_codigo(db: Session, titulo: str):
-    from app.models.project import Project
     if not titulo:
         return None
     for code in set(re.findall(r"[A-Z][A-Z0-9]{1,9}-\d{1,6}|[A-Z][A-Z0-9]{2,9}", titulo)):
@@ -46,7 +49,6 @@ def _por_codigo(db: Session, titulo: str):
 
 
 def _por_miembros(db: Session, reunion):
-    from app.models.project import Project, ProjectMember
     usuarios = [p.user_id for p in reunion.participantes if p.user_id]
     if len(usuarios) < 2:
         return None
@@ -59,7 +61,6 @@ def _por_miembros(db: Session, reunion):
 
 
 def _cliente_por_correos(db: Session, reunion):
-    from app.models.clients import ClientContact
     correos = {(p.email or "").strip().lower() for p in reunion.participantes if p.email}
     if not correos:
         return None
@@ -78,7 +79,6 @@ def vincular(db: Session, reunion) -> dict:
     if not reunion.project_id:
         proyecto = None
         if ev is not None and ev.project_id:
-            from app.models.project import Project
             proyecto = db.get(Project, ev.project_id)
         proyecto = proyecto or _por_codigo(db, reunion.title or "") or _por_miembros(db, reunion)
         if proyecto is not None:
@@ -87,13 +87,11 @@ def vincular(db: Session, reunion) -> dict:
     if not reunion.client_id:
         cliente = _cliente_por_correos(db, reunion)
         if not cliente and reunion.project_id:
-            from app.models.project import Project
             p = db.get(Project, reunion.project_id)
             cliente = getattr(p, "client_id", None)
         if cliente:
             reunion.client_id = cliente
             hecho["client_id"] = cliente
     if hecho:
-        from app.services.reuniones.eventos import evento
         evento(db, reunion, "linked", None, hecho)
     return hecho

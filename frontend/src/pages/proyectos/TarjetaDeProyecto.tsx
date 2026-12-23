@@ -6,15 +6,15 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, LoadBar, Pulsable } from '../../components/ui'
-import ProjectRiskBadge from '../../components/ui/ProjectRiskBadge'
 import { Pencil, ArrowRight, ChevronDown } from 'lucide-react'
 import { EtiquetaDeCatalogo } from '../../components/catalogos/Catalogo'
 import { useAuth } from '../../context/AuthContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { alpha } from '../../constants/theme'
 import { useTono } from '../../hooks/useOrgSettings'
-import { PROJECT_STATUSES } from './compartido'
+import { ETIQUETA_DE_RIESGO, PROJECT_STATUSES, estaTerminado } from './compartido'
 import type { ProjectSummary } from './compartido'
+import { fmtFijo } from '../../utils/helpers'
 
 function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSummary, 'status'>; onUpdate: (s: string) => void }) {
   const traducir = useAppT()
@@ -85,15 +85,18 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
         </Pulsable>
         <div className="prj-stack">
           <EstadoEditable project={project} onUpdate={status => onStatusChange(project.id, status)} />
-          <Badge label={project.risk_level} display={undefined} _color={undefined} />
-          <ProjectRiskBadge projectId={project.id} hasData={(project.task_count ?? project.team_size ?? 1) > 0} />
+          {/* PENDIENTE 109: un solo indicador, el riesgo del proyecto (el mismo que la cifra «En riesgo», el filtro, la
+              columna de la lista y las reglas de BPM). La previsión del modelo va a la ficha. Nada en los terminados. */}
+          {!estaTerminado(project.status) && project.risk_level && (
+            <Badge label={project.risk_level} display={ETIQUETA_DE_RIESGO[project.risk_level] ? traducir(ETIQUETA_DE_RIESGO[project.risk_level]) : undefined} _color={undefined} />
+          )}
         </div>
       </div>
 
       <Pulsable className="prj-boton-tarjeta" onClick={() => onClick(project)}>
         <div className="prj-row-muted">
           <span><EtiquetaDeCatalogo catalogo="project-types" clave={project.project_type} /></span>
-          <span>{traducir('proyectos_ui.pct_completado', { n: project.progress_pct?.toFixed(0) ?? 0 })}</span>
+          <span>{traducir('proyectos_ui.pct_completado', { n: fmtFijo(project.progress_pct ?? 0, 0) })}</span>
         </div>
         <LoadBar value={project.progress_pct ?? 0} label={undefined} />
       </Pulsable>
@@ -103,7 +106,7 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
           <span className="ds-muted">{traducir('proyectos_ui.equipo')} <span className="u-text1">{project.team_size}</span></span>
           {project.budget_amount && (
             <span className={`prj-presupuesto-tarjeta${tono('presupuesto', project.budget_used_pct) === 'danger' ? ' prj-presupuesto-tarjeta--excedido' : ''}`}>
-              {traducir('proyectos_ui.pct_presupuesto', { n: project.budget_used_pct?.toFixed(0) ?? 0 })}
+              {traducir('proyectos_ui.pct_presupuesto', { n: fmtFijo(project.budget_used_pct ?? 0, 0) })}
             </span>
           )}
         </Pulsable>

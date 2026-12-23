@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
 
 from app.services.textos_de_salida import texto
 from app.services.textos_guardados import diferido, en_idioma, pintar, por_clave
@@ -112,9 +111,10 @@ def test_ticket_out_lleva_la_clave_del_historial():
     Migracion 256: el historial lo serializa `historial_del_ticket.serializar` (la cadena comun)."""
     import inspect
 
+    from app.services import sla_service
     from app.services.service_desk import historial_del_ticket
-    from app.services.sla_service import ticket_out
-    assert "historial_del_ticket import serializar" in inspect.getsource(ticket_out)
+    assert sla_service._historial is historial_del_ticket.serializar   # import de módulo desde el 156
+    assert "_historial(sesion, t)" in inspect.getsource(sla_service.ticket_out)
     fuente = inspect.getsource(historial_del_ticket.serializar)
     assert '"new_value_key": h.new_value_key' in fuente
     assert '"new_value_params": h.new_value_params' in fuente

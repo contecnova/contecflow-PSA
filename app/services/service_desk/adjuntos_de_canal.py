@@ -26,6 +26,12 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.errores import ErrorDeDominio
+from app.core.codigos_de_error import error as error_con_codigo
+from app.core.uploads import UploadProfile, safe_filename, validate_upload
+from app.models.documents import Document, DocumentVersion
+from app.models.user import User, UserRole
+from app.services.documentos.enlaces import asegurar as enlazar_ficha, de_la_ficha
+from app.services.documentos.tipos import tipo_de_clave
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +54,7 @@ class Resultado:
 
 
 def tope_en_bytes(db: Session, org_id) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     mb = get_runtime_int(db, "SD_CHANNEL_MAX_ATTACHMENT_MB", org_id) or TOPE_POR_DEFECTO_MB
     return max(1, int(mb)) * 1024 * 1024
@@ -55,7 +62,6 @@ def tope_en_bytes(db: Session, org_id) -> int:
 
 def nombre_de_fichero(nombre: Optional[str], tipo: Optional[str], respaldo: str) -> str:
     """Nombre seguro y con extension (las fotos y audios de WhatsApp no traen nombre)."""
-    from app.core.uploads import safe_filename
     limpio = safe_filename(nombre, fallback=respaldo)
     if "." not in limpio:
         base = (tipo or "").split(";")[0].strip().lower()
@@ -65,11 +71,10 @@ def nombre_de_fichero(nombre: Optional[str], tipo: Optional[str], respaldo: str)
 
 def _dueño(db: Session, ticket) -> Optional[str]:
     """El documento necesita un usuario dueño de la empresa (como el correo entrante)."""
-    from app.models.user import User, UserRole
     dueño = ticket.assigned_to_user_id or ticket.created_by_user_id
     if dueño:
         return dueño
-    admin = db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True,  # noqa: E712
+    admin = db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True,
                                      User.organization_id == ticket.organization_id).first()
     return admin[0] if admin else None
 
@@ -77,19 +82,18 @@ def _dueño(db: Session, ticket) -> Optional[str]:
 def guardar(db: Session, ticket, *, nombre: str, tipo: Optional[str], contenido: bytes, origen: str,
             descripcion: Optional[str] = None) -> Resultado:
     """Valida, escanea y guarda `contenido` como documento del ticket. No confirma."""
-    from app.core.uploads import UploadProfile, validate_upload
-    from app.models.documents import Document, DocumentVersion
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.documentos.enlaces import asegurar as enlazar_ficha
-    from app.services.documentos.tipos import tipo_de_clave
+    # import tardío: los tests sustituyen `scan_with_av`
     from app.services.collaboration._storage import scan_with_av
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
 
     tipo = (tipo or "application/octet-stream").split(";")[0].strip().lower()
     if len(contenido) > tope_en_bytes(db, ticket.organization_id):
         return Resultado(nombre=nombre, motivo="size")
     try:
-        validate_upload(nombre, tipo, contenido, UploadProfile.CHANNEL)
+        validate_upload(nombre, tipo, contenido, UploadProfile.CHANNEL, antivirus=False)   # 121: escanea abajo
     except ErrorDeDominio as e:
         logger.info("adjunto de %s rechazado (%s): %s", origen, nombre, e)
         return Resultado(nombre=nombre, motivo="type")
@@ -129,9 +133,6 @@ class Fichero:
 
 def documento_del_ticket(db: Session, ticket, document_id: str):
     """El documento (y su ultima version) del ticket; 404 si no es de ese ticket."""
-    from app.core.codigos_de_error import error as error_con_codigo
-    from app.models.documents import Document, DocumentVersion
-    from app.services.documentos.enlaces import de_la_ficha   # F4 (D13): enlaces, no FK
     doc = db.query(Document).filter(Document.id == document_id, de_la_ficha("ticket", ticket.id),
                                     Document.organization_id == ticket.organization_id).first()
     if doc is None:
@@ -145,6 +146,7 @@ def documento_del_ticket(db: Session, ticket, document_id: str):
 
 def leer(db: Session, ticket, document_id: str) -> Fichero:
     """Los bytes de un documento del ticket, para enviarlo por el canal."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     _doc, version = documento_del_ticket(db, ticket, document_id)
     # PENDIENTE 52: el destino de la empresa (los dos almacenes tienen `get_file_bytes` desde el 03-12-2026).
@@ -157,8 +159,6 @@ def listar(db: Session, ticket) -> list[dict]:
     """Documentos del ticket (los que se pueden enviar por el canal)."""
     if ticket is None:
         return []
-    from app.models.documents import Document, DocumentVersion
-    from app.services.documentos.enlaces import de_la_ficha   # F4 (D13): enlaces, no FK
     filas = (db.query(Document).filter(de_la_ficha("ticket", ticket.id),
                                        Document.organization_id == ticket.organization_id,
                                        Document.is_archived.isnot(True))
@@ -179,7 +179,6 @@ def descargar_acotado(cliente, url: str, *, headers: dict, tope: int, timeout: f
     """
     # Import local, como en `obtener_adjunto`: sin él, pasarse del tope daba
     # NameError (500) en vez de 413 (auditoría 22-11-2026).
-    from app.core.codigos_de_error import error as error_con_codigo
     partes, total = [], 0
     with cliente.stream("GET", url, headers=headers, timeout=timeout) as r:
         r.raise_for_status()

@@ -44,6 +44,10 @@ from app.services.portal_conversation_service._comun import (
     _is_legacy_conversation_id,
     _now,
 )
+from app.models.portal_conversations import PortalConversation
+from app.services.collaboration.livekit import issue_access_token, url
+from app.services.portal_conversation_service import grabacion
+from sqlalchemy.orm import object_session
 
 TIPOS = ("audio", "video")
 VIVAS = ("ringing", "active")
@@ -101,15 +105,12 @@ def _salida(call: PortalConversationCall) -> dict:
 
 def _grabando(call: PortalConversationCall) -> bool:
     """Se graba ahora con el consentimiento de los clientes (migración 214)."""
-    from sqlalchemy.orm import object_session
-    from app.services.portal_conversation_service import grabacion
     db = object_session(call)
     return bool(db is not None and call.status in VIVAS
                 and grabacion.grabando(db, "conversacion", call.id, call.organization_id))
 
 
 def _con_token(call: PortalConversationCall, *, identidad: str, nombre: str, rol: str) -> dict:
-    from app.services.collaboration.livekit import issue_access_token, url
     salida = _salida(call)
     salida.update({
         "role": rol,
@@ -268,7 +269,6 @@ def listar_como_cliente(db: Session, conversation_id: str, current_client, limit
 
 def sonando_para_cliente(db: Session, current_client) -> list[dict]:
     """Llamadas que suenan ahora para el cliente, en cualquiera de sus conversaciones."""
-    from app.models.portal_conversations import PortalConversation
     filas = db.query(PortalConversationCall).filter(
         PortalConversationCall.organization_id == current_client.organization_id,
         PortalConversationCall.status == "ringing",
@@ -298,7 +298,6 @@ def _terminar(db: Session, conversation, call: PortalConversationCall, *, user_i
     ahora = _now()
     if call.status == "active" and call.answered_at is not None:
         call.duration_seconds = max(0, int((ahora - _aware(call.answered_at)).total_seconds()))
-    from app.services.portal_conversation_service import grabacion
     grabacion.al_terminar_llamada(db, "conversacion", call.id, call.organization_id)
     call.status = "ended"
     call.ended_at = ahora

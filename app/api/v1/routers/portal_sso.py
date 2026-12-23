@@ -19,6 +19,12 @@ from app.core.errores import ErrorDeDominio
 from app.core.ratelimit import limiter
 from app.db.session import sesion_de_sistema
 from app.schemas.auth_payloads import SSOCallbackIn
+from app.core.csrf import issue_csrf_cookie
+from app.core.responses import APIResponse
+from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
+from app.services.client_portal_service.autenticacion import CLIENT_TOKEN_EXPIRE_HOURS
+from app.services.client_portal_service.sso import entrar_con_sso
+from app.services.seguridad_de_cuentas.auditoria import Origen
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -54,11 +60,6 @@ def callback_del_portal(
     payload: SSOCallbackIn = Body(...),
     db: Session = Depends(sesion_de_sistema("portal: SSO")),
 ):
-    from app.core.csrf import issue_csrf_cookie
-    from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
-    from app.services.client_portal_service.autenticacion import CLIENT_TOKEN_EXPIRE_HOURS
-    from app.services.client_portal_service.sso import entrar_con_sso
-    from app.services.seguridad_de_cuentas.auditoria import Origen
     try:
         config = _svc.get_sso_config_or_404(db, config_id, ambito="portal")
         estado = _sso._validar_peticion_y_consumir_estado(payload, config.id)
@@ -75,7 +76,6 @@ def callback_del_portal(
     response.set_cookie("portal_access_token", resultado["token"], max_age=CLIENT_TOKEN_EXPIRE_HOURS * 3600,
                         **COOKIE_OPTS)
     issue_csrf_cookie(response)
-    from app.core.responses import APIResponse
     return APIResponse.ok(data={"ok": True, "client": resultado["client"]})
 
 

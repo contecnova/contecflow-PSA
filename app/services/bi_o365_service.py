@@ -33,7 +33,6 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -42,6 +41,19 @@ from app.models.settings import AppSetting
 from app.core.config import settings
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+from app.core.resumen_de_error import descripcion_segura, resumen_de_error
+import csv
+import httpx
+import io
+from app.services.bi_datos_personales import borrar_copias
+from app.services.integration_credentials_service import (
+    AJUSTE_BI_O365,
+    fila_de_ajuste,
+    guardar_secreto_de_conexion,
+    secreto_de_conexion,
+    tiene_secreto_de_conexion,
+)
+from app.services.settings_service import outbound_http_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +80,9 @@ _DEFAULT_CONFIG: Dict[str, Any] = {
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _get_json(db: Session, key: str, org_id: Optional[str], *, default=None):
@@ -106,7 +120,6 @@ def _set_json(db: Session, key: str, org_id: Optional[str], value: Any, desc: st
 # ── Microsoft Graph helpers ───────────────────────────────────────────────────
 
 def _plazo() -> float:
-    from app.services.settings_service import outbound_http_timeout
     return outbound_http_timeout()
 
 
@@ -135,7 +148,6 @@ def _fetch_graph_report(token: str, report_name: str, period: str) -> List[Dict[
     path = _GRAPH_REPORT_MAP.get(report_name)
     if not path:
         raise ErrorConCodigo("informe_desconocido", informe=report_name)
-    import httpx, csv, io
     url = f"{settings.MICROSOFT_GRAPH_BASE}/v1.0/reports/{path}"
     headers = {"Authorization": f"Bearer {token}"}
     with httpx.Client(timeout=_plazo()) as client:
@@ -149,20 +161,16 @@ def _fetch_graph_report(token: str, report_name: str, period: str) -> List[Dict[
 # ── Public API ────────────────────────────────────────────────────────────────
 
 def _fila_de_config(db: Session, org_id: Optional[str], *, crear: bool = False):
-    from app.services.integration_credentials_service import fila_de_ajuste
-    from app.services.textos_de_salida import texto
     return fila_de_ajuste(db, _CONFIG_KEY, org_id, crear=crear, descripcion=texto("ajuste.bi_o365.descripcion"))
 
 
 def _secreto(db: Session, org_id: Optional[str]) -> Optional[str]:
     """El secreto de cliente, descifrado, del almacén común (D-16)."""
-    from app.services.integration_credentials_service import AJUSTE_BI_O365, secreto_de_conexion
     fila = _fila_de_config(db, org_id)
     return secreto_de_conexion(db, AJUSTE_BI_O365, fila.id, "client_secret") if fila is not None else None
 
 
 def _tiene_secreto(db: Session, org_id: Optional[str]) -> bool:
-    from app.services.integration_credentials_service import AJUSTE_BI_O365, tiene_secreto_de_conexion
     fila = _fila_de_config(db, org_id)
     return bool(fila is not None and tiene_secreto_de_conexion(db, AJUSTE_BI_O365, fila.id, "client_secret"))
 
@@ -188,7 +196,6 @@ def save_config(db: Session, org_id: Optional[str], updates: Dict[str, Any], *,
     if desconocidos:
         raise ErrorConCodigo("informe_desconocido", detail=f"Informes desconocidos: {', '.join(sorted(desconocidos))}", informe=', '.join(sorted(desconocidos)))
     if secreto:                       # vacío = dejar el que hay
-        from app.services.integration_credentials_service import AJUSTE_BI_O365, guardar_secreto_de_conexion
         fila = _fila_de_config(db, org_id, crear=True)
         guardar_secreto_de_conexion(db, proveedor=AJUSTE_BI_O365, conexion_id=fila.id, clave="client_secret",
                                     valor=secreto, organization_id=org_id, actor_id=actor_id)
@@ -196,7 +203,6 @@ def save_config(db: Session, org_id: Optional[str], updates: Dict[str, Any], *,
     if updates.get("enabled") is False:
         # PENDIENTE 25 (RGPD, minimización): desactivado, el uso por persona ya no tiene finalidad: fuera sus
         # copias (respeta el bloqueo legal del tipo `bi_instantaneas_de_datos`).
-        from app.services.bi_datos_personales import borrar_copias
         borradas = borrar_copias(db, org_id, "bi.o365.data.")
         if borradas:
             logger.info("O365 BI desactivado: %s copias de uso por persona borradas (org=%s)", borradas, org_id)
@@ -233,7 +239,7 @@ def run_sync(
         token = _get_graph_token(tenant_id, client_id, secret)
     except Exception as exc:
         logger.exception("O365 Graph auth failed for tenant=%s client=%s", tenant_id, client_id)
-        return {"ok": False, "error": texto("bi.o365.fallo_autenticacion", detalle=str(exc)[:300]), "synced": []}
+        return {"ok": False, "error": texto("bi.o365.fallo_autenticacion", detalle=descripcion_segura(exc)), "synced": []}
 
     for report_name in target_reports:
         try:
@@ -243,7 +249,7 @@ def run_sync(
             results.append({"report": report_name, "ok": True, "records": len(rows)})
         except Exception as exc:
             logger.exception("O365 report sync failed for report=%s org=%s", report_name, org_id)
-            results.append({"report": report_name, "ok": False, "error": str(exc)})
+            results.append({"report": report_name, "ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Microsoft 365")})
 
     # Update last_sync_at
     cfg["last_sync_at"] = _now_iso()
@@ -253,6 +259,7 @@ def run_sync(
     log = _get_json(db, _SYNC_LOG_KEY, org_id, default=[]) or []
     ok = all(r["ok"] for r in results)
     log.append({"run_id": str(uuid.uuid4()), "ts": _now_iso(), "ok": ok, "results": results})
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     log = log[-int(get_runtime_int(db, "BI_ETL_LOG_MAX_ENTRIES", org_id)):]
     _set_json(db, _SYNC_LOG_KEY, org_id, log, "O365 sync log")

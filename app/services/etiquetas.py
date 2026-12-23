@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import ErrorConCodigo, error
 from app.models.etiquetas import AMBITOS, CONTEXTOS, OBJETOS, Etiqueta, EtiquetaEnlace
+from sqlalchemy import select
 
 #: Contexto de las etiquetas libres de cada tipo de objeto.
 CONTEXTO_DE_OBJETO = {"wiki_page": "wiki", "documento": "documentos"}
@@ -213,7 +214,6 @@ def nombres_libres_de(db: Session, objeto_tipo: str, objeto_id: str) -> list[str
 def con_alguna_libre(objeto_tipo: str, nombres: Iterable[str]):
     """Subconsulta con los ids de los objetos que llevan alguna de esas etiquetas libres (para filtrar)."""
     col = _columna(objeto_tipo)
-    from sqlalchemy import select
     return (select(col).join(Etiqueta, Etiqueta.id == EtiquetaEnlace.etiqueta_id)
             .where(EtiquetaEnlace.objeto_tipo == objeto_tipo, Etiqueta.ambito == "libre",
                    Etiqueta.nombre.in_(list(nombres))))

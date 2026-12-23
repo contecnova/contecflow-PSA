@@ -18,6 +18,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterable, Optional
 
 from app.core.codigos_de_error import error
+import io
 
 NODOS = {
     "doc", "paragraph", "text", "heading", "bulletList", "orderedList", "listItem", "blockquote", "codeBlock",
@@ -482,10 +483,15 @@ class _Pdf:
     """La historia (flowables de reportlab) de las páginas de un PDF del cuaderno."""
 
     def __init__(self, etiquetas: dict, idioma: Optional[str], marca):
+        # import tardío: reportlab.lib no se carga al arrancar
         from reportlab.lib import colors
+        # import tardío: reportlab.lib.styles no se carga al arrancar
         from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        # import tardío: reportlab.lib.units no se carga al arrancar
         from reportlab.lib.units import mm
+        # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
         from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
+        # import tardío: app.services.invoice_pdf carga reportlab.lib, que no se carga al arrancar
         from app.services.invoice_pdf import _esc, _fuentes
 
         self.etiquetas, self.esc, self.colors, self.mm = etiquetas, _esc, colors, mm
@@ -544,6 +550,7 @@ class _Pdf:
             self._elemento(item, i, nivel, ordenada, tareas)
 
     def _elemento(self, item: dict, i: int, nivel: int, ordenada: bool, tareas: bool) -> None:
+        # import tardío: reportlab.platypus no se carga al arrancar
         from reportlab.platypus import Paragraph
         a = item.get("attrs") or {}
         vineta = f"{i}." if ordenada else "•"
@@ -569,6 +576,7 @@ class _Pdf:
             self.bloque(h)
 
     def _parrafo_con(self, texto: str, estilo) -> None:
+        # import tardío: reportlab.platypus no se carga al arrancar
         from reportlab.platypus import Paragraph
         self.historia.append(Paragraph(texto, estilo))
 
@@ -590,10 +598,12 @@ class _Pdf:
         self._parrafo_con(self.esc(texto_en_linea(n)), self.codigo)
 
     def _separador(self, n: dict) -> None:
+        # import tardío: reportlab.platypus no se carga al arrancar
         from reportlab.platypus import Spacer
         self.historia.append(Spacer(1, 4 * self.mm))
 
     def _tabla(self, n: dict) -> None:
+        # import tardío: reportlab.platypus no se carga al arrancar
         from reportlab.platypus import Paragraph, Table, TableStyle
         datos = [[Paragraph(self.esc(texto_en_linea(c)), self.normal) for c in fila.get("content") or []]
                  for fila in n.get("content") or []]
@@ -615,6 +625,7 @@ class _Pdf:
                 "table": _tabla, "image": _imagen}
 
     def pagina(self, i: int, titulo_pagina: str, doc: dict) -> None:
+        # import tardío: reportlab.platypus no se carga al arrancar
         from reportlab.platypus import PageBreak, Paragraph
         if i:
             self.historia.append(PageBreak())
@@ -630,9 +641,11 @@ def a_pdf(paginas: list[tuple[str, dict]], titulo: str, idioma: Optional[str] = 
     `marca`: la `MarcaDeDocumento` de la empresa (D-22: cabecera y pie comunes, `_pdf_marca`);
     sin ella, la de la plataforma.
     """
-    import io
+    # import tardío: reportlab.lib.pagesizes no se carga al arrancar
     from reportlab.lib.pagesizes import A4
+    # import tardío: reportlab.lib.units no se carga al arrancar
     from reportlab.lib.units import mm
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import SimpleDocTemplate
 
     pdf = _Pdf(etiquetas or {}, idioma, marca)

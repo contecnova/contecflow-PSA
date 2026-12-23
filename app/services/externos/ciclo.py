@@ -31,18 +31,23 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.services.textos_de_salida import texto_para
+from app.core.codigos_de_error import error
+from app.core.security import get_password_hash
+from app.models.bpmn_process import BPMNProcess, BPMNProcessStatus
+from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
+from app.models.user import User, UserRole, UserStatus
+from app.services.settings_service import por_empresa as _pe
+from app.services.user_service import guardar_usuario
 
 logger = logging.getLogger(__name__)
 
 
 def es_rol_externo(user) -> bool:
-    from app.models.user import UserRole
     rol = getattr(user, "role", None)
     return getattr(rol, "value", rol) == UserRole.subcontractor.value
 
 
 def trabajador_de_usuario(db: Session, user_id: str):
-    from app.models.enterprise import SubcontractorWorker
     return db.query(SubcontractorWorker).filter(SubcontractorWorker.user_id == user_id).first()
 
 
@@ -64,10 +69,9 @@ def acceso_vigente(db: Session, user, hoy: Optional[date] = None) -> bool:
 
 def exigir_responsable(db: Session, owner_id: Optional[str]):
     """El responsable interno: obligatorio, de la empresa e interno."""
-    from app.models.user import User
     if not owner_id:
         raise ErrorDeDominio(400, "El externo necesita un responsable interno.", code="externo_sin_responsable")
-    owner = db.query(User).filter(User.id == owner_id, User.is_active == True).first()  # noqa: E712
+    owner = db.query(User).filter(User.id == owner_id, User.is_active == True).first()
     if owner is None or es_rol_externo(owner):
         raise ErrorDeDominio(400, "El responsable interno tiene que ser una persona interna activa.",
                              code="externo_responsable_no_valido")
@@ -75,7 +79,6 @@ def exigir_responsable(db: Session, owner_id: Optional[str]):
 
 
 def _usuario_unico(db: Session, nombre: str, codigo: str) -> str:
-    from app.models.user import User
     base = re.sub(r"[^a-z0-9]", ".", nombre.lower().strip())
     base = re.sub(r"\.{2,}", ".", base).strip(".") or "externo"
     base = f"{base}.{codigo.lower()}"
@@ -88,16 +91,12 @@ def _usuario_unico(db: Session, nombre: str, codigo: str) -> str:
 
 def crear_usuario(db: Session, sub, datos: dict, actor, con_acceso: bool):
     """Crea el `User` del externo. Devuelve (user, contrasena temporal o None)."""
-    from app.core.security import get_password_hash
-    from app.services.settings_service import por_empresa as _pe
-    from app.models.user import User, UserRole, UserStatus
     username = _usuario_unico(db, datos["name"], sub.code)
     email = datos.get("email")
     # M102 (auditoría 22-11-2026): un correo que ya usa otra persona es un error
     # (antes se sustituía en silencio por uno inventado y quedaban dos fichas de
     # la misma persona, una sin poder recibir avisos). Sin correo, el técnico.
     if email and db.query(User).filter(User.email == email).first():
-        from app.core.codigos_de_error import error
         raise error(409, "email_ya_registrado")
     if not email:
         email = f"{username}@subcontractor.internal"
@@ -117,15 +116,12 @@ def crear_usuario(db: Session, sub, datos: dict, actor, con_acceso: bool):
         # alta de cuentas: la que viaja en la respuesta no sirve más que una vez).
         password_must_change=bool(temporal),
     )
-    from app.services.user_service import guardar_usuario
     guardar_usuario(db, user)  # correo de otra empresa → 409 (PENDIENTE 99)
     return user, temporal
 
 
 def dar_acceso(db: Session, worker) -> Optional[str]:
     """Activa el acceso de un externo que no lo tenia: contrasena temporal nueva."""
-    from app.core.security import get_password_hash
-    from app.models.user import User
     user = db.get(User, worker.user_id) if worker.user_id else None
     if user is None:
         return None
@@ -138,11 +134,13 @@ def dar_acceso(db: Session, worker) -> Optional[str]:
 def revocar_sesiones(db: Session, user_id: str) -> int:
     """M102 (auditoría 22-11-2026): la revocación común
     (`auth_service.revocar_sesiones_del_usuario`, con motivo), no una copia."""
+    # import tardío: ciclo con app.services.auth_service.tokens_y_cookies
     from app.services.auth_service.tokens_y_cookies import revocar_sesiones_del_usuario
     return revocar_sesiones_del_usuario(db, user_id, "external_access_revoked")
 
 
 def al_dar_de_alta(db: Session, user, actor) -> None:
+    # import tardío: ciclo con app.services.alm_integracion.personas
     from app.services.alm_integracion import personas as alm_personas
     alm_personas.al_crear(db, user, actor)
 
@@ -150,11 +148,10 @@ def al_dar_de_alta(db: Session, user, actor) -> None:
 def arrancar_proceso(db: Session, clave: str, actor, variables: dict) -> Optional[str]:
     """Arranca el proceso BPM `clave` si la empresa lo tiene publicado. Nunca
     corta la operacion que lo dispara. Devuelve el id de la instancia."""
-    from app.models.bpmn_process import BPMNProcess, BPMNProcessStatus
     try:
         proc = db.query(BPMNProcess).filter(
             BPMNProcess.key == clave, BPMNProcess.status == BPMNProcessStatus.published,
-            BPMNProcess.is_active == True,  # noqa: E712
+            BPMNProcess.is_active == True,
         ).first()
         if proc is None:
             return None
@@ -168,14 +165,15 @@ def arrancar_proceso(db: Session, clave: str, actor, variables: dict) -> Optiona
 
 def dar_de_baja(db: Session, worker, actor, motivo: str = "fin_contrato") -> None:
     """Baja completa del externo (no confirma: lo hace quien llama)."""
-    from app.models.enterprise import SubcontractorAssignment
-    from app.models.user import User
+    # import tardío: ciclo con app.services.alm_integracion.personas
     from app.services.alm_integracion import personas as alm_personas
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.externos.asignaciones
     from app.services.externos.asignaciones import terminar
     for a in db.query(SubcontractorAssignment).filter(
             SubcontractorAssignment.worker_id == worker.id,
-            SubcontractorAssignment.is_active == True).all():  # noqa: E712
+            SubcontractorAssignment.is_active == True).all():
         terminar(db, a, None, actor, auditar=False)
     worker.is_active = False
     worker.has_access = False
@@ -189,16 +187,19 @@ def dar_de_baja(db: Session, worker, actor, motivo: str = "fin_contrato") -> Non
 
 def caducar_accesos(db: Session, org_id: Optional[str] = None, hoy: Optional[date] = None) -> dict:
     """Trabajo diario: avisos previos, accesos caducados y asignaciones vencidas."""
-    from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.externos.asignaciones
     from app.services.externos.asignaciones import terminar
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     hoy = hoy or timeutil.today()
     dias = int(get_runtime_int(db, "EXTERNOS_AVISO_CADUCIDAD_DIAS", org_id) or 14)
     avisados = caducados = cerradas = 0
     activos = db.query(SubcontractorWorker).filter(
-        SubcontractorWorker.is_active == True, SubcontractorWorker.has_access == True,  # noqa: E712
+        SubcontractorWorker.is_active == True, SubcontractorWorker.has_access == True,
         SubcontractorWorker.access_until.isnot(None)).all()
     for w in activos:
         if w.access_until < hoy:
@@ -221,7 +222,7 @@ def caducar_accesos(db: Session, org_id: Optional[str] = None, hoy: Optional[dat
             w.access_expiry_notified_at = hoy
             avisados += 1
     for a in db.query(SubcontractorAssignment).filter(
-            SubcontractorAssignment.is_active == True,  # noqa: E712
+            SubcontractorAssignment.is_active == True,
             SubcontractorAssignment.end_date.isnot(None), SubcontractorAssignment.end_date < hoy).all():
         terminar(db, a, a.end_date, None)
         cerradas += 1

@@ -9,7 +9,7 @@ import logging
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import func, or_
@@ -20,13 +20,35 @@ from app.services.audit import audit_log
 from app.services.cuaderno import acceso, contenido
 from app.services.cuaderno.acceso import DUENO, EDITAR, LEER
 from app.services.textos_de_salida import texto as _texto
+import app.models.cuaderno as m
+from app.core.idioma_de_la_peticion import actual
+from app.models.cuaderno import (
+    Notebook,
+    NotebookItem,
+    NotebookItem as I,
+    NotebookLink,
+    NotebookPage,
+    NotebookPage as P,
+    NotebookSection,
+    NotebookShare,
+)
+from app.models.user import User
+from app.services.conocimiento import indice
+from app.services.conocimiento.eventos import fuente_cambiada
+from app.services.conocimiento.fuentes.cuaderno import del_cuaderno
+from app.services.cuaderno import acceso as _acceso, colaboracion, config, plantillas
+from app.services.cuaderno.adjuntos import de_la_pagina
+from app.services.textos_de_salida import texto
+from app.services.transaccion import confirmar
 
 COLORES = ("blue", "green", "amber", "red", "purple", "teal", "pink", "gray", "orange")
 _COLOR = re.compile(r"^[a-z]{3,10}$")
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _org(u):
@@ -52,19 +74,17 @@ def idioma_de_pantalla(db: Session, usuario) -> str:
     """Idioma de lo que se pinta en pantalla (15-12-2026): el de la interfaz (`X-Idioma`) manda; sin petición,
     la cadena de siempre (perfil → empresa → instalación). Antes mandaba el perfil guardado: con el perfil en
     chino y la pantalla en castellano, los cuadernos y plantillas salían en chino."""
-    from app.core.idioma_de_la_peticion import actual
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario), preferido=actual())
 
 
 def asegurar_inicial(db: Session, usuario) -> None:
     """Quien entra por primera vez tiene «Mi cuaderno» (sección «General») y «Notas rápidas»."""
-    from app.models.cuaderno import Notebook, NotebookSection
     hay = db.query(Notebook.id).filter(Notebook.owner_id == usuario.id, Notebook.organization_id == _org(usuario)).first()
     if hay:
         return
     idioma = idioma_de_pantalla(db, usuario)
-    from app.services.textos_de_salida import texto  # 30-11-2026: del catálogo (antes tabla propia)
     nombres = tuple(texto(f"cuaderno.{k}", idioma) for k in ("mi_cuaderno", "general", "notas_rapidas", "rapidas"))
     for titulo, seccion, rapido, orden in ((nombres[0], nombres[1], False, 0), (nombres[2], nombres[3], True, 1)):
         nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title=titulo, color="blue" if not rapido
@@ -81,14 +101,12 @@ _CLAVES_DE_SERIE = ("mi_cuaderno", "general", "notas_rapidas", "rapidas")
 
 def _nombres_de_serie() -> dict:
     """Título de serie en cualquier idioma de operador → su clave (15-12-2026)."""
-    from app.services.textos_de_salida import texto
     return {texto(f"cuaderno.{k}", i): k for k in _CLAVES_DE_SERIE for i in ("es", "en", "zh")}
 
 
 def _traductor_de_serie(db: Session, usuario):
     """Los cuadernos y secciones de serie se guardan en el idioma de su primera apertura; si la persona no los ha
     renombrado, se muestran en su idioma de ahora (antes quedaban en chino tras abrirlos con la interfaz en chino)."""
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_pantalla(db, usuario)
     serie = _nombres_de_serie()
     return lambda t: texto(f"cuaderno.{serie[t]}", idioma) if t in serie else t
@@ -96,7 +114,6 @@ def _traductor_de_serie(db: Session, usuario):
 
 def cuaderno_rapido(db: Session, usuario):
     """(cuaderno, sección) de las notas rápidas de la persona (lo crea si falta)."""
-    from app.models.cuaderno import Notebook, NotebookSection
     asegurar_inicial(db, usuario)
     nb = db.query(Notebook).filter(Notebook.owner_id == usuario.id, Notebook.organization_id == _org(usuario),
                                    Notebook.is_quick.is_(True), Notebook.deleted_at.is_(None)).first()
@@ -130,8 +147,6 @@ def _seccion_dict(s, permiso: str, paginas: list, nombre=lambda t: t) -> dict:
 
 def arbol(db: Session, usuario) -> dict:
     """Los cuadernos que la persona ve: los suyos y lo compartido con ella."""
-    from app.models.cuaderno import Notebook, NotebookPage, NotebookSection, NotebookShare
-    from app.models.user import User
     asegurar_inicial(db, usuario)
     org = _org(usuario)
     por_cuaderno, por_seccion = acceso.permisos_compartidos(db, usuario)
@@ -183,7 +198,6 @@ def arbol(db: Session, usuario) -> dict:
 # ── Cuadernos ────────────────────────────────────────────────────────────────
 
 def crear_cuaderno(db: Session, usuario, datos: dict):
-    from app.models.cuaderno import Notebook, NotebookSection
     orden = (db.query(func.max(Notebook.sort_order)).filter(Notebook.owner_id == usuario.id).scalar() or 0) + 1
     nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title=_titulo(datos.get("title"), "—"),
                   color=_color(datos.get("color")) or "blue", sort_order=orden)
@@ -213,12 +227,10 @@ def editar_cuaderno(db: Session, usuario, nb_id: str, datos: dict):
 
 def _al_indice(db: Session, page_id: Optional[str], org: Optional[str] = None) -> None:
     """Avisa al índice común de que la página cambió (indexa o retira tras confirmar)."""
-    from app.services.conocimiento.eventos import fuente_cambiada
     fuente_cambiada(db, "cuaderno", page_id, org)
 
 
 def _al_indice_todo(db: Session, nb) -> None:
-    from app.services.conocimiento.fuentes.cuaderno import del_cuaderno
     for pid in del_cuaderno(db, nb.organization_id, nb.id):
         _al_indice(db, pid, nb.organization_id)
 
@@ -233,7 +245,6 @@ def borrar_cuaderno(db: Session, usuario, nb_id: str) -> None:
 # ── Secciones ────────────────────────────────────────────────────────────────
 
 def crear_seccion(db: Session, usuario, nb_id: str, datos: dict):
-    from app.models.cuaderno import NotebookSection
     nb, _ = acceso.cuaderno(db, usuario, nb_id, EDITAR)
     orden = (db.query(func.max(NotebookSection.sort_order)).filter(NotebookSection.notebook_id == nb.id).scalar() or 0) + 1
     s = NotebookSection(organization_id=nb.organization_id, notebook_id=nb.id, owner_id=nb.owner_id,
@@ -256,7 +267,6 @@ def editar_seccion(db: Session, usuario, sec_id: str, datos: dict):
         if permiso != DUENO:
             raise error(403, "cuaderno_sin_permiso")
         destino, _ = acceso.cuaderno(db, usuario, datos["notebook_id"], DUENO)
-        from app.models.cuaderno import NotebookItem, NotebookPage
         origen = s.notebook_id
         s.notebook_id = destino.id
         db.query(NotebookPage).filter(NotebookPage.section_id == s.id).update(
@@ -265,7 +275,6 @@ def editar_seccion(db: Session, usuario, sec_id: str, datos: dict):
             db.query(NotebookPage.id).filter(NotebookPage.section_id == s.id))).update(
             {"notebook_id": destino.id}, synchronize_session=False)
         # Las comparticiones de la sección eran del cuaderno de origen: se quitan.
-        from app.models.cuaderno import NotebookShare
         db.query(NotebookShare).filter(NotebookShare.section_id == s.id).delete(synchronize_session=False)
         audit_log(db, usuario, "UPDATE", "notebook_section", s.id, s.title,
                   old_values={"notebook_id": origen}, new_values={"notebook_id": destino.id})
@@ -281,7 +290,6 @@ def borrar_seccion(db: Session, usuario, sec_id: str) -> None:
 # ── Páginas ──────────────────────────────────────────────────────────────────
 
 def crear_pagina(db: Session, usuario, sec_id: str, datos: dict):
-    from app.models.cuaderno import NotebookPage
     s, _ = acceso.seccion(db, usuario, sec_id, EDITAR)
     padre = datos.get("parent_id")
     if padre:
@@ -291,7 +299,7 @@ def crear_pagina(db: Session, usuario, sec_id: str, datos: dict):
     doc = contenido.validar(datos.get("content")) if datos.get("content") else None
     plantilla = datos.get("template_key")
     if doc is None and plantilla:
-        from app.services.cuaderno import plantillas
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
         doc = plantillas.contenido_de(db, s.organization_id, plantilla,
                                       idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario)))
@@ -311,9 +319,6 @@ def crear_pagina(db: Session, usuario, sec_id: str, datos: dict):
 
 
 def detalle(db: Session, usuario, page_id: str) -> dict:
-    from app.models.cuaderno import NotebookShare
-    from app.services.cuaderno.adjuntos import de_la_pagina
-    from app.models.user import User
     p, permiso = acceso.pagina(db, usuario, page_id, LEER)
     s = p.section
     nb = s.notebook if s else None
@@ -336,7 +341,6 @@ def detalle(db: Session, usuario, page_id: str) -> dict:
 
 def reindexar(db: Session, pagina, doc: dict) -> None:
     """Rehace las casillas, etiquetas y enlaces `@`/`#` de la página (los creados desde la nota se quedan)."""
-    from app.models.cuaderno import NotebookItem, NotebookLink
     previos = {(i.block_id, i.remind_at): i.reminded_at for i in
                db.query(NotebookItem).filter(NotebookItem.page_id == pagina.id, NotebookItem.block_id.isnot(None))}
     db.query(NotebookItem).filter(NotebookItem.page_id == pagina.id).delete(synchronize_session=False)
@@ -377,14 +381,12 @@ def guardar_contenido(db: Session, usuario, page_id: str, datos: dict) -> dict:
     p.updated_at = ahora()
     _al_indice(db, p.id, p.organization_id)
     if datos.get("yjs_state"):
-        from app.services.cuaderno import colaboracion
         colaboracion.guardar(db, usuario, p, datos["yjs_state"])
     return {"id": p.id, "version": p.version, "updated_at": _iso(p.updated_at)}
 
 
 def _exigir_padre_valido(db: Session, usuario, p, padre: str, s) -> None:
     """El padre nuevo existe, se puede leer, está en la sección destino y no cuelga de `p` (sin ciclos)."""
-    from app.models.cuaderno import NotebookPage
     if padre == p.id:
         raise error(422, "cuaderno_padre_no_valido")
     pp, _ = acceso.pagina(db, usuario, padre, LEER)
@@ -400,7 +402,6 @@ def _exigir_padre_valido(db: Session, usuario, p, padre: str, s) -> None:
 
 def _mover_con_subpaginas(db: Session, p, s) -> None:
     """Cambia de sección la página y, con ella, sus subpáginas y sus casillas."""
-    from app.models.cuaderno import NotebookItem, NotebookPage
     hijas = [p.id]
     cola = [p.id]
     while cola:
@@ -439,7 +440,6 @@ def mover_pagina(db: Session, usuario, page_id: str, datos: dict):
 
 def reordenar(db: Session, usuario, tipo: str, ids: list[str]) -> None:
     """Orden libre (arrastrar o botones): `ids` en el orden nuevo, todos del mismo padre."""
-    from app.models.cuaderno import Notebook, NotebookPage, NotebookSection
     if not isinstance(ids, list) or len(ids) > 2000:
         raise error(422, "cuaderno_orden_no_valido")
     modelos = {"notebook": (Notebook, acceso.cuaderno, DUENO), "section": (NotebookSection, acceso.seccion, EDITAR),
@@ -459,7 +459,6 @@ def reordenar(db: Session, usuario, tipo: str, ids: list[str]) -> None:
 
 def borrar_pagina(db: Session, usuario, page_id: str) -> None:
     """A la papelera, con sus subpáginas."""
-    from app.models.cuaderno import NotebookPage
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     momento = ahora()
     ids, cola = [p.id], [p.id]
@@ -482,7 +481,6 @@ _PAPELERA = {"notebook": "Notebook", "section": "NotebookSection", "page": "Note
 
 
 def _modelo(tipo: str):
-    import app.models.cuaderno as m
     if tipo not in _PAPELERA:
         raise error(422, "cuaderno_tipo_no_valido")
     return getattr(m, _PAPELERA[tipo])
@@ -507,7 +505,6 @@ def _de_mi_papelera(db: Session, usuario, tipo: str, oid: str):
 
 
 def restaurar(db: Session, usuario, tipo: str, oid: str) -> None:
-    from app.models.cuaderno import NotebookPage
     o = _de_mi_papelera(db, usuario, tipo, oid)
     momento = o.deleted_at
     o.deleted_at, o.deleted_by = None, None
@@ -535,8 +532,6 @@ def purgar(db: Session, usuario, tipo: str, oid: str) -> None:
 def _retirar_del_indice(db: Session, tipo: str, o) -> None:
     """Purga: sus fragmentos del índice común se van con ella (RGPD: contenido personal). Lo
     bloqueado se retira sin borrar (`conocimiento/indice.retirar`)."""
-    from app.models.cuaderno import NotebookPage
-    from app.services.conocimiento import indice
     col = {"page": NotebookPage.id, "section": NotebookPage.section_id, "notebook": NotebookPage.notebook_id}[tipo]
     for (pid,) in db.query(NotebookPage.id).filter(col == o.id):
         indice.retirar(db, o.organization_id, "cuaderno", pid)
@@ -549,7 +544,7 @@ def vaciar_papelera(db: Session, usuario) -> int:
             with db.begin_nested():
                 purgar(db, usuario, item["kind"], item["id"])
             n += 1
-        except Exception:  # noqa: BLE001 - lo bloqueado (o ya borrado en cascada) se queda
+        except Exception:  # lo bloqueado (o ya borrado en cascada) se queda
             logging.getLogger(__name__).debug("vaciar_papelera: excepcion ignorada", exc_info=True)
             continue
     return n
@@ -569,7 +564,6 @@ def _fragmento(texto: str, q: str, ancho: int = 80) -> str:
 
 def buscar(db: Session, usuario, q: str, notebook_id: Optional[str] = None, limite: int = 50) -> list[dict]:
     """Páginas que la persona puede leer cuyo título o texto contiene `q`."""
-    from app.models.cuaderno import Notebook, NotebookPage as P, NotebookSection
     q = (q or "").strip()
     if len(q) < 2:
         return []
@@ -593,7 +587,6 @@ def buscar(db: Session, usuario, q: str, notebook_id: Optional[str] = None, limi
 def elementos(db: Session, usuario, tipo: Optional[str] = None, estado: str = "open",
               etiqueta: Optional[str] = None, limite: int = 500) -> list[dict]:
     """Casillas y etiquetas de todas las páginas que la persona puede leer."""
-    from app.models.cuaderno import Notebook, NotebookItem as I, NotebookPage as P, NotebookSection
     paginas = acceso.paginas_legibles(db, usuario).with_entities(P.id)
     q = db.query(I).filter(I.page_id.in_(paginas))
     if tipo in ("todo", "tag"):
@@ -631,7 +624,6 @@ def _cambiar_casilla(nodo: dict, bid: str, hecha: bool) -> bool:
 
 def marcar_casilla(db: Session, usuario, item_id: str, hecha: bool) -> dict:
     """Marca o desmarca una casilla desde la vista agregada (cambia también la página)."""
-    from app.models.cuaderno import NotebookItem
     item = db.get(NotebookItem, item_id)
     if item is None or item.kind != "todo":
         raise error(404, "no_encontrado", que="tarea_de_cuaderno")
@@ -643,7 +635,6 @@ def marcar_casilla(db: Session, usuario, item_id: str, hecha: bool) -> dict:
     item.checked = bool(hecha)
     p.version = int(p.version or 1) + 1
     p.updated_by, p.updated_at = usuario.id, ahora()
-    from app.services.cuaderno import colaboracion
     colaboracion.invalidar(db, p.id)
     return {"id": item.id, "checked": item.checked, "page_id": p.id, "version": p.version}
 
@@ -660,7 +651,6 @@ def _etiqueta_propia(t) -> dict:
 def etiquetas(db: Session, usuario) -> list[dict]:
     """Las de la empresa (Configuración) y las propias."""
     from app.services import etiquetas as comun
-    from app.services.cuaderno import config
     salida = [{**e, "scope": "org"} for e in config.leer(db, _org(usuario)).get("tags") or []]
     claves = {e["key"] for e in salida}
     for t in comun.privadas(db, usuario.id, "cuaderno"):
@@ -671,7 +661,6 @@ def etiquetas(db: Session, usuario) -> list[dict]:
 
 def crear_etiqueta(db: Session, usuario, datos: dict) -> dict:
     from app.services import etiquetas as comun
-    from app.services.cuaderno import config
     nombre = str(datos.get("label") or "").strip()[:80]
     if not nombre:
         raise error(422, "cuaderno_etiqueta_no_valida", clave="")
@@ -706,9 +695,6 @@ def panel_rapido(db: Session, usuario) -> dict:
     Prueba global 23-11-2026: la consulta vivía en la ruta `GET /notebook/quick`.
     Confirma porque `cuaderno_rapido` crea el cuaderno la primera vez.
     """
-    from app.models.cuaderno import NotebookPage
-    from app.services.cuaderno import acceso as _acceso
-    from app.services.transaccion import confirmar
     nb, sec = cuaderno_rapido(db, usuario)
     paginas = db.query(NotebookPage).filter(NotebookPage.section_id == sec.id, NotebookPage.deleted_at.is_(None)) \
         .order_by(NotebookPage.updated_at.desc().nullslast(), NotebookPage.created_at.desc()).limit(30).all()

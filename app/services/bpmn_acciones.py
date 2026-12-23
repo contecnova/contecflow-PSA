@@ -58,6 +58,15 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.project import Project
+from app.models.resources import ChangeRequest
+from app.models.user import User
+from app.services.approval_engine import fuentes
+from app.services.change_service import _next_code
+from app.services.demanda import entrada
+from app.services.flujos_comunes import en_bpmn
+from app.services.flujos_comunes.acciones import crear_ticket
+from app.services.politicas.motor import evaluar
 
 #: Devuelta por `ejecutar` cuando el paso queda esperando (aprobacion abierta).
 ESPERAR = object()
@@ -77,12 +86,12 @@ def _config(n) -> dict:
 
 
 def _texto(valor, variables: dict, tope: int = 500) -> str:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpmn_engine import _interpolar
     return _interpolar(str(valor or ""), variables)[:tope]
 
 
 def _iniciador(db: Session, inst):
-    from app.models.user import User
     u = db.query(User).filter(User.id == inst.started_by_user_id).first() if inst.started_by_user_id else None
     if u is None or not u.is_active:
         raise error(409, "bpm_accion_sin_iniciador")
@@ -100,6 +109,7 @@ def _exigir(db: Session, user, accion: str) -> None:
 
 def ejecutar(db: Session, inst, paso, n) -> Optional[dict]:
     """Ejecuta la accion del paso. Devuelve las variables que aporta o `ESPERAR`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpmn_engine import _variables
     accion = n.accion
     if accion not in ACCIONES:
@@ -112,7 +122,6 @@ def ejecutar(db: Session, inst, paso, n) -> Optional[dict]:
             raise error(422, "bpm_accion_config_no_valida", accion=accion)
         return {k: (_texto(v, variables, 2000) if isinstance(v, str) else v) for k, v in crudas.items()}
     if accion in ("flujo_paso", "sd_nodo"):
-        from app.services.flujos_comunes import en_bpmn
         return (en_bpmn.ejecutar_paso_m4 if accion == "flujo_paso" else en_bpmn.ejecutar_nodo_m5)(
             db, inst, paso, cfg, variables)
     usuario = _iniciador(db, inst)
@@ -139,6 +148,7 @@ def _destinatario(db: Session, inst, valor, variables: dict) -> Optional[str]:
 
 
 def _avisar(db: Session, inst, cfg: dict, variables: dict, usuario) -> dict:
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     uid = _destinatario(db, inst, cfg.get("to"), variables)
     if not uid:
@@ -155,7 +165,6 @@ def _titulo(n, cfg: dict, variables: dict) -> str:
 
 def _ticket(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
     # D-01 / FLUJOS_EN_BPM P5: la acción común de crear ticket (la misma que el diseñador del SD).
-    from app.services.flujos_comunes.acciones import crear_ticket
     t = crear_ticket(db, org=inst.organization_id, titulo=_titulo(n, cfg, variables),
                      descripcion=_texto(cfg.get("description"), variables, 5000) or None, origen="bpm",
                      proyecto_id=_texto(cfg.get("project_id"), variables, 36) or None, solicitante=usuario)
@@ -163,9 +172,6 @@ def _ticket(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
 
 
 def _cambio(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
-    from app.models.project import Project
-    from app.models.resources import ChangeRequest
-    from app.services.change_service import _next_code
     proyecto = _texto(cfg.get("project_id"), variables, 36)
     q = db.query(Project.id).filter(Project.id == proyecto)
     if inst.organization_id:
@@ -183,7 +189,6 @@ def _cambio(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
 
 
 def _demanda(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
-    from app.services.demanda import entrada
     s = entrada.Solicitante(kind="employee", user=usuario)
     r = entrada.crear(db, s, {"title": _titulo(n, cfg, variables),
                               "description": _texto(cfg.get("description"), variables, 5000),
@@ -193,8 +198,13 @@ def _demanda(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
 
 
 def _aprobacion(db: Session, inst, paso, n, cfg: dict, variables: dict, usuario):
-    from app.services.approval_engine import fuentes
-    from app.services.bpmn_engine import ESPERA_APROBACION, ESPERA_TAREA, TIPO_DE_APROBACION, _json
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.bpmn_engine import ESPERA_APROBACION
+    from app.services.bpmn_engine import ESPERA_TAREA  # import tardío: ídem
+    from app.services.bpmn_engine import TIPO_DE_APROBACION  # import tardío: ídem
+    from app.services.bpmn_engine import _Resolutor  # import tardío: ídem
+    from app.services.bpmn_engine import _asignar  # import tardío: ídem
+    from app.services.bpmn_engine import _json  # import tardío: ídem
     resumen = _texto(cfg.get("summary") or n.nombre or n.id, variables, 500)
     contexto = {k: v for k, v in variables.items() if isinstance(v, (str, int, float, bool)) or v is None}
     fuentes.abrir(db, TIPO_DE_APROBACION, paso.id, resumen, usuario.id, contexto=contexto, propagar=True)
@@ -209,14 +219,12 @@ def _aprobacion(db: Session, inst, paso, n, cfg: dict, variables: dict, usuario)
         # Sin flujo de aprobacion para `bpmn_step`: aprobacion humana en la bandeja de BPM.
         paso.wait_kind = ESPERA_TAREA
         paso.result = json.dumps({**_json(paso.result), "approval": True})
-        from app.services.bpmn_engine import _Resolutor, _asignar
         for k, v in _asignar(_Resolutor(db, inst.organization_id), inst, n, variables).items():
             setattr(paso, k, v)
     return ESPERAR
 
 
 def _politica(db: Session, inst, cfg: dict, variables: dict) -> dict:
-    from app.services.politicas.motor import evaluar
     dominio = str(cfg.get("domain") or "").strip()
     if not dominio:
         raise error(422, "bpm_accion_config_no_valida", accion="policy")

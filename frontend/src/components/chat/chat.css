@@ -280,7 +280,7 @@
   0%, 100% { opacity: 0.6; }
   50% { opacity: 1; }
 }
-@media (width <= 560px) {
+@media (width <= 640px) {
   .chat-msg__columna { max-width: 85%; }
 }
 
@@ -429,7 +429,7 @@
 }
 /* Indicador de la cabecera («Con supervisión»): la etiqueta del chat interno junto al título. */
 .chat-pane__indicador { margin-left: var(--space-2); vertical-align: middle; cursor: help; }
-@media (width <= 760px) {
+@media (width <= 640px) {
   .chat-root--incrustada .chat-list { width: 38%; min-width: 140px; }
 }
 .chat-pane-empty {

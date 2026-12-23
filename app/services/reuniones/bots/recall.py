@@ -19,6 +19,9 @@ from typing import Optional
 import httpx
 
 from app.services.reuniones.bots.base import ErrorDeBot, EventoDeBot, ProveedorDeBots
+import re
+from app.core.reintentos_http import con_reintentos
+from app.services.webhooks_entrantes.firma import alguna_igual, hmac_b64
 
 VENTANA_S = 300
 
@@ -37,7 +40,7 @@ def _plazo() -> float:
     try:
         from app.services.settings_service import outbound_http_timeout
         return outbound_http_timeout(default=20)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logging.getLogger(__name__).debug("_plazo: excepcion ignorada", exc_info=True)
         return 20.0
 
@@ -74,7 +77,6 @@ class RecallBots(ProveedorDeBots):
     def __init__(self, api_key: str, region: str = "eu-central-1", cliente: Optional[httpx.Client] = None):
         # 23-11-2026 (SSRF): la región entra en el HOST; con `x/#` o `169.254.169.254/?`
         # la clave salía a otro sitio. Solo una etiqueta DNS (p. ej. `eu-central-1`).
-        import re
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", (region or "").strip().lower()):
             raise ErrorDeBot("credencial_rechazada", "región de Recall no válida")
         self.api_key, self.base = api_key, f"https://{region.strip().lower()}.recall.ai/api/v1"
@@ -83,7 +85,6 @@ class RecallBots(ProveedorDeBots):
     def _http(self, metodo: str, ruta: str, **kw):
         cabeceras = {"Authorization": f"Token {self.api_key}", "Accept": "application/json"}
         # PENDIENTE 47: Recall limita por clave y responde 429 con `Retry-After`; se reintenta.
-        from app.core.reintentos_http import con_reintentos
         try:
             if self._cliente is not None:
                 r = con_reintentos(lambda: self._cliente.request(metodo, f"{self.base}{ruta}", headers=cabeceras, **kw),
@@ -162,7 +163,6 @@ class RecallBots(ProveedorDeBots):
             clave = clave_txt.encode()
         firmado = f"{ident}.{marca}.".encode() + cuerpo
         # D-17: la verificación común de webhooks entrantes.
-        from app.services.webhooks_entrantes.firma import alguna_igual, hmac_b64
         recibidas = [valor for version, _, valor in (p.partition(",") for p in firmas.split()) if version == "v1"]
         return alguna_igual(hmac_b64(clave, firmado), recibidas)
 

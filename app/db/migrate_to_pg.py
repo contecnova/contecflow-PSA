@@ -17,6 +17,7 @@ import sys
 import os
 import logging
 from pathlib import Path
+from app.db.base import Base
 
 logger = logging.getLogger("contecflow.migrate_to_pg")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -44,7 +45,6 @@ def migrate(sqlite_path: str, pg_url: str, batch_size: int = 500):
 
     # Crear schema en PostgreSQL usando los modelos SQLAlchemy
     print("1️⃣  Creando schema en PostgreSQL...")
-    from app.db.base import Base
     Base.metadata.create_all(bind=pg_eng, checkfirst=True)
     print("   ✅ Schema creado")
 

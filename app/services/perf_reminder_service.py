@@ -20,6 +20,7 @@ from app.models.enterprise import Notification, NotificationType
 from app.models.user import User
 from app.core import timeutil
 from app.services.textos_de_salida import texto_para
+from app.services.settings_service.valores_de_negocio import plazos_de_evaluaciones
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,6 @@ DEDUP_WINDOW_HOURS   = 20     # no reenviamos al mismo (user, cycle) en N horas
 
 
 def _plazos(db: Session, ciclo=None) -> dict:
-    from app.services.settings_service.valores_de_negocio import plazos_de_evaluaciones
     return plazos_de_evaluaciones(db, registro=ciclo)
 
 
@@ -73,6 +73,7 @@ def _cuando_vence(c, today: date, plazos: dict):
 
 def _recordar_ciclo(db: Session, c, days_left_label) -> tuple[int, int]:
     """Un aviso por evaluador con evaluaciones pendientes del ciclo. `(enviados, saltados por repetidos)`."""
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
 
     pending = (

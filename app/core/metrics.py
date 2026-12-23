@@ -30,6 +30,10 @@ logger = logging.getLogger("contecflow.metrics")
 # /metrics endpoint is disabled (the counters become no-op writers that cost
 # almost nothing).
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
+import hmac
+import time as _t
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest, multiprocess
+from starlette.responses import Response
 
 # Module-level metrics. Labels intentionally low cardinality.
 app_info = Gauge(
@@ -61,6 +65,13 @@ http_db_queries = Histogram(
     "Consultas a la base por petición HTTP, por ruta (02-12-2026: detecta consultas en bucle).",
     labelnames=("method", "route"),
     buckets=(1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500),
+)
+
+peticiones_rechazadas_por_carga_total = Counter(
+    "contecflow_peticiones_rechazadas_por_carga_total",
+    "PENDIENTE 101: respuestas 503 por carga (admision = sin hueco en el proceso; pool = sin conexión libre; "
+    "tiempo_limite = statement_timeout o transacción inactiva de PostgreSQL).",
+    labelnames=("motivo",),
 )
 
 scheduled_job_duration_seconds = Histogram(
@@ -109,7 +120,6 @@ class track_external_call:
         self._outcome = "ok"
 
     def __enter__(self) -> "track_external_call":
-        import time as _t
 
         self._start = _t.perf_counter()
         return self
@@ -119,14 +129,13 @@ class track_external_call:
         self._outcome = outcome
 
     def __exit__(self, exc_type, exc, tb) -> None:
-        import time as _t
 
         elapsed = _t.perf_counter() - self._start
         outcome = self._outcome if exc_type is None else "error"
         try:
             external_api_latency_seconds.labels(provider=self.provider).observe(elapsed)
             external_api_calls_total.labels(provider=self.provider, outcome=outcome).inc()
-        except Exception:
+        except Exception:  # motivo: metrica opcional; no debe afectar al servicio
             logger.debug("__exit__: fallo best-effort ignorado", exc_info=True)
 
 
@@ -148,14 +157,13 @@ def attach_apscheduler_metrics(scheduler) -> None:
         logger.warning("APScheduler not available — metrics hook skipped: %s", exc)
         return
 
-    import time as _t
 
     _starts: dict[str, float] = {}
 
     def _on_submitted(event) -> None:
         try:
             _starts[event.job_id] = _t.perf_counter()
-        except Exception:
+        except Exception:  # motivo: metrica opcional; no debe afectar al servicio
             logger.debug("_on_submitted: fallo best-effort ignorado", exc_info=True)
 
     def _on_finished(event) -> None:
@@ -168,7 +176,7 @@ def attach_apscheduler_metrics(scheduler) -> None:
             scheduled_job_duration_seconds.labels(
                 job_name=event.job_id, status=status
             ).observe(elapsed)
-        except Exception:
+        except Exception:  # motivo: metrica opcional; no debe afectar al servicio
             logger.debug("_on_finished: fallo best-effort ignorado", exc_info=True)
 
     scheduler.add_listener(_on_submitted, EVENT_JOB_SUBMITTED)
@@ -239,6 +247,7 @@ def _limpiar_workers_muertos(directorio: str) -> None:
 
 def _build_instrumentator():
     """Configure the FastAPI instrumentator with sensible defaults."""
+    # import tardío: prometheus_fastapi_instrumentator no se carga al arrancar
     from prometheus_fastapi_instrumentator import Instrumentator, metrics
 
     # Paths that pollute metrics without value (health probes, static, docs JSON).
@@ -277,13 +286,6 @@ def _install_metrics_route(app: FastAPI, env_auth_token: Optional[str]) -> None:
     every scrape so admins can rotate it via the UI without redeploy. Empty
     value in either DB or env disables auth.
     """
-    from prometheus_client import (
-        CONTENT_TYPE_LATEST,
-        REGISTRY,
-        generate_latest,
-        multiprocess,
-    )
-    from starlette.responses import Response
 
     multiproc_dir = _multiproc_dir()
 
@@ -305,7 +307,6 @@ def _install_metrics_route(app: FastAPI, env_auth_token: Optional[str]) -> None:
 
     @app.get("/metrics", include_in_schema=False)
     def metrics_endpoint(request: Request) -> Response:
-        import hmac
         from app.core.config import settings as _s
 
         active_token = _current_token()
@@ -325,6 +326,7 @@ def _install_metrics_route(app: FastAPI, env_auth_token: Optional[str]) -> None:
             # Las métricas de negocio no son de un proceso: las calcula, con caché,
             # el worker que atiende el scrape (app/core/metricas_negocio.py).
             if _s.METRICS_BUSINESS_ENABLED:
+                # import tardío: app.core.metricas_negocio carga prometheus_client.core, que no se carga al arrancar
                 from app.core.metricas_negocio import colector
                 registry.register(colector())
             payload = generate_latest(registry)
@@ -392,7 +394,7 @@ def setup_metrics(app: FastAPI) -> bool:
             version=settings.VERSION,
             environment=settings.ENVIRONMENT,
         ).set(1)
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar al servicio
         logger.debug("setup_metrics: fallo best-effort ignorado", exc_info=True)
 
     auth_state = "with Bearer auth" if settings.METRICS_AUTH_TOKEN else "unauthenticated"

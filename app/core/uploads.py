@@ -39,6 +39,8 @@ from fastapi import UploadFile
 
 from app.core.config import settings
 from app.core.codigos_de_error import error
+from app.core.antivirus import exigir_fichero_limpio
+from starlette.concurrency import run_in_threadpool
 
 # ── Catálogos ─────────────────────────────────────────────────────────────────
 
@@ -269,8 +271,16 @@ def validate_upload(
     content_type: str,
     content: bytes,
     profile: UploadProfile = UploadProfile.DOCUMENT,
+    *,
+    antivirus: bool = True,
 ) -> None:
-    """Valida extensión, MIME declarado, bytes mágicos y su coherencia.
+    """Valida extensión, MIME declarado, bytes mágicos y su coherencia, y pasa el antivirus.
+
+    PENDIENTE 121 (22-12-2026): al final, el antivirus (`app.core.antivirus.exigir_fichero_limpio`): 422
+    `antivirus_bloqueado` si está infectado, 503 `antivirus_no_disponible` si clamd no responde y
+    `CLAMAV_SI_NO_RESPONDE=rechazar`. `antivirus=False` solo para quien escanea él mismo con
+    `scan_with_av` (cuarentena del chat, auditoría con el recurso concreto): lo vigila
+    `tests/test_antivirus_en_subidas_121.py`.
 
     Auditoría 2026-09 (hallazgo 18): eran cuatro comprobaciones independientes
     en una sola función de complejidad 11. Cada una tiene ahora su nombre, y el
@@ -290,6 +300,8 @@ def validate_upload(
         raise error(415, "subida_tipo_no_permitido", detail=f"Tipo de contenido no permitido: {content_type}.", tipo=content_type)
     _comprobar_ejecutable(content)
     _comprobar_tipo_real(content, content_type, permitidos)
+    if antivirus:
+        exigir_fichero_limpio(content, file_name)
 
 
 # ── Lectura acotada ──────────────────────────────────────────────────────────
@@ -319,14 +331,22 @@ async def read_upload_within_limit(file: UploadFile, max_bytes: int) -> bytes:
 async def read_and_validate_upload(
     file: UploadFile,
     profile: UploadProfile = UploadProfile.DOCUMENT,
+    *,
+    antivirus: bool = True,
 ) -> bytes:
     """Punto único de entrada: lee con tope y valida el contenido.
 
-    Devuelve los bytes ya validados. Lanza 413 si excede el tamaño y 415 si el
-    tipo no está permitido o el contenido no concuerda con lo declarado.
+    Devuelve los bytes ya validados. Lanza 413 si excede el tamaño, 415 si el
+    tipo no está permitido o el contenido no concuerda con lo declarado y 422/503
+    si el antivirus no lo deja pasar (PENDIENTE 121).
     """
     content = await read_upload_within_limit(file, max_bytes_for(profile))
-    validate_upload(file.filename or "", file.content_type or "", content, profile)
+    validate_upload(file.filename or "", file.content_type or "", content, profile, antivirus=False)
+    if antivirus:
+        # PENDIENTE 121: el análisis habla con clamd por un socket bloqueante: en el pool de hilos, nunca en el
+        # bucle de eventos (una ruta `async` lo congelaría para todos durante `CLAMAV_TIMEOUT`).
+
+        await run_in_threadpool(exigir_fichero_limpio, content, file.filename or "")
     return content
 
 
@@ -355,10 +375,12 @@ def read_upload_within_limit_sync(file: UploadFile, max_bytes: int) -> bytes:
 def read_and_validate_upload_sync(
     file: UploadFile,
     profile: UploadProfile = UploadProfile.DOCUMENT,
+    *,
+    antivirus: bool = True,
 ) -> bytes:
     """Igual que `read_and_validate_upload`, para endpoints sincrónicos."""
     content = read_upload_within_limit_sync(file, max_bytes_for(profile))
-    validate_upload(file.filename or "", file.content_type or "", content, profile)
+    validate_upload(file.filename or "", file.content_type or "", content, profile, antivirus=antivirus)
     return content
 
 

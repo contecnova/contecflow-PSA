@@ -23,13 +23,13 @@ from app.models.security_observability import (
 )
 
 from app.services.security_observability._comun import _utcnow
+from app.core.periodo import filtro_de_periodo
 
 
 def _ventana(col, p, *, hours: Optional[float] = None, days: Optional[float] = None,
              since: Optional[datetime] = None, until: Optional[datetime] = None) -> list:
     """Condiciones de la ventana: la del periodo si llega, si no la historica."""
     if p is not None:
-        from app.core.periodo import filtro_de_periodo
         return [filtro_de_periodo(col, p)]
     if since is None:
         since = _utcnow() - (timedelta(hours=hours) if hours is not None else timedelta(days=days or 0))

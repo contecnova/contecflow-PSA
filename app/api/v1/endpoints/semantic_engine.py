@@ -11,15 +11,11 @@ from app.core.responses import APIListResponse, APIResponse
 import app.services.semantic_engine_service as _svc
 from app.core.config import settings
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.settings_service.por_empresa import capacidad_semanal_de_empresa
 
 router = APIRouter()
 
-# Alias kept for backward compatibility with tests that patch this symbol
-def _get_assigner(db):
-    return _svc.get_assigner(db)
 
-def _cache_item_embedding(db, item_id, item_type, text, user_id):
-    return _svc.cache_item_embedding(db, item_id, item_type, text, user_id)
 
 
 
@@ -148,7 +144,6 @@ def estimate_sprint_backlog(data: dict = Body(...),
     # Default: 2 semanas × DEFAULT_WEEKLY_CAPACITY_HOURS. Antes hardcoded a 80,
     # ignorando la configuración global de capacity (40h/semana × 2 = 80, casual).
     # 18-11-2026: la capacidad semanal de la empresa, no la global del entorno.
-    from app.services.settings_service.por_empresa import capacidad_semanal_de_empresa
     _default_h = capacidad_semanal_de_empresa(db) * 2
     capacity_h = data.get("team_capacity_hours", _default_h)
     return APIResponse.ok(data=_svc.estimate_sprint_backlog(tasks, capacity_h, db))

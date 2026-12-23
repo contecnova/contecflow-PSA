@@ -50,6 +50,17 @@ from sqlalchemy.orm import Session
 from app.integrations import bi_etl_connectors as etl
 from app.models.settings import AppSetting
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.resumen_de_error import resumen_de_error
+from app.db.session import sin_filtro_de_tenant
+from app.models.settings import IntegrationCredential
+from app.services.integration_credentials_service import (
+    AJUSTE_BI_ETL,
+    fila_de_ajuste,
+    guardar_secreto_de_conexion,
+    secreto_de_conexion,
+    tiene_secreto_de_conexion,
+)
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -99,17 +110,12 @@ def _secretos(tipo: str) -> set[str]:
 
 
 def _fila_de_config(db: Session, org: Optional[str], *, crear: bool = False):
-    from app.services.integration_credentials_service import fila_de_ajuste
-    from app.services.textos_de_salida import texto
     return fila_de_ajuste(db, CLAVE_CONFIG, org, crear=crear,
                           descripcion=texto("ajuste.bi_etl.descripcion"))
 
 
 def _secretos_puestos(db: Session, org: Optional[str]) -> set[str]:
     """`<conector>.<campo>` de cada secreto guardado en el almacén común."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import IntegrationCredential
-    from app.services.integration_credentials_service import AJUSTE_BI_ETL
     fila = _fila_de_config(db, org)
     if fila is None:
         return set()
@@ -158,7 +164,6 @@ def uno(db: Session, org: Optional[str], cid: str) -> dict:
 def _guardar_secreto(db: Session, org: Optional[str], cid: str, campo: str, valor: Optional[str],
                      actor_id: Optional[str]) -> None:
     """Un secreto del conector, en el almacén común (cifrado, con auditoría). No confirma."""
-    from app.services.integration_credentials_service import AJUSTE_BI_ETL, guardar_secreto_de_conexion
     fila = _fila_de_config(db, org, crear=True)
     guardar_secreto_de_conexion(db, proveedor=AJUSTE_BI_ETL, conexion_id=fila.id, clave=f"{cid}.{campo}",
                                 valor=valor, organization_id=org, actor_id=actor_id)
@@ -166,8 +171,6 @@ def _guardar_secreto(db: Session, org: Optional[str], cid: str, campo: str, valo
 
 def _descifrar(db: Session, org: Optional[str], cid: str, cfg: dict, tipo: str) -> dict:
     """La configuración del conector con sus secretos en claro (del almacén común)."""
-    from app.services.integration_credentials_service import (AJUSTE_BI_ETL, secreto_de_conexion,
-                                                              tiene_secreto_de_conexion)
     claro = dict(cfg)
     fila = _fila_de_config(db, org)
     for k in _secretos(tipo):
@@ -290,7 +293,7 @@ def probar(db: Session, org: Optional[str], cid: str) -> dict:
         return {"ok": True, "records": n}
     except Exception as exc:  # el motivo es lo que el administrador necesita ver
         logger.debug("probar: excepcion ignorada", exc_info=True)
-        return {"ok": False, "error": str(exc)[:500]}
+        return {"ok": False, **resumen_de_error(exc)}
 
 
 def sincronizar(db: Session, org: Optional[str], cid: str) -> dict:

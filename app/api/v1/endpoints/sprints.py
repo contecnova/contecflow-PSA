@@ -26,8 +26,9 @@ router = APIRouter()
 
 # D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/sprints.py`
 # (aqui habia una copia y la de `schemas` estaba muerta).
-from app.schemas.sprints import AddTasksToSprint, ReorderBacklog, SprintCreate, SprintUpdate  # noqa: E402,F401
+from app.schemas.sprints import AddTasksToSprint, ReorderBacklog, SprintCreate, SprintUpdate
 from app.services.textos_de_salida import texto
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -43,7 +44,7 @@ _compute_burndown = svc.compute_sprint_burndown
 def list_all_sprints(
     status:   Optional[str] = None,
     project_id: Optional[str] = None,
-    limit:    int = Query(20, ge=1, le=100),
+    limit:    int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

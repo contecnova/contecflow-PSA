@@ -38,6 +38,8 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.conocimiento import proveedores
+from app.services.formularios.evaluar import _calificar, evaluar
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +92,6 @@ def _vacia(r: Any) -> bool:
 
 def candidatas(definicion: dict, respuestas: dict, *, todas: bool = False, nivel_lpa: Optional[int] = None) -> list:
     """Preguntas visibles, de un tipo que se puede proponer y (salvo `todas`) aún sin responder."""
-    from app.services.formularios.evaluar import evaluar
     ev = evaluar(definicion, respuestas or {}, {"nivel_lpa": nivel_lpa} if nivel_lpa is not None else None)
     salida = []
     for s in definicion.get("secciones") or []:
@@ -142,7 +143,6 @@ def _json(texto: str):
 
 def _valida(p: dict, item: dict) -> Optional[dict]:
     """La propuesta limpia o None si no vale para la pregunta (misma calificación que el motor)."""
-    from app.services.formularios.evaluar import _calificar
     tipo = p.get("tipo")
     v = item.get("valor")
     if tipo in ("ok_nok_na", "si_no_na") and v == "na":
@@ -202,7 +202,6 @@ def proponer(db: Session, usuario, *, uso: str, org: str, definicion: dict, resp
     if not lista:
         return {"propuestas": [], "descartadas": 0, "token": None, "propuesta": True}
     from app.services.ai_provider_service import call_ai
-    from app.services.conocimiento import proveedores
     eleccion = proveedores.para_clasificacion(db, org, clasificacion)
     if not eleccion.permitido:
         raise error(409, "frm_ia_confidencial", nivel=clasificacion)
@@ -239,6 +238,7 @@ def proponer(db: Session, usuario, *, uso: str, org: str, definicion: dict, resp
     propuesta_id = str(uuid.uuid4())
     huellas = {x["pregunta"]: huella(x["valor"], x["comentario"]) for x in propuestas}
     tipos = {p["clave"]: p["tipo"] for _, p in lista}
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, ACCION_PROPUESTA, recurso, ident, (nombre or ident or "")[:255], metadata={
         "propuesta_id": propuesta_id, "uso": uso, "clasificacion": clasificacion, "local": bool(eleccion.local),
@@ -281,6 +281,7 @@ def registrar_decision(db: Session, usuario, ia: Optional[dict], *, org: str, re
             huellas[clave] = h
     if not aceptadas and not editadas:
         return None
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     meta = {"propuesta_id": datos.get("p"), "aceptadas": aceptadas, "editadas": editadas, "huellas_editadas": huellas}
     audit_log(db, usuario, ACCION_DECISION, recurso, ident, (nombre or ident or "")[:255], metadata=meta,

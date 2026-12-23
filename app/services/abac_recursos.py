@@ -48,6 +48,14 @@ import logging
 from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
+from app.models.clients import Client
+from app.models.documents import Document
+from app.models.epics import Epic
+from app.models.expenses import Expense
+from app.models.project import Project
+from app.models.task import Task
+from app.models.user import User
+from app.services.documentos.enlaces import FK_A_ENTIDAD, ficha_de
 
 logger = logging.getLogger("contecflow.abac.recursos")
 
@@ -67,14 +75,8 @@ def _modelos() -> Dict[str, Any]:
     Los tipos son los que la API pasa hoy con un `resource_id` concreto,
     medidos sobre las llamadas a `enforce_abac`. Añadir uno es una línea.
     """
-    from app.models.clients import Client
-    from app.models.documents import Document
-    from app.models.epics import Epic
-    from app.models.expenses import Expense
-    from app.models.project import Project
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint
-    from app.models.task import Task
-    from app.models.user import User
 
     return {
         "task": Task,
@@ -162,7 +164,6 @@ def _de_documento(doc) -> Dict[str, Any]:
       como lista, para que `in`/`not_in`/`contains` vean un documento enlazado con
       varios proyectos (con `equals` sobre `project_id` sólo cuenta el más antiguo).
     """
-    from app.services.documentos.enlaces import FK_A_ENTIDAD, ficha_de
 
     enlaces = list(getattr(doc, "enlaces", None) or [])
     fuera: Dict[str, Any] = {}

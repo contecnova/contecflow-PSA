@@ -126,7 +126,7 @@ def si_hace_falta(db: Session, origen: AudAuditoria) -> Optional[AudAuditoria]:
     from app.services.auditorias.ejecucion import URL
     try:
         t = _tipo(db, origen.organization_id, FAMILIA_DEL_DESTINO[origen.ejecutor_externo], None)
-    except Exception:  # noqa: BLE001 - sin tipo de la familia: el envío sigue; queda constancia
+    except Exception:  # sin tipo de la familia: el envío sigue; queda constancia
         logging.getLogger(__name__).info("auditoria in situ: sin tipo de la familia; no se crea", exc_info=True)
         auditar_sistema(db, origen.organization_id, "SKIP", "auditoria_in_situ", origen.id, origen.codigo,
                         despues={"motivo": "aud_tipo_desconocido"})

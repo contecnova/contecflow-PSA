@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import logging
 import random
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from sqlalchemy import func
@@ -43,6 +43,9 @@ from app.services.auditorias.comun import (
 )
 from app.services.auditorias.datos import config, siguiente_codigo
 from app.services.formato_regional import idioma as idioma_de  # PENDIENTE 64: empresa → instalación
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
+from app.core.paginacion import avisar_si_tope
+from app.core.config import settings
 
 logger = logging.getLogger("contecflow.auditorias")
 
@@ -62,7 +65,8 @@ _AZAR = random.SystemRandom()
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def hoy() -> date:
@@ -244,7 +248,7 @@ def ser_plan(db: Session, plan: AudPlan, *, proximas: int = 5, tipos: Optional[d
     if regla and plan.activo:
         try:
             desde = hoy()
-            fechas = [f.isoformat() for f in recurrencia.ocurrencias(regla, inicio_de(db, plan), desde + timedelta(days=400),
+            fechas = [f.isoformat() for f in recurrencia.ocurrencias(regla, inicio_de(db, plan), desde + timedelta(days=settings.AUDITORIAS_PLAN_HORIZONTE_DIAS),
                                                                      desde=desde, maximo=proximas)]
         except Exception:      # una regla antigua no válida no rompe la lista
             logger.debug("Auditorías: regla no válida en el plan %s", plan.codigo, exc_info=True)
@@ -700,7 +704,7 @@ def calendario(db: Session, usuario, *, desde=None, hasta=None, tipo: Optional[s
             q = q.filter(campo == valor)
     if nivel_lpa is not None:
         q = q.filter(AudAuditoria.nivel_lpa == nivel_lpa)
-    filas = q.order_by(AudAuditoria.fecha_prevista).limit(2000).all()
+    filas = avisar_si_tope(q.order_by(AudAuditoria.fecha_prevista).limit(MAX_LISTA_SIN_PAGINAR).all(), MAX_LISTA_SIN_PAGINAR, "planificacion.filas")
     previstas: list[dict] = []
     if puede(db, usuario, "auditorias.gestionar") and not auditor_id:
         previstas = _previstas(db, org, d, h, tipo=tipo, ambito_id=ambito_id, nivel_lpa=nivel_lpa, plan_id=plan_id,

@@ -33,6 +33,21 @@ from typing import Callable, Iterable
 from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily
 
 from app.core.metricas_empresa import OTRAS, SIN_EMPRESA, mapa_de_empresas
+from app.models.ai_providers import AIUsageLog as L
+from app.models.alm import ALMAsignacion, ALMAsset, ALMLicense
+from app.models.cmdb_riesgo import RiskSnapshot as R
+from app.models.cmdb_software import VulnerabilityFinding as F
+from app.models.demanda import DemandRequest
+from app.models.horas_extra import PeticionDeHorasExtra
+from app.models.imputation import Imputation
+from app.models.project import Project
+from app.models.resources import Absence, AbsenceStatus
+from app.models.security_observability import SecurityEvent as S
+from app.models.service_desk._enums import SLAStatus, TicketStatus
+from app.models.service_desk.tickets import Ticket
+from app.models.sessions import UserSession
+from app.models.user import User
+from sqlalchemy import func, or_
 
 logger = logging.getLogger("contecflow.metrics")
 
@@ -83,9 +98,6 @@ class _Contexto:
 # Cada uno recibe el contexto y devuelve sus familias. Orden = orden en /metrics.
 
 def _tickets(c: _Contexto):
-    from sqlalchemy import func, or_
-    from app.models.service_desk._enums import SLAStatus, TicketStatus
-    from app.models.service_desk.tickets import Ticket
 
     cerrados = (TicketStatus.resolved, TicketStatus.closed, TicketStatus.cancelled)
     abiertos = _Familia("contecflow_negocio_tickets_abiertos",
@@ -132,8 +144,6 @@ def _tickets(c: _Contexto):
 
 
 def _proyectos(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.project import Project
 
     f = _Familia("contecflow_negocio_proyectos", "Proyectos vigentes por empresa y estado.", ("empresa", "estado"))
     for org, estado, n in (c.db.query(Project.organization_id, Project.status, func.count(Project.id))
@@ -144,8 +154,6 @@ def _proyectos(c: _Contexto):
 
 
 def _horas(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.imputation import Imputation
 
     f = _Familia("contecflow_negocio_horas_imputadas_7d",
                  "Horas imputadas con fecha en los últimos 7 días, por empresa.", ("empresa",))
@@ -157,8 +165,6 @@ def _horas(c: _Contexto):
 
 
 def _horas_extra(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.horas_extra import PeticionDeHorasExtra
 
     f = _Familia("contecflow_negocio_horas_extra_30d",
                  "Horas extra con fecha en los últimos 30 días, por empresa y estado.", ("empresa", "estado"))
@@ -171,8 +177,6 @@ def _horas_extra(c: _Contexto):
 
 
 def _ausencias(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.resources import Absence, AbsenceStatus
 
     f = _Familia("contecflow_negocio_ausencias",
                  "Ausencias por empresa: aprobadas que cubren hoy (hoy) y solicitudes pendientes (pendientes).",
@@ -189,8 +193,6 @@ def _ausencias(c: _Contexto):
 
 
 def _demanda(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.demanda import DemandRequest
 
     filas = (c.db.query(DemandRequest.organization_id, DemandRequest.current_phase_key,
                         func.count(DemandRequest.id))
@@ -226,8 +228,6 @@ _HALLAZGO_ABIERTO = ("open", "triaged", "in_progress")
 
 
 def _vulnerabilidades(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.cmdb_software import VulnerabilityFinding as F
 
     f = _Familia("contecflow_negocio_vulnerabilidades_abiertas",
                  "Hallazgos de vulnerabilidad abiertos por empresa y severidad.", ("empresa", "severidad"))
@@ -251,8 +251,6 @@ def _vulnerabilidades(c: _Contexto):
 
 
 def _riesgo(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.cmdb_riesgo import RiskSnapshot as R
 
     ultimo = (c.db.query(R.organization_id, func.max(R.day).label("dia"))
               .filter(R.scope_type == "org").group_by(R.organization_id).subquery())
@@ -275,8 +273,6 @@ def _riesgo(c: _Contexto):
 
 
 def _licencias_y_equipos(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.alm import ALMAsignacion, ALMAsset, ALMLicense
 
     lic = _Familia("contecflow_negocio_licencias", "Licencias de software por empresa y estado.",
                    ("empresa", "estado"))
@@ -306,8 +302,6 @@ def _licencias_y_equipos(c: _Contexto):
 
 
 def _ia(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.ai_providers import AIUsageLog as L
 
     filas = (c.db.query(L.organization_id, L.module, L.success, func.count(L.id),
                         func.sum(L.tokens_in), func.sum(L.tokens_out), func.sum(L.cost_usd))
@@ -336,8 +330,6 @@ def _ia(c: _Contexto):
 
 
 def _accesos(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.security_observability import SecurityEvent as S
 
     f = _Familia("contecflow_negocio_logins_24h",
                  "Logins registrados por el SOC en las últimas 24 h por empresa y resultado.",
@@ -351,9 +343,6 @@ def _accesos(c: _Contexto):
 
 
 def _usuarios(c: _Contexto):
-    from sqlalchemy import func
-    from app.models.sessions import UserSession
-    from app.models.user import User
 
     f = _Familia("contecflow_negocio_usuarios_activos",
                  "Usuarios distintos activos por empresa: sesión vista en 15 min (15m), "
@@ -405,7 +394,7 @@ def _cola_de_celery() -> list:
     finally:
         try:
             cliente.close()
-        except Exception:
+        except Exception:  # motivo: metrica opcional; no debe afectar al servicio
             logger.debug("_cola_de_celery: cierre best-effort", exc_info=True)
     return [g]
 
@@ -438,6 +427,7 @@ class ColectorDeNegocio:
     def _calcular(self) -> list:
         fabrica = self._sesion
         if fabrica is None:
+            # import tardío: los tests sustituyen `SessionLocal`
             from app.db.session import SessionLocal
             fabrica = SessionLocal
         inicio = time.perf_counter()
@@ -455,7 +445,7 @@ class ColectorDeNegocio:
                         logger.warning("Métricas de negocio: falló el bloque %s", nombre, exc_info=True)
                         try:
                             db.rollback()
-                        except Exception:
+                        except Exception:  # motivo: metrica opcional; no debe afectar al servicio
                             logger.debug("rollback best-effort", exc_info=True)
                 if getattr(c, "sla", None) is not None:
                     familias.append(c.sla.metrica())
@@ -500,7 +490,7 @@ class ColectorDeNegocio:
                         self._hasta = time.monotonic() + self._ttl_efectivo()
             yield from self._cache
             yield from self._propias()
-        except Exception:
+        except Exception:  # motivo: metrica opcional; no debe afectar al servicio
             logger.debug("ColectorDeNegocio.collect: fallo best-effort", exc_info=True)
 
 

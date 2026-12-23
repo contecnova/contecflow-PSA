@@ -10,6 +10,13 @@ from app.core.codigos_de_error import error
 from app.models.clientes_internos import (COST_METHODS, FINANCE_MODES, INTERNAL_TYPES, KINDS, ROLES,
                                           InternalClientRole)
 from app.models.clients import Client
+from app.models.advanced_config import RateTable
+from app.models.alm import ALMCostCenter
+from app.models.mfa import Organization
+from app.models.project import Project
+from app.models.settings import Area, Department
+from app.models.user import User
+from app.services.settings_service.valores_de_negocio import CUENTA_ERP
 
 #: Campos que solo tienen sentido en un cliente interno.
 CAMPOS_INTERNOS = ("internal_type", "department_id", "area_id", "cost_center_id", "group_organization_id",
@@ -71,7 +78,6 @@ def _normalizar_cuenta_erp(data: dict) -> None:
     cuenta = data.get("erp_account")
     if cuenta in (None, ""):
         return
-    from app.services.settings_service.valores_de_negocio import CUENTA_ERP
     cuenta = str(cuenta).strip()
     if not CUENTA_ERP.match(cuenta):
         raise error(422, "interno_cuenta_erp_no_valida")
@@ -128,6 +134,7 @@ def auditar_cambio(db: Session, usuario, cliente, antes: dict) -> None:
     cambios = {k: despues[k] for k in CAMPOS_AUDITADOS if antes.get(k) != despues.get(k)}
     if not cambios:
         return
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "UPDATE", "internal_client", cliente.id, cliente.name,
               old_values={k: antes.get(k) for k in cambios}, new_values=cambios)
@@ -168,8 +175,6 @@ class _Estructura:
     """Departamentos, áreas y centros de coste de varias unidades, leídos de una vez."""
 
     def __init__(self, db: Session, clientes: list):
-        from app.models.alm import ALMCostCenter
-        from app.models.settings import Area, Department
 
         def por_id(modelo, ids: set) -> dict:
             return {x.id: x for x in db.query(modelo).filter(modelo.id.in_(ids))} if ids else {}
@@ -205,7 +210,6 @@ def miembros_ids_por_unidad(db: Session, clientes: list) -> dict[str, set]:
     """``{unidad: ids}`` de los usuarios activos de cada unidad: los de sus departamentos, el responsable, los jefes
     y los designados. Número FIJO de consultas para una unidad o para todas (16-12-2026: el reparto de costes lo
     preguntaba unidad a unidad)."""
-    from app.models.user import User
     estructura = _Estructura(db, clientes)
     nombres, sueltos = {}, {}
     for c in clientes:
@@ -223,7 +227,6 @@ def miembros_ids_por_unidad(db: Session, clientes: list) -> dict[str, set]:
 
 def miembros(db: Session, cliente) -> list:
     """Las fichas de `miembros_ids`, por nombre."""
-    from app.models.user import User
     ids = miembros_ids(db, cliente)
     filas = db.query(User).filter(User.id.in_(ids)).all() if ids else []
     return sorted(filas, key=lambda u: (u.full_name or "").lower())
@@ -324,7 +327,7 @@ def lista_de_miembros(db: Session, cliente) -> list[dict]:
 
 
 def designar(db: Session, actor, cliente_id: str, user_id: str, role: str) -> dict:
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     c = unidad_o_404(db, cliente_id, actor)
     if role not in ROLES:
@@ -345,6 +348,7 @@ def designar(db: Session, actor, cliente_id: str, user_id: str, role: str) -> di
 
 
 def quitar_designacion(db: Session, actor, cliente_id: str, rol_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     c = unidad_o_404(db, cliente_id, actor)
     r = db.query(InternalClientRole).filter_by(id=rol_id, client_id=c.id).first()
@@ -359,11 +363,6 @@ def quitar_designacion(db: Session, actor, cliente_id: str, rol_id: str) -> None
 # ── Opciones de los selectores de la ficha ───────────────────────────────────
 
 def opciones(db: Session, usuario) -> dict:
-    from app.models.advanced_config import RateTable
-    from app.models.alm import ALMCostCenter
-    from app.models.mfa import Organization
-    from app.models.settings import Area, Department
-    from app.models.user import User
     org = getattr(usuario, "organization_id", None)
     empresas = []
     try:
@@ -421,7 +420,6 @@ def filtrar_por_proyecto(db: Session, items: list, kind: Optional[str], clave: s
     """Filas (dicts) con `clave` = id de proyecto cuyo cliente es del tipo pedido."""
     if kind not in TIPOS_DE_CLIENTE or not items:
         return items
-    from app.models.project import Project
     ids = [i.get(clave) for i in items]
     cliente = dict(db.query(Project.id, Project.client_id).filter(Project.id.in_(ids)))
     internos = ids_de_clientes_internos(db)

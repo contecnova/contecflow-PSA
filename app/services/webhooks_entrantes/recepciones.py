@@ -35,6 +35,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.webhooks_entrantes import WebhookEntrante, WebhookEntranteRecepcion
 from app.services.webhooks_entrantes.registro import _PROCESADORES
+from app.db.contexto_de_tenant import fijar_contexto
+from app.services.service_desk.ticket_events import como_organizacion
+from sqlalchemy import and_, or_
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +84,7 @@ def _accion(status: str) -> str:
 
 
 def _auditar(db: Session, rec: WebhookEntranteRecepcion, *, ip: Optional[str] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, None, _accion(rec.status), RECURSO_DE_AUDITORIA, rec.webhook_id or rec.id, rec.proveedor,
               metadata={"recepcion_id": rec.id, "proveedor": rec.proveedor, "evento": rec.evento,
@@ -159,7 +163,7 @@ def anotar(db: Session, *, proveedor: str, organization_id: Optional[str], webho
         # Dos entregas iguales a la vez: la otra ganó. Es un reenvío.
         db.rollback()
         return _previa(db, org, proveedor, id_externo), True
-    except Exception:  # noqa: BLE001 - anotar nunca rompe la recepción
+    except Exception:  # anotar nunca rompe la recepción
         db.rollback()
         logger.warning("webhook entrante %s: no se pudo anotar la recepción", proveedor, exc_info=True)
         return None, False
@@ -231,7 +235,7 @@ def procesar_de_proveedor(db: Session, *, proveedor: str, organization_id: Optio
                 rec.error = f"{type(e).__name__}: {e}"[:500]
                 _auditar(db, rec, ip=ip)
                 db.commit()
-        except Exception:  # noqa: BLE001 - anotar el fallo nunca tapa el fallo
+        except Exception:  # anotar el fallo nunca tapa el fallo
             logger.warning("webhook entrante %s: no se pudo anotar el fallo", proveedor, exc_info=True)
         raise
     if rid:
@@ -252,7 +256,7 @@ def procesar(db: Session, rec: WebhookEntranteRecepcion) -> bool:
         funcion(db, rec)
         marcar_procesada(db, rec)
         return True
-    except Exception as e:  # noqa: BLE001 - el fallo queda anotado y se reintenta
+    except Exception as e:  # el fallo queda anotado y se reintenta
         db.rollback()
         rec = db.get(WebhookEntranteRecepcion, rec.id)
         if rec is None:
@@ -264,8 +268,8 @@ def procesar(db: Session, rec: WebhookEntranteRecepcion) -> bool:
 
 def procesar_en_segundo_plano(recepcion_id: str) -> None:
     """Tarea de fondo de la ruta: procesa la recepción en su propia sesión y en su empresa."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.db.contexto_de_tenant import fijar_contexto
     db = SessionLocal()
     try:
         rec = db.get(WebhookEntranteRecepcion, recepcion_id)
@@ -279,9 +283,7 @@ def procesar_en_segundo_plano(recepcion_id: str) -> None:
 
 def reintentar_pendientes(db: Session, limite: int = 200) -> dict:
     """Reintenta las recepciones con fallo cuya espera venció, cada una en su empresa."""
-    from app.services.service_desk.ticket_events import como_organizacion
     ahora = datetime.now(timezone.utc)
-    from sqlalchemy import and_, or_
     # Las que fallaron y ya toca, y las que se quedaron «pendiente» (el proceso de fondo murió antes
     # de terminar) pasada la espera base.
     ids = [i for (i,) in (db.query(WebhookEntranteRecepcion.id)

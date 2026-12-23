@@ -34,6 +34,7 @@ from typing import Any, Iterable, Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from app.db.session import sin_filtro_de_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,7 @@ def _persona(user) -> dict:
 
 def _filas(db: Session, empresas: Iterable[str], pistas: Iterable[str]):
     """Filas `bi.*` de esas empresas cuyo texto contiene alguna pista (filtro previo barato en SQL)."""
+    # import tardío: ciclo con app.models.settings
     from app.models.settings import AppSetting
     pistas = [p for p in pistas if p]
     empresas = sorted(e for e in empresas if e)
@@ -112,7 +114,7 @@ def _filas(db: Session, empresas: Iterable[str], pistas: Iterable[str]):
 
 def copia(db: Session, user) -> dict:
     """Art. 15: lo suyo en los bloques JSON de BI de sus empresas, por bloque (`clave` → registros)."""
-    from app.db.session import sin_filtro_de_tenant
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.supresion_service import _empresas_de
     persona = _persona(user)
     salida: dict[str, Any] = {}
@@ -155,7 +157,6 @@ def suprimir(db: Session, user, empresas: Iterable[str], originales: dict) -> di
     `originales`: lo que `supresion_service.suprimir_persona` pone en las tablas (correo → seudónimo; nombre y
     usuario → `[ERASED]`). Devuelve `{clave: sustituciones}`. No confirma; se llama ANTES de seudonimizar la ficha.
     """
-    from app.db.session import sin_filtro_de_tenant
     persona = _persona(user)
     mapa = dict(originales)
     if user.email and user.email in originales:
@@ -178,6 +179,7 @@ def suprimir(db: Session, user, empresas: Iterable[str], originales: dict) -> di
 def borrar_copias(db: Session, org_id: Optional[str], prefijo: str) -> int:
     """Borra las filas de un prefijo de `COPIAS_CON_PERSONAS` de una empresa, fila a fila (el bloqueo legal del
     tipo `bi_instantaneas_de_datos` las protege: `comprobar_borrados` devuelve 409). No confirma."""
+    # import tardío: ciclo con app.models.settings
     from app.models.settings import AppSetting
     if not org_id or not prefijo.startswith(COPIAS_CON_PERSONAS):
         return 0

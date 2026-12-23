@@ -22,6 +22,9 @@ from app.models.mfa import (
     ScenarioModel, ScenarioProject,
 )
 from sqlalchemy.orm import joinedload as jl
+from app.models.bookings import BookingType, ResourceBooking
+from app.services.horario import efectivo as hor
+from app.services.planificador.calendario import calendario_de_empresa
 
 
 def compute_scenario(scenario_id: str, db: Session) -> dict:
@@ -141,7 +144,6 @@ def _horas_reservadas_por_semana(db: Session, desde: date, hasta: date, excluir:
     reservada (su jornada o turno, sin festivos de empresa ni de su sede); antes,
     lunes a viernes fijo. Una reserva sin persona usa el calendario de la empresa.
     """
-    from app.models.bookings import BookingType, ResourceBooking
     reservas = db.query(ResourceBooking).filter(
         ResourceBooking.is_active == True,
         ResourceBooking.booking_type == BookingType.hard,
@@ -149,8 +151,6 @@ def _horas_reservadas_por_semana(db: Session, desde: date, hasta: date, excluir:
         ResourceBooking.end_date >= desde,
     ).all()
     por_dia = jornada_de_empresa(db)  # 18-11-2026: la de la empresa, no la global
-    from app.services.horario import efectivo as hor
-    from app.services.planificador.calendario import calendario_de_empresa
     empresa = calendario_de_empresa(db, db.info.get("organization_id"))
     planes = hor.horarios(db, {r.user_id for r in reservas if r.user_id}, desde, hasta,
                           estados_ausencia=None) if reservas else {}
@@ -243,6 +243,7 @@ def update_scenario(scenario_id: str, cambios: dict, usuario: User, db: Session)
 
     Si cambia algo que entra en la cuenta (fechas, horizonte, proyectos) el resultado anterior ya no vale y se borra.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = get_scenario(scenario_id, db)
     s = db.query(ScenarioModel).options(jl(ScenarioModel.projects)).filter(ScenarioModel.id == scenario_id).first()

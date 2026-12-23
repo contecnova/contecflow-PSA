@@ -9,19 +9,20 @@ from __future__ import annotations
 from app.core.codigos_de_error import error
 from app.services.documentos import eventos
 from app.services.documentos.comun import RECURSO_CARPETA, auditar, tiene_capacidad, valor
+from app.models.documents import DocumentAccessLevel, DocumentoPermisoCarpeta
+from app.models.user import User, UserRole
+from app.services.documentos.permisos import exigir_carpeta
 
 TIPOS_DE_SUJETO = ("user_id", "role", "department", "team")
 
 
 def _exigir_admin(db, usuario, carpeta) -> None:
-    from app.services.documentos.permisos import exigir_carpeta
     if not tiene_capacidad(db, usuario, "documentos.administrar"):
         exigir_carpeta(db, usuario, carpeta.id, "admin")
 
 
 def validar_sujeto(db, datos: dict) -> dict:
     """Exactamente un sujeto: persona (de la empresa), rol real, departamento o equipo."""
-    from app.models.user import User, UserRole
     sujetos = {k: (datos.get(k) or None) for k in TIPOS_DE_SUJETO}
     if sum(1 for v in sujetos.values() if v) != 1:
         raise error(400, "documento_acceso_un_destino", detail="Provide exactly one of user_id, role, department or team")
@@ -36,7 +37,6 @@ def validar_sujeto(db, datos: dict) -> dict:
 
 
 def listar(db, usuario, carpeta) -> list[dict]:
-    from app.models.documents import DocumentoPermisoCarpeta
     _exigir_admin(db, usuario, carpeta)
     filas = db.query(DocumentoPermisoCarpeta).filter(DocumentoPermisoCarpeta.carpeta_id == carpeta.id).all()
     return [a_dict(p) for p in filas]
@@ -52,7 +52,6 @@ def a_dict(p) -> dict:
 
 
 def conceder(db, usuario, carpeta, datos: dict) -> dict:
-    from app.models.documents import DocumentAccessLevel, DocumentoPermisoCarpeta
     _exigir_admin(db, usuario, carpeta)
     sujetos = validar_sujeto(db, datos)
     nivel = datos.get("access_level") or "viewer"
@@ -78,7 +77,6 @@ def conceder(db, usuario, carpeta, datos: dict) -> dict:
 
 
 def quitar(db, usuario, carpeta, permiso_id: str) -> None:
-    from app.models.documents import DocumentoPermisoCarpeta
     _exigir_admin(db, usuario, carpeta)
     p = db.query(DocumentoPermisoCarpeta).filter(DocumentoPermisoCarpeta.id == permiso_id,
                                                  DocumentoPermisoCarpeta.carpeta_id == carpeta.id).first()

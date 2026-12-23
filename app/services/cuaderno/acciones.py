@@ -25,6 +25,19 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cuaderno import acceso
 from app.services.cuaderno.acceso import EDITAR
+from app.models.cab import CalendarEvent
+from app.models.clients import Client
+from app.models.cuaderno import NotebookLink, NotebookPage
+from app.models.demanda import DemandRequest
+from app.models.portfolio import PortfolioProposal
+from app.models.project import Project
+from app.models.service_desk import Ticket, TicketPriority, TicketType
+from app.models.task import Task
+from app.models.user import User
+from app.services.cab_service import busqueda
+from app.services.demanda import entrada
+from app.services.numbering import next_numbered_code
+from sqlalchemy import func, or_
 
 TIPOS_DE_ACCION = ("task", "ticket", "demand", "proposal", "event")
 TIPOS_DE_ALMOHADILLA = ("task", "ticket", "project", "client")
@@ -48,8 +61,6 @@ def _url_de_nota(page_id: str) -> str:
 def _consulta_de_clientes(db: Session, usuario, patron: Optional[str]):
     if not _puede(db, usuario, "finanzas.ver"):
         return None
-    from sqlalchemy import func, or_
-    from app.models.clients import Client
     q = db.query(Client).filter(Client.organization_id == _org(usuario))
     if patron:
         # `Client` no tiene `code` ni `is_active`: el alias corto hace de código.
@@ -58,21 +69,18 @@ def _consulta_de_clientes(db: Session, usuario, patron: Optional[str]):
 
 
 def _candidatas_tareas(db: Session, usuario, patron: str, limite: int) -> list[dict]:
-    from app.services.cab_service import busqueda
     return [{"type": "task", "id": t.id, "label": f"{t.code or ''} {t.title}".strip(),
              "status": t.status, "subtitle": getattr(t.project, "name", None)}
             for t in busqueda.consulta_de_tareas(db, usuario, patron).limit(limite)]
 
 
 def _candidatos_tickets(db: Session, usuario, patron: str, limite: int) -> list[dict]:
-    from app.services.cab_service import busqueda
     return [{"type": "ticket", "id": t.id, "label": f"{t.number} {t.title}",
              "status": str(getattr(t.status, "value", t.status)), "subtitle": None}
             for t in busqueda.consulta_de_tickets(db, usuario, patron).limit(limite)]
 
 
 def _candidatos_proyectos(db: Session, usuario, patron: str, limite: int) -> list[dict]:
-    from app.services.cab_service import busqueda
     return [{"type": "project", "id": p.id, "label": p.name, "status": p.status, "subtitle": p.code}
             for p in busqueda.consulta_de_proyectos(db, usuario, patron).limit(limite)]
 
@@ -86,7 +94,6 @@ def _candidatos_clientes(db: Session, usuario, patron: str, limite: int) -> list
 
 
 def _candidatas_personas(db: Session, usuario, patron: str, limite: int) -> list[dict]:
-    from app.services.cab_service import busqueda
     return [{"type": "user", "id": u.id, "label": u.full_name, "status": None,
              "subtitle": u.job_title if hasattr(u, "job_title") else None}
             for u in busqueda.consulta_de_personas(db, usuario, patron).limit(limite)]
@@ -112,24 +119,18 @@ def buscar(db: Session, usuario, q: str, tipos: Optional[list] = None, limite: i
 # ── Estado de los chips ──────────────────────────────────────────────────────
 
 def _estado_tarea(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.task import Task
-    from app.services.cab_service import busqueda
     t = busqueda.consulta_de_tareas(db, usuario, "%").filter(Task.id == oid).first()
     return t and {"label": f"{t.code or ''} {t.title}".strip(), "status": t.status,
                   "url": f"/tasks?id={t.id}", "due_date": t.due_date.isoformat() if t.due_date else None}
 
 
 def _estado_ticket(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.service_desk import Ticket
-    from app.services.cab_service import busqueda
     t = busqueda.consulta_de_tickets(db, usuario, "%").filter(Ticket.id == oid).first()
     return t and {"label": f"{t.number} {t.title}", "status": str(getattr(t.status, "value", t.status)),
                   "url": f"/service-desk?ticket={t.id}"}
 
 
 def _estado_proyecto(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.project import Project
-    from app.services.cab_service import busqueda
     p = busqueda.consulta_de_proyectos(db, usuario, "%").filter(Project.id == oid).first()
     return p and {"label": p.name, "status": p.status, "url": f"/projects/{p.id}"}
 
@@ -138,21 +139,17 @@ def _estado_cliente(db: Session, usuario, oid: str) -> Optional[dict]:
     consulta = _consulta_de_clientes(db, usuario, None)
     if consulta is None:
         return None
-    from app.models.clients import Client
     c = consulta.filter(Client.id == oid).first()
     return c and {"label": c.name, "status": str(getattr(c.status, "value", c.status) or "") or None,
                   "url": f"/clients?id={c.id}"}
 
 
 def _estado_persona(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.user import User
-    from app.services.cab_service import busqueda
     u = busqueda.consulta_de_personas(db, usuario, "%").filter(User.id == oid).first()
     return u and {"label": u.full_name, "status": "active" if u.is_active else "inactive", "url": None}
 
 
 def _estado_demanda(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.demanda import DemandRequest
     r = db.get(DemandRequest, oid)
     if r is None or r.organization_id != _org(usuario):
         return None
@@ -163,7 +160,6 @@ def _estado_demanda(db: Session, usuario, oid: str) -> Optional[dict]:
 
 
 def _estado_propuesta(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.portfolio import PortfolioProposal
     p = db.get(PortfolioProposal, oid)
     if p is None or p.organization_id != _org(usuario):
         return None
@@ -173,7 +169,6 @@ def _estado_propuesta(db: Session, usuario, oid: str) -> Optional[dict]:
 
 
 def _estado_evento(db: Session, usuario, oid: str) -> Optional[dict]:
-    from app.models.cab import CalendarEvent
     e = db.get(CalendarEvent, oid)
     if e is None or e.organization_id != _org(usuario) or e.user_id != usuario.id:
         return None
@@ -201,7 +196,7 @@ def resolver(db: Session, usuario, refs: list) -> list[dict]:
         tipo, oid = r.get("type"), str(r.get("id") or "")[:36]
         try:
             datos = _uno(db, usuario, tipo, oid) if oid else None
-        except Exception:  # noqa: BLE001 - un chip roto no tumba la página
+        except Exception:  # un chip roto no tumba la página
             logging.getLogger(__name__).debug("resolver: excepcion ignorada", exc_info=True)
             datos = None
         salida.append({"type": tipo, "id": oid, "hidden": datos is None, **(datos or {})})
@@ -220,7 +215,7 @@ def redactar(db: Session, usuario, doc: dict) -> dict:
             if clave not in cache:
                 try:
                     cache[clave] = _uno(db, usuario, tipo, a.get("id") or "") is not None
-                except Exception:  # noqa: BLE001
+                except Exception:
                     logging.getLogger(__name__).warning("ir: excepcion ignorada", exc_info=True)
                     cache[clave] = False
             if not cache[clave]:
@@ -254,10 +249,6 @@ def _instante(v) -> Optional[datetime]:
 
 
 def _crear_tarea(db: Session, usuario, titulo: str, descripcion: str, datos: dict) -> tuple[str, str]:
-    from app.models.project import Project
-    from app.models.task import Task
-    from app.services.cab_service import busqueda
-    from app.services.numbering import next_numbered_code
     if not (_puede(db, usuario, "tareas.usar") or _puede(db, usuario, "tareas.crear")):
         raise error(403, "capacidad_requerida", capacidad="tareas.usar")
     pid = datos.get("project_id")
@@ -275,7 +266,7 @@ def _crear_tarea(db: Session, usuario, titulo: str, descripcion: str, datos: dic
 
 
 def _crear_ticket(db: Session, usuario, titulo: str, descripcion: str, datos: dict) -> tuple[str, str]:
-    from app.models.service_desk import Ticket, TicketPriority, TicketType
+    # import tardío: los tests sustituyen `next_ticket_number`
     from app.services.sla_service import next_ticket_number
     if not _puede(db, usuario, "sd.trabajar"):
         raise error(403, "capacidad_requerida", capacidad="sd.trabajar")
@@ -290,7 +281,6 @@ def _crear_ticket(db: Session, usuario, titulo: str, descripcion: str, datos: di
 
 
 def _crear_demanda(db: Session, usuario, titulo: str, descripcion: str, datos: dict) -> tuple[str, str]:
-    from app.services.demanda import entrada
     s = entrada.Solicitante(kind="employee", user=usuario)
     r = entrada.crear(db, s, {"title": titulo[:255], "description": descripcion, "submit": False,
                               "type_key": datos.get("type_key") or None, "project_id": datos.get("project_id")},
@@ -307,7 +297,6 @@ def _crear_propuesta(db: Session, usuario, titulo: str, descripcion: str, datos:
 
 
 def _crear_evento(db: Session, usuario, titulo: str, descripcion: str, datos: dict) -> tuple[str, str]:
-    from app.models.cab import CalendarEvent
     inicio = _instante(datos.get("start")) or (datetime.now(timezone.utc) + timedelta(hours=1))
     fin = _instante(datos.get("end")) or inicio + timedelta(minutes=int(datos.get("duration_min") or 30))
     if fin <= inicio:
@@ -325,7 +314,6 @@ _CREADORES = {"task": _crear_tarea, "ticket": _crear_ticket, "demand": _crear_de
 
 def convertir(db: Session, usuario, page_id: str, datos: dict) -> dict:
     """Crea el objeto desde la nota. `datos`: kind, text, title?, project_id?, due_date?, start?, end?."""
-    from app.models.cuaderno import NotebookLink
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     tipo = datos.get("kind")
     if tipo not in TIPOS_DE_ACCION:
@@ -347,7 +335,6 @@ def convertir(db: Session, usuario, page_id: str, datos: dict) -> dict:
 
 def vinculos_de(db: Session, usuario, tipo: str, oid: str) -> list[dict]:
     """Notas que enlazan el objeto y que `usuario` puede leer (el enlace de vuelta)."""
-    from app.models.cuaderno import NotebookLink, NotebookPage
     paginas = acceso.paginas_legibles(db, usuario).with_entities(NotebookPage.id)
     filas = db.query(NotebookLink, NotebookPage.title).join(NotebookPage, NotebookPage.id == NotebookLink.page_id) \
         .filter(NotebookLink.object_type == tipo, NotebookLink.object_id == oid,

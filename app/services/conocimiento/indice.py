@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
 from typing import Optional
 
 from app.services.conocimiento import ajustes, fuentes, vectores, vectores_pg
@@ -32,15 +31,25 @@ logger = logging.getLogger(__name__)
 #: F5: `en_espera` = vídeo o audio esperando su transcripción (`medios.py`); no cuenta como intento.
 ESTADOS = ("pendiente", "indexado", "sin_texto", "fallido", "en_espera")
 #: Aviso de la extracción de un medio aún sin transcribir (definido en `extraer`, sin ciclo con `fuentes`).
-from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE  # noqa: E402
+from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.conocimiento import (
+    ConocimientoFragmento,
+    ConocimientoFragmento as F,
+    ConocimientoIndexado,
+    ConocimientoIndexado as E,
+)
+from app.services.conocimiento import datos_personales, idioma as _idioma, vision
+from app.services.documentos.comun import auditar
 
 
 def _ahora():
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _estado(db, org, fuente, fuente_id):
-    from app.models.conocimiento import ConocimientoIndexado
     fila = db.query(ConocimientoIndexado).filter(
         ConocimientoIndexado.organization_id == org, ConocimientoIndexado.fuente == fuente,
         ConocimientoIndexado.fuente_id == fuente_id).first()
@@ -53,8 +62,6 @@ def _estado(db, org, fuente, fuente_id):
 
 def _quitar_fragmentos(db, org, fuente, fuente_id) -> tuple[int, int]:
     """Borra los fragmentos vigentes de la fuente; los bloqueados se retiran. `(borrados, retenidos)`."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.models.conocimiento import ConocimientoFragmento as F
     viejos = db.query(F).filter(F.organization_id == org, F.fuente == fuente, F.fuente_id == fuente_id,
                                 F.retirado_en.is_(None)).all()
     bloqueos = bloqueos_activos(db, org) if viejos else []
@@ -71,7 +78,6 @@ def _quitar_fragmentos(db, org, fuente, fuente_id) -> tuple[int, int]:
 
 def retirar(db, org, fuente: str, fuente_id: str) -> dict:
     """Saca la fuente del índice (purgada o sin versiones). No confirma."""
-    from app.models.conocimiento import ConocimientoIndexado
     borrados, retenidos = _quitar_fragmentos(db, org, fuente, fuente_id)
     db.query(ConocimientoIndexado).filter(
         ConocimientoIndexado.organization_id == org, ConocimientoIndexado.fuente == fuente,
@@ -88,7 +94,6 @@ def _fallo(db, org, adaptador, est, fuente_id, motivo: str, maximo: int) -> dict
 
 def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) -> dict:
     """Indexa (o pone al día) una fuente. No confirma: quien llama decide."""
-    from app.models.conocimiento import ConocimientoFragmento
     adaptador = fuentes.de(fuente)
     origen = adaptador.cargar(db, org, fuente_id)
     if origen is fuentes.EN_PAPELERA:
@@ -107,7 +112,7 @@ def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) 
     est.intentos = (est.intentos or 0) + 1
     try:
         extraccion = origen.extraer()
-    except Exception as exc:  # noqa: BLE001  almacén caído, fichero perdido…: se reintenta
+    except Exception as exc:  # almacén caído, fichero perdido…: se reintenta
         logger.warning("conocimiento: no se pudo leer %s %s", fuente, fuente_id, exc_info=True)
         return _fallo(db, org, adaptador, est, fuente_id, f"{type(exc).__name__}: {exc}", aj.reintentos_max)
 
@@ -121,8 +126,6 @@ def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) 
 
     # PENDIENTE 50: datos personales ANTES de indexar (contar y, si se pide, enmascarar), visión y vectores de
     # imagen (lo confidencial, y lo que lleva datos personales sin enmascarar, solo a IA local: D6).
-    from app.services.conocimiento import datos_personales, vision
-    from app.services.conocimiento import idioma as _idioma
     conteo = datos_personales.revisar(db, org, extraccion.bloques)
     envio = datos_personales.clasificacion_de_envio(db, org, origen.clasificacion, conteo)
     analisis = (vision.analizar(db, org, extraccion.imagenes, envio, _idioma.de_la_empresa(db, org), origen.titulo)
@@ -196,7 +199,6 @@ def refrescar_clasificacion(db, org, fuente: str, ids: list[str]) -> int:
     Si sube por encima del tope de la IA externa y los vectores eran de un proveedor externo, la
     fuente se reindexa (D6: el siguiente vector, local o ninguno).
     """
-    from app.models.conocimiento import ConocimientoFragmento as F
     adaptador = fuentes.de(fuente)
     n = 0
     for fuente_id in ids:
@@ -229,7 +231,7 @@ def indexar_en_fondo(db, fuente: str, fuente_id: str, forzar: bool = False) -> d
         try:
             marcar_pendiente(db, org, fuente, fuente_id)
             db.commit()
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("indexar_en_fondo: excepcion ignorada", exc_info=True)
             db.rollback()
         raise
@@ -237,7 +239,6 @@ def indexar_en_fondo(db, fuente: str, fuente_id: str, forzar: bool = False) -> d
 
 def reintentar(db, org: str) -> dict:
     """Pendientes (primera vez o marcados) y fallidos con intentos por debajo del tope, por lotes."""
-    from app.models.conocimiento import ConocimientoIndexado as E
     aj = ajustes.de_indice(db, org)
     hechos = {"indexados": 0, "sin_texto": 0, "fallidos": 0, "retirados": 0, "sin_cambios": 0}
     trabajo: list[tuple[str, str]] = []
@@ -253,7 +254,7 @@ def reintentar(db, org: str) -> dict:
         try:
             r = indexar(db, org, fuente, fuente_id)
             db.commit()
-        except Exception:  # noqa: BLE001  uno roto no frena el resto
+        except Exception:  # uno roto no frena el resto
             db.rollback()
             logger.warning("conocimiento: reintento fallido de %s %s", fuente, fuente_id, exc_info=True)
             hechos["fallidos"] += 1
@@ -285,7 +286,6 @@ def reindexar_empresa(db, forzar: bool = True) -> dict:
 
 
 def estado_de(db, org: str, fuente: str, fuente_id: str) -> Optional[dict]:
-    from app.models.conocimiento import ConocimientoIndexado as E
     e = db.query(E).filter(E.organization_id == org, E.fuente == fuente, E.fuente_id == fuente_id).first()
     if e is None:
         return None
@@ -302,9 +302,10 @@ def estado_de(db, org: str, fuente: str, fuente_id: str) -> Optional[dict]:
 
 def pedir_reindexar_documento(db, usuario, doc):
     """Marca el documento pendiente, lo audita, confirma y encola su indexado. Devuelve lo de `encolar`."""
-    from app.core.segundo_plano import encolar
+    # import tardío: los tests sustituyen `encolar`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.conocimiento.fuentes import documento
-    from app.services.documentos.comun import auditar
+    from app.core.segundo_plano import encolar  # import tardío: ídem
     marcar_pendiente(db, doc.organization_id, documento.FUENTE, doc.id)
     auditar(db, usuario, "CONOCIMIENTO_REINDEXAR", "documents", doc.id, doc.title)
     db.commit()
@@ -313,8 +314,8 @@ def pedir_reindexar_documento(db, usuario, doc):
 
 def pedir_reindexar_empresa(db, usuario, org: str, forzar: bool = True):
     """Audita la petición, confirma y encola el reindexado de toda la empresa. Devuelve lo de `encolar`."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
-    from app.services.documentos.comun import auditar
     auditar(db, usuario, "CONOCIMIENTO_REINDEXAR", "conocimiento", org, None, metadatos={"forzar": bool(forzar)})
     db.commit()
     return encolar(reindexar_empresa, forzar=bool(forzar), _sesion=db)

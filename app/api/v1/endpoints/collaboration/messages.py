@@ -17,7 +17,7 @@ from app.services.collaboration._permissions import _org, assert_conversation_ac
 from app.services.traffic_control_service import consume_quota
 from app.core.responses import APIListResponse, APIResponse
 import logging
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_SUGERENCIAS, MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 
 logger = logging.getLogger(__name__)
@@ -98,7 +98,7 @@ def send_message(payload: MessageCreate, current_user: User = Depends(get_curren
     try:
         from app.services.collaboration import bots as bot_svc
         bot_svc.maybe_handle_inline_command(db, current_user, msg)
-    except Exception:
+    except Exception:  # motivo: los bots son opcionales; el mensaje ya esta guardado
         logger.debug("send_message: bots are best-effort", exc_info=True)
     return APIResponse.ok(data=MessageOut(**msg_svc._serialize_message(db, msg)))
 
@@ -201,7 +201,7 @@ def link_candidates(
     message_id: str,
     kind: str = Query(...),
     q: str = Query(""),
-    limit: int = Query(10, le=30),
+    limit: int = Query(10, le=MAX_SUGERENCIAS),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

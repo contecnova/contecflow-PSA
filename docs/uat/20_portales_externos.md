@@ -5,8 +5,8 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 | Pantalla | Casos |
 |---|---|
 | Acceso al portal de cliente | UAT-POR-001 a 008 |
-| Idiomas del portal | UAT-POR-009 a 012 |
-| Navegación y secciones del portal | UAT-POR-013 a 024 |
+| Idiomas del portal | UAT-POR-009 a 012, UAT-POR-096 |
+| Navegación y secciones del portal | UAT-POR-013 a 024, UAT-POR-094, UAT-POR-095 |
 | Documentos y firma externa | UAT-POR-025 a 029 |
 | Encuestas externas | UAT-POR-030 a 033 |
 | Perfil y seguridad del portal | UAT-POR-034 a 038 |
@@ -293,6 +293,18 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   3. Buscar esa solicitud en «Solicitudes» y «Mensajes».
 - **Esperado:**
   - El segundo contacto no ve nada de la primera empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-094 · Un usuario del portal no recibe proyectos de otra empresa (PENDIENTE 108)
+- **Ruta:** API `POST /api/v1/portal/clients` y `PATCH /api/v1/portal/clients/{id}` · **Rol:** administrador · **Tipo:** seguridad
+- **Precondición:** dos empresas con un proyecto cada una; anotar el código del proyecto de la segunda (la pantalla
+  de alta solo ofrece los de la propia empresa, por eso se prueba con la API).
+- **Pasos:**
+  1. Con la sesión de la primera empresa, crear un usuario del portal con un proyecto propio y el de la segunda.
+  2. Crear el usuario solo con el proyecto propio y editarlo añadiendo el de la segunda.
+- **Esperado:**
+  - El alta responde 400 «Proyecto no encontrado» y no crea el usuario.
+  - La edición responde 404 «Proyecto no encontrado» y el usuario sigue solo con su proyecto.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-024 · Sesión caducada en el portal
@@ -1019,4 +1031,25 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   - No enseña gasto ni facturas y no propone peticiones; con la IA sin proveedor responde con fichas y avisa de que la IA no está disponible.
   - Con el módulo apagado, el asistente dice que está desactivado.
   - La auditoría tiene una entrada por pregunta y por valoración, sin el texto de la pregunta.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-095 · «Primeros pasos» debajo de la cabecera del inicio
+- **Ruta:** `/portal` (Inicio) · **Rol:** cliente del portal con la guía sin terminar · **Tipo:** usabilidad
+- **Precondición:** un usuario del portal que no ha terminado la guía. PENDIENTE 152.
+- **Pasos:**
+  1. Entrar en el portal.
+- **Esperado:**
+  - Arriba, el saludo y el proyecto («Hola, …»); debajo, «Primeros pasos» con su avance y sus pasos; después, el resto del inicio.
+  - Con la guía terminada no queda ningún hueco en blanco.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-096 · El portal descarga solo el idioma que usa
+- **Ruta:** `/portal` · **Rol:** cliente del portal · **Tipo:** rendimiento
+- **Precondición:** navegador con la pestaña Red abierta y la caché vacía. PENDIENTE 131.
+- **Pasos:**
+  1. Entrar en el portal en castellano.
+  2. Cambiar a francés desde el selector de idioma.
+- **Esperado:**
+  - Al entrar se descargan solo el diccionario del idioma activo y el castellano (antes los 8 juntos, 632 KB).
+  - Al cambiar a francés se descarga el francés una vez y la pantalla cambia sin parpadeo ni textos con la clave técnica.
 - **Resultado:** ☐ OK ☐ KO — notas:

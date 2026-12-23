@@ -41,6 +41,11 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.models.alm import ALMAsignacion, ALMContract, ALMLicense, ALMRenewalAlert, ALMRenovacion
+import calendar
+from app.models.user import User
+from app.services.alm_ajustes import ajuste_int, ajuste_lista, texto_de_aviso
+from app.services.alm_asignaciones import asientos_usados, liberar, registrar_evento, vencer_asignaciones
+from app.services.alm_uso import uso_de_licencias
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +67,6 @@ def uso_de_licencia(db: Session, license_id: str) -> dict:
                 return datos
         except Exception:
             logger.warning("alm_uso.uso_de_licencia(%s) falló; uso de la fase 1", license_id, exc_info=True)
-    from app.services.alm_asignaciones import asientos_usados
     lic = db.get(ALMLicense, license_id)
     if lic is None:
         raise ErrorDeDominio(404, "alm_licencia_no_encontrada")
@@ -73,7 +77,6 @@ def uso_de_licencia(db: Session, license_id: str) -> dict:
 
 def usos_de_licencias(db: Session, licencias: list[ALMLicense]) -> dict:
     """{license_id: uso} de muchas licencias de una vez; la que no salga se lee con `uso_de_licencia` (PENDIENTE 89)."""
-    from app.services.alm_uso import uso_de_licencias
     por_empresa: dict = {}
     for lic in licencias:
         por_empresa.setdefault(lic.organization_id, []).append(lic.id)
@@ -89,7 +92,6 @@ def usos_de_licencias(db: Session, licencias: list[ALMLicense]) -> dict:
 # ── Fechas ────────────────────────────────────────────────────────────────────
 
 def sumar_meses(d: date, meses: int) -> date:
-    import calendar
     y, m = divmod(d.month - 1 + meses, 12)
     y += d.year
     m += 1
@@ -105,7 +107,6 @@ def fecha_de_renovacion(entidad) -> Optional[date]:
 def dias_de_preaviso(db: Session, entidad) -> int:
     if isinstance(entidad, ALMContract):
         return int(entidad.notice_days or 0)
-    from app.services.alm_ajustes import ajuste_int
     return ajuste_int(db, "ALM_LICENSE_NOTICE_DAYS", entidad.organization_id)
 
 
@@ -286,11 +287,11 @@ def decidir(db: Session, actor, entity_type: str, entity_id: str, decision: str,
     db.add(r)
     if decision == "cancel" and entity_type == "contract":
         e.auto_renew = False
-    from app.services.alm_asignaciones import registrar_evento
     registrar_evento(db, evento="renewal_decided", resource_type=entity_type,
                      license_id=ids["license_id"], contract_id=ids["contract_id"], actor_id=getattr(actor, "id", None),
                      motivo=reason, datos={"decision": decision, "term": termino, "new_seats": new_seats,
                                            "new_annual_cost": new_annual_cost})
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", f"alm_{entity_type}", e.id, getattr(e, "title", None) or getattr(e, "name", None),
               new_values={"renewal_decision": decision, "term": termino.isoformat()})
@@ -314,7 +315,6 @@ def _prorrogar(e, meses: int) -> date:
 
 
 def _cerrar_licencias(db: Session, licencias, motivo: str) -> None:
-    from app.services.alm_asignaciones import liberar
     for lic in licencias:
         for a in db.query(ALMAsignacion).filter(ALMAsignacion.license_id == lic.id, ALMAsignacion.parent_id.is_(None),
                                                 ALMAsignacion.status.in_(("active", "pending"))).all():
@@ -340,7 +340,6 @@ def _cancelar_al_vencer(db: Session, entity_type: str, e, dec) -> None:
 def _renovar_al_vencer(db: Session, entity_type: str, e, dec, ciclo: int, kw: dict) -> str:
     """Renueva (con la decisión, si la hay: menos asientos o cuota nueva) o se autorrenueva
     un ciclo; devuelve el evento."""
-    from app.services.alm_asignaciones import registrar_evento
     if dec is not None and dec.decision == "reduce" and dec.new_seats is not None and entity_type == "license":
         e.total_seats = dec.new_seats
         registrar_evento(db, evento="seats_changed", **kw, datos={"seats": dec.new_seats})
@@ -359,7 +358,6 @@ def _renovar_al_vencer(db: Session, entity_type: str, e, dec, ciclo: int, kw: di
 
 def aplicar_al_vencer(db: Session, entity_type: str, e, hoy: date) -> Optional[str]:
     """Lo que toca hacer si la renovación ya llegó. Devuelve el evento (o None)."""
-    from app.services.alm_asignaciones import registrar_evento
     termino = fecha_de_renovacion(e)
     if termino is None or termino > hoy or not _vigente(e):
         return None
@@ -391,8 +389,6 @@ def _ya_avisado(db: Session, entity_type: str, entity_id: str, kind: str, refere
 
 
 def _destinatarios(db: Session, e) -> list[str]:
-    from app.models.user import User
-    from app.services.alm_ajustes import ajuste_lista
     if getattr(e, "owner_id", None):
         return [e.owner_id]
     roles = ajuste_lista(db, "ALM_RENEWAL_NOTIFY_ROLES", e.organization_id) or ["admin"]
@@ -406,6 +402,7 @@ def _avisar(db: Session, entity_type: str, e, kind: str, referencia: date, dias:
             titulo: str, cuerpo: str, url: str) -> bool:
     if _ya_avisado(db, entity_type, e.id, kind, referencia):
         return False
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     for uid in dict.fromkeys(u for u in destinatarios if u):
         try:
@@ -423,7 +420,6 @@ def _avisar(db: Session, entity_type: str, e, kind: str, referencia: date, dias:
 
 
 def _avisos_de_renovacion(db: Session, entity_type: str, e, hoy: date) -> int:
-    from app.services.alm_ajustes import ajuste_int, texto_de_aviso
     termino = fecha_de_renovacion(e)
     if termino is None or not _vigente(e):
         return 0
@@ -447,7 +443,6 @@ def _avisos_de_renovacion(db: Session, entity_type: str, e, hoy: date) -> int:
 
 
 def _avisos_de_prestamos(db: Session, hoy: date) -> int:
-    from app.services.alm_ajustes import ajuste_int, texto_de_aviso
     n = 0
     for a in db.query(ALMAsignacion).filter(ALMAsignacion.mode == "loan", ALMAsignacion.status == "active",
                                             ALMAsignacion.valid_to.isnot(None)).all():
@@ -469,8 +464,6 @@ def _avisos_de_prestamos(db: Session, hoy: date) -> int:
 
 def escanear(db: Session) -> dict:
     """Barrido diario (`app.worker.alm_daily`): vence asignaciones, aplica renovaciones y avisa."""
-    from app.services.alm_ajustes import texto_de_aviso
-    from app.services.alm_asignaciones import vencer_asignaciones
     hoy = timeutil.today()
     resultado = {"assignments_expired": vencer_asignaciones(db), "renewed": 0, "cancelled": 0, "expired": 0,
                  "notices": 0, "loan_notices": 0}

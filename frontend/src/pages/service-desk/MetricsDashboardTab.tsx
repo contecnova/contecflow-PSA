@@ -33,6 +33,7 @@ import { useTono } from '../../hooks/useOrgSettings'
 import { TIPOS_DE_TICKET } from '../../constants/catalogos'
 import './MetricsDashboardTab.css'
 import { useAuth } from '../../context/AuthContext'
+import { fmtFijo } from '../../utils/helpers'
 
 /* ── Helpers ──────────────────────────────────────────────────────────────── */
 function fmtMinutes(m: number | null | undefined) {
@@ -79,7 +80,7 @@ function StarRating({ value }: { value: number | null }) {
           </svg>
         ))}
       </div>
-      <span className="medata-valor-coloreado metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{value.toFixed(1)}</span>
+      <span className="medata-valor-coloreado metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{fmtFijo(value, 1)}</span>
     </div>
   )
 }
@@ -208,7 +209,7 @@ export default function MetricsDashboardTab() {
           formato={v => fmtMinutes(v)} sub={t('metricsdashboard.tiempo_medio_resolucion')} />
         <KpiDelCatalogo icon={<Star />} label={t('metricsdashboard.csat_medio')} respaldo={csat}
           metrica={{ clave: 'satisfaccion_media', origen: 'service_desk/metricas/csat', ...ventana }}
-          formato={v => (v ? `${v.toFixed(1)}/5` : '—')}
+          formato={v => (v ? `${fmtFijo(v, 1)}/5` : '—')}
           tono={v => ({ danger: v != null && v > 0 && v < 3, warning: v != null && v >= 3 && v < 4 })} />
         <KpiDelCatalogo icon={<AlertTriangle />} label={t('metricsdashboard.brechas_sla')} respaldo={breached}
           metrica={{ clave: 'sla_brechas_resolucion', origen: 'service_desk/metricas/brechas_sla', ...ventana }} onClick={abrir({ incumplido: '1' })}

@@ -34,6 +34,10 @@ from app.services.certificaciones import (
 from app.services.certificaciones.traduccion import idioma_de_cabeceras, traducir_cuerpo_json
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
 from app.schemas._fechas import FechaOpcional
+from app.api.auditorias_ficheros import leer_con_tope
+from app.core.uploads import UploadProfile, validate_upload
+from app.models.certificaciones import CertAplicabilidad, CertIncidente, CertPrograma
+from app.services.certificaciones import contecflow_proveedor
 
 
 def idioma_de_peticion(request: Request) -> str:
@@ -464,8 +468,6 @@ def importar_texto_de_fichero(fichero: UploadFile = File(...), titular: str = Fo
                               current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
     """PENDIENTE 39: CSV, TXT o JSON con el tope de tamaño de la empresa y el perfil `TEXT_IMPORT`
     (extensión, MIME y bytes reales); el contenido se lee como datos, nunca se ejecuta."""
-    from app.api.auditorias_ficheros import leer_con_tope
-    from app.core.uploads import UploadProfile, validate_upload
     contenido = leer_con_tope(db, comun.org_de(current_user), fichero)
     validate_upload(fichero.filename or "", fichero.content_type or "", contenido, UploadProfile.TEXT_IMPORT)
     licencia = {"titular": titular.strip()} if titular.strip() else None
@@ -504,13 +506,11 @@ def desde_plantilla(payload: DesdePlantillaIn, request: Request, db: Session = D
 # Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026). Antes de /programas/{id}.
 @router.get("/programas/contecflow", summary="¿Existe el programa «contecflow como proveedor»? y tabla de carencias")
 def estado_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    from app.services.certificaciones import contecflow_proveedor
     return _ok(contecflow_proveedor.estado(db, current_user))
 
 
 @router.post("/programas/contecflow", summary="Crear o completar el programa «contecflow como proveedor» (idempotente)")
 def crear_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
-    from app.services.certificaciones import contecflow_proveedor
     return _ok(contecflow_proveedor.crear(db, current_user))
 
 
@@ -525,13 +525,11 @@ class AvisoSeguridadIn(BaseModel):
 @router.post("/contecflow/avisos-seguridad", summary="Aviso de seguridad a los administradores de todas las empresas (superadmin)")
 def aviso_seguridad(payload: AvisoSeguridadIn, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
-    from app.services.certificaciones import contecflow_proveedor
     return _ok(contecflow_proveedor.avisar_vulnerabilidad(db, current_user, payload.model_dump()))
 
 
 @router.get("/programas/{programa_id}", summary="Un programa")
 def ver_programa(programa_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    from app.models.certificaciones import CertPrograma
     return _ok(programas.serializar(db, comun.propio(db, CertPrograma, programa_id, current_user,
                                                      "programa_de_certificacion"), detalle=True))
 
@@ -613,7 +611,6 @@ def registrar_prueba(fila_id: str, payload: PruebaIn, db: Session = Depends(get_
 
 @router.get("/aplicabilidad/{fila_id}/evidencias", summary="Evidencias que cuentan para la fila")
 def evidencias_de_fila(fila_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    from app.models.certificaciones import CertAplicabilidad
     f = comun.propio(db, CertAplicabilidad, fila_id, current_user, "fila_de_aplicabilidad")
     cfg = comun.config(db, f.organization_id)
     return _ok(evidencias.serializar_varias(db, evidencias.de_la_fila(db, f), cfg))
@@ -761,7 +758,6 @@ def crear_incidente(payload: IncidenteIn, db: Session = Depends(get_db),
 
 @router.get("/incidentes/{incidente_id}", summary="Incidente NIS2 con comunicaciones y relojes")
 def ver_incidente(incidente_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    from app.models.certificaciones import CertIncidente
     return _ok(nis2.serializar(db, comun.propio(db, CertIncidente, incidente_id, current_user, "incidente_nis2"), True))
 
 

@@ -24,6 +24,11 @@ _log = logging.getLogger(__name__)
 from app.services.ai_modules._base import (
     _costes_internos, _severity_from_probability, burnout_score, _scope_query_by_org, log_action,
 )
+from app.core.config import settings
+from app.core.umbrales import tono_de as _tono_de, umbral as _umbral
+from app.services.settings_service import get_runtime_namespace
+from app.services.textos_de_salida import texto
+from sqlalchemy import and_, case
 
 
 class _Lote:
@@ -35,7 +40,6 @@ class _Lote:
     """
 
     def __init__(self, db: Session, projects: list, open_tickets: list, active_users: list, now: datetime):
-        from sqlalchemy import and_, case
         pids = [p.id for p in projects]
         self.tareas: dict = {pid: [] for pid in pids}
         self.horas: dict = {}
@@ -66,7 +70,7 @@ class _Lote:
             for pred in db.query(AIPrediction).filter(
                     AIPrediction.entity_id.in_(ids),
                     AIPrediction.prediction_type.in_(["project_delay", "sla_breach", "burnout", "budget_overrun"]),
-                    AIPrediction.is_acknowledged == False,  # noqa: E712
+                    AIPrediction.is_acknowledged == False,
             ).all():
                 self.vigentes.setdefault((pred.prediction_type, pred.entity_id), pred)
 
@@ -88,6 +92,7 @@ def _idioma_de(db: Session, org_id) -> str:
     Las predicciones las ven todos los de la empresa: van en su idioma, con los
     textos de `textos_de_salida` (clave + datos).
     """
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, org_id=org_id)
 
@@ -126,10 +131,9 @@ def _oracle_project_delay(db: Session, projects: list, now: datetime, lote: _Lot
         risk_score = 0
         if overdue > 0:
             risk_score += min(overdue / max(len(tasks), 1) * 50, 40)
-        if pct_done < 0.3 and p.end_date_planned and p.end_date_planned < (now + timedelta(days=14)).date():
+        if pct_done < 0.3 and p.end_date_planned and p.end_date_planned < (now + timedelta(days=settings.AI_ORACULO_FIN_PROXIMO_DIAS)).date():
             risk_score += 35
         # 19-11-2026: «presupuesto crítico» de la empresa (antes 0,9 fijo).
-        from app.core.umbrales import tono_de as _tono_de
         if _tono_de("presupuesto", budget_consumed_pct * 100, db, registro=p) == "danger":
             risk_score += 25
 
@@ -138,7 +142,6 @@ def _oracle_project_delay(db: Session, projects: list, now: datetime, lote: _Lot
             continue
 
         severity = _severity_from_probability(probability, db, getattr(p, "organization_id", None))
-        from app.services.textos_de_salida import texto
         idioma = lote.idioma(db, getattr(p, "organization_id", None))
         title = texto("oracle.retraso.titulo", idioma, proyecto=p.name)
         explanation = texto(
@@ -178,7 +181,6 @@ def _oracle_sla_breach(db: Session, open_tickets: list, now: datetime, lote: _Lo
     """Sección 2 de Oracle: detección de riesgo de incumplimiento SLA por ticket."""
     lote = lote or _Lote(db, [], open_tickets, [], now)
     from app.core.config import settings as _env
-    from app.services.settings_service import get_runtime_namespace
     _s = get_runtime_namespace(db, {
         "SLA_PREDICTION_HOURS_CRITICAL": "int",
         "SLA_PREDICTION_HOURS_HIGH": "int",
@@ -220,7 +222,6 @@ def _oracle_sla_breach(db: Session, open_tickets: list, now: datetime, lote: _Lo
                        else "medium")
         existing   = lote.vigente("sla_breach", t.id)
         if not existing:
-            from app.services.textos_de_salida import texto
             idioma = lote.idioma(db, getattr(t, "organization_id", None))
             db.add(AIPrediction(
                 organization_id=getattr(t, "organization_id", None),
@@ -240,7 +241,6 @@ def _oracle_burnout(db: Session, active_users: list, now: datetime, lote: _Lote 
     generated: list = []
     for u in active_users:
         weekly = [lote.horas_semana.get((u.id, n)) or 0 for n in range(len(lote.semanas))]
-        from app.core.umbrales import umbral as _umbral
         sobrecarga = _umbral("UMBRAL_SOBRECARGA_HORAS_SEMANA", db, registro=u)
         probability = burnout_score(weekly, sobrecarga)
         if probability < 0.25:
@@ -248,7 +248,6 @@ def _oracle_burnout(db: Session, active_users: list, now: datetime, lote: _Lote 
         avg   = sum(weekly) / max(len(weekly), 1)
         max_w = max(weekly)
         trend = weekly[0] - weekly[-1] if len(weekly) > 1 else 0
-        from app.services.textos_de_salida import texto
         idioma = lote.idioma(db, getattr(u, "organization_id", None))
         trend_txt = (texto("oracle.burnout.creciente" if trend > 3 else "oracle.burnout.estable", idioma)
                      if len(weekly) > 1 else "")
@@ -301,16 +300,15 @@ def _oracle_budget_overrun(db: Session, projects: list, lote: _Lote | None = Non
         worst_ratio = max(revenue_ratio, cost_ratio)
         # 19-11-2026: se avisa desde el «presupuesto crítico» de la empresa
         # (UMBRAL_PRESUPUESTO_CRITICO_PCT, 90 %); antes 0,85 fijo aquí.
-        from app.core.umbrales import tono_de as _tono_de
         if _tono_de("presupuesto", worst_ratio * 100, db, registro=p) != "danger":
             continue
         margin_eroded = cost_ratio > revenue_ratio + 0.10  # >10pp de gap = mal margen
         existing = lote.vigente("budget_overrun", p.id)
         if not existing:
+            # import tardío: los tests sustituyen `simbolo_de_moneda`
             from app.services.formato_regional import simbolo_de_moneda
             simbolo = simbolo_de_moneda(db, getattr(p, "organization_id", None),
                                         moneda=getattr(p, "currency", None))
-            from app.services.textos_de_salida import texto
             idioma = lote.idioma(db, getattr(p, "organization_id", None))
             margin_note = ""
             if margin_eroded:

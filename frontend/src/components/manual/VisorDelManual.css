@@ -22,7 +22,7 @@ a.ayuda__enlace, a.ayuda__resultado { text-decoration: none; }
   .ayuda__lado--secciones { display: none; }
 }
 
-@media (width <= 820px) {
+@media (width <= 768px) {
   .ayuda { grid-template-columns: minmax(0, 1fr); }
   .ayuda__lado { position: static; max-height: none; }
 }

@@ -9,10 +9,23 @@ from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.proveedores.tipos import KINDS, MODES, NO_ACTIVOS, modos
+from app.models.enterprise import Subcontractor, SubcontractorRate, SubcontractorWorker
+from app.models.proveedores import (
+    SupplierAccessGrant,
+    SupplierContract,
+    SupplierPricingLine,
+    SupplierService,
+    SupplierStatement,
+    SupplierWorkPackage,
+)
+from app.schemas.enterprise import WorkerCreate
+from app.services.externos.ciclo import dar_de_baja as baja_de_persona, exigir_responsable, revocar_sesiones
+from app.services.proveedores import terceros
+from app.services.proveedores.terceros import evaluaciones
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 
 def exigir(db: Session, sub_id: str):
-    from app.models.enterprise import Subcontractor
     sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id).first()
     if sub is None:
         raise error(404, "no_encontrado", detail="Proveedor no encontrado", que="proveedor")
@@ -25,6 +38,7 @@ def exigir_activo(sub) -> None:
 
 
 def serializar(db: Session, sub) -> dict:
+    # import tardío: ciclo con app.services.enterprise_service.subcontratas
     from app.services.enterprise_service.subcontratas import serialize_subcontractor
     return serialize_subcontractor(sub)
 
@@ -46,9 +60,8 @@ def asignar_a(sub) -> str:
 
 
 def _personas_activas(db: Session, sub_id: str) -> list:
-    from app.models.enterprise import SubcontractorWorker
     return db.query(SubcontractorWorker).filter(SubcontractorWorker.subcontractor_id == sub_id,
-                                                SubcontractorWorker.is_active == True).all()  # noqa: E712
+                                                SubcontractorWorker.is_active == True).all()
 
 
 def _validar_modos(lista) -> list:
@@ -87,7 +100,6 @@ def _tipo_y_modos(db: Session, sub, datos: dict) -> None:
     if sub.kind == "freelance" and not modos(sub):
         sub.engagement_modes = ["staff_augmentation"]
     if datos.get("internal_owner_id"):
-        from app.services.externos.ciclo import exigir_responsable
         exigir_responsable(db, datos["internal_owner_id"])
 
 
@@ -96,7 +108,6 @@ def clasificar(db: Session, sub, datos: dict, actor) -> dict:
     _tipo_y_modos(db, sub, datos)
     # D-19 (migración 255): roles de la ficha única y datos de fabricante (antes un enlace
     # `alm_vendor_id` a otro maestro).
-    from app.services.proveedores import terceros
     if datos.get("roles") is not None:
         antes["roles"] = terceros.roles_de(sub)
         sub.roles = terceros.validar_roles(datos["roles"])
@@ -116,12 +127,8 @@ def clasificar(db: Session, sub, datos: dict, actor) -> dict:
 def alta_freelance(db: Session, payload, actor) -> dict:
     """Alta en un paso: proveedor `freelance` + su persona + su usuario (el recurso)
     + su perfil de tarifa y un contrato en borrador con la linea por hora."""
-    from app.models.enterprise import Subcontractor, SubcontractorRate
-    from app.models.proveedores import SupplierContract, SupplierPricingLine
-    from app.schemas.enterprise import WorkerCreate
+    # import tardío: ciclo con app.services.enterprise_service.subcontratas
     from app.services.enterprise_service.subcontratas import create_worker_with_user, next_sub_code
-    from app.services.externos.ciclo import exigir_responsable
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     datos = payload.model_dump()
     exigir_responsable(db, datos["internal_owner_id"])
     moneda = datos.get("currency") or moneda_de_empresa(db)
@@ -173,9 +180,11 @@ def alta_freelance(db: Session, payload, actor) -> dict:
 
 
 def perfil(db: Session, sub) -> dict:
-    from app.models.proveedores import SupplierContract, SupplierService, SupplierStatement, SupplierWorkPackage
-    from app.services.enterprise_service.subcontratas import serialize_worker
-    from app.services.proveedores import grc, rendimiento
+    # import tardío: ciclo con app.services.enterprise_service.subcontratas
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.proveedores import grc
+    from app.services.proveedores import rendimiento  # import tardío: ídem
+    from app.services.enterprise_service.subcontratas import serialize_worker  # import tardío: ídem
     d = serializar(db, sub)
     d["workers"] = [serialize_worker(w) for w in _personas_activas(db, sub.id)]
     d["counts"] = {
@@ -196,13 +205,11 @@ def perfil(db: Session, sub) -> dict:
     d["scorecard"] = {"score": s["score"], "tone": s["tone"]}
     d["assign_to"] = asignar_a(sub)
     # D-19: las tres evaluaciones del tercero (riesgo, certificación/NIS2, desempeño) en la misma ficha.
-    from app.services.proveedores.terceros import evaluaciones
     d["evaluations"] = evaluaciones(db, sub)
     return d
 
 
 def suspender(db: Session, sub, motivo: Optional[str], actor) -> dict:
-    from app.services.externos.ciclo import revocar_sesiones
     if sub.lifecycle_status == "offboarded":
         raise error(409, "proveedor_no_activo", proveedor=sub.name)
     sub.lifecycle_status = "suspended"
@@ -234,8 +241,6 @@ def reactivar(db: Session, sub, actor) -> dict:
 def dar_de_baja(db: Session, sub, motivo: Optional[str], actor) -> dict:
     """Offboarding: contratos terminados, servicios acabados, paquetes abiertos
     cancelados, accesos revocados y sus personas de baja (ALM, sesiones, miembros)."""
-    from app.models.proveedores import SupplierAccessGrant, SupplierContract, SupplierService, SupplierWorkPackage
-    from app.services.externos.ciclo import dar_de_baja as baja_de_persona
     hoy = timeutil.today()
     if sub.lifecycle_status == "offboarded":
         raise error(409, "proveedor_ya_de_baja", proveedor=sub.name)
@@ -274,10 +279,9 @@ def dar_de_baja(db: Session, sub, motivo: Optional[str], actor) -> dict:
 
 
 def resumen_global(db: Session) -> dict:
-    from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierStatement
-    from app.services.proveedores import facturacion, grc
-    from app.services.settings_service.por_empresa import moneda_de_empresa
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.proveedores import facturacion
+    from app.services.proveedores import grc  # import tardío: ídem
     subs = db.query(Subcontractor).all()
     por_tipo = {k: 0 for k in KINDS}
     por_modo = {m: 0 for m in MODES}
@@ -303,10 +307,8 @@ def resumen_global(db: Session) -> dict:
 
 def asignables(db: Session, project_id: Optional[str]) -> list:
     """Empresas de outsourcing activas (para «Externalizar a») con sus paquetes abiertos."""
-    from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierWorkPackage
     salida = []
-    for s in db.query(Subcontractor).filter(Subcontractor.is_active == True).order_by(Subcontractor.name).all():  # noqa: E712
+    for s in db.query(Subcontractor).filter(Subcontractor.is_active == True).order_by(Subcontractor.name).all():
         if (s.kind or "company") != "company" or "outsourcing" not in modos(s) \
                 or (s.lifecycle_status or "active") in NO_ACTIVOS:
             continue

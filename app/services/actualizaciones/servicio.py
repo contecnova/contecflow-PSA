@@ -263,7 +263,7 @@ def lanzar_ejecutor() -> None:
     que sobreviva al reinicio de la API que él mismo provoca."""
     carpeta = trabajo()
     carpeta.mkdir(parents=True, exist_ok=True)
-    registro = open(carpeta / "ejecutor.log", "a", encoding="utf-8")  # noqa: SIM115 - lo hereda el hijo
+    registro = open(carpeta / "ejecutor.log", "a", encoding="utf-8")  # lo hereda el hijo
     opciones = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen([sys.executable, str(RAIZ / "scripts" / "actualizar.py"), "aplicar"], cwd=RAIZ,
                      stdout=registro, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **opciones)

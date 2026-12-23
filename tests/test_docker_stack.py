@@ -170,13 +170,28 @@ def test_setup_crea_los_volumenes_externos():
 def test_ninguna_imagen_usa_latest(compose):
     """Con un tag móvil, dos despliegues del mismo commit pueden levantar
     imágenes distintas y un fallo deja de ser reproducible."""
-    infractores = [
-        f"{n}: {svc['image']}"
-        for n, svc in compose["services"].items()
-        if isinstance(svc.get("image"), str)
-        and (svc["image"].endswith(":latest") or ":" not in svc["image"].split("/")[-1])
-        and "${" not in svc["image"]
-    ]
+    import re
+
+    def _por_defecto(imagen: str) -> str:
+        # `${VAR:-valor}` se evalúa con su valor por defecto: es lo que levanta
+        # un `up` sin .env, y una etiqueta móvil escondida ahí no se libra.
+        return re.sub(r"\$\{[A-Z0-9_]+:-([^}]*)\}", r"\1", imagen)
+
+    moviles = (":latest", ":stable", ":edge", ":nightly")
+    infractores = []
+    for n, svc in compose["services"].items():
+        if not isinstance(svc.get("image"), str):
+            continue
+        imagen = _por_defecto(svc["image"])
+        if "${" in imagen:
+            continue
+        sin_digest = imagen.split("@")[0]
+        if "@sha256:" in imagen and not sin_digest.endswith(moviles):
+            continue
+        if sin_digest.endswith(moviles) and "@sha256:" not in imagen:
+            infractores.append(f"{n}: {svc['image']}")
+        elif ":" not in sin_digest.split("/")[-1]:
+            infractores.append(f"{n}: {svc['image']}")
     assert not infractores, "imágenes sin versión fijada:\n  " + "\n  ".join(infractores)
 
 
@@ -346,7 +361,10 @@ def test_los_servicios_de_app_comparten_configuracion(compose):
     urls = {}
     for nombre in ("api", "worker", "beat", "migrate"):
         env = compose["services"][nombre]["environment"]
-        urls[nombre] = (env["DATABASE_URL"], env["REDIS_URL"])
+        # PENDIENTE 118: solo la API puede ir por PgBouncer (`API_DB_DIRECCION`); por defecto es la misma dirección
+        # directa que los demás (la migración y los cerrojos de Celery necesitan sesión propia).
+        base = env["DATABASE_URL"].replace("${API_DB_DIRECCION:-postgres:5432}", "postgres:5432")
+        urls[nombre] = (base, env["REDIS_URL"])
     distintos = {v for v in urls.values()}
     assert len(distintos) == 1, (
         f"los servicios de app no comparten DATABASE_URL/REDIS_URL: {urls}"

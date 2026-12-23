@@ -33,6 +33,11 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Iterable, Optional
+import importlib
+from app.core.codigos_de_error import ErrorConCodigo
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.services.documentos.marca_de_agua import preparar_entrega
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -203,6 +208,7 @@ def _campos_del_tipo(m: Modulo) -> list:
 
 def tipo_de(db, org: str, clave_modulo: str) -> Optional[str]:
     """El id del tipo de sistema del módulo en la empresa (lo crea o lo pone al día)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoTipo
     if not org:
         return None
@@ -225,7 +231,7 @@ def tipo_de(db, org: str, clave_modulo: str) -> Optional[str]:
 
 def enlazado(entidad: str, entidad_id, rol: Optional[str] = None):
     """Predicado SQL sobre `Document`: enlazado con esa ficha (un id, una lista o una subconsulta)."""
-    from sqlalchemy import select
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document, DocumentoEnlace
     condiciones = [DocumentoEnlace.entidad == entidad]
     if isinstance(entidad_id, (list, tuple, set, frozenset)):
@@ -241,6 +247,7 @@ def enlazado(entidad: str, entidad_id, rol: Optional[str] = None):
 
 def consulta(db, clave_modulo: str, *, entidad: Optional[str] = None, entidad_id=None, org: Optional[str] = None):
     """`Query[Document]` de los documentos del módulo (de esa ficha, si se da)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document
     q = db.query(Document).filter(Document.modulo == clave_modulo)
     if org:
@@ -252,6 +259,7 @@ def consulta(db, clave_modulo: str, *, entidad: Optional[str] = None, entidad_id
 
 def uno(db, clave_modulo: str, ident: Optional[str], org: Optional[str] = None):
     """El documento del módulo con ese id (o `None`)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document
     if not ident:
         return None
@@ -263,6 +271,7 @@ def uno(db, clave_modulo: str, ident: Optional[str], org: Optional[str] = None):
 
 def por_clave(db, almacen: str, clave: str):
     """El documento de módulo cuya versión guarda esa clave en ese almacén (o `None`)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document, DocumentVersion
     v = (db.query(DocumentVersion).join(Document, Document.id == DocumentVersion.document_id)
          .filter(DocumentVersion.file_key == clave, DocumentVersion.almacen == almacen, Document.modulo.isnot(None))
@@ -287,6 +296,7 @@ def enlace_de(doc, entidad: str, rol: Optional[str] = None) -> Optional[str]:
 
 def poner_enlace(doc, entidad: str, entidad_id, rol: Optional[str] = None, creado_por: Optional[str] = None) -> None:
     """Deja el documento enlazado con esa ficha de esa entidad (y rol); vacío quita el enlace."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoEnlace
     actuales = [e for e in (doc.enlaces or []) if e.entidad == entidad and (rol is None or e.rol == rol)]
     if not entidad_id:
@@ -318,6 +328,7 @@ def anadir_version(db, doc, *, clave: str, nombre: str, tamano: Optional[int] = 
                    huella: Optional[str] = None, almacen: Optional[str] = None, creado_por: Optional[str] = None,
                    nota: Optional[str] = None):
     """Una versión nueva y vigente (la anterior pasa a obsoleta)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentVersion
     ahora = datetime.now(timezone.utc)
     anterior = cabeza(doc)
@@ -325,7 +336,6 @@ def anadir_version(db, doc, *, clave: str, nombre: str, tamano: Optional[int] = 
         anterior.estado, anterior.obsoleto_desde = "obsoleto", ahora
     almacen = almacen or MODULOS[doc.modulo].almacen
     if almacen not in ALMACENES:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("valor_no_valido", detail=f"almacén desconocido: {almacen}", valor=almacen)
     v = DocumentVersion(organization_id=doc.organization_id,
                         version_num=(anterior.version_num if anterior is not None else 0) + 1,
@@ -345,8 +355,8 @@ def crear(db, clave_modulo: str, *, org: str, titulo: str, creado_por: Optional[
 
     `enlaces`: tuplas `(entidad, id)` o `(entidad, id, rol)`; las vacías se ignoran.
     `fichero`: `{clave, nombre, tamano, mime, huella, almacen}` (ver `anadir_version`)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import ApprovalStatus, Document
-    from app.core.codigos_de_error import ErrorConCodigo
     if clave_modulo not in MODULOS:
         raise ErrorConCodigo("modulo_desconocido", detail=f"módulo desconocido: {clave_modulo}", modulo=clave_modulo)
     if not org:
@@ -391,8 +401,10 @@ def ficheros_de(doc) -> list[tuple[str, str]]:
 def leer(version) -> bytes:
     """Los bytes de una versión, del almacén donde están."""
     if (version.almacen or ALMACEN_DOCUMENTOS) == ALMACEN_CHAT:
+        # import tardío: ciclo con app.services.collaboration._storage
         from app.services.collaboration._storage import storage
         return storage.read(version.file_key)
+    # import tardío: ciclo con app.services.s3_service
     from app.services.s3_service import file_storage
     return file_storage.get_file_bytes(version.file_key)
 
@@ -400,9 +412,11 @@ def leer(version) -> bytes:
 def borrar_fichero(almacen: str, clave: str) -> None:
     """Quita un fichero de su almacén. Un fichero que ya no está no es un error."""
     if almacen == ALMACEN_CHAT:
+        # import tardío: ciclo con app.services.collaboration._storage
         from app.services.collaboration._storage import storage
         storage.delete(clave)
         return
+    # import tardío: ciclo con app.services.s3_service
     from app.services.s3_service import file_storage
     file_storage.delete_file(clave)
 
@@ -410,13 +424,13 @@ def borrar_fichero(almacen: str, clave: str) -> None:
 def entregar(db, usuario, doc, datos: bytes) -> tuple[bytes, str, str]:
     """`(contenido, nombre, mime)` de la versión vigente con la marca de agua del gestor si su
     clasificación efectiva llega al umbral de la empresa (docs/DOCUMENTOS.md §26)."""
-    from app.services.documentos.marca_de_agua import preparar_entrega
     version = cabeza(doc)
     contenido, _estado, nombre, mime = preparar_entrega(db, usuario, doc, version, datos)
     return contenido, nombre, mime
 
 
 def necesita_marca(db, doc) -> bool:
+    # import tardío: los tests sustituyen `necesita`
     from app.services.documentos.marca_de_agua import necesita
     return necesita(db, doc)
 
@@ -564,6 +578,7 @@ def crear_de_conversacion(db, clave_modulo: str, *, org: str, conversacion: tupl
 
 def de_clientes(db, clave_modulo: str, org: str, client_ids) -> list:
     """Documentos del módulo que subieron esos clientes del portal (metadato `subido_por_cliente`)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document
     ids = [str(i) for i in set(client_ids or []) if i]
     if not ids:
@@ -576,7 +591,6 @@ def de_clientes(db, clave_modulo: str, org: str, client_ids) -> list:
 # ── Huérfanos (la ficha dueña ya no existe) ──────────────────────────────────
 
 def _clase(ruta: tuple):
-    import importlib
     return getattr(importlib.import_module(ruta[0]), ruta[1])
 
 
@@ -585,8 +599,7 @@ def purgar_huerfanos(db, org) -> dict:
     ajena en cascada cuando la ficha se borraba fuera del ORM), salvo los que tienen un bloqueo
     legal. Lo inmediato lo hace `app/db/adjuntos_de_modulo.py`; esto recoge lo que se borró en
     bloque o por cascada de la base."""
-    from sqlalchemy import select
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document, DocumentoEnlace
     bloqueos = bloqueos_activos(db, org)
     informe = {"borrados": 0, "bloqueados": 0}

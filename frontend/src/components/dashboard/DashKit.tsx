@@ -7,11 +7,14 @@
  * y "últimos N días" se traduce (es/en/zh, módulo `dashkit`).
  */
 import { ArrowRight } from 'lucide-react'
-import React, { type CSSProperties } from 'react'
+import React, { useContext, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { COLOR } from '../../constants/theme'
+import { AuthContext } from '../../context/AuthContext'
 import { KpiCard as UiKpiCard, BarraDeProgreso, StatusBadge } from '../ui'
-import { useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA } from '../../hooks/useCifraDelCatalogo'
+import {
+  useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA, MOTIVOS_DE_GOBIERNO,
+} from '../../hooks/useCifraDelCatalogo'
 import type { CifraDelCatalogo, PeticionDeCifra } from '../../hooks/useCifraDelCatalogo'
 import { useAppT } from '../../i18n/AppLangContext'
 import { fmtDateTime, localeActivo } from '../../utils/helpers'
@@ -73,10 +76,33 @@ const MOTIVOS_PROPIOS: Record<string, string> = {
   [MOTIVO_SIN_DATOS]: 'dashkit.motivo_sin_datos',
 }
 
+/** PENDIENTE 102: la métrica del catálogo está sin certificar o retirada. Quien no gestiona el catálogo no ve
+ *  jerga de gobierno de datos: solo que la cifra es la del panel. Quien sí lo gestiona ve el motivo y el enlace
+ *  a la ficha de la métrica para certificarla (la clave va en la URL, nunca en el texto). */
+function MotivoDeGobierno({ cifra }: { cifra: CifraDelCatalogo }) {
+  const t = useAppT()
+  const gestiona = !!useContext(AuthContext)?.puede?.('analitica.catalogo')
+  if (!gestiona) {
+    return <span data-origen="operativo" data-motivo={cifra.motivo ?? undefined}>{t('dashkit.cifra_del_panel')}</span>
+  }
+  const motivo = cifra.textoMotivo ?? t(`err_srv.${cifra.motivo}`, cifra.motivo ?? '')
+  return (
+    <span data-origen="operativo" data-motivo={cifra.motivo ?? undefined}>
+      {t('dashkit.cifra_operativa', { motivo })}
+      {cifra.clave && (
+        <> · <Link to={`/metricas?metrica=${encodeURIComponent(cifra.clave)}`}>{t('dashkit.ver_en_el_catalogo')}</Link></>
+      )}
+    </span>
+  )
+}
+
 export function OrigenDeLaCifra({ cifra }: { cifra: CifraDelCatalogo }) {
   const t = useAppT()
   if (cifra.origen === 'cargando') {
     return <span role="status">{t('dashkit.cifra_consultando')}</span>
+  }
+  if (cifra.origen === 'operativo' && cifra.motivo && MOTIVOS_DE_GOBIERNO.has(cifra.motivo)) {
+    return <MotivoDeGobierno cifra={cifra} />
   }
   if (cifra.origen === 'operativo') {
     const motivo = cifra.textoMotivo

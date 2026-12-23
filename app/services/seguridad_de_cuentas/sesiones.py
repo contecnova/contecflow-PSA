@@ -12,6 +12,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.core.codigos_de_error import error_http
+from app.db.session import _miembros_de, sin_filtro_de_tenant
+from app.models.sessions import UserSession
+from app.models.user import User
+from app.services.seguridad_de_cuentas import acceso, alertas
+from app.services.seguridad_de_cuentas.politica import leer
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +27,9 @@ MARCA_DE_ACTIVIDAD_S = 60
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(d):
@@ -29,10 +38,6 @@ def _aware(d):
 
 def al_abrir(db, user, sesion, ip: Optional[str], request=None, pais: Optional[str] = None) -> None:
     """Sesión NUEVA (no rotación): acceso, IP nueva y máximo de concurrentes. No confirma."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.sessions import UserSession
-    from app.services.seguridad_de_cuentas import acceso, alertas
-    from app.services.seguridad_de_cuentas.politica import leer
     if user is None:
         return
     org = getattr(sesion, "organization_id", None) or getattr(user, "organization_id", None)
@@ -55,7 +60,6 @@ def al_abrir(db, user, sesion, ip: Optional[str], request=None, pais: Optional[s
 
 
 def _rechazar(codigo: str):
-    from app.core.codigos_de_error import error_http
     raise error_http(401, codigo, {"WWW-Authenticate": "Bearer"})
 
 
@@ -63,9 +67,6 @@ def comprobar_sesion(db, user, sid: Optional[str], org: Optional[str], p=None) -
     """La sesión `sid` sigue viva, sin pasar la inactividad ni el tope. Si no, 401."""
     if not sid:
         return
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.sessions import UserSession
-    from app.services.seguridad_de_cuentas.politica import leer
     with sin_filtro_de_tenant(db):
         s = (db.query(UserSession).filter(UserSession.user_id == user.id, UserSession.session_key == sid)
              .order_by(UserSession.created_at.desc()).first())
@@ -95,21 +96,19 @@ def comprobar_sesion(db, user, sid: Optional[str], org: Optional[str], p=None) -
 
 
 def revocar_todas(db, user_id: str, motivo: str, salvo_jti: Optional[str] = None) -> int:
+    # import tardío: ciclo con app.services.auth_service.tokens_y_cookies
     from app.services.auth_service.tokens_y_cookies import revocar_sesiones_del_usuario
     return revocar_sesiones_del_usuario(db, user_id, motivo, salvo_jti=salvo_jti)
 
 
 def de_la_empresa(db, org_id: str) -> list:
     """Sesiones vivas de los miembros de la empresa (para el administrador)."""
-    from app.db.session import _miembros_de, sin_filtro_de_tenant
-    from app.models.sessions import UserSession
-    from app.models.user import User
     with sin_filtro_de_tenant(db):
         ids = [u for (u,) in db.query(User.id).filter(_miembros_de(User, org_id))]
         filas = (db.query(UserSession, User).join(User, User.id == UserSession.user_id)
                  .filter(UserSession.user_id.in_(ids or [""]), UserSession.revoked_at.is_(None),
                          UserSession.expires_at > _ahora())
-                 .order_by(UserSession.last_seen_at.desc()).limit(1000).all())
+                 .order_by(UserSession.last_seen_at.desc()).limit(MAX_LISTA_COMPLETA).all())
     return [{"id": s.id, "user_id": u.id, "user": u.full_name, "email": u.email, "ip_address": s.ip_address,
              "country_code": s.country_code, "device_name": s.device_name, "auth_method": s.auth_method,
              "risk_level": s.risk_level, "created_at": s.created_at, "last_seen_at": s.last_seen_at,
@@ -118,9 +117,6 @@ def de_la_empresa(db, org_id: str) -> list:
 
 def revocar_una_de_la_empresa(db, org_id: str, session_id: str):
     """La sesión `session_id` de un miembro de la empresa (404 si es de otra)."""
-    from app.db.session import _miembros_de, sin_filtro_de_tenant
-    from app.models.sessions import UserSession
-    from app.models.user import User
     with sin_filtro_de_tenant(db):
         fila = (db.query(UserSession, User).join(User, User.id == UserSession.user_id)
                 .filter(UserSession.id == session_id, _miembros_de(User, org_id)).first())

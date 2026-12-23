@@ -17,10 +17,11 @@ import logging
 from sqlalchemy import func
 
 from app.services.conocimiento import fuentes, indice, vectores, vectores_pg
+from app.models.conocimiento import ConocimientoFragmento as F, ConocimientoIndexado as E
+from app.services.conocimiento import idioma as _idioma
 
 
 def estado(db, org: str) -> dict:
-    from app.models.conocimiento import ConocimientoFragmento as F, ConocimientoIndexado as E
     por_estado = {e: 0 for e in indice.ESTADOS}
     for e, n in db.query(E.estado, func.count(E.id)).filter(E.organization_id == org).group_by(E.estado):
         por_estado[e] = int(n)
@@ -49,7 +50,7 @@ def _titulo(db, org: str, fuente: str, fuente_id: str):
     try:
         origen = fuentes.de(fuente).cargar(db, org, fuente_id)
         return getattr(origen, "titulo", None) or None
-    except Exception:  # noqa: BLE001 - el título nunca rompe el estado
+    except Exception:  # el título nunca rompe el estado
         logging.getLogger(__name__).debug("_titulo: excepcion ignorada", exc_info=True)
         return None
 
@@ -59,7 +60,7 @@ def _transcripciones(db, org: str) -> dict:
         from app.models.conocimiento import DocumentoTranscripcion as T
         return {e: int(n) for e, n in db.query(T.estado, func.count(T.id)).filter(T.organization_id == org)
                 .group_by(T.estado)}
-    except Exception:  # noqa: BLE001  base sin la migración 228
+    except Exception:  # base sin la migración 228
         logging.getLogger(__name__).warning("_transcripciones: excepcion ignorada", exc_info=True)
         return {}
 
@@ -70,8 +71,6 @@ LOTE_IDIOMA = 2000
 
 def rellenar_idioma(db, org: str, lote: int = LOTE_IDIOMA) -> int:
     """Idioma (detectado, o el de la empresa) y `tsv_idioma` de los fragmentos que no lo tienen."""
-    from app.models.conocimiento import ConocimientoFragmento as F
-    from app.services.conocimiento import idioma as _idioma
     defecto = _idioma.de_la_empresa(db, org)
     filas = (db.query(F).filter(F.organization_id == org, F.retirado_en.is_(None), F.idioma.is_(None))
              .limit(lote).all())
@@ -86,7 +85,6 @@ def rellenar_idioma(db, org: str, lote: int = LOTE_IDIOMA) -> int:
 
 
 def revisar(db, org: str) -> dict:
-    from app.models.conocimiento import ConocimientoFragmento as F, ConocimientoIndexado as E
     informe = {"sin_fragmentos": 0, "huerfanos": 0, "otra_firma": 0}
     for e in db.query(E).filter(E.organization_id == org, E.estado == "indexado", E.fragmentos > 0).all():
         hay = db.query(F.id).filter(F.organization_id == org, F.fuente == e.fuente, F.fuente_id == e.fuente_id,

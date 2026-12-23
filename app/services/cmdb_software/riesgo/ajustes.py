@@ -15,6 +15,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.services.cmdb_software import ajustes as base
 
 FACTORES = ("vulnerabilities", "exploitation", "exposure", "configuration", "eol", "signals")
 
@@ -41,7 +42,6 @@ ROLES = ("admin", "pm", "team_lead", "hr", "employee", "finance", "member")
 
 
 def _fila(db: Session, org: Optional[str], crear: bool = False):
-    from app.services.cmdb_software import ajustes as base
     return base.fila(db, org, crear=crear)
 
 
@@ -127,6 +127,7 @@ def validar(a: dict) -> dict:
 
 def guardar(db: Session, org: Optional[str], datos: dict, usuario=None) -> dict:
     """Mezcla, valida, guarda y audita. No confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = leer(db, org)
     limpio = {k: v for k, v in (datos or {}).items() if k in DEFECTO}

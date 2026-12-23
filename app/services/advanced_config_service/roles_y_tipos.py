@@ -18,6 +18,7 @@ from app.services.advanced_config_service.semillas import (
 )
 from app.services.advanced_config_service._comun import NotFoundError
 from app.core.codigos_de_error import error, ErrorConCodigo
+from app.core.modulos import validar_acceso
 
 
 # ── Roles ─────────────────────────────────────────────────────────────────────
@@ -45,7 +46,6 @@ _ROLES_BASE = {name for name, *_ in DEFAULT_SYSTEM_ROLES}
 
 
 def create_role(data: dict, db: Session) -> dict:
-    from app.core.modulos import validar_acceso
     if data["name"] in _ROLES_BASE:
         raise error(422, "rol_nombre_base")
     validar_acceso(data.get("module_access"))
@@ -63,7 +63,6 @@ def create_role(data: dict, db: Session) -> dict:
 
 
 def update_role(role_id: str, data: dict, db: Session) -> dict:
-    from app.core.modulos import validar_acceso
     r = db.query(CustomRole).filter(CustomRole.id == role_id).first()
     if not r:
         raise NotFoundError("Rol no encontrado")

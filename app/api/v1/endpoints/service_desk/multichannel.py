@@ -24,6 +24,9 @@ from app.services.service_desk.multichannel_service import (
 from app.services.service_desk.sms_service import urls_de_firma_de_twilio, validate_twilio_signature
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoCodigo, TextoLargo
+from app.core.async_db import run_db
+from app.services.service_desk.sms_service import organizacion_del_numero_de_twilio
+from app.services.webhooks_entrantes import procesar_de_proveedor
 
 router = APIRouter(prefix="/multichannel", tags=["Multi-channel Portal"])
 
@@ -102,7 +105,6 @@ async def inbound_email(
     Authenticates via X-Inbound-Secret header or ``token`` field in body.
     """
     # Audit #C7: async required for await request.json/form; DB to threadpool.
-    from app.core.async_db import run_db
 
     try:
         payload = await request.json()
@@ -133,7 +135,6 @@ async def inbound_sms(
     Twilio sends form-encoded POST with fields: From, Body, etc.
     """
     # Audit #C7: same pattern as inbound_email above.
-    from app.core.async_db import run_db
 
     form = dict(await request.form())
     from_phone = form.get("From", "")
@@ -152,8 +153,6 @@ async def inbound_sms(
 
     # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría); Twilio reintenta
     # con el mismo `MessageSid`, que no se procesa dos veces.
-    from app.services.service_desk.sms_service import organizacion_del_numero_de_twilio
-    from app.services.webhooks_entrantes import procesar_de_proveedor
 
     def _procesar():
         resultado = procesar_de_proveedor(

@@ -35,6 +35,18 @@ from typing import Any, Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
+import yaml
+from app.core.codigos_de_error import error
+from app.models.billing_reports import ReportDefinition
+from app.services.ai_chat.tool_execution.analitica import _consulta
+from app.services.analitica import servicio
+from app.services.analitica.ajustes import cargar
+from app.services.analitica.catalogo.fichas import DIR_SEMILLA, etiquetas_i18n
+from app.services.analitica.metricas.gobierno import cargar_metrica, nombre_de_metrica
+from app.services.analitica.salida.exportar import auditar_exportacion, exportar
+from app.services.analitica.salida.legible import cabecera as cabecera_de, t
+from app.services.analitica.servicio import _org_de
+from app.services.etiquetas_legibles import nombre_de_fichero
 
 logger = logging.getLogger("contecflow.analitica.informes")
 
@@ -54,8 +66,6 @@ FUENTE = "analitica"
 
 @lru_cache(maxsize=None)
 def _semilla() -> dict:
-    import yaml
-    from app.services.analitica.catalogo.fichas import DIR_SEMILLA
     with open(DIR_SEMILLA / "informes.yaml", encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
@@ -129,12 +139,10 @@ def _ficha_de_fila(fila, usuario) -> dict:
 
 
 def _org(usuario, org_id: Optional[str] = None) -> str:
-    from app.services.analitica.servicio import _org_de
     return _org_de(usuario, org_id)
 
 
 def _filas(db: Session, org: str):
-    from app.models.billing_reports import ReportDefinition
     return db.query(ReportDefinition).filter(ReportDefinition.organization_id == org,
                                              ReportDefinition.data_source == FUENTE)
 
@@ -158,13 +166,11 @@ def listar(db: Session, usuario, *, idioma: Optional[str] = None, org_id: Option
 def obtener(db: Session, usuario, clave: str, *, idioma: Optional[str] = None, org_id: Optional[str] = None) -> dict:
     """Un informe por clave de sistema (o alias antiguo) o por id de informe guardado."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.core.codigos_de_error import error
     org = _org(usuario, org_id)
     sistema = _de_sistema(clave)
     if sistema is not None:
         personalizada = _filas(db, org).filter_by(is_system=True, clave=sistema["clave"]).first()
         return _ficha_de_sistema(sistema, idioma, personalizada)
-    from app.models.billing_reports import ReportDefinition
     fila = _filas(db, org).filter(or_(ReportDefinition.id == clave, ReportDefinition.clave == clave)).first()
     if fila is None or not (fila.is_public or fila.created_by == getattr(usuario, "id", None)
                             or getattr(usuario, "es_sistema", False)):
@@ -175,7 +181,6 @@ def obtener(db: Session, usuario, clave: str, *, idioma: Optional[str] = None, o
 # ── Validación y guardado ────────────────────────────────────────────────────
 
 def _limite_de(b: dict, i: int) -> int:
-    from app.core.codigos_de_error import error
     try:
         return max(0, int(b.get("limite") or 0))
     except (TypeError, ValueError):
@@ -184,9 +189,6 @@ def _limite_de(b: dict, i: int) -> int:
 
 def _validar_bloque(db: Session, org: str, i: int, b: Any) -> dict:
     """El bloque `i` limpio (o 422/409 con el bloque y el motivo)."""
-    from app.core.codigos_de_error import error
-    from app.services.analitica.ajustes import cargar
-    from app.services.analitica.metricas.gobierno import cargar_metrica, nombre_de_metrica
     if not isinstance(b, dict) or not b.get("metrica"):
         raise error(422, "informe_bloque_no_valido", bloque=i, campo="metrica")
     m = cargar_metrica(db, org, str(b["metrica"]))
@@ -214,7 +216,6 @@ def _validar_bloque(db: Session, org: str, i: int, b: Any) -> dict:
 def validar_bloques(db: Session, org: str, bloques: list) -> list[dict]:
     """Bloques limpios: métrica del catálogo de la empresa (no retirada), dimensiones de la métrica,
     periodo y grano conocidos. Un error dice qué bloque y por qué (422)."""
-    from app.core.codigos_de_error import error
     if not isinstance(bloques, list) or not bloques:
         raise error(422, "informe_sin_bloques")
     if len(bloques) > MAX_BLOQUES:
@@ -226,8 +227,6 @@ def _fila_a_guardar(db: Session, usuario, org: str, informe_id: Optional[str], s
                     nombre: str):
     """(fila, valores anteriores o None): la del informe guardado, la personalización de un informe de sistema
     (o una nueva) o un informe nuevo."""
-    from app.core.codigos_de_error import error
-    from app.models.billing_reports import ReportDefinition
     if informe_id:
         fila = _filas(db, org).filter(ReportDefinition.id == informe_id).first()
         if fila is None or (fila.created_by != getattr(usuario, "id", None) and not fila.is_system):
@@ -252,7 +251,7 @@ def guardar(db: Session, usuario, datos: dict, *, informe_id: Optional[str] = No
             org_id: Optional[str] = None) -> dict:
     """Crea o cambia un informe guardado. Con `clave` de un informe de sistema, guarda la
     personalización de la empresa (nombre, gráfico y bloques). Audita el cambio."""
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _org(usuario, org_id)
     bloques = validar_bloques(db, org, datos.get("bloques"))
@@ -286,8 +285,7 @@ def guardar(db: Session, usuario, datos: dict, *, informe_id: Optional[str] = No
 
 def borrar(db: Session, usuario, informe_id: str, *, org_id: Optional[str] = None) -> None:
     """Borra un informe guardado propio o la personalización de un informe de sistema (vuelve al de serie)."""
-    from app.core.codigos_de_error import error
-    from app.models.billing_reports import ReportDefinition
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _org(usuario, org_id)
     fila = _filas(db, org).filter(ReportDefinition.id == informe_id).first()
@@ -319,7 +317,6 @@ def ventana(periodo: str, hoy: Optional[date] = None) -> tuple[Optional[str], Op
 
 def consulta_del_bloque(bloque: dict, hoy: Optional[date] = None):
     """`MetricQuery` del bloque (la misma traducción que usa Nexus: `tool_execution.analitica._consulta`)."""
-    from app.services.ai_chat.tool_execution.analitica import _consulta
     desde, hasta = ventana(bloque.get("periodo") or "sin_periodo", hoy)
     return _consulta({"clave": bloque["metrica"], "dimensiones": bloque.get("dimensiones") or [],
                       "filtros": bloque.get("filtros") or [], "desde": desde, "hasta": hasta,
@@ -341,8 +338,6 @@ def ejecutar(db: Session, usuario, clave: str, *, idioma: Optional[str] = None, 
     """Ejecuta cada bloque por el camino gobernado. Un bloque que el motor no sirve (sin certificar,
     sin capacidad…) vuelve con su `error` y el informe sigue con los demás."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica import servicio
-    from app.services.analitica.catalogo.fichas import etiquetas_i18n
     informe = obtener(db, usuario, clave, idioma=idioma, org_id=org_id)
     canal = canal or getattr(usuario, "canal", None) or CANAL
     bloques = []
@@ -359,10 +354,10 @@ def ejecutar(db: Session, usuario, clave: str, *, idioma: Optional[str] = None, 
                             "filas": r["filas"], "truncado": r["truncado"], "motor": r["motor"],
                             "version": (r.get("metrica") or {}).get("version"), "recibo": r["recibo"],
                             "pregunta_id": r["pregunta_id"], "avisos": r.get("avisos") or [], "error": None})
-        except Exception as exc:  # noqa: BLE001  un bloque no tumba el informe
+        except Exception as exc:  # un bloque no tumba el informe
             try:
                 db.rollback()
-            except Exception:  # noqa: BLE001
+            except Exception:  # motivo: la sesión ya se da por perdida; el bloque fallido se registra debajo
                 logger.debug("ejecutar: excepcion ignorada", exc_info=True)
             logger.info("informe %s: bloque %s no servido", informe["clave"], b["metrica"], exc_info=True)
             bloques.append({"metrica": b["metrica"], "etiqueta": etiqueta, "columnas": [], "etiquetas": {},
@@ -377,7 +372,6 @@ def tabla(resultado: dict, idioma: Optional[str] = None) -> tuple[list[str], lis
     «Métrica» delante y las columnas del bloque más ancho (las calculadas son `etiqueta`/`valor`).
     §18.7: la cabecera es la de negocio (`etiquetas` de la capa legible, en el idioma de quien exporta)."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.salida.legible import cabecera as cabecera_de, t
     bloques = [b for b in resultado.get("bloques") or [] if not b.get("error")]
     if not bloques:
         return [], []
@@ -397,7 +391,7 @@ def exportar_informe(db: Session, usuario, clave: str, formato: str, *, idioma: 
                      org_id: Optional[str] = None):
     """El informe como fichero (CSV, XLSX o PDF) por el exportador único, auditado (`exportar.informe`)."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.salida.exportar import auditar_exportacion, exportar
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     r = ejecutar(db, usuario, clave, idioma=idioma, org_id=org_id)
     cabecera, filas = tabla(r, idioma)
@@ -407,7 +401,6 @@ def exportar_informe(db: Session, usuario, clave: str, formato: str, *, idioma: 
         filas = filas[:tope]
     recibos = [b["recibo"]["id"] for b in r["bloques"] if b.get("recibo")]
     # Sin ids a la vista (30-11-2026): el fichero lleva el título legible del informe, no su clave interna.
-    from app.services.etiquetas_legibles import nombre_de_fichero
     descarga = exportar(formato, nombre=nombre_de_fichero(r["informe"]["nombre"] or r["informe"]["clave"]),
                         cabecera=cabecera, filas=filas,
                         titulo=r["informe"]["nombre"])

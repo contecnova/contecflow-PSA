@@ -3,6 +3,9 @@ from typing import Optional
 
 from app.core.config import settings
 import logging
+import time as _t
+from app.core.errores import ErrorDeDominio
+from app.core.outbound_url import es_red_prohibida
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +31,6 @@ def _effective_proxy_config() -> tuple[bool, str]:
     Cached for 5 minutes so the request-path doesn't open a DB session every
     time. Admin changes via Settings → Red / Proxy take effect within 5 min.
     """
-    import time as _t
     now = _t.time()
     if _PROXY_CACHE["expires_at"] > now and _PROXY_CACHE["trust"] is not None:
         return bool(_PROXY_CACHE["trust"]), str(_PROXY_CACHE["cidrs_raw"] or "")
@@ -49,7 +51,7 @@ def _effective_proxy_config() -> tuple[bool, str]:
                 cidrs_raw = ui_cidrs
         finally:
             db.close()
-    except Exception:
+    except Exception:  # motivo: configuracion de proxy opcional: se usa la del entorno
         logger.debug("_effective_proxy_config: fallo best-effort ignorado", exc_info=True)
     _PROXY_CACHE["expires_at"] = now + _PROXY_CACHE_TTL
     _PROXY_CACHE["trust"] = trust
@@ -196,13 +198,12 @@ class UnsafeURLError(ValueError):
 
 
 def _ip_is_disallowed(ip_obj: "ipaddress._BaseAddress") -> bool:
-    from app.core.outbound_url import es_red_prohibida
     return es_red_prohibida(str(ip_obj))
 
 
 def assert_safe_outbound_url(url: str, *, require_https: bool = True) -> str:
     """Valida una URL saliente (guardia central); lanza ``UnsafeURLError`` (un ValueError)."""
-    from app.core.errores import ErrorDeDominio
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
     try:
         return validate_outbound_url(url, field="url", require_https=require_https)

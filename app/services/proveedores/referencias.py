@@ -19,6 +19,12 @@ from __future__ import annotations
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.models.alm import ALMContract, ALMCostCenter
+from app.models.client_portal import UATSession
+from app.models.mfa import Budget
+from app.models.service_desk._enums import CIType
+from app.models.service_desk.catalog import ServiceItem
 
 
 def _valor(v):
@@ -26,10 +32,6 @@ def _valor(v):
 
 
 def referencias(db: Session, sub=None, project_id: Optional[str] = None) -> dict:
-    from app.models.alm import ALMContract, ALMCostCenter
-    from app.models.mfa import Budget
-    from app.models.service_desk._enums import CIType
-    from app.models.service_desk.catalog import ServiceItem
 
     presupuestos = [
         {"id": b.id, "label": f"{b.name} · {b.year}" + (f" · v{b.version}" if (b.version or 1) > 1 else ""),
@@ -51,10 +53,9 @@ def referencias(db: Session, sub=None, project_id: Optional[str] = None) -> dict
     if hasattr(ServiceItem, "is_active"):
         q_items = q_items.filter(ServiceItem.is_active.isnot(False))
     elementos = [{"id": i.id, "label": i.name, "category_id": i.category_id}
-                 for i in q_items.order_by(ServiceItem.name).limit(1000).all()]
+                 for i in q_items.order_by(ServiceItem.name).limit(MAX_LISTA_COMPLETA).all()]
     uat = []
     if project_id:
-        from app.models.client_portal import UATSession
         uat = [{"id": u.id, "label": f"{u.code} — {u.title}", "status": _valor(u.status),
                 "deliverable_id": u.deliverable_id}
                for u in db.query(UATSession).filter(UATSession.project_id == project_id)
@@ -83,4 +84,4 @@ def _productos(db: Session) -> list[dict]:
         return []
     return [{"id": p.id, "label": p.name + (f" · {p.vendor_name}" if p.vendor_name else "")}
             for p in db.query(SoftwareProduct).filter(SoftwareProduct.is_active.isnot(False))
-            .order_by(SoftwareProduct.name).limit(1000).all()]
+            .order_by(SoftwareProduct.name).limit(MAX_LISTA_COMPLETA).all()]

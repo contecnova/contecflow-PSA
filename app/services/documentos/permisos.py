@@ -32,6 +32,16 @@ from sqlalchemy import and_, false, func, or_, select, true
 
 from app.core.codigos_de_error import error
 from app.services.documentos.comun import CLASIFICACIONES, NIVELES, ahora, aware, maxima, valor
+from app.models.documents import (
+    Document,
+    DocumentPermission,
+    DocumentoCarpeta,
+    DocumentoEnlace,
+    DocumentoPermisoCarpeta,
+    DocumentoTipo,
+)
+from app.models.project import ProjectMember
+from app.services.documentos.comun import clasificacion_por_defecto, empresa_de, tiene_capacidad
 
 LECTOR, EDITOR, ADMIN = 0, 1, 2
 NINGUNO = -1
@@ -170,9 +180,6 @@ class Mapa:
 
 def mapa(db, user, *, org=None) -> Mapa:
     """Las carpetas de la empresa con lo que heredan para `user` (2 consultas + proyectos)."""
-    from app.models.documents import DocumentoCarpeta, DocumentoPermisoCarpeta, DocumentoTipo
-    from app.models.project import ProjectMember
-    from app.services.documentos.comun import clasificacion_por_defecto, empresa_de
 
     s = sujetos_de(user)
     org = org or empresa_de(db, user)
@@ -260,7 +267,6 @@ def legibles(db, user, m: Optional[Mapa] = None):
     No mira la papelera ni el archivo: eso lo decide quien lista. Contrato para F2: el índice
     filtra los fragmentos por los documentos que cumplan esto antes de ordenar.
     """
-    from app.models.documents import Document, DocumentPermission
 
     m = m or mapa(db, user)
     s = m.sujetos
@@ -304,7 +310,6 @@ def legibles(db, user, m: Optional[Mapa] = None):
 
 def _enlazado(Document, entidad: str, ids: list):
     """F4 (D13): el documento tiene un enlace a alguna de esas fichas (`documentos_enlaces`)."""
-    from app.models.documents import DocumentoEnlace
     if not ids:
         return false()
     return Document.enlaces.any(and_(DocumentoEnlace.entidad == entidad, DocumentoEnlace.entidad_id.in_(ids)))
@@ -318,7 +323,6 @@ def _en(columna, ids: list):
 
 
 def puede_administrar_politicas(db, user) -> bool:
-    from app.services.documentos.comun import tiene_capacidad
     return tiene_capacidad(db, user, "documentos.administrar")
 
 

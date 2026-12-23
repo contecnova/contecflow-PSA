@@ -80,13 +80,13 @@ _table_out = _svc.serialize_rate_table
 @router.get("", response_model=APIListResponse[dict], summary="Listar tablas de tarifas")
 def list_rate_tables(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
     tables = _svc.list_rate_tables(db, current_user.organization_id, current_user.is_superadmin)
     items = [_table_out(t) for t in tables]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("", summary="Crear tabla de tarifas")

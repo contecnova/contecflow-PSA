@@ -14,11 +14,12 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.analitica import AnaliticaPregunta, AnaliticaValoracion
+from app.core.codigos_de_error import error
 
 
 def valorar(db: Session, usuario, org: str, pregunta_id: str, valor: int, comentario: Optional[str],
             caps: set) -> dict:
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if valor not in (1, -1):
         raise error(422, "analitica_campo_no_valido", campo="valor")

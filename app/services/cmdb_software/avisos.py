@@ -34,6 +34,9 @@ from app.models.cmdb_software import Vulnerability, VulnerabilityAffect, Vulnera
 from app.services.audit import audit_log
 from app.services.cmdb_software import identificadores as ids
 from app.services.cmdb_software.versiones import rango_de_texto
+import math
+from app.core.codigos_de_error import ErrorConCodigo
+from app.services.cmdb_software import correlacion
 
 SEVERIDADES = ("critical", "high", "medium", "low", "none", "unknown")
 
@@ -73,7 +76,6 @@ def _cvss_desde_vector(vector: Optional[str]) -> Optional[float]:
         c, i, a = ({"H": 0.56, "L": 0.22, "N": 0.0}[m[k]] for k in ("C", "I", "A"))
     except (KeyError, ValueError):
         return None
-    import math
 
     def redondear(x):
         return math.ceil(x * 10 - 1e-9) / 10
@@ -487,6 +489,7 @@ def _avisos_json_genericos(datos) -> tuple[str, list[dict]]:
 
 
 def _leer_json(contenido: bytes, texto: str) -> tuple[str, list[dict]]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cmdb_software import escaneres
     datos = json.loads(texto)
     if escaneres.es_informe(datos):
@@ -507,16 +510,14 @@ def leer_fichero(contenido: bytes, nombre: Optional[str] = None) -> tuple[str, l
         return _leer_json(contenido, texto)
     if base.endswith(".csv") or "vuln_id" in texto[:200].lower() or "cve" in texto[:200].lower():
         return "csv", desde_csv(texto)
-    from app.core.codigos_de_error import ErrorConCodigo
     raise ErrorConCodigo("sw_formato_no_reconocido", detail="Formato de avisos no reconocido", nombre=nombre or "?")
 
 
 def importar_fichero_de_avisos(db: Session, org, contenido: bytes, nombre: Optional[str], usuario) -> dict:
     """Lee un fichero de avisos, los guarda, reevalúa y deja la ejecución y la auditoría. No confirma."""
-    from app.services.cmdb_software import correlacion
     try:
         formato, lista = leer_fichero(contenido, nombre)
-    except Exception as e:  # noqa: BLE001 - fichero ilegible: 422 con código
+    except Exception as e:  # fichero ilegible: 422 con código
         raise error(422, "sw_formato_no_reconocido", nombre=nombre or type(e).__name__)
     r = VulnerabilitySyncRun(organization_id=org, source="file", triggered_by="import", created_by=usuario.id)
     db.add(r)

@@ -22,6 +22,10 @@ import app.services.enterprise_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.archivo import Archivo
 from app.core.codigos_de_error import error_http, desde_valor
+import json as _json
+from app.db import cadena_auditoria
+from app.services.auth_service.entra_grupos import grupos
+from fastapi.responses import Response
 
 router = APIRouter()
 
@@ -46,15 +50,12 @@ def verify_audit_chain(
     expected_seq: Optional[int] = Query(None, ge=1), expected_hash: Optional[str] = Query(None, max_length=64),
     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar")),
 ):
-    from app.db import cadena_auditoria
     esperada = {"seq": expected_seq, "entry_hash": expected_hash} if expected_seq and expected_hash else None
     return APIResponse.ok(data=cadena_auditoria.verificar(db, current_user.organization_id, esperada))
 
 
 @router.get("/audit-log/chain/export", summary="Exportación firmada (Ed25519) del registro de auditoría (admin)")
 def export_audit_chain(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar"))):
-    import json as _json
-    from fastapi.responses import Response
     doc = _svc.exportar_cadena_de_auditoria(db, current_user)
     nombre = f"audit-chain-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}.json"
     return Response(_json.dumps(doc, ensure_ascii=False, indent=1), media_type="application/json",
@@ -69,7 +70,6 @@ def export_audit_siem(
     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar")),
 ):
     """29-11-2026 (Certificaciones §5): el colector guarda `X-Ultimo-Seq` y lo manda como `desde_seq`."""
-    from fastapi.responses import Response
     from app.services import auditoria_siem
     cuerpo, ultimo, filas = auditoria_siem.exportar(db, current_user, formato, desde_seq=desde_seq, desde=desde,
                                                     hasta=hasta, limite=limite, plataforma=plataforma)
@@ -80,7 +80,6 @@ def export_audit_siem(
 
 @router.get("/audit-log/chain/public-key", summary="Clave pública (PEM) que firma las exportaciones del registro")
 def audit_chain_public_key(current_user: User = Depends(requiere_capacidad("empresa.administrar"))):
-    from app.db import cadena_auditoria
     return APIResponse.ok(data={"public_key_pem": cadena_auditoria.clave_publica_pem(), "alg": "Ed25519"})
 
 
@@ -228,7 +227,7 @@ def test_webhook(
 
 @router.get("/webhooks/{hook_id}/deliveries", summary="Historial de entregas")
 def get_deliveries(
-    hook_id: str, limit: int = Query(20, le=100),
+    hook_id: str, limit: int = Query(20, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar")),
 ):
     return APIListResponse.ok(items=_svc.get_webhook_deliveries(hook_id, limit, db))
@@ -287,7 +286,6 @@ def sso_groups(
     config_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar")),
 ):
     """PENDIENTE 84: identificador y nombre de los grupos del inquilino (Microsoft Graph); no se guarda nada."""
-    from app.services.auth_service.entra_grupos import grupos
     config = _svc.get_sso_config_for_test(config_id, db)
     if not config: raise error_http(404, "no_encontrado", que="configuracion_sso")
     return APIResponse.ok(data=grupos(config))
@@ -297,7 +295,7 @@ def sso_groups(
 
 @router.get("/notifications", summary="Mis notificaciones")
 def my_notifications(
-    unread_only: bool = False, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+    unread_only: bool = False, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
     archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):

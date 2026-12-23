@@ -72,7 +72,7 @@ Luis 要开始一项处于 {{tasks.status_todo}} 的任务。
 
 | 视图 | 用途 |
 |---|---|
-| {{tasks.vista_lista}} | 按日期、优先级或工时排序 |
+| {{tasks.vista_lista}} | 按标题、状态、优先级、人员或预计工时排序；向下滚动时每次加载 50 个任务 |
 | {{planificador.vista_table}} | 直接在单元格中编辑 |
 | {{planificador.vista_timeline}} | 以条形显示任务，从开始到结束 |
 | {{planificador.vista_calendar}} | 查看每天有什么到期 |

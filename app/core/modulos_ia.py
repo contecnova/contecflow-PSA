@@ -18,11 +18,12 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
 from app.core.codigos_de_error import error  # 16-11-2026: con codigo (el portal lo traduce)
+from app.models.ai_chat import AIActionLog
 
 
 def comprobar_modulo(db: Session, organization_id: Optional[str], modulo: str, user_id: Optional[str] = None) -> None:
     """403 si el módulo está apagado para la empresa; 429 si el usuario pasó su tope diario."""
-    from app.models.ai_chat import AIActionLog
+    # import tardío: los tests sustituyen `config_de_modulo`
     from app.services.governance_service import APAGADOS_SIN_CONFIGURAR, config_de_modulo
     config = config_de_modulo(db, organization_id, modulo)
     if config is None:

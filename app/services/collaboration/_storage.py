@@ -24,7 +24,10 @@ from typing import BinaryIO, Optional
 
 logger = logging.getLogger(__name__)
 
-from app.core.config import settings  # noqa: E402  (hallazgo 16: estas variables están en Settings)
+from app.core.config import settings
+import base64
+import re
+from app.services.s3_service import borrar_carpeta_local
 
 UPLOADS_ROOT = Path(settings.UPLOADS_DIR)
 COLLAB_ROOT = UPLOADS_ROOT / "collaboration"
@@ -48,8 +51,7 @@ _CONTEXTO_DE_FIRMA = b"contecflow:colaboracion:enlace-firmado:v1"
 
 
 def _fernet():
-    import base64
-    import hashlib
+    # import tardío: cryptography.fernet no se carga al arrancar
     from cryptography.fernet import Fernet
     clave = hashlib.sha256(_CONTEXTO_DE_FIRMA + b"\0" + settings.SECRET_KEY.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(clave))
@@ -125,12 +127,11 @@ class FileStorage:
         try:
             self._abs(key).unlink()
         # intentional: cleanup path, logging would cascade
-        except FileNotFoundError:
+        except FileNotFoundError:  # motivo: fichero ya borrado: objetivo cumplido
             pass
 
     def delete_prefix(self, prefijo: str) -> int:
         """Borra la carpeta `prefijo` entera (`<empresa>/`, `portal-chat/<empresa>/`...). PENDIENTE 99: la baja."""
-        from app.services.s3_service import borrar_carpeta_local
         return borrar_carpeta_local(COLLAB_ROOT, prefijo)
 
     def size(self, key: str) -> int:
@@ -148,6 +149,7 @@ class FileStorage:
     @staticmethod
     def resolve_token(token: str) -> Optional[dict]:
         """`{key, mode, expires_at}` si el token es auténtico y no ha caducado; si no, None."""
+        # import tardío: cryptography.fernet no se carga al arrancar
         from cryptography.fernet import InvalidToken
         try:
             datos = json.loads(_fernet().decrypt(token.encode("ascii")))
@@ -176,72 +178,15 @@ storage: FileStorage = _build_storage()
 
 
 # ── AV / DLP hooks ───────────────────────────────────────────────────────────
-_EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
-
-
-def _scan_with_clamd(data: bytes) -> tuple[str, dict] | None:
-    """Conecta a clamd via TCP o socket UNIX. Devuelve None si no disponible."""
-    host = settings.CLAMAV_HOST
-    port = int(settings.CLAMAV_PORT)
-    socket_path = settings.CLAMAV_SOCKET  # /var/run/clamav/clamd.sock
-    timeout = float(settings.CLAMAV_TIMEOUT)
-    try:
-        import socket
-        if socket_path:
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.settimeout(timeout)
-            sock.connect(socket_path)
-        else:
-            sock = socket.create_connection((host, port), timeout=timeout)
-        try:
-            # INSTREAM protocol: zINSTREAM\\0 + (size u32 BE + chunk)+ + size 0
-            sock.sendall(b"zINSTREAM\0")
-            chunk = data
-            sock.sendall(len(chunk).to_bytes(4, "big") + chunk)
-            sock.sendall((0).to_bytes(4, "big"))
-            buf = b""
-            while True:
-                part = sock.recv(4096)
-                if not part:
-                    break
-                buf += part
-            response = buf.decode(errors="replace").strip("\0\r\n ")
-        finally:
-            try:
-                sock.close()
-            except Exception:
-                logger.exception("Error cerrando socket clamd")
-        if response.endswith("OK"):
-            return "clean", {"clamd_response": response}
-        if "FOUND" in response:
-            sig = response.split(":", 1)[-1].rsplit(" ", 1)[0].strip()
-            return "infected", {"clamd_response": response, "signature": sig}
-        return "skipped", {"clamd_response": response, "reason": "unexpected response"}
-    except Exception as exc:
-        logger.warning("clamd unreachable: %s", exc)
-        return None
+# PENDIENTE 121 (22-12-2026): el antivirus vive en `app/core/antivirus.py` (punto único de todas las
+# subidas). `scan_with_av` se queda como nombre de siempre para quien ya lo llamaba (y los dobles de los tests).
 
 
 def scan_with_av(data: bytes) -> tuple[str, dict]:
-    """Devuelve (status, details). status: clean|infected|skipped.
-
-    Si CLAMAV_ENABLED=1 intenta conectar a clamd (TCP o socket UNIX). Si la
-    conexión falla cae al chequeo dev (firma EICAR explícita). Si está
-    deshabilitado, marca como 'skipped' con reason."""
-    if settings.CLAMAV_ENABLED:
-        result = _scan_with_clamd(data)
-        if result is not None:
-            return result
-        # A24 (auditoría 22-11-2026): con el antivirus ACTIVADO y clamd caído se
-        # falla CERRADO: «unavailable» (quien llama bloquea o pone en cuarentena
-        # hasta poder escanear). Antes se daba por bueno con la firma EICAR.
-        if _EICAR in data:
-            return "infected", {"signature": "EICAR-Test-File", "note": "fallback scan"}
-        return "unavailable", {"reason": "clamd unreachable: fail closed"}
-    # AV disabled — quick local-dev scan against EICAR signature
-    if _EICAR in data:
-        return "infected", {"signature": "EICAR-Test-File"}
-    return "skipped", {"reason": "AV disabled (dev)"}
+    """Devuelve (status, details). status: clean|infected|skipped|unavailable (ver `app.core.antivirus`)."""
+    # import tardío: los tests sustituyen `escanear`
+    from app.core.antivirus import escanear
+    return escanear(data)
 
 
 _DLP_PATTERNS = [
@@ -255,9 +200,7 @@ _DLP_PATTERNS = [
 
 def scan_dlp(text: str) -> tuple[str, list[dict]]:
     """Returns (status, findings). status: allowed|flagged|blocked."""
-    import re
 
-    import hashlib
     findings = []
     for name, pat in _DLP_PATTERNS:
         for m in re.finditer(pat, text or ""):

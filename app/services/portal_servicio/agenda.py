@@ -21,6 +21,16 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.models.portal_autoservicio import ReservaDelPortal
 from app.services.portal_servicio import comun
+from app.models.ai_chat import AIMeeting, AIMeetingAction
+from app.models.client_portal import ClientUser
+from app.models.fde import AsignacionFde
+from app.models.portal_autoservicio import PeticionDelPortal
+from app.models.project import Project
+from app.models.user import User
+from app.services.formato_regional import zona_horaria
+from app.services.portal_servicio import peticiones
+from app.services.textos_de_salida import texto
+from sqlalchemy import or_
 
 
 def _lista(texto) -> list:
@@ -34,17 +44,12 @@ def _lista(texto) -> list:
 
 
 def _reuniones_q(db, org: str, client_id: str):
-    from sqlalchemy import or_
-    from app.models.ai_chat import AIMeeting
-    from app.models.project import Project
     proyectos = db.query(Project.id).filter(Project.organization_id == org, Project.client_id == client_id)
     return db.query(AIMeeting).filter(AIMeeting.organization_id == org,
                                       or_(AIMeeting.client_id == client_id, AIMeeting.project_id.in_(proyectos)))
 
 
 def agenda(db, cliente) -> dict:
-    from app.models.ai_chat import AIMeetingAction
-    from app.models.portal_autoservicio import PeticionDelPortal
     client_id = comun.cliente_de(db, cliente)
     org = cliente.organization_id
     ahora = comun.ahora()
@@ -74,7 +79,6 @@ def agenda(db, cliente) -> dict:
 
 
 def _orden():
-    from app.models.ai_chat import AIMeeting
     return AIMeeting.meeting_date.desc()
 
 
@@ -88,9 +92,6 @@ def _aware(v: Optional[datetime]) -> Optional[datetime]:
 
 def equipo_de(db, org: str, client_id: str) -> list:
     """Personas del equipo de la cuenta: FDE asignados vigentes y responsables de sus proyectos."""
-    from app.models.fde import AsignacionFde
-    from app.models.project import Project
-    from app.models.user import User
     hoy = comun.hoy()
     ids = {u for (u,) in db.query(AsignacionFde.user_id).filter(
         AsignacionFde.organization_id == org, AsignacionFde.client_id == client_id, AsignacionFde.desde <= hoy,
@@ -103,7 +104,6 @@ def equipo_de(db, org: str, client_id: str) -> list:
 
 
 def huecos(db, cliente) -> list[dict]:
-    from app.services.formato_regional import zona_horaria
     client_id = comun.cliente_de(db, cliente)
     org = cliente.organization_id
     aj = comun.ajustes(db, org)
@@ -136,7 +136,6 @@ def huecos(db, cliente) -> list[dict]:
 
 
 def _ocupados(db, org: str, personas: list[str], desde: datetime, hasta: datetime) -> dict:
-    from app.models.ai_chat import AIMeeting
     salida: dict[str, list] = {}
     for r in db.query(ReservaDelPortal).filter(ReservaDelPortal.organization_id == org,
                                                ReservaDelPortal.con_user_id.in_(personas or [""]),
@@ -167,8 +166,8 @@ def reservar(db, cliente, con: str, inicio: datetime, motivo: str) -> dict:
     db.add(r)
     db.flush()
     comun.auditar_cliente(db, cliente, "book", "portal_reserva", r.id, r.motivo, {"inicio": r.inicio.isoformat()})
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.textos_de_salida import texto
     datos = {"cliente": (comun.ref_cliente(db, org, client_id) or {}).get("nombre") or "", "motivo": r.motivo,
              "cuando": r.inicio.isoformat()[:16].replace("T", " ")}
     notify_user(db, con, "system", texto("ps.aviso.reserva_nueva", None, **datos), None,
@@ -184,7 +183,6 @@ def _reserva(r: ReservaDelPortal, nombres: dict) -> dict:
 
 
 def mis_reservas(db, cliente) -> list[dict]:
-    from app.models.user import User
     filas = db.query(ReservaDelPortal).filter(ReservaDelPortal.organization_id == cliente.organization_id,
                                               ReservaDelPortal.client_user_id == cliente.id).order_by(
         ReservaDelPortal.inicio.desc()).limit(100).all()
@@ -207,8 +205,6 @@ def cancelar_reserva(db, cliente, clave: str) -> dict:
 
 
 def reservas_del_equipo(db, user, todas: bool = False) -> list[dict]:
-    from app.models.client_portal import ClientUser
-    from app.models.user import User
     q = db.query(ReservaDelPortal).filter(ReservaDelPortal.organization_id == user.organization_id)
     if not todas:
         q = q.filter(ReservaDelPortal.con_user_id == user.id)
@@ -223,8 +219,6 @@ def reservas_del_equipo(db, user, todas: bool = False) -> list[dict]:
 
 def decidir_reserva(db, user, clave: str, confirmar: bool, nota: Optional[str]) -> dict:
     """La persona del equipo confirma (crea la reunión de siempre) o rechaza la cita pedida."""
-    from app.models.ai_chat import AIMeeting
-    from app.models.client_portal import ClientUser
     r = db.query(ReservaDelPortal).filter(ReservaDelPortal.organization_id == user.organization_id,
                                           ReservaDelPortal.id == clave).first()
     if r is None:
@@ -256,8 +250,6 @@ def decidir_reserva(db, user, clave: str, confirmar: bool, nota: Optional[str]) 
 
 def accion_a_peticion(db, cliente, reunion: str, accion: str) -> dict:
     """La tarea de un acta pasa a ser una petición del cliente (`accion_reunion`)."""
-    from app.models.ai_chat import AIMeetingAction
-    from app.services.portal_servicio import peticiones
     client_id = comun.cliente_de(db, cliente)
     r = _reuniones_q(db, cliente.organization_id, client_id).filter_by(id=reunion).first()
     a = db.query(AIMeetingAction).filter(AIMeetingAction.meeting_id == getattr(r, "id", ""),

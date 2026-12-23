@@ -27,6 +27,14 @@ from decimal import Decimal
 import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.types import TypeDecorator
+import app.models  # noqa: F401 (registra todos los modelos)
+import warnings
+from app.db.base import Base
+from app.db.contexto_de_tenant import con_empresa
+from app.db.seed_parts.historia._flujos_bpm import completar_flujos_en_bpm
+from app.db.seed_parts.historia.p985_ficheros import dar_ficheros
+from app.models.user import UserStatus
+from contextlib import nullcontext
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +89,8 @@ EXENTAS: dict[str, str] = {
     "resumen_imputaciones_mes": "resumen derivado de las imputaciones; lo construye `resumen_de_imputaciones`",
     "resumen_imputaciones_total": "acumulado del resumen de imputaciones; lo construye `resumen_de_imputaciones`",
     "fts_index": "índice de búsqueda de texto derivado de las demás tablas; lo mantiene el indexador",
+    "resumenes_precalculados": "respuestas ya calculadas de presupuestos, rentabilidad y cumplimiento (PENDIENTE "
+                               "147): una inventada se serviría como cifra real; las crea la pantalla o la tarea",
     "webauthn_credentials": "llaves de acceso (passkeys): una inventada obligaría a esa persona a entrar con una llave "
                             "que no existe",
 }
@@ -140,7 +150,6 @@ def _ajuste_cronometro_terminado(gen, fila: dict) -> None:
 def _ajuste_persona_de_relleno(gen, fila: dict) -> None:
     """Las personas que crea el relleno (para cubrir claves únicas) son bajas antiguas: no entran ni
     cuentan como plantilla activa (la plantilla con historia la siembran los módulos de personas)."""
-    from app.models.user import UserStatus
     fila.update(is_active=False, status=UserStatus.inactive, is_superadmin=False)
     fila.pop("hashed_password", None)
 
@@ -432,7 +441,7 @@ class _Generador:
         if col.table.name not in self._largos:
             try:
                 columnas = sa.inspect(self.db.connection()).get_columns(col.table.name)
-            except Exception:  # noqa: BLE001 — sin reflexión, sin límite
+            except Exception:  # sin reflexión, sin límite
                 logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
                 columnas = []
             self._largos[col.table.name] = {c["name"]: getattr(c["type"], "length", None) for c in columnas}
@@ -707,7 +716,6 @@ def _fila(gen: _Generador, plan: _Plan, indice: int) -> dict:
 
 
 def _clase_de(tabla):
-    from app.db.base import Base
     for mapper in Base.registry.mappers:
         if mapper.local_table is tabla and (mapper.inherits is None or mapper.inherits.local_table is not tabla):
             return mapper
@@ -729,8 +737,6 @@ def _columnas(tabla, mapper) -> dict:
 
 
 def _insertar(gen: _Generador, plan: _Plan, fila: dict) -> None:
-    from app.db.contexto_de_tenant import con_empresa
-    from contextlib import nullcontext
 
     db, mapper = gen.db, plan.mapper
     org = fila.get(plan.col_org) if plan.col_org else None
@@ -774,7 +780,7 @@ def _una_fila(gen: _Generador, plan: _Plan, indice: int) -> tuple[dict | None, s
         try:
             with gen.db.begin_nested():
                 _insertar(gen, plan, fila)
-        except Exception as exc:  # noqa: BLE001 — cualquier rechazo de la base: otro intento
+        except Exception as exc:  # cualquier rechazo de la base: otro intento
             logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
             motivo = f"{type(exc).__name__}: {str(exc).splitlines()[0][:240]}"
             continue
@@ -786,8 +792,6 @@ def _una_fila(gen: _Generador, plan: _Plan, indice: int) -> tuple[dict | None, s
 def _lote(gen: _Generador, plan: _Plan, desde: int, cuantas: int) -> int:
     """Volumen (miles de filas): INSERT core por lotes, agrupado por empresa. Si el lote falla, 0 y
     lo hará `_una_fila`. Solo tablas sin herencia (el ORM escribiría dos tablas)."""
-    from contextlib import nullcontext
-    from app.db.contexto_de_tenant import con_empresa
     filas = [_fila(gen, plan, desde + i) for i in range(cuantas)]
     por_org: dict = {}
     for fila in filas:
@@ -797,7 +801,7 @@ def _lote(gen: _Generador, plan: _Plan, desde: int, cuantas: int) -> int:
             for (org, _), grupo in por_org.items():
                 with (con_empresa(gen.db, org) if org else nullcontext()):
                     gen.db.execute(sa.insert(plan.tabla), grupo)
-    except Exception:  # noqa: BLE001 — el lote entero se deshace; se sigue fila a fila
+    except Exception:  # el lote entero se deshace; se sigue fila a fila
         logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
         return 0
     for fila in filas:
@@ -836,9 +840,6 @@ def _rellenar_tabla(gen: _Generador, tabla, faltan: int, profundidad: int = 0) -
 
 
 def _tablas():
-    import app.models  # noqa: F401 — registra todos los modelos en Base.metadata
-    from app.db.base import Base
-    import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", sa.exc.SAWarning)   # ciclos de claves ajenas: orden aproximado
         return list(Base.metadata.sorted_tables)
@@ -858,7 +859,7 @@ def sembrar(db, ctx) -> dict[str, int]:
         try:
             with db.begin_nested():
                 faltan = minimo_de(tabla.name) - gen.contar(tabla)
-        except Exception as exc:  # noqa: BLE001 — la tabla no existe en la base, p. ej.
+        except Exception as exc:  # la tabla no existe en la base, p. ej.
             logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
             fallos[tabla.name] = f"no se pudo contar: {str(exc).splitlines()[0][:200]}"
             continue
@@ -879,9 +880,7 @@ def sembrar(db, ctx) -> dict[str, int]:
     # - los flujos de los editores, en el BPM y con instancias (`_flujos_bpm`): antes aparecían al arrancar la API
     #   sin ninguna instancia, también los que crea este relleno.
     if gen.recuento.get("documents") or gen.recuento.get("document_versions"):
-        from app.db.seed_parts.historia.p985_ficheros import dar_ficheros
         gen.recuento.update(dar_ficheros(db, ctx))
-    from app.db.seed_parts.historia._flujos_bpm import completar_flujos_en_bpm
     for tabla, n in completar_flujos_en_bpm(db, ctx).items():
         gen.recuento[tabla] = gen.recuento.get(tabla, 0) + n
     return gen.recuento

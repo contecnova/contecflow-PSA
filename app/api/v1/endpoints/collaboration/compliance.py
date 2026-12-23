@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.abac_enforce import enforce_abac
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.collaboration import (
@@ -18,6 +19,7 @@ from app.services.collaboration import audit_log
 from app.services.collaboration import compliance as svc
 from app.services.collaboration._permissions import _org
 from app.core.responses import APIListResponse, APIResponse
+from app.services.collaboration.etiquetas import etiquetas_de_auditoria
 
 router = APIRouter()
 # Auditoria 2026-08 (hallazgo 22). Los 18 puntos de acceso a base de este
@@ -148,9 +150,8 @@ def list_decisions(limit: int = Query(100, ge=1, le=MAX_TAMANO_DE_PAGINA), curre
 
 @router.get("/audit", response_model=APIListResponse[AuditEventOut], summary="Eventos de auditoría",
             dependencies=[Depends(requiere_capacidad("colaboracion.administrar"))])
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def list_audit(request: Request, limit: int = Query(200, ge=1, le=MAX_TAMANO_DE_PAGINA), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    from app.services.collaboration.etiquetas import etiquetas_de_auditoria
     filas = svc.list_audit(db, current_user, limit)
     entidades, personas = etiquetas_de_auditoria(db, _org(current_user), filas)
     items = [

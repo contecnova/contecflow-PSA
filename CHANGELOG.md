@@ -2,7 +2,718 @@
 
 Cambios que afectan a quien implanta, configura o usa contecflow, de lo más reciente a lo más antiguo. La versión que informa la API (`VERSION`, `/health`) es la `23.9.3`; desde el 24-11-2026 las versiones a producción se publican como etiquetas firmadas `vX.Y.Z` con revisión independiente y SBOM ([docs/seguridad/ciclo_de_desarrollo_seguro.md](docs/seguridad/ciclo_de_desarrollo_seguro.md)); hasta la primera, los cambios se agrupan por la migración de base de datos que los acompaña (la cabeza indica en qué punto está una instalación: `alembic current`).
 
-Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMPLANTACION.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
+## 22-12-2026 — Arreglos de la prueba final (PENDIENTE 112, 128, 139, 148, 156, 157; sin migración nueva)
+
+- **Auditoría al confirmar (128):** una fila de `audit_logs` añadida y todavía sin volcar cuando se confirmaba la
+  transacción quedaba **sin encadenar** (`seq` vacío): `before_commit` llega antes del último volcado y la lista de
+  pendientes se miraba antes de él. Ahora se vuelca primero. Además, las filas de la misma transacción con la misma hora
+  se encadenan en el orden en que se añadieron (antes, por su id aleatorio: los pasos de una actualización salían
+  barajados). Test nuevo en `tests/test_auditoria_al_confirmar_128.py`. Coste medido (23-12): las filas aún sin volcar
+  se insertan ya encadenadas (sin consulta de más) y las ya volcadas se encadenan con un solo `UPDATE` en lote por
+  empresa; el asistente del portal vuelve a 30 consultas y la consulta gobernada de una métrica pasa de 19 a 20.
+- **FDE (salud de las cuentas):** de madrugada en Europa una asignación de «hoy» no contaba hasta pasada la medianoche
+  UTC; ahora se decide con el día de cada empresa (`fde/salud._cuentas_vigentes`). Test nuevo.
+- **Errores (112):** una URL bloqueada por la defensa SSRF devuelve su código (`url_red_no_permitida`) en vez del
+  genérico; los catálogos de pasos de aprovisionamiento no válidos, `aprovisionamiento_pasos_no_validos` (es/en/zh).
+- **Importes:** los gastos y sus totales salen como `Dinero` (dos decimales exactos) y la rentabilidad del panel y el
+  listado de proyectos, con `a_float` (sin decimales sueltos de coma flotante).
+- **Búsqueda (157):** en chino, japonés o coreano la pertinencia de fichas usa solo bigramas (las raíces de 5 letras
+  no tienen sentido ahí).
+- **Calidad:** descifrado y el índice de rutas partidos en funciones más pequeñas (complejidad ≤10); recuperadas 255
+  explicaciones de `noqa` que una limpieza había borrado y añadido el motivo a 19 `except` silenciosos.
+- **Capas e imports (156):** subir imports a la cabecera había hecho que 56 imports de `app/core` y `app/db` cargaran
+  servicios y que 290 imports dentro de funciones cerraran un ciclo. Se devolvieron a sus funciones los 167 que lo
+  causaban (226 nombres en 120 ficheros, con su `# import tardío`); los vigilantes de capas y ciclos vuelven a 0.
+- **Contadores en vivo (139):** el oyente lo registran `app/main.py` y `app/worker.py` (importarlo desde
+  `notifications` cerraba un ciclo).
+- **Particionado (148):** la 386 lleva su propia copia congelada de la función de purga (antes llamaba al código
+  actual) y figura en la lista de migraciones destructivas (`alembic/NAMING_CONVENTION.md`).
+- **Portal (108):** la clave ajena `client_user_projects.organization_id` tiene en el modelo el mismo nombre que en la
+  migración 383 (la paridad con PostgreSQL daba una diferencia real).
+- **Servicios sin HTTP:** el logotipo de la empresa se devuelve como `Descarga` y la ruta monta la respuesta; la
+  importación ya no atrapa `HTTPException`.
+- **Avisos al actualizar:** ninguno (sin cambios de datos ni de permisos).
+
+## 22-12-2026 — Informe de índices sin uso (PENDIENTE 151, sin migración)
+
+- **Qué:** `python scripts/indices_sin_uso.py --url …` lista, con las estadísticas reales de una base y en solo lectura,
+  los índices candidatos a retirar (sin únicos, primarias, restricciones, particiones ni los de claves ajenas) y avisa si
+  la ventana de estadísticas es menor de 30 días. No se retira ningún índice: se decide con ≥30 días de producción
+  ([docs/RENDIMIENTO.md](docs/RENDIMIENTO.md)).
+- **Sin cambios** de app, datos, privilegios ni procesos. Avisos al actualizar: ninguno.
+
+## 22-12-2026 — Antivirus con imagen fijada (sin migración)
+
+- **Qué:** el servicio `clamav` del compose (perfil `antivirus`) ya no usa la etiqueta móvil `stable`: por defecto levanta
+  `clamav/clamav:1.5` fijada por digest, así dos despliegues del mismo commit levantan la misma imagen.
+  `tests/test_docker_stack.py::test_ninguna_imagen_usa_latest` ahora evalúa también los valores por defecto `${VAR:-…}`
+  y rechaza `stable`, `edge` y `nightly` sin digest.
+- **Avisos al actualizar:** quien tenga `CLAMAV_IMAGE_TAG=stable` en su `.env` sigue con la etiqueta móvil; quitarla o
+  poner la del `.env.example`. Las firmas viven en su volumen y no se pierden.
+
+## 22-12-2026 — Registro de controles GRC (PENDIENTE 145, sin migración)
+
+- **Qué:** nuevo [docs/grc/REGISTRO_DE_CONTROLES.md](docs/grc/REGISTRO_DE_CONTROLES.md): el registro **auditable** de controles, separado del
+  diario por cambio (`docs/INVENTARIO_GRC_BPM.md`, que no se reestructura y ahora lo dice al principio). **136 controles** (`CTL-001`…)
+  en 9 dominios (acceso y privilegios, auditoría e integridad, RGPD y retención, multiempresa y RLS, cifrado y secretos, operación y
+  rendimiento, calidad de software, IA, integraciones), cada uno con riesgo que cubre, tipo (preventivo, detectivo o correctivo),
+  ejecución (126 automáticos, 9 mixtos, 1 manual), dueño (un rol, nunca una persona), frecuencia, evidencia verificable y las
+  secciones del inventario y el marco (RGPD, ISO 27001, TISAX, WCAG…) que ya constaban. 134 tienen una prueba como evidencia y 15 una tarea
+  programada de `app/worker.py`. Una sección «Brechas conocidas» (10) separa lo que es solo intención o riesgo aceptado: no cuenta como control.
+- **Comprobación:** `python scripts/registro_de_controles.py` (con `--resumen` imprime las cifras) valida que cada fila tenga todos sus
+  campos, ids únicos, dueño, tipo y frecuencia de las listas, y que cada fichero, función de prueba, tarea programada y sección del
+  inventario citados existan. `tests/test_registro_de_controles_145.py` lo exige y pide que cada subsección `7.x` del inventario
+  la cite algún control (una sola exenta, con motivo: 7.46).
+- **Sin cambios** de app, datos, privilegios ni procesos. Avisos al actualizar: ninguno.
+
+## 22-12-2026 — Ficheros más cortos e imports en la cabecera (PENDIENTE 156, sin migración)
+
+- **Qué:** mantenibilidad, sin cambios de comportamiento ni de datos. `app/services/bpmn_engine.py` (2.600 líneas)
+  se parte en `app/services/bpmn_motor/` (`definicion`: lectura, validación, condiciones y variables; `apoyo`: personas,
+  relojes, grafos en caché; `simulacion`; `vistas`: serializar, detalle, listado y bandeja) y queda en 1.139 líneas.
+  **Toda ruta antigua sigue valiendo**: `bpmn_engine` reexporta todos los nombres, también los privados.
+- **Imports dentro de funciones:** de 11.481 a 4.143. Se subieron 7.360 a la cabecera solo cuando no hay ciclo en el
+  grafo de imports, los tests no sustituyen ese nombre (`monkeypatch`, `patch`, `sys.modules`, `reload`), no choca con
+  otro nombre y no añade al arranque una dependencia que hoy no se carga. Los que tienen que quedarse llevan
+  `# import tardío: <motivo>` (1.757: 468 por ciclo, 1.078 porque los tests los sustituyen, 209 porque esa dependencia no
+  se carga al arrancar). Fuera de `try`, sin motivo: 10.651 → 1.487.
+- **Vigilante** `tests/test_ficheros_y_imports_156.py`: ningún fichero por encima del tope (1.500 líneas en `app/`,
+  1.200 en `frontend/src`) salvo los justificados (datos y diccionarios), y la cuota de imports tardíos sin motivo
+  solo puede bajar.
+- **Avisos al actualizar:** ninguno. El registro de `bpmn_engine` mantiene su nombre (`app.services.bpmn_engine`).
+
+## 22-12-2026 — Particionado de `audit_logs`, `notifications` e `imputations` (PENDIENTE 148, migración 386)
+
+- **Qué:** las tres tablas que más crecen pasan a `PARTITION BY RANGE` por fecha en PostgreSQL (`audit_logs` y
+  `notifications` por `created_at`, `imputations` por `date`), **una partición por año** (`PARTICIONES_PERIODO`), con
+  el mismo mecanismo que `security_events` y `ai_usage_logs` (372): particiones futuras creadas por cada `alembic
+  upgrade` y por la pasada diaria `app.worker.aplicar_retencion` (`PARTICIONES_ANTELACION`), partición por defecto y la
+  política RLS copiada a cada partición. En SQLite no cambia nada.
+- **Por qué anual y no mensual (medido):** demo de 10 años = 33 000 imputaciones/año (×10: 330 000), 7 000 avisos/año;
+  con anual, 20 años son ~20 particiones por tabla. Lo que no lleva la fecha (buscar una imputación por `id`, la bandeja
+  por persona) mira cada partición: con 14 particiones y 1 millón de filas, buscar por `id` pasa de 0,16-0,34 ms de
+  planificación + 0,11 ms a 1,1-1,35 ms + 0,31-0,35 ms; mensual multiplicaría eso por 12. Lo que sí lleva fecha gana:
+  un proyecto en un mes, 3,7 ms → 1,4 ms.
+- **Retención por particiones:** `notifications` (tipo de retención `notifications`) se borra por años enteros con
+  `DETACH` + `DROP` cuando la retención fila a fila borraría todas sus filas (empresa con política activa, sin bloqueo
+  legal; `legal_holds` bloqueada durante la comprobación), con una entrada `RETENTION_PARTITION_DROP` en la cadena por
+  partición y empresa. Probado: con política de 365 días en las dos empresas, 7 particiones (245 471 avisos) y 14
+  entradas en la cadena; la de 2025 (aún no vencida entera) se queda. `audit_logs` e `imputations` **no tienen
+  retención**: sus particiones nunca se separan.
+- **Lo que PostgreSQL no admite en una particionada, con la misma semántica por disparadores:**
+  - `audit_logs`: el índice único `ux_audit_logs_cadena` → tabla `audit_log_chain_heads` (cabeza de cada cadena, la
+    mantiene un disparador `SECURITY DEFINER` con el mismo candado por empresa que la aplicación, y **niega un `seq`
+    que no sea mayor que la cabeza**). La aplicación lee la cabeza de ahí: 0,07 ms + 0,03 ms frente a 0,8 ms + 0,31 ms
+    recorriendo las particiones (y 0,16 + 0,05 ms antes, sin particionar). Disparadores de solo añadir en la madre
+    (heredados por cada partición) y el de `TRUNCATE` en cada partición; el rol de la aplicación sin DELETE ni TRUNCATE
+    en ninguna partición ni escritura en las cabezas; la purga del dueño (`purgar_auditoria_de_empresa`) también borra
+    la cabeza. `auditoria_inmutable.instalados` cuenta solo los disparadores de la madre.
+  - `notifications`: `uq_notifications_clave_unica` → índice normal `ix_notifications_clave_unica` + disparador con
+    candado por clave que da el mismo error (`unique_violation` con el mismo nombre de restricción → `IntegrityError`).
+  - `imputations`: las claves ajenas de `timer_sessions.imputation_id` y `sd_ticket_time_logs.imputation_id` →
+    disparadores (`FOR KEY SHARE` al comprobar, `ON DELETE SET NULL` al borrar; cambiar la fecha mueve la fila de
+    partición y no cuenta como borrado). Los modelos siguen declarándolas (SQLite) y `scripts/paridad_postgres.py`
+    las conoce.
+  - Vistas que dependen de las tablas (`ana_v_imputaciones`) se rehacen con su definición, opciones y permisos.
+- **Validado** en un PostgreSQL 16 desechable (Docker) migrado de 001 a 386 con 1 000 001 filas de auditoría, 300 000
+  avisos y 1 000 000 de imputaciones sintéticas: subida, bajada, subida y bajada con recuento, `sum(hashtext(id))`,
+  `sum(seq)`, huella de `entry_hash`, fechas y horas **idénticos**; vista con la misma definición; como rol de la
+  aplicación: `seq` repetido negado, DELETE/UPDATE/TRUNCATE de la cadena negados (también en una partición), aviso
+  repetido negado (también dos en la misma transacción), referencia a una imputación inexistente negada, cambio de
+  fecha conserva la referencia y borrado la pone a NULL, RLS en la madre y en cada partición; escrituras del ORM en
+  los dos modos (`AUDITORIA_ENCADENAR`) y `verificar` de la cadena correcto; traslado desde la partición por defecto
+  de una fila de auditoría de 2035; base nueva («modelos + stamp head», `scripts/migrar.py`); vaciado de
+  `scripts/reset_to_admin_only.py`. `paridad_postgres`: 0 diferencias reales nuevas.
+- Ajustes nuevos: `PARTICIONES_ANIOS_AL_MIGRAR` (25) y `PARTICIONES_CONSERVAR_TABLA_ANTERIOR` (0).
+
+**Avisos al actualizar**
+
+- **Ventana de mantenimiento obligatoria. Migración DESTRUCTIVA** (reescribe las tres tablas y borra la anterior tras
+  comprobar recuento y suma de comprobación en la misma transacción; `scripts/migrar.py` hace `pg_dump` antes porque la
+  detecta como destructiva). Mientras dura, **nadie puede escribir** en las tres tablas (`LOCK ... IN SHARE MODE`), y
+  como toda acción deja rastro en `audit_logs`, la aplicación no puede guardar nada: **parar api, worker y beat**
+  antes de `alembic upgrade` / `setup update`. Tiempo medido (PostgreSQL 16 en Docker de desarrollo, 2,3 millones de
+  filas): **45-59 s la subida** (auditoría 14,7-25,2 s, avisos 8,1-11,8 s, imputaciones 21,9-22,4 s) y **33-42 s la
+  bajada**: 15-25 s por millón de filas; contar con hasta 1 minuto por millón en un servidor con disco lento. Calcular
+  antes: `SELECT relname, n_live_tup FROM pg_stat_user_tables WHERE relname IN ('audit_logs','notifications','imputations');`.
+  Espacio libre: el tamaño de las tres tablas con sus índices (se duplican mientras dura).
+- Si hay filas **encadenadas** de `audit_logs` sin `created_at`, la migración se para sin tocar nada (ponerles fecha
+  rompería su huella): revisarlas a mano. Los avisos sin `created_at` reciben la fecha de envío, de lectura o la actual.
+- Con `PARTICIONES_CONSERVAR_TABLA_ANTERIOR=1` la tabla de antes queda como `<tabla>_antes_386`: ocupa lo mismo y
+  queda **fuera de la retención y de la purga de empresas** (datos personales): borrarla a mano en cuanto se compruebe.
+- `PARTICIONES_PERIODO` vale para las cinco tablas particionadas: dejarlo en `anual`.
+- Los parámetros de autovacuum por tabla (`AUTOVACUUM_TABLAS_GRANDES`, migración 374) no se aplican a una tabla
+  particionada: cada partición usa los de la instalación (las particiones anuales son mucho más pequeñas).
+- Inserciones a mano en `audit_logs` con un `seq` que no sea mayor que la cabeza de su cadena se rechazan
+  (antes, solo los repetidos). Las copias sin encadenar (`seq` vacío) se admiten como siempre.
+- Vuelta atrás: `alembic downgrade 385_resumenes_precalculados` (misma ventana; reconstruye las tablas normales,
+  restaura `ux_audit_logs_cadena`, `uq_notifications_clave_unica` y las claves ajenas, sin perder filas).
+
+## 22-12-2026 — Resúmenes precalculados de presupuestos, rentabilidad y cumplimiento (PENDIENTE 147)
+
+- **Qué rutas:** `/budgets` (lista), `/budgets/summary`, `/budgets/control-board`, `/profitability/summary` y
+  `/projects`, `/governance/compliance/controls/status` y `/grc/compliance-report` sin firmar. Medido antes (sin
+  caché): 1,1-9,3 s en presupuestos, 1,3-1,5 s en rentabilidad, 2,8 s y 161 consultas en cumplimiento.
+- **Cómo:** la respuesta entera se guarda en la tabla nueva `resumenes_precalculados` (por empresa, tipo y parámetros,
+  con RLS) con `calculado_en`. La ruta la lee (una consulta por clave primaria y un `HMGET` en Redis) si es del día,
+  de la misma versión del cálculo, de menos de `RESUMENES_PRECALCULADOS_MAX_EDAD_S` y nadie ha escrito desde entonces
+  en las tablas que leyó (marcas por tabla y empresa de la caché «hasta que cambie»); si no, calcula en vivo como
+  antes y la guarda. Las tablas que se escriben sin parar (imputaciones, tareas, auditoría…;
+  `RESUMENES_PRECALCULADOS_TABLAS_CONTINUAS`) no invalidan: entran como mucho a `MAX_EDAD_S`.
+- **Tarea nueva** `resumenes_precalculados.recalcular_empresa` (cola pesada, cada `RESUMENES_PRECALCULADOS_CADA_MIN`):
+  rehace en cada empresa solo lo que ya no vale o tiene más de `REFRESCO_S`, crea los de por defecto (año en curso,
+  cartera sin filtros, informe) y borra los que nadie lee en `SIN_USO_DIAS`.
+- **Coherencia:** la hora del cálculo va en la cabecera `X-Calculado-En` y, en el estado de controles, en `calculado_en`
+  (el `generated_at` del informe en pantalla es cuándo se midió). El informe **firmado** para el auditor se mide siempre
+  en el momento. Las evidencias subidas se cuentan en vivo.
+- Sin Redis, apagado (`RESUMENES_PRECALCULADOS_ACTIVO=false`) o en la vista de plataforma del superadministrador: la
+  caché del panel de siempre.
+- 8 ajustes nuevos `RESUMENES_PRECALCULADOS_*` (`docs/REFERENCIA_DE_AJUSTES.md`). Test:
+  `tests/test_resumenes_precalculados_147.py`. Detalle: `docs/RENDIMIENTO.md` §11; GRC: `docs/INVENTARIO_GRC_BPM.md` §7.69.
+
+**Avisos al actualizar**
+
+- **Migración** `385_resumenes_precalculados` (tabla nueva y vacía, sin bloqueos; no rellena: la primera apertura de
+  cada pantalla calcula y guarda). Vuelta atrás: borra la tabla (no se pierde nada, es derivada).
+- **Tarea nueva** `app.worker.resumenes_precalculados_recalcular` con su entrada de beat `resumenes-precalculados`, en
+  `TAREAS_PESADAS` (va a `CELERY_COLA_PESADAS` si está puesta). Sin ella todo funciona, pero cada resumen se rehace en
+  la primera apertura tras caducar en vez de en segundo plano.
+- Las cifras de presupuestos y rentabilidad que dependen de imputaciones y tareas pueden ir hasta
+  `RESUMENES_PRECALCULADOS_MAX_EDAD_S` (30 min) por detrás; la pantalla tiene la hora en `X-Calculado-En`.
+
+## 22-12-2026 — Una sola implementación en los módulos «duplicados» es/en (PENDIENTE 129)
+
+- **Medido primero:** los cinco pares (`absence_service` ↔ `ausencias/`, `analytics_service` y
+  `adhoc_analytics_service` ↔ `analitica/`, `documents_service` y `documents_collab_service` ↔ `documentos/`,
+  `jira_service` ↔ `service_desk/jira_sync_service`, `exchange_rate_service` ↔ `currency_rates_service`) son capas (la
+  API de siempre encima del paquete nuevo, que ya delegaba), no copias: funciones públicas definidas en los dos lados de
+  un par, **1 → 0** (`get_rate`). Los duplicados reales eran otros y se han quitado:
+- **Tipos de cambio, una sola fuente en `Decimal`:** `currency_rates_service.tipo_exacto` es el resolutor (directo,
+  inverso o cruzado por EUR, tipo propio de la empresa antes que el global) y devuelve `Decimal`;
+  `tipo_de_cambio` es la misma regla en `float` para los agregados. Definiciones de `get_rate`/`get_rate_inverse`:
+  **3 → 0**. Lecturas de filas de tipos para convertir fuera del resolutor: **2 → 0** (facturas a la moneda de la
+  empresa y la política de gastos leían directo → inverso por su cuenta; ahora también encuentran el cruce por EUR).
+- **Caché de analítica:** `analytics_service` tenía su propio cliente de Redis y un diccionario en memoria **sin
+  tope**; ahora `cache_get`/`cache_set` son una capa fina sobre `app.core.cache_compartida` (memoria con tope
+  `CACHE_COMPARTIDA_MAX_MEMORIA`; la clave lleva la empresa, así `invalidar` la alcanza). `CACHE_COMPARTIDA_ACTIVA=0`
+  apaga también esta caché.
+- **Código muerto fuera:** `absence_service._dias_por_defecto`, `exigir_saldo` y `get_holidays` (sin llamadores; la de
+  Configuración es `settings_service.get_holidays`); en `endpoints/analytics.py`, 6 alias que se volvían a definir
+  dos líneas más abajo.
+- **Vigilante** `tests/test_modulos_unicos_129.py`: ninguna función pública en los dos lados de un par, ningún
+  `get_rate`, un solo resolutor (y en `Decimal`), nadie lee filas de tipos fuera de él, la analítica en la caché común y
+  un solo cliente HTTP de Jira.
+- Rutas públicas y respuestas: sin cambios.
+
+**Avisos al actualizar**
+
+- Imports retirados: `app.services.exchange_rate_service.get_rate` y `app.services.currency_rates_service.get_rate` /
+  `get_rate_inverse`. Sustituto: `currency_rates_service.tipo_exacto(db, de, a, fecha)` (`Decimal` o `None`) o
+  `tipo_de_cambio(...)` (`float` o `None`). El `get_rate` antiguo de `exchange_rate_service` tomaba la fecha por
+  defecto (hoy) y hacía `db.flush()`; ahora la fecha es obligatoria y quien acaba de escribir tipos hace su `flush`.
+- `absence_service.exigir_saldo`, `get_holidays` y `_dias_por_defecto` retiradas (sin uso).
+- La caché de analítica obedece a `CACHE_COMPARTIDA_ACTIVA` (antes siempre activa) y, sin Redis, guarda en memoria
+  como mucho `CACHE_COMPARTIDA_MAX_MEMORIA` claves entre todas las cachés comunes.
+
+## 22-12-2026 — Esquemas de respuesta en las rutas más usadas y una sola forma de paginar (PENDIENTE 149)
+
+- **`response_model` (149):** medido recorriendo `app.routes`, 273 de 3.490 rutas (por método) declaraban esquema de
+  respuesta; ahora 336 (GET: 158 → 221 de 1.428). Las 63 nuevas son los detalles y listados sin esquema de tickets
+  (cola, cola priorizada, portal, detalle, tiempos, vínculos, SLA, seguidores, fusiones, candidatos e IA), clientes
+  (ficha, contactos, licencias, contratos, portal, facturas, tickets, proyectos, 360), gastos (pendientes, todos,
+  equipo, totales, resumen, ficha, justificantes, reparto, política), aprobaciones (flujos, plantillas, diagrama,
+  validación, solicitudes, pendientes de mí y su contador, ficha, auditoría financiera, estadísticas, grupos, enlace
+  del correo, ausencia), personas (cadena de aprobación, preferencias, productividad), proyectos (equipo, miembros,
+  EVM), cobros de una factura, kanban y avisos; `/expenses/my` pasa de `dict` a `GastoSalida`. Los esquemas
+  (`app/schemas/salidas.py`) heredan de `Salida` (`app/schemas/salida.py`): declaran lo que el servicio da siempre,
+  dejan pasar el resto (`extra="allow"`) y codifican el JSON exactamente como antes (sin esquema, `Decimal` salía como
+  número y las fechas con `+00:00`; dentro del sobre, como Pydantic): el frontend recibe los mismos bytes. Sin consultas
+  nuevas: el esquema no lee atributos de objetos ORM.
+- **Una forma de paginar (149):** `page`/`page_size` con `Depends(paginacion)`, el sobre `APIListResponse`
+  (`items` + `meta.total/page/page_size/has_more`) y `X-Total-Count`. Para pasar una ruta antigua sin romper clientes,
+  `Depends(paginacion_compatible)` acepta además `skip`/`offset`/`limit`/`per_page` (`app/core/paginacion.py`). Las
+  rutas existentes no cambian de contrato.
+- **Vigilante** `tests/test_response_model_149.py`: rutas sin esquema (por AST, 3.071) solo pueden bajar; los
+  parámetros de paginación antiguos (`skip` 1 ruta, `offset` 6, `after` 2) no pueden aparecer en más rutas ni
+  aparecer otros.
+
+## 22-12-2026 — Menú lateral más corto por rol y puntos de corte en una sola escala (PENDIENTE 143, 144)
+
+- **Menú por rol (144):** el menú lateral tenía 95 entradas y un rol veía hasta 94 (admin) o 91 (pm) en 10 categorías.
+  Ahora, con «Todo» y la barra ancha, arriba sale **«Lo esencial»** de cada rol (como mucho 10 pantallas: p. ej. pm
+  «Mi día», bandeja, tareas, tiempo, aprobaciones, salud del portfolio, proyectos, Gantt, riesgos y recursos), luego
+  sus 1-3 categorías principales y el resto de categorías dentro de **«Más»**. A primer nivel: admin, pm y jefe de
+  equipo 14 entradas, RR. HH. y empleado 13, externo 7 (tope 15, vigilante `menuPorRol144.test.ts`). No se quita
+  nada: cada pantalla sigue en su categoría, en la búsqueda (⌘K) y en los atajos; no cambian permisos. Se respetan el
+  menú propio de cada persona y el menú por defecto que el administrador fijó por rol (orden y pestañas ocultas; lo
+  oculto tampoco sale en «Lo esencial»). Con la barra plegada a iconos o un espacio de trabajo concreto, como antes.
+  Textos nuevos en es/en/zh (`menu_personal.esencial`, `mas`, `mas_ayuda`) y manual «Entrar y orientarse» al día.
+- **Puntos de corte (143):** 19 anchos distintos en `@media`, `matchMedia` e `innerWidth` → una escala de 6 (480, 640,
+  768, 900, 1024 y 1280; `components/ui/puntosDeCorte.ts`, GUIA_DE_DISENO §5.6). 96 consultas `@media` pasadas a la
+  escala en sintaxis de rango; 12 pantallas con `useMediaQuery('(max-width: …)')` pasan a `hasta(…)`; el chat flotante,
+  el ejecutor móvil de auditorías y el armazón usan las constantes. Cada valor fue al punto más cercano que no cambia
+  nada a 360, 768, 1024, 1280 y 1440 px. Vigilante `puntosDeCorte143.test.ts`.
+- **e2e en teléfono:** `python scripts/e2e.py --movil` pasa los mismos flujos en 360×740 táctil (sin los recorridos
+  del manual, que son de escritorio); informe en `e2e/resultados/ultima_pasada_movil.md`. No se ha ejecutado aún.
+
+### Avisos al actualizar
+
+- El menú lateral cambia de aspecto para todos: «Lo esencial» arriba y casi todas las categorías dentro de «Más».
+  Nadie pierde acceso; avise a los usuarios de que lo que no vean arriba está en «Más» o en la búsqueda (⌘K).
+- En anchos intermedios poco habituales algunas pantallas cambian de disposición en otro punto que antes (p. ej. una
+  rejilla que pasaba a una columna a 720 px ahora lo hace a 640 px; lo que cambiaba a 1200 px ahora a 1024 px). En
+  360, 768, 1024, 1280 y 1440 px no cambia nada.
+
+## 22-12-2026 — Teselas de cartera al instante (PENDIENTE 125)
+
+- Ingresos, costes y margen bruto de la cartera (panel, BI, «Preguntar a los datos») recalculaban toda la cartera en
+  cada tesela: 48 consultas y hasta 0,9 s cada una en la demo de 10 años. Ahora comparten la caché del panel hasta
+  que cambie algo que leyeron: 21 consultas y 85-144 ms. `certificaciones/catalogo/marcos` ya iba bien (8 consultas,
+  <115 ms); los 5,4 s medidos eran la siembra de la primera vez.
+
+## 22-12-2026 — Arreglo: el primer guardado de un script o worker recién arrancado ya no falla
+
+- Un proceso que solo había importado los modelos (scripts de mantenimiento, workers recién arrancados) fallaba en su
+  primer guardado con «deque mutated during iteration»: `app/db/flujos_en_bpm.py` cargaba los adaptadores del BPM
+  dentro del propio evento de guardado y esos módulos registraban más escuchadores (de guardado y de consulta) en
+  mitad del recorrido. Ahora se cargan al terminar de importar los modelos, `app/main.py` o `app/worker.py`, nunca
+  dentro de un evento. La API no lo notaba porque al arrancar ya lo tenía todo importado.
+  Test `tests/test_primer_flush_de_un_proceso_nuevo.py`.
+
+## 22-12-2026 — README como guía de implantación y manual funcional aparte; reloj fijo en los tests (PENDIENTE 155)
+
+- El README pasa de 5.384 a 200 líneas (qué es, arranque rápido e índice). La antigua «Parte A» (§1-§16) está en
+  [docs/GUIA_DE_IMPLANTACION.md](docs/GUIA_DE_IMPLANTACION.md) y la «Parte B» con lo común (§17-§44) en
+  [docs/MANUAL_FUNCIONAL.md](docs/MANUAL_FUNCIONAL.md), con la misma numeración; 53 enlaces del repositorio reencaminados, 0 rotos.
+- Tests: fixture `reloj_fijo` para no depender del día en que se pasan.
+- **Avisos al actualizar:** los enlaces guardados a secciones del README (`README.md#…`) apuntan ahora a la guía o al manual.
+
+## 22-12-2026 — Tipos estrictos en la prueba final, mypy gradual y un único reloj (PENDIENTE 146)
+
+- La prueba final (`scripts/probar_lo_tocado.py`) pasa `tsc` con `tsconfig.strict.json` (había 3 errores ocultos;
+  corregidos) y `mypy` sobre los módulos de `mypy.ini` cuando se toca alguno.
+- 82 funciones locales de «ahora en UTC» repartidas por el código usan ahora `app/core/timeutil.py`.
+- **Avisos al actualizar:** dependencia de desarrollo nueva `mypy==2.5.0` (`pip install -r requirements.txt`).
+
+## 22-12-2026 — «Preguntar a los datos» manda solo las métricas pertinentes (PENDIENTE 157)
+
+- Con las 287 métricas certificadas de serie, cada pregunta mandaba al modelo 41 074 caracteres de catálogo. Ahora van
+  como mucho `ANALITICA_METRICAS_AL_MODELO` (40 por defecto, por empresa en Configuración › analitica; 0 = todas): las
+  de la conversación, las del glosario y de los ejemplos validados siempre, y el resto por parecido con la pregunta.
+  Medido: 5 400-6 700 caracteres por pregunta (−84 %), menos coste y latencia de IA, sin consultas nuevas.
+- **Avisos al actualizar:** ajuste nuevo `ANALITICA_METRICAS_AL_MODELO`; si alguna pregunta habitual deja de encontrar
+  su métrica, añada el término al glosario apuntando a esa métrica o suba el tope.
+
+## 22-12-2026 — Excepciones que no se tragan, `noqa` inútiles quitados y funciones muertas borradas (PENDIENTE 124, 137)
+
+- **`except` silenciosos (124):** de los 221 `except` de `app/` que solo registraban en debug o hacían `pass`, 178 no decían
+  por qué. 28 pasan a `warning` con contexto (auditoría ABAC y de ajustes, eventos y webhooks, enlace de un solo uso por
+  correo sin Redis, pertenencia SSO, desbloqueo de cuentas, alertas de seguridad, ficheros de entorno del sandbox
+  ticket→PR, estadísticas RGPD, invalidación de cachés de credenciales y ajustes) y 146 se quedan en debug con
+  `# motivo: …`. Vigilante `tests/test_excepciones_no_silenciadas_124.py`: cuota 4 (los de `app/main.py`), cero en módulos
+  críticos. Para quien opera: más avisos `warning` en el registro si Redis, el broker o la auditoría fallan.
+- **Limpieza (137):** 699 `noqa` inútiles quitados con `ruff --extend-select RUF100` (`ruff check app` sigue limpio);
+  28 funciones de nivel de módulo sin ninguna referencia borradas (más 11 imports huérfanos); 13 dudosas se dejan. No hay
+  listas de excepciones «por línea» en los vigilantes. Sin migración; no se probó (sin tests por orden).
+
+## 22-12-2026 — Tareas y proyectos por páginas en el servidor, listas virtualizadas y contadores por WebSocket (PENDIENTE 138, 139, 154)
+
+- **Tareas y proyectos por páginas (138):** `tasksApi.list` y `projectsApi.list` hacen UNA petición (la página pedida
+  o la primera de su máximo) en vez de recorrer todas (`todasLasPaginas`). La lista de proyectos (tarjetas, lista y
+  Gantt de cartera) y la vista «Lista» de tareas piden de 50 en 50 con filtros, búsqueda y orden en el servidor
+  (`useListaPaginada`; pie «Se muestran N de M» y «Cargar más» del kit, `CargarMas`). Nuevos `sort` en `GET /tasks`
+  (`title`, `code`, `status`, `priority`, `estimated_hours`, `due_date`, `created_at`, `project_id`,
+  `assignee.full_name`) y en `GET /projects` (`name`, `code`, `project_type`, `status`, `risk_level`, `pm_name`,
+  `start_date`, `end_date_planned`), con «-» descendente y desempate por id (antes `/tasks` no tenía orden y una tarea
+  podía repetirse o faltar entre páginas). `GET /projects?cifra=riesgo|presupuesto` filtra por las tarjetas de la
+  cabecera. Cifras de cabecera agregadas en SQL sobre todas las filas del filtro: `GET /projects/summary` (total,
+  activos, en riesgo, sobre presupuesto, por estado; lo usan Proyectos y el panel de proyectos) y `GET /tasks/summary`
+  (total, por estado, vencidas; el número de cada columna del tablero es el real). Los selectores de proyecto
+  (`useListaDeProyectos`, `useAllProjects`, `ProjectSelect` y siete pantallas) usan `GET /projects/opciones`: todos los
+  visibles, sin coste, avance ni equipo, en dos consultas. «Presupuesto» y «Progreso» de la lista de proyectos y
+  «Real» de la de tareas dejan de ordenarse (se calculan por página; ordenar lo cargado daba un orden falso).
+- **Listas virtualizadas y saldos por páginas (154):** la tabla de proyectos pasa a `VirtualList` (como la de tareas),
+  que ahora avisa al acercarse al final (`onFinal`) para pedir la página siguiente. `GET /absences/balances` acepta
+  `page`/`page_size` y `q`: con `page_size` devuelve la página (`items` + `meta.total`) y solo calcula sus saldos;
+  la pantalla de personas y saldos de Ausencias pagina en el servidor (antes calculaba los de hasta 500 personas, tope
+  fijo en el código). Gantt y `timesheets/team` ya iban por ventana de fechas y por páginas (PENDIENTE 87).
+- **Contadores por WebSocket (139):** avisos, alertas, aprobaciones pendientes y menciones dejan de sondearse cada
+  minuto: al confirmarse un cambio que los mueve, a las personas afectadas les llega `{"type": "contadores",
+  "claves": [...]}` por el WebSocket de avisos (`app/services/contadores_en_vivo.py`) y su navegador pide solo esos
+  contadores (`useContadoresEnVivo`). El contador del chat tampoco se sondea con su socket abierto y se recupera al
+  reconectar. Solo con el socket caído, sondeo lento de respaldo (`POLL_CONTADORES_RESPALDO_MS`, 2 min).
+
+### Avisos al actualizar
+
+- `GET /tasks` sin `sort` ordena ahora por fecha de creación descendente (antes, sin orden definido). Con
+  `con_fechas=true` el orden es el de siempre.
+- `GET /projects` y `GET /tasks` responden 422 a un `sort` fuera de la lista cerrada.
+- `projectsApi.list()` / `tasksApi.list()` del frontend ya no devuelven todas las filas: sin `page_size`, la primera
+  página del máximo (200 proyectos / 500 tareas) con el total en `meta.total`. Para un desplegable de proyectos,
+  `projectsApi.opciones()`.
+- `GET /absences/balances` con `page_size` responde con el sobre de listas (`items`, `meta`); sin él, igual que antes
+  (`data`), con un tope de `MAX_TAMANO_DE_PAGINA` personas en vez de 500.
+
+## 22-12-2026 — Antivirus en todas las subidas, SSRF único, conectores que no prometen y WebSocket con plazo (PENDIENTE 121, 133, 134, 135)
+
+- **Antivirus en todas las subidas (121):** documentos, portal de clientes y de proveedores, gastos y recibos, base
+  de conocimiento, cuaderno, auditorías, importaciones y adjuntos de chat y canales pasan por un único punto
+  (`app/core/antivirus.py`, llamado desde `validate_upload`); antes solo el chat, ausencias, demanda, proveedores y
+  los canales. Infectado → 422 «El antivirus ha bloqueado el archivo» (`antivirus_bloqueado`) y entrada
+  `UPLOAD_BLOCKED` en la auditoría. Con clamd caído decide el ajuste nuevo `CLAMAV_SI_NO_RESPONDE` (`rechazar`, por
+  defecto: 503 `antivirus_no_disponible`; `aceptar`: se guarda con aviso en el log). Envío a clamd por trozos y, en
+  las rutas `async`, fuera del bucle de eventos. Servicio `clamav` (imagen oficial `clamav/clamav`) en el
+  `docker-compose.yml` con perfil propio `antivirus`. Vigilante `tests/test_antivirus_en_subidas_121.py` (las 59 rutas
+  con `UploadFile` llegan al escáner). La importación de componentes de software (admite zip) no pasaba ni por el
+  validador: ahora pasa por el antivirus.
+- **SSRF (134):** nuevo vigilante `tests/test_ssrf_validador_unico.py` (el que citaba `outbound_url.py`), por AST y con
+  el motivo de cada uno de los 18 ficheros que llaman a `httpx`/`urllib` directamente (hosts fijos de la plataforma).
+  Los conectores de reuniones (Teams, Zoom, Meet) seguían URLs de las respuestas (`@odata.nextLink`, `download_url`)
+  con redirecciones sin validar: ahora por `cliente_httpx`. Sustituye al vigilante por expresión regular de
+  `test_seguridad_entrada_salida_2026_11_23.py`.
+- **Conectores que no prometen (133):** HubSpot, Zendesk y ServiceNow salen del mercado de conectores (no tenían
+  código: instalarlos no hacía nada); en las bases ya sembradas no se listan ni se pueden instalar. Sus datos para
+  analítica siguen en los conectores ETL de BI. Retirada la ruta `POST /m365/teams/webhooks/incoming`, que se
+  presentaba como bot de Teams y solo contestaba textos fijos; el bot de Teams es `/integrations/teams/commands`.
+- **WebSocket de avisos (135):** cada envío tiene plazo (`WS_ENVIO_PLAZO_S`) y las sesiones de una persona se
+  atienden a la vez; un cliente que no lee se desconecta (el navegador reconecta solo). El suscriptor de Redis que cae
+  se reinicia solo con espera creciente acotada (`WS_SUSCRIPTOR_ESPERA_INICIAL_S`, `WS_SUSCRIPTOR_ESPERA_MAX_S`);
+  antes esperaba 30 s y solo volvía con una conexión nueva.
+
+### Avisos al actualizar
+
+- **Con `CLAMAV_ENABLED=true`**, las subidas que antes no pasaban por el antivirus ahora sí: con clamd caído **se
+  rechazan** (503) salvo `CLAMAV_SI_NO_RESPONDE=aceptar`. Una respuesta de clamd que no es veredicto (p. ej. fichero
+  mayor que su `StreamMaxLength`, 25 MB en la imagen oficial) ya no se da por buena: sigue ese ajuste. Sube
+  `StreamMaxLength` hasta `MAX_FILE_SIZE_MB` (docs/DESPLIEGUE.md). Sin `CLAMAV_ENABLED` solo se detecta la firma de
+  prueba EICAR, que ahora se rechaza en todas las subidas.
+- Retirada `POST /api/v1/m365/teams/webhooks/incoming` (pedía sesión de usuario, Teams no podía llamarla).
+- HubSpot, Zendesk y ServiceNow desaparecen del mercado; las instalaciones que hubiera no se borran (nunca hicieron
+  nada) y siguen en la base.
+- 4 ajustes nuevos con defecto seguro: `CLAMAV_SI_NO_RESPONDE`, `WS_ENVIO_PLAZO_S`, `WS_SUSCRIPTOR_ESPERA_INICIAL_S`,
+  `WS_SUSCRIPTOR_ESPERA_MAX_S` (docs/REFERENCIA_DE_AJUSTES.md, `.env.example`). Volumen nuevo regenerable
+  `contecflow_clamav_data` (solo con el perfil `antivirus`). Sin migración.
+
+## 22-12-2026 — Límites, plazos y topes de listas a ajustes (PENDIENTE 122, 123, 141)
+
+- **Límites de peticiones por tipo de operación (141):** las 153 rutas con `@limiter.limit("N/minute")` escrito a mano
+  leen ahora uno de 21 ajustes `RATE_LIMIT_*` (login, verificación de códigos, passkey, envío de código, RGPD, lectura,
+  consulta, escritura, escritura sensible, subida, exportación, proceso pesado, formulario público, IA, guardado
+  automático, webhooks de terceros y de voz…). Cada defecto es el valor que tenía la ruta. Vigilante
+  `test_sin_limite_de_peticiones_literal`.
+- **Plazos de negocio (122):** 37 `timedelta(...)` que eran reglas (avisos de caducidad, ventanas de detección de
+  seguridad, recordatorios, márgenes de refresco de tokens, ventanas de análisis) pasan a 37 ajustes con su mismo
+  valor (grupo `plazos_de_negocio_config.py`). Los `timedelta` de pura aritmética de calendario se quedan; el
+  vigilante `test_sin_timedelta_de_negocio_literal` fija una cuota medida (192) que solo puede bajar.
+- **Topes de listas (123):** los 36 `.limit(N)` con N > 500 usan `MAX_LISTA_COMPLETA` (1000), `MAX_LISTA_SIN_PAGINAR`
+  (2000), `MAX_EXPORTACION_POR_PETICION` (5000) y la nueva `MAX_INFORME_COMPLETO` (10000). Los 10 listados simples
+  que devuelven una lista sin sobre avisan en el log cuando llegan al tope (`avisar_si_tope`). Vigilante
+  `test_sin_limit_grande_literal`.
+
+### Avisos al actualizar
+
+- 58 ajustes nuevos (21 `RATE_LIMIT_*` y 37 de plazos), todos con el valor que ya tenía el código: **el comportamiento
+  por defecto no cambia**. Documentados en `docs/REFERENCIA_DE_AJUSTES.md` y comentados en `.env.example`.
+- Sin migración. `MAX_INFORME_COMPLETO` es una constante nueva de `app/core/constantes.py`.
+
+## 22-12-2026 — Pantallas: riesgo, números, contraste, idiomas del portal, peticiones al entrar y errores tragados (PENDIENTE 109-111, 131, 132, 152, 153)
+
+- **Riesgo de proyecto (109):** la tarjeta enseñaba a la vez «BAJA» (el riesgo del proyecto) y «Riesgo crítico» (la
+  previsión del modelo). Ahora un solo indicador, el riesgo del proyecto («Riesgo alto»…), el mismo de la cifra
+  «En riesgo», del filtro, de la columna de la lista y de las reglas de BPM; la previsión del modelo pasa a la ficha
+  con su nombre («Previsión de desvío:»), así `/projects` ya no pide una previsión por tarjeta. Nada de riesgo en
+  proyectos cerrados, completados, cancelados o archivados, y las cifras «En riesgo» y «>90 % presupuesto» (y sus
+  filtros) solo cuentan los que siguen en marcha.
+- **Números en el idioma (110):** los 71 `.toFixed()` de las pantallas pintaban «35.8» también en castellano. Pasan a
+  `fmtFijo`/`fmtNumber` (idioma activo, formateador reutilizado). Regla nueva de ESLint
+  `contec/sin-tofixed-en-pantalla` (error en pages y components; excepción por línea con motivo, solo las coordenadas
+  del gráfico SVG del portal).
+- **Contraste (111):** el contador del menú era invisible en slate (1:1). Pasa a `--text-2` (≥ 5,06:1 en los 6 temas) y
+  los otros 8 textos con `--text-4` a `--text-3`. Vigilante que calcula el contraste de los pares de texto de cada tema
+  y prohíbe `color: var(--text-4)`.
+- **Idiomas del portal por demanda (131):** el portal descargaba los 8 diccionarios (632 KB) al abrirse, y también
+  pantallas del operador que solo querían la lista de idiomas. Ahora cada idioma es un trozo aparte que se descarga
+  al usarlo (el activo y el castellano de respaldo).
+- **Peticiones al entrar (132):** el superadmin sin empresa elegida ya no pide de fondo `/settings/general`,
+  `/ws/ticket` ni `/collaboration/notifications` (3×409 en cada entrada; el 409 `empresa_requerida` sigue siendo la
+  respuesta correcta de una ruta de datos y abre el selector cuando la persona abre una pantalla). Quien no tiene
+  `demanda.config` no pide el catálogo del configurador de demanda (403 en cada visita a Demanda).
+- **Formularios (152):** el de gastos no repite la etiqueta como texto de ejemplo y la ayuda de kilómetros sale entera
+  debajo del campo; «Eliminar» una persona pasa al menú «…» de su fila (componente nuevo del kit `MenuDeAcciones`,
+  el mismo que ya usaba el cuaderno); «Primeros pasos» del portal sale debajo de la cabecera del inicio.
+- **Errores tragados (153):** los 18 `.catch(() => {})`/`() => null` dejan rastro en la consola
+  (`utils/registrarFallo`); si falla la subida de auditorías hechas sin conexión, se avisa a la persona (antes parecía
+  subida).
+
+### Avisos al actualizar
+
+- Las capturas del manual de proyectos (`proyectos-lista`) y del portal cambian: rehacerlas con
+  `python scripts/e2e.py --capturas`.
+
+## 22-12-2026 — HSTS, portal sin datos personales en el navegador y API sin documentación en staging (PENDIENTE 150)
+
+- La web envía HSTS cuando se entra por HTTPS (también detrás de un balanceador que lo indique con
+  `X-Forwarded-Proto`).
+- El portal de clientes ya no guarda en el navegador el nombre, el correo ni los identificadores de la persona; solo
+  sus preferencias de idioma. Lo que guardaban versiones anteriores se borra al abrir el portal.
+- Swagger/ReDoc/OpenAPI tampoco se publican en staging (se abren con `EXPOSE_API_DOCS=1`).
+
+### Avisos al actualizar
+
+- Si tu staging usaba `/api/v1/docs`, define `EXPOSE_API_DOCS=1`.
+- Si el sitio aún no está listo para HTTPS permanente en todos sus subdominios, no lo sirvas por HTTPS con este nginx
+  hasta que lo esté: HSTS se recuerda dos años en el navegador.
+
+## 22-12-2026 — Los secretos guardados ya no dependen de SECRET_KEY (PENDIENTE 140)
+
+- Los secretos cifrados sin KMS (integraciones, MFA, licencias…) tienen su propio llavero, `FIELD_ENCRYPTION_KEYS`,
+  en vez de una clave derivada de `SECRET_KEY`. Lo guardado antes se sigue leyendo.
+
+### Avisos al actualizar
+
+- `setup start`/`update` genera `FIELD_ENCRYPTION_KEYS`. Después, una vez: `python scripts/recifrar_campos.py` (cuenta)
+  y `python scripts/recifrar_campos.py --aplicar` (recifra). Mientras quede algo sin recifrar, no quites `SECRET_KEY`
+  ni `SECRET_KEY_PREVIOUS`.
+- Guarda `FIELD_ENCRYPTION_KEYS` con las demás claves del despliegue: sin ella, lo cifrado con ella es irrecuperable.
+
+## 22-12-2026 — El registro de auditoría ya no frena a la empresa entera (PENDIENTE 128)
+
+- Cada fila del registro de auditoría se encadenaba con la anterior de su empresa en el momento de escribirse, con un
+  candado que duraba hasta el final de la transacción: una importación larga dejaba esperando a todo lo demás de esa
+  empresa. Ahora se encadena justo antes de confirmar, con el candado solo ese instante. La cadena es la misma.
+
+### Avisos al actualizar
+
+- Ajuste nuevo `AUDITORIA_ENCADENAR` (`al_confirmar` por defecto; `al_insertar` vuelve al modo anterior).
+- Quien lea `seq`/`entry_hash` de una fila de auditoría antes del commit de su transacción los verá vacíos.
+
+## 22-12-2026 — Menos coste fijo por petición, Redis de caché aparte y exportador acotado (PENDIENTE 120 y 130)
+
+- La API tiene 3 499 rutas y cada petición las recorría hasta tres veces (límite de peticiones, métricas y router):
+  hasta ~10 ms de CPU por recorrido para rutas del final de la lista. Ahora un índice por prefijo deja solo las
+  candidatas, con el mismo resultado.
+- Tres middlewares de cada petición (errores, cabeceras de seguridad y registro) pasan a ASGI puro: una tarea y un
+  canal de memoria menos cada uno. La duración registrada de una petición llega ahora hasta el último byte enviado.
+- La caché va a su propio Redis (`redis-cache`, expulsa lo menos usado); el principal sigue siendo la cola de tareas y
+  ya no se llena con caché.
+- El exportador de métricas de PostgreSQL usa un rol de solo estadísticas con topes (15 s por consulta, 256 MB de
+  temporales) en vez del superusuario.
+
+### Avisos al actualizar
+
+- `setup start`/`update` genera `MONITOR_DB_USER`/`MONITOR_DB_PASSWORD` y `migrate` crea el rol. Si despliegas sin
+  `setup`, defínelas y ejecuta `python -m app.db.rls`, o el exportador no podrá conectar.
+- Servicio nuevo `redis-cache` en el compose. Sin él la caché sigue funcionando en la memoria de cada proceso.
+- Ajustes nuevos: `REDIS_CACHE_URL`, `MONITOR_DB_USER`, `MONITOR_DB_PASSWORD`, `MONITOR_DB_STATEMENT_TIMEOUT_MS`,
+  `MONITOR_DB_TEMP_FILE_LIMIT_MB`.
+
+## 22-12-2026 — PgBouncer y gunicorn con precarga, opcionales (PENDIENTE 118 y 119)
+
+- Servicio `pgbouncer` (perfil `pgbouncer`) en modo transaction delante de la API: el servidor ve como mucho
+  `PGBOUNCER_POOL` conexiones de la API, sean cuantos sean los workers y las réplicas (docs/DESPLIEGUE.md §H).
+- `API_SERVIDOR=gunicorn` arranca la API con gunicorn y `--preload`: la app se importa una vez y los workers la
+  comparten (deploy/gunicorn_conf.py). Por defecto sigue uvicorn.
+
+### Avisos al actualizar
+
+- Nada cambia si no se activan. Para PgBouncer: `COMPOSE_PROFILES=app,pgbouncer`, `API_DB_DIRECCION=pgbouncer:6432`
+  y `DB_A_TRAVES_DE_PGBOUNCER=1`. Sin `DB_A_TRAVES_DE_PGBOUNCER=1`, PgBouncer rechaza la conexión de la API.
+- Dependencias nuevas en Linux: `gunicorn` y `uvicorn-worker` (la imagen se reconstruye en `setup update`).
+- Ajustes nuevos: `DB_A_TRAVES_DE_PGBOUNCER`, `DATABASE_DIRECT_URL`.
+
+## 22-12-2026 — Tareas en segundo plano con topes y cola de pesadas (PENDIENTE 117)
+
+- Toda tarea de Celery tiene tope de tiempo (30 min; 2 h las pesadas y las de documentos), ajustable.
+- Si el worker muere a mitad, la tarea vuelve a la cola en vez de perderse (`acks_late`); cada proceso reserva una sola
+  tarea, así una larga no deja cortas esperando detrás.
+- Las tareas largas (reindexar, purgar empresas, entrenar modelos, cargar almacenes, retención) van a la cola
+  `pesadas`; en docker-compose las atiende el nuevo servicio `worker-pesadas`, junto con las de documentos.
+- Los resultados de las tareas ya no se guardan en Redis (nadie los leía).
+
+### Avisos al actualizar
+
+- **docker-compose**: aparece el servicio `worker-pesadas` y `worker` deja de consumir `documentos`. `setup start`
+  lo levanta; si despliegas con otra herramienta, añade un worker con `-Q documentos,pesadas`, o lo pesado se queda
+  en Redis.
+- **Workers arrancados a mano**: añade `pesadas` a `-Q`, o deja vacío `CELERY_COLA_PESADAS`.
+- Ajustes nuevos (todos con valor por defecto): `CELERY_TAREA_LIMITE_S`, `CELERY_TAREA_AVISO_S`,
+  `CELERY_TAREA_PESADA_LIMITE_S`, `CELERY_TAREA_PESADA_AVISO_S`, `CELERY_COLA_PESADAS`, `CELERY_CONFIRMAR_AL_TERMINAR`,
+  `CELERY_PREFETCH`, `CELERY_GUARDAR_RESULTADOS`, `CELERY_RESULTADOS_CADUCAN_S`.
+- Entrega «al menos una vez»: tras una caída del worker, un correo o webhook que estaba a medias puede repetirse.
+
+## 22-12-2026 — Rutas con sesión de sistema, auditoría inmutable y proyectos del cliente (PENDIENTE 106-108)
+
+- **Rutas sin usuario** (webhooks, enlaces con token, entrada): las 88 revisadas una a una
+  ([docs/seguridad/rutas_con_sesion_de_sistema.md](docs/seguridad/rutas_con_sesion_de_sistema.md)). Las que resolvían
+  la empresa y no la publicaban ya lo hacen (GitHub/GitLab, Adobe Sign, OAuth de colaboración, `userinfo`, página de
+  estado, entrada del portal y Slack). El token de BI embebido de una empresa ya no vale con el `org_id` de otra
+  (401 `bi_token_otro_panel`); un aviso de Teams sin elementos da 403; el auditor externo de Auditorías ya no carga
+  hasta 500 auditorías por petición.
+- **Registro de auditoría**: el rol de la aplicación ya no puede borrar ni vaciar `audit_logs` ni escribir permisos de
+  purga. La purga de una empresa tras su cuarentena la hace la función `purgar_auditoria_de_empresa` del dueño del
+  esquema (solo con la cuarentena vencida y sin bloqueo legal).
+- **Usuarios del portal**: sus proyectos llevan la empresa (con RLS). Dar a un usuario del portal un proyecto de otra
+  empresa, o uno que no existe, da **400** al crearlo y **404** al editarlo (`proyecto_no_encontrado`); antes se
+  ignoraba en silencio. El alta ya no hace una consulta por proyecto.
+- UAT: caso nuevo UAT-POR-094 (docs/uat/20_portales_externos.md). Detalle: docs/seguridad/multitenant.md §10.
+
+**Avisos al actualizar:**
+
+- Migración **383** (`383_proyectos_del_cliente_con_empresa_y_purga_del_dueno`, con bajada): añade
+  `client_user_projects.organization_id` NOT NULL, su índice (`CONCURRENTLY`) y su política, y **borra los accesos de
+  usuarios del portal a proyectos de otra empresa** (los cuenta en el registro de la migración). Revisar ese aviso
+  tras migrar.
+- Los **REVOKE** al rol de la aplicación los aplica `python -m app.db.rls` (el servicio `migrate` del compose ya lo
+  ejecuta) y la propia migración si `APP_DB_USER` está definido. Con un rol de aplicación propio, ejecutar
+  `python -m app.db.rls` tras migrar. Cualquier script que borrara `audit_logs` con el rol de la aplicación dejará de
+  poder hacerlo: la única vía es la purga de la baja.
+
+## 22-12-2026 — Dinero exacto y moneda de la empresa (PENDIENTE 105 y 114)
+
+- **Dinero en `Decimal` en las facturas** (antes `float` y `round(…, 2)`, que redondea al par y arrastra el error
+  binario: el IVA del 21 % de 12,50 € salía 2,62 en vez de 2,63, y una factura de ¥1234,50 se cobraba en Stripe
+  como ¥1234). Una sola utilidad,
+  `app/core/dinero.py` (línea, IVA, totales, sumas, proporción, divisa, unidades menores; mitad hacia arriba, un solo
+  redondeo por importe). La usan alta y edición de facturas, resumen por estado, cobros y pagos, rectificativas,
+  facturas de hitos y recurrentes, vista previa desde imputaciones, Stripe (enlace y aviso), portal del cliente,
+  envío a la contabilidad externa, informe multimoneda y las cifras de facturas del asistente.
+- Las columnas de importe de `invoices` e `invoice_lines` se leen como `Decimal` (`MoneyExact`; mismo NUMERIC(18, 2)
+  en la base, **sin migración**). La API **no cambia de forma**: los importes siguen saliendo como número JSON.
+- Una línea de factura con un precio o una cantidad que no es un número da **422** (`dem_valor_no_valido`) en vez de 500.
+- **Moneda de la empresa** (PENDIENTE 114): un cobro o pago de una factura sin moneda, y el pago del portal, toman la
+  de su empresa en vez de «EUR». **Hora de quien pide**: el año y el mes por defecto de ausencias, OKR, saldos de
+  vacaciones y la vista previa de numeración, la hora de los mensajes de prueba de Slack/Teams y la del PDF de
+  campañas dejan de salir de la zona del servidor (`app/core/timeutil`; 12 `datetime.now()` sin zona → 0).
+- Vigilantes: `tests/test_dinero_decimal_105.py` (casos de céntimos; servicios de facturación y cobro sin `float(`
+  sobre importes; en el resto de `app/`, cuota que solo baja: `float(` sobre importes 315 → 272, `round(float(` 83 → 81)
+  y en `tests/test_sin_hardcode.py` `or "EUR"` y `datetime.now()` sin zona. Detalle: docs/FACTURACION_COBROS.md
+  §Dinero exacto.
+
+**Avisos al actualizar:**
+
+- Integraciones que leen la API: sin cambios (número JSON). Quien use los **servicios de Python** directamente
+  (scripts, extensiones) recibe `Decimal` en los importes de facturas y líneas: operar con `float` da `TypeError`;
+  convertir con `app.core.dinero` (`a_decimal`, `a_float`).
+- Algunos importes pueden variar **un céntimo** respecto de lo calculado antes (casos de mitad exacta: antes al par o
+  hacia abajo por el binario, ahora hacia arriba). Las facturas ya emitidas no se recalculan.
+
+## 22-12-2026 — Tiempos límite en la base y control de admisión (PENDIENTE 100 y 101)
+
+- **Tiempos límite de PostgreSQL** (antes ninguno: `SHOW` daba 0 y una consulta desbocada retenía su conexión para
+  siempre). Cada conexión de la aplicación se abre con `statement_timeout` e `idle_in_transaction_session_timeout`:
+  API 30 s y 5 min; worker de Celery (perfil «tareas») 15 min y 1 h; las tareas que corren dentro de la API usan los
+  de tareas en su transacción. La analítica sigue con el suyo y las migraciones no llevan límite. Una consulta
+  cortada devuelve **503 `operacion_demasiado_larga`** traducido (es/en/zh), no un 500.
+- **Control de admisión** (con 60 peticiones a la vez y un worker, p95 de 19 s y 500 por pool agotado): cada proceso
+  de la API deja dentro como mucho tantas peticiones como conexiones tiene su pool; la que no cabe espera hasta 2 s y
+  si no, **503 `servidor_ocupado` con `Retry-After`** («vuelve a intentarlo en N s», traducido). El pool agotado da el
+  mismo 503 en vez de 500. Fuera del control: WebSocket, `/health`, `/ready`, `/metrics` y estáticos. Métrica
+  `contecflow_peticiones_rechazadas_por_carga_total{motivo}`.
+- Pantallas: una consulta que recibe 503 `servidor_ocupado` se reintenta tras su `Retry-After` (antes, a 1 s fijo) y una `operacion_demasiado_larga` no se repite (repetirla tardaría lo mismo) (`frontend/src/lib/opcionesDeConsultas.ts`).
+- Ajustes nuevos: `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `DB_TAREAS_STATEMENT_TIMEOUT_MS`,
+  `DB_TAREAS_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `ADMISION_ACTIVA`, `ADMISION_MAX_PETICIONES`, `ADMISION_ESPERA_MAX_MS`,
+  `ADMISION_REINTENTAR_TRAS_S`, `ADMISION_RUTAS_EXCLUIDAS`, `ADMISION_AVISO_CADA_S`, `API_HILOS`; en el compose,
+  `API_LIMITE_CONCURRENCIA` (`--limit-concurrency` de uvicorn, apagado). Detalle y porqué: docs/RENDIMIENTO.md §8.
+
+**Avisos al actualizar:**
+
+- Una sentencia de la API que tarde más de **30 s** ahora se cancela (503 `operacion_demasiado_larga`); una
+  transacción abierta sin actividad más de **5 min** cierra su sesión. Si alguna operación legítima lo necesita, subir
+  `DB_STATEMENT_TIMEOUT_MS` o llevarla al worker; `0` devuelve el comportamiento anterior.
+- Bajo carga, parte de las peticiones reciben **503 con `Retry-After`** en vez de esperar: es lo buscado. Para
+  volver a lo de antes, `ADMISION_ACTIVA=false`.
+- **Con PgBouncer** en modo transaction (no admite `options` en el arranque): poner los cuatro `DB_*_TIMEOUT_MS` a `0`
+  y fijarlos en la base con `ALTER ROLE <rol_app> SET statement_timeout = '30s'` (y el resto).
+- El nuevo plazo y el límite aplican al recrear `api`, `worker` y `migrate` (`docker compose --profile app up -d`).
+
+## 22-12-2026 — Panel del empleado con métricas de serie certificadas (PENDIENTE 102)
+
+- **Qué fallaba (medido en el e2e):** las 287 métricas que trae contecflow se sembraban «en borrador» y solo las veía
+  quien gestiona el catálogo. El empleado y RR. HH. recibían 403 en su panel (25 en el e2e: horas imputadas ×6,
+  tickets, SLA…), «Mi día» decía «La métrica «Horas imputadas» no está certificada» y el resumen ejecutivo
+  (`exec_kpi_summary`) se quedaba sin sus 8 cifras.
+- **Ahora:** una métrica de serie con la definición de fábrica tal cual, que compila (o cuyo cálculo existe), la
+  **certifica el producto** al sembrarla: sin persona, con un evento `APPROVE` en la cadena de auditoría
+  (`analitica.certificar.sistema`, con cada clave y su huella). Las de la empresa (creadas o editadas) siguen naciendo
+  en borrador y las certifica un administrador distinto de quien las creó. Una versión nueva que cambia la definición
+  de una de serie hace caducar la certificación anterior y certifica la nueva (los dos eventos auditados); las
+  retiradas no se tocan. La ficha dice «Certificada: El producto (definición de fábrica)».
+- **Panel:** si aun así una tarjeta no recibe la cifra oficial por estar sin certificar o retirada, quien no gestiona
+  el catálogo ve solo «Dato del panel» (es/en/zh); quien lo gestiona ve el motivo y «Ver la métrica en el catálogo».
+- **«Preguntar a los datos»:** el modelo ya no ve las métricas que exigen una capacidad que quien pregunta no tiene.
+- **Informe de cumplimiento:** el control de certificación cuenta aparte `certified_by_product`.
+- Rendimiento medido: la comprobación de las 287 definiciones tarda 1,5 s una vez por proceso (caché por huella);
+  después, 14 ms; en una empresa ya al día no compila nada.
+- Docs: [docs/MOTOR_ANALITICO.md §22](docs/MOTOR_ANALITICO.md), GRC en [INVENTARIO_GRC_BPM.md §7.56](docs/INVENTARIO_GRC_BPM.md);
+  UAT-MIT-268 y UAT-BI-191; manual «Mi día» y «Preguntar y métricas».
+
+**Avisos al actualizar:** sin migración. En el **primer arranque** tras actualizar, cada empresa ya sembrada pasa a
+«Certificada» todas sus métricas de serie que estén en borrador con la definición de fábrica (queda un `APPROVE` por
+empresa en la auditoría). Si una empresa quería alguna fuera de uso, que la **retire** (las retiradas se respetan).
+Ya no hace falta certificar a mano `personas_activas` ni las 14 de auditorías (PENDIENTE 5).
+
+## 22-12-2026 — Paginación real en 24 listados (PENDIENTE 116)
+
+- Ausencias (mías y pendientes), automatizaciones, reservas (y sus claves de API y recurrentes), CAB (pendientes,
+  ventanas, disparadores), cambios pendientes, calendarios de SLA y festivos de la CMDB, e-firma, tipos de incidencia,
+  hitos (y su panel), OKR, tablas de tarifas, competencias (catálogo, de la persona e historial) y formación (cursos,
+  inscripciones, certificaciones) recibían `page`/`page_size` y devolvían **todas** las filas con `meta.total` = las
+  devueltas: la página 2 repetía la 1. Ahora: sin `page_size`, la lista entera hasta `LIST_MAX_ROWS` (como antes para
+  quien no pagina); con `page_size`, la página pedida, el total real y `has_more`. E-firma pagina en SQL.
+- `APIListResponse.pagina(items, page, page_size)`; vigilante `tests/test_paginacion_real_116.py` (ningún endpoint
+  recibe `page` para no usarlo).
+
+**Avisos al actualizar:** un cliente de la API que pedía `page_size` en estos listados y leía todo lo que llegaba
+ahora recibe solo esa página (con `meta.total` real): que siga `has_more`.
+
+## 22-12-2026 — Prueba de carga reproducible (PENDIENTE 104)
+
+- `scripts/prueba_de_carga.py` y `make carga`: varias personas a la vez contra una API aislada (base y Redis propios,
+  RLS, datos de volumen) o contra una instalación (`contra`, solo lectura salvo `--escritura`). Mide pet/s,
+  p50/p95/p99, errores y rechazos 503 por nivel y por ruta; configuración y umbrales en
+  `docs/rendimiento/carga.json`; sale con código 1 si no cumple. docs/RENDIMIENTO.md §9.
+- `scripts/datos_de_volumen.py`: `limpiar` y `levantar` borran también los volúmenes (`docker rm -fv`; dejaban unos
+  450 MB por pasada).
+
+**Avisos al actualizar:** ninguno.
+
+## 22-12-2026 — Errores sin texto interno, tests que comprueban algo y topes de página con nombre (PENDIENTE 112, 113 y 115)
+
+- **112.** 38 sitios devolvían `{"error": str(exc)}` y 7 más metían la excepción en un texto: el mensaje interno (en
+  inglés, con URLs, cuerpos de respuesta de terceros o detalles de la base) llegaba a la API, a la pantalla, a la IA, a
+  los historiales de flujos y automatizaciones y al registro de sincronización de conectores. Ahora
+  `app/core/resumen_de_error.resumen_de_error(exc)` devuelve `error` (texto del catálogo), `code` y `params`, que la
+  interfaz traduce; el detalle queda en el registro. Un tercero que responde con estado HTTP sale como
+  `servicio_externo_http` («DocuSign ha respondido con el estado HTTP 401…»), sin su cuerpo (mismo criterio que la
+  CMDB desde el 09-12). Los errores de los conectores ETL redactados a mano pasan a códigos traducidos
+  (`etl_entidad_no_soportada`, `etl_falta_url`, `etl_ruta_de_datos_sin_campo`, `etl_conector_desconocido`).
+  Vigilante: `tests/test_sin_hardcode.py::test_sin_error_con_texto_de_excepcion`.
+- **113.** `test_mark_notification_as_unread` era solo `pass` y pasaba siempre: ahora crea el aviso y comprueba que
+  marcarlo como no leído borra la fecha de lectura. Vigilante nuevo `tests/test_tests_comprueban_algo_113.py`: ningún
+  test vacío y no crecen los tests sin ninguna comprobación (30 medidos, la mayoría «no lanza»).
+- **115.** Los 64 topes numéricos de `limit`/`page_size`/`top_n` (40 ficheros) usan constantes con nombre de
+  `app/core/constantes.py`: `MAX_TAMANO_DE_PAGINA` (200), `MAX_SUGERENCIAS` (50), `MAX_LISTA_LARGA` (500),
+  `MAX_LISTA_COMPLETA` (1000), `MAX_LISTA_SIN_PAGINAR` (2000), `MAX_EXPORTACION_POR_PETICION` (5000). El vigilante
+  vigila cualquier número, no solo `le=200`, y ya no exime a Jira.
+
+**Avisos al actualizar:** quien lea por API el campo `error` de estas respuestas (pruebas de conexión, sincronización
+de conectores, flujos, e-firma, tipos de cambio) recibe el texto del catálogo y puede usar `code`/`params`. Los topes
+que eran 100 o 120 pasan a 200 y los de 20 o 30 a 50 (se admite más, no menos).
+
+## 22-12-2026 — Vulnerabilidades aceptadas con motivo (PENDIENTE 103)
+
+- `pip-audit` encontró **CVE-2026-137940** en Pillow 13.0.0 (`ImageMath`: división o módulo INT32_MIN/-1 en
+  imágenes de modo I tumba el proceso). contecflow no usa `ImageMath` (0 usos): no hay exposición. Aún no hay versión
+  corregida.
+- Registro único `docs/seguridad/vulnerabilidades_aceptadas.json`: una vulnerabilidad solo deja de bloquear si tiene
+  motivo, el código vulnerable no se usa, la versión coincide con el lock y no ha caducado (máx. 90 días).
+  `scripts/release.py` la deja en el informe como `aceptadas`; `scripts/ci_local.sh` y `make pip-audit` la ignoran
+  con `--ignore-vuln` solo mientras está vigente. `python scripts/vulnerabilidades_aceptadas.py --listar`.
+
+**Avisos al actualizar:** ninguno. Cuando salga la versión de Pillow que la corrige, subirla en los locks y quitar
+la aceptación (el vigilante avisa si la versión del lock cambia).
 
 ## 21-12-2026 — Importar desde Excel (PENDIENTE 98 y 99)
 
@@ -377,7 +1088,7 @@ nombre, y las cifras filtran la lista o llevan a su pantalla. Sin migraciones.
 - **Aviso al actualizar (API):** `PATCH /milestones/{id}` y `PATCH /contracts/{id}` rechazan lo anterior (400 y 409);
   `POST /collaboration/retention` exige un equipo o canal existente en esos ámbitos; las ventanas de cambio con cambios
   programados no se borran (409); `POST` y `PATCH /sd/problems` rechazan pasar a error conocido sin solución temporal (400).
-- **Desarrollo:** una edición nueva del servidor sin pantalla hace fallar una prueba ([README §16.5](README.md#165-pruebas)).
+- **Desarrollo:** una edición nueva del servidor sin pantalla hace fallar una prueba ([README §16.5](docs/GUIA_DE_IMPLANTACION.md#165-pruebas)).
 - **Límites:** los tipos de cambio oficiales no se borran, las etapas del embudo son fijas y los estados de proyecto y tarea se
   renombran pero no se crean.
 

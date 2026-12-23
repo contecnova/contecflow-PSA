@@ -46,6 +46,11 @@ from app.models.user import User
 from app.services.transaccion import confirmar
 from app.services import mcp_service
 from app.core.topes_de_texto import TextoCodigo
+from app.core.network import extract_client_ip
+from app.services.bookings_service import create_api_key_record, list_api_keys_records, revoke_api_key_record
+from app.services.mcp_herramientas import cuaderno_por_mcp_encendido
+from app.services.settings_service import invalidate_cache, set_runtime_value
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +136,7 @@ def _url_publica(request: Request) -> str:
 
 def _estado(db: Session, user: User, request: Request) -> dict:
     from app.core import capacidades as _capacidades
-    from app.services.mcp_herramientas import cuaderno_por_mcp_encendido
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     org = getattr(user, "organization_id", None)
     return {
@@ -164,10 +169,9 @@ class EstadoMcpIn(BaseModel):
 @router.patch("/mcp/estado", summary="Encender o apagar MCP y sus ajustes para la empresa (auditado)")
 def cambiar_estado_mcp(payload: EstadoMcpIn, request: Request, db: Session = Depends(get_db),
                        current_user: User = Depends(requiere_capacidad("gobierno.administrar"))):
-    from app.core.network import extract_client_ip
     from app.services import governance_service as _gsvc
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.settings_service import invalidate_cache, set_runtime_value
     org = _gsvc.get_org_id(current_user)
     antes = _estado(db, current_user, request)
     cambios = payload.model_dump(exclude_none=True)
@@ -205,7 +209,6 @@ def _es_de_mcp(clave: dict) -> bool:
 
 @router.get("/mcp/credenciales", response_model=APIListResponse[dict], summary="Mis credenciales MCP")
 def mis_credenciales(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("mcp.usar"))):
-    from app.services.bookings_service import list_api_keys_records
     items = [c for c in list_api_keys_records(current_user.id, False, db) if _es_de_mcp(c)]
     return APIListResponse.ok(items=items, total=len(items), page=1, page_size=max(1, len(items)))
 
@@ -219,8 +222,6 @@ class CredencialMcpIn(BaseModel):
 @router.post("/mcp/credenciales", summary="Generar una credencial MCP (la clave se muestra una vez; auditado)")
 def crear_credencial(payload: CredencialMcpIn, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("mcp.usar"))):
-    from types import SimpleNamespace
-    from app.services.bookings_service import create_api_key_record
     alcances = _ALCANCE.get(payload.scope)
     if alcances is None:
         raise error_http(422, "mcp_credencial_alcance_no_valido", alcance=payload.scope[:20])
@@ -234,6 +235,5 @@ def crear_credencial(payload: CredencialMcpIn, db: Session = Depends(get_db),
 @router.delete("/mcp/credenciales/{key_id}", summary="Revocar una credencial MCP propia (auditado)")
 def revocar_credencial(key_id: str, db: Session = Depends(get_db),
                        current_user: User = Depends(requiere_capacidad("mcp.usar"))):
-    from app.services.bookings_service import revoke_api_key_record
     enforce_abac(db, current_user, "booking_api_key", key_id, action="delete")
     return APIResponse.ok(data=revoke_api_key_record(key_id, current_user.id, db))

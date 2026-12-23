@@ -24,12 +24,13 @@ from app.core.config import settings
 from app.services.stt.base import STTError, STTProvider, STTResult
 import logging
 from app.services.settings_service import outbound_ai_timeout
+import re
+from app.services.formato_regional import a_bcp47
 
 logger = logging.getLogger(__name__)
 
 
 def _a_bcp47(codigo):
-    from app.services.formato_regional import a_bcp47
     return a_bcp47(codigo)
 
 
@@ -56,7 +57,7 @@ class AzureSTTProvider(STTProvider):
                 ui_key    = get_credential(db, "ai_providers", "azure_speech_key", org_id=org_id)
                 ui_region = get_runtime_str(db, "AZURE_SPEECH_REGION", org_id)
                 ui_lang   = get_runtime_str(db, "AZURE_STT_LANGUAGE", org_id)
-            except Exception:
+            except Exception:  # motivo: ajuste opcional: se usa el valor por defecto
                 logger.debug("__init__: fallo best-effort ignorado", exc_info=True)
         self._api_key = api_key or ui_key or _azure_setting("AZURE_SPEECH_KEY")
         self._region = region or ui_region or _azure_setting("AZURE_SPEECH_REGION", "westeurope")
@@ -71,7 +72,6 @@ class AzureSTTProvider(STTProvider):
             raise STTError(self.name, "AZURE_SPEECH_KEY/REGION no configurados")
         # 23-11-2026 (SSRF): la región (ajuste por empresa) entra en el HOST; con
         # `x/#` la clave y el audio saldrían a otro sitio. Solo una etiqueta DNS.
-        import re
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", str(self._region).strip().lower()):
             raise STTError(self.name, "AZURE_SPEECH_REGION no válida")
 
@@ -82,7 +82,6 @@ class AzureSTTProvider(STTProvider):
         # El llamador pasa el idioma del usuario en ISO 639-1 ("es"); Azure
         # quiere BCP-47 y, si es el mismo idioma, se respeta la variante
         # configurada (AZURE_STT_LANGUAGE).
-        from app.services.formato_regional import a_bcp47
         language = a_bcp47(language, self._default_language)
         params = {
             "language": language,

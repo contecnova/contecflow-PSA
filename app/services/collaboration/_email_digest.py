@@ -24,6 +24,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.settings_service import outbound_http_timeout
+from app.core.comprobacion_de_produccion import url_publica_de_la_app
+from app.models.collaboration import CollaborationNotification, CollaborationNotificationRule
+from app.models.user import User
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +38,7 @@ def _send(to_email: str, subject: str, html: str, db: Optional[Session] = None,
     la plataforma de respaldo (PENDIENTE 55 [A2]: antes siempre el global del `.env`)."""
     if not to_email:
         return False
+    # import tardío: los tests sustituyen `enviar_correo`
     from app.services.notification_service import ServidorSmtp, enviar_correo
     timeout = outbound_http_timeout(default=30.0)
     servidor = (ServidorSmtp.de_organizacion(db, org_id, timeout=timeout) if db is not None
@@ -48,7 +53,6 @@ def _send(to_email: str, subject: str, html: str, db: Optional[Session] = None,
 
 def _render(notifs, user_name: str, idioma: Optional[str] = None) -> str:
     """30-11-2026: en el idioma de quien lo recibe (`idioma`), del catálogo `chat.resumen.*`."""
-    from app.services.textos_de_salida import texto
     lines = []
     lines.append(f"<p>{texto('chat.resumen.saludo', idioma, nombre=user_name or '')}</p>")
     lines.append(f"<p>{texto('chat.resumen.sin_leer', idioma, n=len(notifs), producto=NOMBRE_DEL_PRODUCTO)}</p>")
@@ -58,7 +62,6 @@ def _render(notifs, user_name: str, idioma: Optional[str] = None) -> str:
         body = (n.body or "")[:160].replace("<", "&lt;")
         lines.append(f"<li><b>{title}</b><br><span style='color:#666'>{body}</span></li>")
     lines.append("</ul>")
-    from app.core.comprobacion_de_produccion import url_publica_de_la_app
     base_url = url_publica_de_la_app()  # APP_PUBLIC_URL o FRONTEND_URL (19-11-2026)
     lines.append(f"<p><a href='{base_url}/chat'>{texto('chat.resumen.abrir', idioma)}</a></p>")
     lines.append(f"<p style='color:#999;font-size:12px'>{texto('chat.resumen.configura', idioma)}</p>")
@@ -67,10 +70,6 @@ def _render(notifs, user_name: str, idioma: Optional[str] = None) -> str:
 
 def run(db: Session, *, dry_run: bool = False, frequency: Optional[str] = None) -> dict:
     """Ejecuta el digest. `frequency` = 'daily'|'weekly'|None (todas)."""
-    from app.models.collaboration import (
-        CollaborationNotification, CollaborationNotificationRule,
-    )
-    from app.models.user import User
 
     now = utcnow()
     cutoff_daily = now - timedelta(days=1)
@@ -116,8 +115,8 @@ def run(db: Session, *, dry_run: bool = False, frequency: Optional[str] = None) 
         u = db.query(User).filter(User.id == uid).first()
         if not u or not u.email:
             continue
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
-        from app.services.textos_de_salida import texto
         idioma = idioma_de_salida(db, user_id=u.id)
         html = _render(notifs, u.full_name or u.username or "", idioma)
         subject = texto("chat.resumen.asunto", idioma, producto=NOMBRE_DEL_PRODUCTO, n=len(notifs),

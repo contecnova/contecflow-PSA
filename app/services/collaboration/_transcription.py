@@ -8,6 +8,9 @@ from __future__ import annotations
 import logging
 from typing import Optional
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+import json
+import re
+from app.services.formato_regional import instruccion_de_idioma_para
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +24,7 @@ def transcribe_audio_chunk(data: bytes, filename: str = "chunk.webm", db=None, o
     Auditoría 2026-11 (hallazgo 30): el idioma era `"es"` fijo; ahora es el del
     usuario (o el de su organización), con `"es"` solo como último respaldo.
     """
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
     lang = idioma(db, user_id=user_id, org_id=org_id)
     try:
@@ -54,7 +58,6 @@ def summarize_text(text: str, db=None, organization_id=None) -> tuple[str, list[
         if result:
             return result
     # Fallback heurístico
-    import re
     sentences = [s.strip() for s in re.split(r"[.!?]\s+", text) if len(s.strip()) > 20]
     summary = "• " + "\n• ".join(sentences[:5]) if sentences else text[:280]
     actions = []
@@ -66,9 +69,7 @@ def summarize_text(text: str, db=None, organization_id=None) -> tuple[str, list[
 
 
 def _summarize_con_call_ai(text: str, db, organization_id) -> Optional[tuple[str, list[dict]]]:
-    import json
     from app.services.ai_provider_service import PresupuestoDeIAAgotado, call_ai, es_aviso_de_ia
-    from app.services.formato_regional import instruccion_de_idioma_para
     try:
         crudo = call_ai(db, [{"role": "user", "content": f"Resume esta reunión y extrae las acciones:\n\n{text[:8000]}"}],
                         system=("Resumes reuniones. Responde SOLO JSON con las claves 'summary' (texto) y "

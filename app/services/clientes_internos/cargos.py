@@ -16,7 +16,6 @@ lo emitió (segregación de funciones). Todo deja `audit_log`.
 from __future__ import annotations
 
 from app.core.celdas_seguras import neutralizar_formula
-from datetime import datetime, timezone
 from app.core import timeutil
 from typing import Optional
 
@@ -27,6 +26,17 @@ from app.models.clientes_internos import InternalCharge, InternalChargeLine
 from app.services.audit import audit_log
 from app.services.clientes_internos import costes as C
 from app.services.clientes_internos import unidades as U
+from app.models.alm import ALMCostCenter
+from app.models.billing_reports import Invoice
+from app.models.clients import Client
+from app.models.project import Project
+from app.schemas.billing_reports import InvoiceCreate
+from app.services.analitica.salida.exportar import csv_texto
+from app.services.clientes_internos.presupuesto import estado
+from app.services.formato_regional import formatear_fecha
+from app.services.numbering import maximo_numerico, siguiente_codigo
+from app.services.settings_service.por_empresa import ajuste_de_empresa
+from app.services.textos_de_salida import rotulo, texto
 
 TIPO_DE_APROBACION = "internal_charge"
 PREFIJOS = {"showback": "SB", "chargeback": "NC", "intercompania": "IC"}
@@ -34,7 +44,9 @@ VIVOS = ("borrador", "por_aprobar", "emitido", "exportado")
 
 
 def _ahora():
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _iso(dt):
@@ -42,8 +54,6 @@ def _iso(dt):
 
 
 def cargo_dict(db: Session, c: InternalCharge, usuario=None, con_lineas: bool = False) -> dict:
-    from app.models.clients import Client
-    from app.models.project import Project
     unidad = db.get(Client, c.client_id)
     d = {"id": c.id, "number": c.number, "client_id": c.client_id, "client_name": unidad.name if unidad else None,
          "period": c.period, "mode": c.mode, "status": c.status, "total": round(c.total or 0, 2),
@@ -90,7 +100,6 @@ def listar(db: Session, usuario, client_id: Optional[str] = None, period: Option
 def _numero(db: Session, org_id, modo: str, periodo: str) -> str:
     """Auditoría 22-11-2026 (M62): secuencia bloqueada por empresa, modo y periodo
     (antes `count()+1`: dos generaciones a la vez repetían número)."""
-    from app.services.numbering import maximo_numerico, siguiente_codigo
     base = f"{PREFIJOS[modo]}-{periodo.replace('-', '')}-"
     return siguiente_codigo(db, f"internal_charge:{modo}:{periodo}"[:50], prefijo=base, relleno=3, org_id=org_id,
                             maximo_existente=lambda: maximo_numerico(
@@ -134,7 +143,6 @@ def generar(db: Session, actor, client_id: str, periodo: str) -> dict:
 
 
 def _supera_presupuesto(db: Session, unidad, c: InternalCharge) -> bool:
-    from app.services.clientes_internos.presupuesto import estado
     _, hasta = C.periodo(c.period)
     e = estado(db, unidad, int(c.period[:4]), hasta=hasta)
     return bool(e["budget"]) and e["consumed"] > e["budget"]
@@ -151,6 +159,7 @@ def emitir(db: Session, actor, cid: str) -> dict:
         audit_log(db, actor, "SUBMIT", "internal_charge", c.id, c.number,
                   new_values={"status": "por_aprobar", "reason": "over_budget"})
         db.commit()
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         fuentes.abrir(db, TIPO_DE_APROBACION, c.id, f"{c.number} · {unidad.name} · {c.total} {c.currency or ''}",
                       actor.id, contexto={"amount": c.total, "client_id": unidad.id, "period": c.period,
@@ -173,8 +182,7 @@ def _emitir(db: Session, actor, c: InternalCharge, unidad) -> None:
 
 
 def _factura_intercompania(db: Session, actor, c: InternalCharge, unidad) -> Optional[str]:
-    from app.models.billing_reports import Invoice
-    from app.schemas.billing_reports import InvoiceCreate
+    # import tardío: ciclo con app.services.billing_reports_service.facturas
     from app.services.billing_reports_service.facturas import create_invoice
     # M12 (auditoría 22-11-2026): `create_invoice` confirma por su cuenta; si
     # algo fallaba después, el reintento creaba OTRA factura. Ahora es
@@ -193,7 +201,6 @@ def _factura_intercompania(db: Session, actor, c: InternalCharge, unidad) -> Opt
     factura = create_invoice(payload, actor, db)
     fid = factura.get("id") if isinstance(factura, dict) else getattr(factura, "id", None)
     if fid:
-        from app.models.billing_reports import Invoice
         inv = db.get(Invoice, fid)
         if inv is not None:
             inv.client_id = unidad.id
@@ -229,6 +236,7 @@ def decidir(db: Session, actor, cid: str, aprobado: bool, nota: Optional[str] = 
         c.issued_by = None
         audit_log(db, actor, "REJECT", "internal_charge", c.id, c.number, new_values={"note": nota})
     if not desde_bandeja:
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         fuentes.cerrar(db, TIPO_DE_APROBACION, c.id, "approved" if aprobado else "rejected",
                        nota or f"Decidido en Clientes internos por {actor.full_name}")
@@ -256,6 +264,7 @@ def anular(db: Session, actor, cid: str, nota: Optional[str] = None) -> dict:
     if c.status in ("anulado", "exportado"):
         raise error(409, "interno_cargo_estado", estado=c.status)
     if c.status == "por_aprobar":
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         fuentes.cerrar(db, TIPO_DE_APROBACION, c.id, "cancelled", nota or "anulado")
     antes = c.status
@@ -271,7 +280,6 @@ def anular(db: Session, actor, cid: str, nota: Optional[str] = None) -> dict:
 
 def cuenta_de_ti(db: Session, org_id) -> str:
     """La cuenta de TI del asiento (ajuste por empresa `INTERNAL_IT_ERP_ACCOUNT`), o vacío."""
-    from app.services.settings_service.por_empresa import ajuste_de_empresa
     return str(ajuste_de_empresa(db, "INTERNAL_IT_ERP_ACCOUNT", org_id) or "").strip()
 
 
@@ -299,8 +307,6 @@ def _siguiente_asiento(periodo: str, usados: set, n: int) -> tuple[str, int]:
 
 def _cuentas_del_cargo(db: Session, c: InternalCharge) -> tuple[str, str, str]:
     """(unidad, centro de coste, cuenta) del apunte de debe: `erp_account` de la unidad o el código de su centro."""
-    from app.models.alm import ALMCostCenter
-    from app.models.clients import Client
     unidad = db.get(Client, c.client_id)
     centro = db.get(ALMCostCenter, unidad.cost_center_id) if unidad and unidad.cost_center_id else None
     cuenta = (unidad.erp_account if unidad else None) or (centro.code if centro else "")
@@ -335,6 +341,7 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False, formato
     estados = ("emitido", "exportado") if (reexportar or legible) else ("emitido",)
     filas = db.query(InternalCharge).filter(InternalCharge.period == periodo, InternalCharge.status.in_(estados),
                                             InternalCharge.mode == "chargeback").order_by(InternalCharge.number).all()
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     idioma = idioma_de_salida(db, org_id=org_id, preferido=idioma if legible else None)
     apuntes = (_apuntes_legibles if legible else _apuntes_de_intercambio)(db, filas, periodo, cuenta_ti, idioma)
@@ -342,9 +349,7 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False, formato
               metadata={"period": periodo, "charges": [c.number for c in filas], "reexport": reexportar,
                         "format": formato})
     db.commit()
-    from app.services.analitica.salida.exportar import csv_texto
     if legible:
-        from app.services.textos_de_salida import texto
         return csv_texto([texto(f"export.col.{k}", idioma) for k in COLUMNAS_LEGIBLES], apuntes, idioma=idioma)
     # Delimitador `;` (lo espera el ERP). Las columnas de texto ya van neutralizadas arriba y los
     # importes son texto con signo ("-12.00" de un abono): el común no debe ponerles comilla.
@@ -352,7 +357,6 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False, formato
 
 
 def _concepto(c: InternalCharge, periodo: str, idioma: Optional[str]) -> str:
-    from app.services.textos_de_salida import texto
     return texto("interno.asiento.concepto", idioma, numero=c.number, periodo=periodo)
 
 
@@ -383,8 +387,6 @@ def _apuntes_de_intercambio(db: Session, filas: list, periodo: str, cuenta_ti: s
 
 def _apuntes_legibles(db: Session, filas: list, periodo: str, cuenta_ti: str, idioma: Optional[str]) -> list:
     """Los mismos apuntes para una persona (columnas `COLUMNAS_LEGIBLES`); no cambia ningún cargo."""
-    from app.services.formato_regional import formatear_fecha
-    from app.services.textos_de_salida import rotulo
     apuntes: list[list] = []
     for c in filas:
         unidad, centro, cuenta = _cuentas_del_cargo(db, c)

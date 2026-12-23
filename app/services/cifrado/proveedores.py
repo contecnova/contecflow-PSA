@@ -35,7 +35,7 @@ def _clave_local(texto: str) -> bytes:
         crudo = base64.b64decode(texto, validate=True)
         if len(crudo) == 32:
             return crudo
-    except (ValueError, TypeError):
+    except (ValueError, TypeError):  # motivo: valor no valido: se ignora
         pass
     # Una frase de paso: se deriva (SHA-256). Se avisa en el informe de cifrado («clave_local_derivada»).
     return hashlib.sha256(texto.encode()).digest()
@@ -56,12 +56,15 @@ class KMSLocal:
         self.claves = [_clave_local(settings.KMS_LOCAL_MASTER_KEY)] + [_clave_local(c) for c in anteriores]
 
     def envolver(self, dek: bytes) -> bytes:
+        # import tardío: cryptography.hazmat.primitives.ciphers.aead no se carga al arrancar
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         nonce = os.urandom(12)
         return nonce + AESGCM(self.claves[0]).encrypt(nonce, dek, self.aad)
 
     def desenvolver(self, sobre: bytes) -> bytes:
+        # import tardío: cryptography.exceptions no se carga al arrancar
         from cryptography.exceptions import InvalidTag
+        # import tardío: cryptography.hazmat.primitives.ciphers.aead no se carga al arrancar
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         for clave in self.claves:
             try:
@@ -75,6 +78,7 @@ class KMSAws:
     def __init__(self, referencia: Optional[str]):
         if not referencia:
             raise error(422, "kms_referencia_obligatoria", proveedor="aws")
+        # import tardío: boto3 no se carga al arrancar
         import boto3
         self.referencia = referencia
         self.cliente = boto3.client("kms", **({"region_name": settings.AWS_KMS_REGION} if settings.AWS_KMS_REGION else {}))

@@ -14,6 +14,18 @@ from app.models.billing_reports import RolePermission, SodRule, SodViolation
 from app.models.enterprise import AuditLog
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+import json as _json
+from app.core.grc_catalog import GRC_ACTIONS, discover_module_actions
+from app.db.session import sin_filtro_de_tenant
+from app.models.billing_reports import ApprovalWorkflow
+from app.models.settings import AppSetting
+from app.models.user import User
+from app.services.audit import filtro_de_metadato, metadatos, valores
+from app.services.numbering import PREFIJO_REGLA_SOD, siguiente_codigo
+from app.services.textos_de_salida import texto
+from app.services.textos_guardados import pintar_campo, pintar_campo as _pintar_campo
+from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 
 
 # NOTE (audit #110): an earlier version of this file used a ``_models()``
@@ -51,7 +63,6 @@ def log_grc_entry(
     trabajos de fondo quedaban con empresa nula, invisibles en su registro.
     """
     if organization_id is None and user_id:
-        from app.models.user import User
         organization_id = db.query(User.organization_id).filter(User.id == user_id).scalar()
     if organization_id is None:
         organization_id = db.info.get("organization_id")
@@ -75,10 +86,10 @@ def anotar_evento_grc(db: Session, *, organization_id, user_id, action_type: str
     y en `metadata` el tipo, el recurso y la gravedad (por los que filtra la
     pantalla). El historico se copio en la migracion 229.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     nombre = None
     if user_id:
-        from app.models.user import User
         nombre = db.query(User.full_name).filter(User.id == user_id).scalar()
     return audit_log(
         db, None, action_type, RECURSO_GRC, resource_id, resource_type,
@@ -91,7 +102,6 @@ def anotar_evento_grc(db: Session, *, organization_id, user_id, action_type: str
 
 def evento_grc_como_dict(e: AuditLog) -> dict:
     """La forma de siempre de un evento GRC (la de la pantalla y la API)."""
-    from app.services.audit import metadatos, valores
     meta = metadatos(e)
     detalle = valores(e.new_values)
     return {
@@ -129,7 +139,6 @@ def _globales(db: Session):
 
 def ensure_matrix_seeded(db: Session, default_matrix: dict) -> None:
     """Siembra los valores globales si no hay ninguno. Idempotente."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         if _globales(db).count():
             return
@@ -151,8 +160,6 @@ def ensure_matrix_covers_all_modules(db: Session, default_matrix: dict, fastapi_
     cuántas filas creó. Idempotente. `fastapi_app` lo pasa la ruta
     (`request.app`): importar `app.main` desde un servicio invertía las capas.
     """
-    from app.core.grc_catalog import discover_module_actions
-    from app.db.session import sin_filtro_de_tenant
 
     por_modulo = discover_module_actions(fastapi_app)
     roles = list(default_matrix.keys())
@@ -185,6 +192,7 @@ def ensure_matrix_covers_all_modules(db: Session, default_matrix: dict, fastapi_
             _globales(db).filter(RolePermission.id.in_(ids_muertas[i:i + 500])).delete(synchronize_session=False)
         if nuevas or muertas:
             # PENDIENTE 55 [A2]: la sincronización de la matriz global deja rastro en la cadena (antes, ninguno).
+            # import tardío: los tests sustituyen `audit_log`
             from app.services.audit import audit_log
             audit_log(db, None, "UPDATE", "role_permission_matrix", None, "global",
                       new_values={"creadas": len(nuevas),
@@ -196,7 +204,6 @@ def ensure_matrix_covers_all_modules(db: Session, default_matrix: dict, fastapi_
 
 def celdas_vivas(fastapi_app, roles) -> set:
     """(rol, módulo, acción) que gobiernan algo hoy: el rol existe y la ruta también."""
-    from app.core.grc_catalog import discover_module_actions
     return {(r, m, a) for m, acciones in discover_module_actions(fastapi_app).items()
             for a in acciones for r in roles}
 
@@ -207,8 +214,8 @@ def _descripcion_de_regla(db: Session, regla: dict, organization_id: Optional[st
     d = regla["description"]
     if not d.startswith("sod."):
         return d
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     return texto(d, idioma or idioma_de_salida(db, org_id=organization_id))
 
 
@@ -227,7 +234,6 @@ def _clave_de_nombre(regla: dict) -> Optional[str]:
 def codigo_de_regla_sod(db: Session, organization_id: Optional[str], existe=None) -> str:
     """El siguiente código «SOD-001» de la empresa (numeración común, PENDIENTE 95a). `existe`: al sembrar una
     empresa sin reglas no hay códigos ocupados que buscar en la tabla (una consulta menos por regla)."""
-    from app.services.numbering import PREFIJO_REGLA_SOD, siguiente_codigo
     return siguiente_codigo(db, "sod_rule", prefijo=PREFIJO_REGLA_SOD, relleno=3, org_id=organization_id,
                             existe=existe)
 
@@ -236,8 +242,8 @@ def _regla_de_serie(db: Session, r: dict, organization_id: str, idioma: Optional
                     existe=None) -> SodRule:
     """Una regla de `DEFAULT_SOD_RULES` para esa empresa, con su código y su nombre en el idioma de la empresa.
     `idioma` y `existe`: al sembrar varias, se resuelven una vez para todas (sin consultas por regla)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma or idioma_de_salida(db, org_id=organization_id)
     clave_nombre = _clave_de_nombre(r)
     return SodRule(id=str(uuid.uuid4()), organization_id=organization_id,
@@ -267,7 +273,6 @@ def ensure_sod_seeded(db: Session, default_sod_rules: list, organization_id: Opt
     """
     if not organization_id:
         return
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         q = db.query(SodRule)
         q = q.filter(SodRule.organization_id == organization_id) if organization_id \
@@ -277,6 +282,7 @@ def ensure_sod_seeded(db: Session, default_sod_rules: list, organization_id: Opt
             return
         # Empresa sin reglas: ningún código está ocupado y el idioma es uno para todas (95a: `/grc/sod-check` llegó
         # a 133 consultas buscando idioma y código ocupado regla a regla; ahora pasa el tope de 100).
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
         idioma, usados = idioma_de_salida(db, org_id=organization_id), set()
 
@@ -319,7 +325,6 @@ def _anadir_reglas_nuevas_una_vez(db: Session, default_sod_rules: list, organiza
 
 def _anadir_lote_una_vez(db: Session, default_sod_rules: list, organization_id, commit: bool, nuevas: set,
                          clave_marca: str) -> None:
-    from app.models.settings import AppSetting
     marca = db.query(AppSetting).filter(AppSetting.key == clave_marca,
                                         AppSetting.organization_id == organization_id).first()
     if marca is not None:
@@ -344,8 +349,6 @@ class _Casilla:
 
 def get_all_permissions(db: Session, organization_id: Optional[str] = None) -> list:
     """La matriz efectiva de la empresa: lo global, con sus excepciones encima."""
-    from sqlalchemy import or_
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         q = db.query(RolePermission)
         q = q.filter(or_(RolePermission.organization_id.is_(None), RolePermission.organization_id == organization_id)) \
@@ -370,7 +373,6 @@ def get_role_permission(db: Session, role: str, module: str, action: str,
 
 
 def _casilla_sin_cache(db: Session, role: str, module: str, action: str, organization_id: Optional[str]):
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         base = db.query(RolePermission).filter(RolePermission.role == role, RolePermission.module == module,
                                                RolePermission.action == action)
@@ -393,7 +395,6 @@ def upsert_permission(
     organization_id: Optional[str] = None,
 ):
     """Guarda la excepción de la empresa (sin empresa: el valor global). Devuelve (fila, valor anterior)."""
-    from app.db.session import sin_filtro_de_tenant
     anterior = get_role_permission(db, role, module, action, organization_id)
     with sin_filtro_de_tenant(db):
         q = db.query(RolePermission).filter(RolePermission.role == role, RolePermission.module == module,
@@ -413,7 +414,6 @@ def upsert_permission(
 def reset_permission_matrix(db: Session, default_matrix: dict, organization_id: Optional[str] = None) -> None:
     """Con empresa: quita sus excepciones (vuelve a los valores globales).
     Sin empresa (superadmin de plataforma): rehace los valores globales."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         if organization_id:
             db.query(RolePermission).filter(RolePermission.organization_id == organization_id).delete()
@@ -488,8 +488,6 @@ def validar_regla_sod(db: Session, fastapi_app, roles, organization_id: Optional
     roles o flujo sólo si se envían; así desactivar una regla antigua no exige
     revalidarla entera.
     """
-    from app.core.grc_catalog import GRC_ACTIONS, discover_module_actions
-    from app.models.billing_reports import ApprovalWorkflow
     catalogo = discover_module_actions(fastapi_app)
     for lado in ("a", "b"):
         modulo, accion = datos.get(f"module_{lado}"), datos.get(f"action_{lado}")
@@ -580,7 +578,6 @@ def _sin_cambio(rule, campo: str, valor) -> bool:
     if campo == "name":
         return not valor or valor == nombre_de_regla_sod(rule)
     if campo == "description":
-        from app.services.textos_guardados import pintar_campo
         return bool(rule.texto_clave) and valor == pintar_campo(rule, "description", clave="texto_clave",
                                                                 params="texto_params")
     return False
@@ -619,7 +616,6 @@ def get_active_sod_rules(db: Session, organization_id: Optional[str] = None):
 def list_violations_db(db: Session, resolved: Optional[bool], limit: int,
                        organization_id: Optional[str] = None):
     """Return SodViolation rows (de esa empresa), optionally filtered by resolved status."""
-    from sqlalchemy.orm import joinedload
     q = _de_la_empresa(db, SodViolation, organization_id).options(joinedload(SodViolation.user),
                                                                   joinedload(SodViolation.rule))
     if resolved is not None:
@@ -654,8 +650,6 @@ def list_audit_log_db(
     organization_id: Optional[str] = None,
 ):
     """Eventos GRC (de esa empresa) de la auditoria comun, con filtros. D-15."""
-    from sqlalchemy.orm import joinedload
-    from app.services.audit import filtro_de_metadato, metadatos
     q = _de_la_empresa(db, AuditLog, organization_id).options(joinedload(AuditLog.user)).filter(
         AuditLog.resource == RECURSO_GRC)
     if severity:
@@ -675,13 +669,10 @@ def list_audit_log_db(
 
 def nombre_de_regla_sod(r) -> Optional[str]:
     """El nombre de la regla en el idioma de quien mira (las de serie, por `nombre_clave`)."""
-    from app.services.textos_guardados import pintar_campo
     return pintar_campo(r, "name", clave="nombre_clave") if r is not None else None
 
 
 def serialize_sod_rule(r) -> dict:
-    import json as _json
-    from app.services.textos_guardados import pintar_campo as _pintar_campo
     return {
         "id": r.id, "code": r.code, "name": nombre_de_regla_sod(r), "module_a": r.module_a, "action_a": r.action_a,
         "module_b": r.module_b, "action_b": r.action_b,

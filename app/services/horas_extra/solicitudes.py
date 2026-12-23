@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -36,6 +36,16 @@ from app.core.codigos_de_error import error as error_con_codigo
 from app.core.errores import ErrorDeDominio
 from app.models.horas_extra import EventoDeHorasExtra, PeticionDeHorasExtra
 from app.services.horas_extra import calculo, config, reglas
+from app.db.bloqueo_de_fila import bloquear_fila
+from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow
+from app.models.project import Project
+from app.models.user import User
+from app.services.approval_engine._base import elegir_flujo, exigir_que_no_sea_suyo, responsable_de_nivel
+from app.services.approval_engine.requests import decide_approval_request
+from app.services.ausencias import bolsa, catalogo
+from app.services.horario import tramos as tr
+from app.services.politicas import ejecutar_avisos
+from app.services.textos_de_salida import texto, texto_para
 
 logger = logging.getLogger(__name__)
 DOMINIO = "horas_extra"
@@ -47,7 +57,9 @@ def _rol(u) -> str:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def es_gestion(u) -> bool:
@@ -55,7 +67,6 @@ def es_gestion(u) -> bool:
 
 
 def es_responsable_de(db: Session, usuario, user_id: str, niveles: int = 10) -> bool:
-    from app.services.approval_engine._base import responsable_de_nivel
     return any(responsable_de_nivel(db, user_id, n) == usuario.id for n in range(1, niveles + 1))
 
 
@@ -66,6 +77,7 @@ def evento(db: Session, p: PeticionDeHorasExtra, tipo: str, actor_id: Optional[s
 
 
 def _auditar(db: Session, actor, accion: str, p: PeticionDeHorasExtra, antes: Optional[dict] = None, **extra) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, accion, "overtime_request", p.id, resumen(p), old_values=antes,
               new_values={"estado": p.estado, "horas": p.horas, "horas_autorizadas": p.horas_autorizadas,
@@ -78,8 +90,8 @@ def avisar(db: Session, user_ids, titulo: str, cuerpo, p: PeticionDeHorasExtra, 
     `titulo` es una clave de `textos_de_salida` (con `datos`); `cuerpo` es texto ya hecho
     (datos de la ficha) o `(clave, datos)` para traducirlo también por destinatario.
     """
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.textos_de_salida import texto_para
     for uid in sorted({u for u in user_ids if u}):
         try:
             t = texto_para(db, titulo, user_id=uid, **datos)
@@ -91,7 +103,6 @@ def avisar(db: Session, user_ids, titulo: str, cuerpo, p: PeticionDeHorasExtra, 
 
 
 def resumen(p: PeticionDeHorasExtra, idioma: Optional[str] = None) -> str:
-    from app.services.textos_de_salida import texto
     franja = f" {p.hora_inicio:%H:%M}–{p.hora_fin:%H:%M}" if p.hora_inicio and p.hora_fin else ""
     return texto("hx.resumen", idioma, fecha=p.fecha, franja=franja, horas=f"{float(p.horas or 0):g}")
 
@@ -144,7 +155,6 @@ def puede_pedir_para(db: Session, usuario, user_id: str, cfg: dict) -> bool:
 
 def _peticion_nueva(db: Session, usuario, user_id: str, cfg: dict) -> PeticionDeHorasExtra:
     """Petición nueva (sin guardar) para una persona activa por la que el usuario puede pedir."""
-    from app.models.user import User
     if not puede_pedir_para(db, usuario, user_id, cfg):
         raise error_con_codigo(403, "horas_extra_no_puedes_pedir_para_otro")
     persona = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
@@ -170,7 +180,6 @@ def _horas_pedidas(datos: dict, h_ini: Optional[time], h_fin: Optional[time]) ->
     horas = datos.get("horas")
     franja_h = None
     if h_ini is not None:
-        from app.services.horario import tramos as tr
         franja_h = round(tr.desde_texto(h_ini, h_fin).horas, 4)
     if horas in (None, ""):
         if franja_h is None:
@@ -189,7 +198,6 @@ def _horas_pedidas(datos: dict, h_ini: Optional[time], h_fin: Optional[time]) ->
 
 def _exigir_proyecto(db: Session, proyecto) -> None:
     if proyecto:
-        from app.models.project import Project
         if db.query(Project.id).filter(Project.id == proyecto).first() is None:
             raise error_con_codigo(404, "proyecto_no_encontrado")
 
@@ -198,7 +206,6 @@ def _exigir_sustituto(db: Session, sustituto, user_id: str) -> None:
     """El sustituto, si lo hay, es otra persona y está activa."""
     if not sustituto:
         return
-    from app.models.user import User
     if sustituto == user_id:
         raise error_con_codigo(422, "horas_extra_no_puedes_pedir_para_otro")
     if db.query(User.id).filter(User.id == sustituto, User.is_active.is_(True)).first() is None:
@@ -246,7 +253,6 @@ def coherencia(db: Session, p: PeticionDeHorasExtra) -> dict:
 
 
 def solapada(db: Session, p: PeticionDeHorasExtra) -> None:
-    from app.services.horario import tramos as tr
     f = calculo.franja_de(p)
     if f is None:
         return
@@ -291,7 +297,6 @@ def _aplicar_y_exigir(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict,
 def _bloquear_si_politica(ev: dict) -> None:
     if ev["decision"] == "block":
         bloqueos = (ev.get("resultado") or {}).get("bloqueos") or []
-        from app.services.textos_de_salida import texto
         mensaje = "; ".join(b.get("mensaje") or "" for b in bloqueos) or texto("pol.lo_impide")
         raise error_con_codigo(422, "horas_extra_bloqueada", mensaje=mensaje)
 
@@ -299,8 +304,6 @@ def _bloquear_si_politica(ev: dict) -> None:
 # ── Vista previa ─────────────────────────────────────────────────────────────
 
 def _aprobaciones_previstas(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict) -> list[dict]:
-    from app.models.billing_reports import ApprovalWorkflow
-    from app.services.approval_engine._base import elegir_flujo
     wf = None
     if cfg.get("workflow_id"):
         wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == cfg["workflow_id"],
@@ -352,7 +355,7 @@ def vista_previa(db: Session, usuario, datos: dict) -> dict:
     try:
         coherencia(db, p)
         solapada(db, p)
-    except Exception as e:  # noqa: BLE001 — se enseñan, no se lanzan
+    except Exception as e:  # se enseñan, no se lanzan
         logger.debug("vista_previa: excepcion ignorada", exc_info=True)
         errores.append(getattr(e, "detail", None) or str(e))
     if p.clase_dia is None:
@@ -406,7 +409,6 @@ def declarar(db: Session, user_id: str, fecha: date, horas: float, actor_id: Opt
     Lo que se trabajó no se puede «bloquear»: un bloqueo de política se guarda
     como incidencia (`incumple`), se avisa al responsable y sigue el flujo.
     """
-    from app.models.user import User
     from app.services import politicas
     u = db.query(User).filter(User.id == user_id).first()
     p = PeticionDeHorasExtra(id=str(uuid.uuid4()), user_id=user_id, solicitante_id=None,
@@ -435,7 +437,6 @@ def declarar(db: Session, user_id: str, fecha: date, horas: float, actor_id: Opt
 
 
 def _incumple(db: Session, p: PeticionDeHorasExtra, ev: dict) -> None:
-    from app.services.approval_engine._base import responsable_de_nivel
     bloqueos = _mensajes(ev)["bloqueos"]
     evento(db, p, "incumple", None, bloqueos=bloqueos)
     avisar(db, [p.user_id, responsable_de_nivel(db, p.user_id, 1)], "hx.aviso.incumple",
@@ -443,8 +444,8 @@ def _incumple(db: Session, p: PeticionDeHorasExtra, ev: dict) -> None:
 
 
 def abrir_flujo(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict) -> None:
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
-    from app.services.politicas import ejecutar_avisos
     fuentes.abrir(db, TIPO_DE_APROBACION, p.id, resumen(p), p.user_id,
                   {"type": p.tipo, "amount": p.horas, "hours": p.horas, "origin": p.origen},
                   evaluacion=ev, workflow_id=cfg.get("workflow_id"))
@@ -457,7 +458,6 @@ def abrir_flujo(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict) -> No
         if ev["decision"] == "auto_approve":
             aplicar_decision(db, p, True, None, "Aprobada por política")
             return
-        from app.services.approval_engine._base import responsable_de_nivel
         jefe = responsable_de_nivel(db, p.user_id, 1)
         evento(db, p, "en_revision", None, sin_flujo=True, responsable=jefe)
         avisar(db, [jefe], "hx.aviso.por_revisar", resumen(p), p)
@@ -471,7 +471,6 @@ def abrir_flujo(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict) -> No
 
 def exigir_segregacion(db: Session, p: PeticionDeHorasExtra, usuario) -> None:
     """Nadie decide sobre lo suyo ni sobre lo que pidió para otra persona (403 + infracción SoD)."""
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, p.user_id, usuario, TIPO_DE_APROBACION, p.id)
     if p.solicitante_id and p.solicitante_id != p.user_id:
         exigir_que_no_sea_suyo(db, p.solicitante_id, usuario, TIPO_DE_APROBACION, p.id)
@@ -479,6 +478,7 @@ def exigir_segregacion(db: Session, p: PeticionDeHorasExtra, usuario) -> None:
 
 def aplicar_decision(db: Session, p: PeticionDeHorasExtra, aprobado: bool, actor, nota: Optional[str],
                      horas_autorizadas: Optional[float] = None) -> PeticionDeHorasExtra:
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     if p.estado != "pendiente":
         return p
@@ -512,8 +512,6 @@ def revisar(db: Session, usuario, p: PeticionDeHorasExtra, aprobado: bool, nota:
             horas_autorizadas: Optional[float] = None) -> PeticionDeHorasExtra:
     """Con solicitud en la bandeja, es un voto en ESA solicitud; sin ella, la decisión de su
     responsable (cualquiera de su cadena), RRHH o administración."""
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine.requests import decide_approval_request
     if p.estado != "pendiente":
         raise error_con_codigo(409, "horas_extra_no_pendiente")
     exigir_segregacion(db, p, usuario)
@@ -566,6 +564,7 @@ def comprobar_en_bandeja(req, actor, db: Session) -> None:
 
 def cancelar(db: Session, usuario, p: PeticionDeHorasExtra, nota: Optional[str] = None,
              motivo_evento: str = "cancelada") -> PeticionDeHorasExtra:
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     puede = p.estado == "pendiente" or (p.estado == "aprobada" and p.fecha > timeutil.today()
                                         and p.liquidada_en is None)
@@ -586,6 +585,7 @@ def cancelar(db: Session, usuario, p: PeticionDeHorasExtra, nota: Optional[str] 
 def editar(db: Session, usuario, p: PeticionDeHorasExtra, datos: dict) -> PeticionDeHorasExtra:
     """Solo pendientes: se vuelve a evaluar y la aprobación empieza de nuevo."""
     from app.services import politicas
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     if p.estado != "pendiente":
         raise error_con_codigo(409, "horas_extra_no_pendiente")
@@ -640,7 +640,6 @@ def compensar(db: Session, p: PeticionDeHorasExtra, actor_id: Optional[str]) -> 
     if p.compensacion != "bolsa":
         return
     cfg = config.actual(db)
-    from app.services.ausencias import bolsa, catalogo
     tipo = next((t for t in bolsa.tipos_de_bolsa(db) if t.id == cfg.get("tipo_bolsa_id")), None)
     if tipo is None or not catalogo.bolsa_de(tipo).get("solo_horas_extra"):
         return
@@ -663,7 +662,6 @@ def compensar(db: Session, p: PeticionDeHorasExtra, actor_id: Optional[str]) -> 
 def liquidar(db: Session, usuario, p: PeticionDeHorasExtra, referencia: str) -> PeticionDeHorasExtra:
     # M26: la fila se bloquea antes de comprobar (dos liquidaciones a la vez no
     # la pagan dos veces: la segunda ve `liquidada_en`).
-    from app.db.bloqueo_de_fila import bloquear_fila
     bloquear_fila(db, p)
     if p.estado != "aprobada" or p.compensacion != "pago":
         raise error_con_codigo(409, "horas_extra_no_liquidable")

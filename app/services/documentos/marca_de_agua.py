@@ -36,6 +36,11 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.core.codigos_de_error import error
+import os
+import shutil
+import subprocess
+import tempfile
+from app.services.documentos.comun import CLASIFICACIONES, _ajuste_str
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +48,9 @@ POR_DEFECTO = "confidencial"
 
 
 def umbral(db, org: Optional[str]) -> str:
-    from app.services.documentos.comun import CLASIFICACIONES, _ajuste_str
     try:
         valor = (_ajuste_str(db, "DOCUMENTOS_MARCA_DESDE", org) or POR_DEFECTO).strip()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("umbral: excepcion ignorada", exc_info=True)
         valor = POR_DEFECTO
     return valor if valor in CLASIFICACIONES else POR_DEFECTO
@@ -56,7 +60,7 @@ def necesita(db, doc, m=None) -> bool:
     """`m`: el mapa de carpetas ya cargado (`permisos.mapa`) de la empresa del documento. La clasificación
     no depende de quién pregunta, así que el de quien lista sirve; sin él se cargan 4 consultas por documento
     (PENDIENTE 60: un listado de 50 documentos hacía 443 consultas)."""
-    from app.services.documentos.comun import CLASIFICACIONES
+    # import tardío: los tests sustituyen `clasificacion_efectiva`
     from app.services.documentos.servicio import clasificacion_efectiva
     efectiva = clasificacion_efectiva(db, doc, m)
     return CLASIFICACIONES.index(efectiva) >= CLASIFICACIONES.index(umbral(db, doc.organization_id))
@@ -102,6 +106,7 @@ def es_ofimatica(nombre: str, mime: Optional[str]) -> bool:
 
 def marcar_imagen(raw: bytes, marca: str, formato: str) -> bytes:
     """La imagen con `marca` en diagonal, en su formato. Lanza si Pillow no puede abrirla."""
+    # import tardío: PIL no se carga al arrancar
     from PIL import Image, ImageDraw, ImageFont
     with Image.open(io.BytesIO(raw)) as original:
         base = original.convert("RGBA")
@@ -111,7 +116,7 @@ def marcar_imagen(raw: bytes, marca: str, formato: str) -> bytes:
     tam = max(12, min(ancho, alto) // 22)
     try:
         fuente = ImageFont.truetype("DejaVuSans-Bold.ttf", tam)
-    except Exception:  # noqa: BLE001  sin la fuente del sistema: la de Pillow
+    except Exception:  # sin la fuente del sistema: la de Pillow
         logger.debug("marcar_imagen: excepcion ignorada", exc_info=True)
         fuente = ImageFont.load_default()
     for i in (-1, 0, 1):
@@ -127,11 +132,6 @@ def marcar_imagen(raw: bytes, marca: str, formato: str) -> bytes:
 
 def a_pdf(db, org: Optional[str], raw: bytes, nombre: str) -> Optional[bytes]:
     """Ofimática → PDF con LibreOffice (sin red, en temporal). `None` si no hay conversor o falla."""
-    import os
-    import shutil
-    import subprocess
-    import tempfile
-    from app.services.documentos.comun import _ajuste_str
     binario = (_ajuste_str(db, "DOCUMENTOS_CONVERSOR_OFIMATICA", org) or "soffice").strip()
     ruta = shutil.which(binario)
     if not ruta:
@@ -145,7 +145,7 @@ def a_pdf(db, org: Optional[str], raw: bytes, nombre: str) -> Optional[bytes]:
             subprocess.run([ruta, "--headless", "--norestore", f"-env:UserInstallation=file:///{td}/perfil",
                             "--convert-to", "pdf", "--outdir", td, entrada],
                            check=True, capture_output=True, timeout=180)
-        except Exception:  # noqa: BLE001  conversión fallida: decide la empresa (entregar o bloquear)
+        except Exception:  # conversión fallida: decide la empresa (entregar o bloquear
             logger.warning("documentos: LibreOffice no pudo convertir a PDF", exc_info=True)
             return None
         salida = os.path.join(td, "documento.pdf")
@@ -157,7 +157,6 @@ def a_pdf(db, org: Optional[str], raw: bytes, nombre: str) -> Optional[bytes]:
 
 def sin_marca_posible(db, org: Optional[str]) -> str:
     """`entregar` o `bloquear` (`DOCUMENTOS_MARCA_SIN_CONVERSOR`)."""
-    from app.services.documentos.comun import _ajuste_str
     valor = ((_ajuste_str(db, "DOCUMENTOS_MARCA_SIN_CONVERSOR", org) or "entregar").strip().lower())
     return valor if valor in ("entregar", "bloquear") else "entregar"
 
@@ -169,9 +168,10 @@ def url_de_descarga(db, doc, file_key: Optional[str]) -> Optional[str]:
     try:
         if doc is not None and necesita(db, doc):
             return None
-    except Exception:  # noqa: BLE001  ante la duda, sin enlace directo
+    except Exception:  # ante la duda, sin enlace directo
         logger.debug("url_de_descarga: excepcion ignorada", exc_info=True)
         return None
+    # import tardío: ciclo con app.services.s3_service
     from app.services.s3_service import file_storage
     return file_storage.generate_presigned_url(file_key)
 
@@ -203,7 +203,7 @@ def marcar_pdf(raw: bytes, marca: str) -> bytes:
         salida = io.BytesIO()
         escritor.write(salida)
         return salida.getvalue()
-    except Exception as exc:  # noqa: BLE001  cifrado, roto o sin librería: no se entrega sin marca
+    except Exception as exc:  # cifrado, roto o sin librería: no se entrega sin marca
         logger.warning("documentos: no se pudo marcar un PDF", exc_info=True)
         raise error(409, "documento_sin_marca") from exc
 
@@ -215,6 +215,7 @@ def preparar_entrega(db, usuario, doc, version, raw: bytes) -> tuple[bytes, str,
     mime = version.file_mime_type or "application/octet-stream"
     if not necesita(db, doc):
         return raw, "no-necesaria", nombre, mime
+    # import tardío: los tests sustituyen `clasificacion_efectiva`
     from app.services.documentos.servicio import clasificacion_efectiva
     marca = texto(usuario, clasificacion_efectiva(db, doc))
     if es_pdf(nombre, mime):
@@ -223,7 +224,7 @@ def preparar_entrega(db, usuario, doc, version, raw: bytes) -> tuple[bytes, str,
     if formato:
         try:
             return marcar_imagen(raw, marca, formato), "marcada", nombre, mime
-        except Exception:  # noqa: BLE001  imagen dañada o formato raro: como sin conversor
+        except Exception:  # imagen dañada o formato raro: como sin conversor
             logger.warning("documentos: no se pudo marcar una imagen", exc_info=True)
     elif es_ofimatica(nombre, mime):
         pdf = a_pdf(db, doc.organization_id, raw, nombre)

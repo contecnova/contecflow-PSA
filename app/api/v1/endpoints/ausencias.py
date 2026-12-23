@@ -26,7 +26,7 @@ Rev. 180 (horario efectivo y ausencias por horas):
 from datetime import date, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.deps import (
@@ -36,6 +36,7 @@ from app.core.deps import (
 from app.core.network import ip_del_cliente
 from app.core.codigos_de_error import error as error_con_codigo
 from app.core.responses import APIResponse
+from app.core.paginacion import Paginacion, lista_paginada, paginacion
 from app.core.uploads import UploadProfile, read_and_validate_upload_sync, safe_filename
 from app.db.session import get_db
 from app.models.user import User
@@ -282,10 +283,17 @@ def editar_ficha(user_id: str, payload: FichaLaboralIn, db: Session = Depends(ge
 # ── Rev. 180: saldos por persona, ajustes y bolsa de horas ───────────────────
 
 @router.get("/balances", summary="Saldos por persona, en días y horas (responsables: las personas que ven)")
-def saldos_por_persona(fecha: Optional[date] = None, equipo: Optional[str] = None, departamento: Optional[str] = None,
-                       user_ids: Optional[list[str]] = Query(None), db: Session = Depends(get_db),
+def saldos_por_persona(response: Response, fecha: Optional[date] = None, equipo: Optional[str] = None,
+                       departamento: Optional[str] = None, user_ids: Optional[list[str]] = Query(None),
+                       q: Optional[str] = Query(None, max_length=200, description="Texto en el nombre de la persona"),
+                       pagina: Paginacion = Depends(paginacion), db: Session = Depends(get_db),
                        current_user: User = Depends(requiere_capacidad("ausencias.responsables"))):
-    return APIResponse.ok(data=movimientos.saldos_de_personas(db, current_user, fecha, user_ids, equipo, departamento))
+    # PENDIENTE 154: con `page_size`, la página pedida (sobre `APIListResponse`, total real) y solo sus saldos.
+    datos = movimientos.saldos_de_personas(db, current_user, fecha, user_ids, equipo, departamento,
+                                           texto=q, pagina=pagina)
+    if pagina.pide_pagina:
+        return lista_paginada(response, datos)
+    return APIResponse.ok(data=datos)
 
 
 @router.get("/balances/{user_id}/movements", summary="Ajustes y horas de bolsa de un saldo")
@@ -340,7 +348,7 @@ def subir_documento(absence_id: str, request: Request, file: UploadFile = File(.
                     sustituye_a: Optional[str] = Form(None), nota: Optional[str] = Form(None),
                     db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     a = consultas.visible(db, current_user, absence_id)
-    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT)
+    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT, antivirus=False)   # 121: en documentos.subir
     return APIResponse.ok(data=documentos.subir(db, current_user, a, tipo_id=tipo_id, nombre=safe_filename(file.filename),
                                                 content_type=file.content_type or "", contenido=contenido,
                                                 sustituye_a=sustituye_a, nota=nota, ip=_ip(request)))

@@ -17,10 +17,22 @@ from app.services.demanda.acceso import Actor, puede_gestionar
 from app.services.demanda.motor import (acciones_posibles, datos_de, estado_del_plazo, estados_de_la_ronda,
                                         flujo_de, horas_efectivas, jload)
 from app.services.formato_regional import idioma_en_curso
+from app.models.client_portal import ClientUser
+from app.models.demanda import (
+    DemandComment,
+    DemandFieldVersion,
+    DemandRequestType,
+    DemandStepState,
+    DemandTransition,
+)
+from app.models.project import Project
+from app.models.user import User
+from app.services.demanda.documentos import del_expediente
+from app.services.demanda.expediente import campos_editables, es_solicitante, puede_editar_como_solicitante
+from app.services.etiquetas_legibles import etiqueta as _etiqueta
 
 
 def _nombres_de_usuario(db: Session, ids: set) -> dict:
-    from app.models.user import User
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -29,10 +41,6 @@ def _nombres_de_usuario(db: Session, ids: set) -> dict:
 
 def cache_de(db: Session, filas: list, idioma: Optional[str] = None) -> dict:
     """Tipos, proyectos y solicitantes de muchos expedientes, de una vez, para `resumen` (PENDIENTE 89)."""
-    from app.models.client_portal import ClientUser
-    from app.models.demanda import DemandRequestType
-    from app.models.project import Project
-    from app.models.user import User
     idioma = idioma_en_curso(idioma)
     cache: dict = {}
 
@@ -124,7 +132,6 @@ def _paso_dict(p: dict, st, puede: list, cliente: bool, nombres: dict, idioma: s
 
 def _fases(db: Session, req, actor: Actor, defn: dict, idioma: str) -> list[dict]:
     """Las fases del flujo con su estado y sus pasos (el cliente solo ve los que puede decidir)."""
-    from app.models.demanda import DemandStepState
     cliente = actor.kind == "client"
     estados = db.query(DemandStepState).filter(DemandStepState.request_id == req.id).all()
     nombres = _nombres_de_usuario(db, {s.decided_by for s in estados})
@@ -156,8 +163,6 @@ def _fases(db: Session, req, actor: Actor, defn: dict, idioma: str) -> list[dict
 
 def detalle(db: Session, req, actor: Actor, idioma: Optional[str] = None) -> dict:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.models.demanda import DemandComment, DemandFieldVersion, DemandTransition
-    from app.services.demanda.expediente import campos_editables, es_solicitante, puede_editar_como_solicitante
     cliente = actor.kind == "client"
     defn = flujo_de(req)
     datos = datos_de(req)
@@ -191,7 +196,6 @@ def detalle(db: Session, req, actor: Actor, idioma: Optional[str] = None) -> dic
                             "phase_key": v.phase_key, "author_name": v.author_name, "note": v.note,
                             "created_at": v.created_at} for v in versiones if v.field in claves_visibles]
     # PENDIENTE 27: documentos del gestor del módulo `demanda` (migración 268), con los nombres de siempre.
-    from app.services.demanda.documentos import del_expediente
     docs = del_expediente(db, req)
     d["documents"] = [{"id": x.id, "tag": x.tag, "phase_key": x.phase_key, "file_name": x.file_name, "size": x.size,
                        "mime": x.mime, "uploaded_by_name": x.uploaded_by_name, "is_annex": bool(x.is_annex),
@@ -206,7 +210,6 @@ def detalle(db: Session, req, actor: Actor, idioma: Optional[str] = None) -> dic
                       "reasons": jload(req.committee_reasons, [])}
     # Sin ids a la vista (30-11-2026): lo creado, también por «código · nombre» (campos *_label).
     # GRC: el cliente solo ve la etiqueta de su proyecto; lo interno (CR, propuesta, acciones), no.
-    from app.services.etiquetas_legibles import etiqueta as _etiqueta
     org = getattr(req, "organization_id", None)
 
     def etiqueta(db_, org_, tipo, ident):

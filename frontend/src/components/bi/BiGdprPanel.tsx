@@ -24,6 +24,7 @@ import { downloadBlob, fmtDate } from '../../utils/helpers'
 import { Button, EmptyState, IconButton, KpiCard, Spinner, Tabs, Select, Segmentado, Pulsable, UserSelect, BarraDeProgreso } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import useMediaQuery from '../../hooks/useMediaQuery'
+import { hasta } from '../../components/ui/puntosDeCorte'
 import { POLL_DEFAULT_MS } from '../../constants/timings'
 import './BiGdprPanel.css'
 import { Input } from '../ui'
@@ -62,7 +63,7 @@ const sujetoDe = (p: PersonaElegida): string => p.persona || p.correo.trim()
 
 function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string; onFiltro: (f: string) => void }) {
   const t  = useAppT()
-  const isNarrow = useMediaQuery('(max-width: 900px)')
+  const isNarrow = useMediaQuery(hasta('tabletaAncha'))
   const qc = useQueryClient()
   const { confirmar, pedirTexto } = useConfirm()
   const [form, setForm]         = useState<Omit<DsrForm, 'user_id'> & PersonaElegida>({ persona: '', correo: '', request_type: 'erasure', notes: '' })

@@ -5,6 +5,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from app.models.billing_reports import SodViolation
 from app.models.billing_reports import SodRule
+from app.db.session import sin_filtro_de_tenant
+from app.services.grc_service import anotar_evento_grc, ensure_sod_seeded
 
 
 #: Gravedad del evento de auditoría según el riesgo de la regla (PENDIENTE 6, 04-12-2026: antes siempre
@@ -23,7 +25,6 @@ def _log_sod_violation_event(
     codigo: Optional[str] = None,
 ) -> None:
     """El evento en la auditoria comun encadenada (D-15; antes `grc_audit_log`), con el código de la regla (95a)."""
-    from app.services.grc_service import anotar_evento_grc
 
     anotar_evento_grc(
         db, organization_id=organization_id, user_id=user_id,
@@ -138,7 +139,6 @@ def sembrar_reglas_por_defecto(db: Session, organization_id: Optional[str], comm
     quedaba registrada (el 403 sí se daba). Se llama al crear la empresa y,
     sin commit, en la primera comprobación de autoaprobación.
     """
-    from app.services.grc_service import ensure_sod_seeded
     ensure_sod_seeded(db, DEFAULT_SOD_RULES, organization_id, commit=commit)
 
 
@@ -155,10 +155,9 @@ def regla_de_autoaprobacion(db: Session, entity_type: str, organization_id: Opti
         SodRule.module_a.in_(candidatos),
         SodRule.module_b == SodRule.module_a,
         SodRule.action_b == "aprobar",
-        SodRule.is_active == True,  # noqa: E712
+        SodRule.is_active == True,
     )
     if organization_id:
-        from app.db.session import sin_filtro_de_tenant
         with sin_filtro_de_tenant(db):   # la empresa se nombra explícitamente
             reglas = q.filter(SodRule.organization_id == organization_id).all()
     else:

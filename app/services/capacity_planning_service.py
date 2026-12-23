@@ -31,6 +31,7 @@ from app.services.settings_service.por_empresa import jornada_de_empresa
 from app.models.user import User
 from app.models.bookings import ResourceBooking as Booking
 from collections import defaultdict
+from app.services.horario import efectivo as hor
 
 
 def get_booking_conflicts(
@@ -101,7 +102,6 @@ def _dias_sobrecargados(reservas, capacidad: dict, umbral_pct: float) -> list[di
 
 def _horarios_de_reservas(db: Session, reservas: list, inicio: Optional[date], fin: Optional[date]) -> dict:
     """{persona: {día: horario}} de todas las personas con reservas, por tramos de `MAX_DIAS` (el tope de `horarios`)."""
-    from app.services.horario import efectivo as hor
     if not reservas:
         return {}
     desde = max(filter(None, (inicio, min(r.start_date for r in reservas))))

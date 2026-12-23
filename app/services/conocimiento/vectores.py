@@ -44,6 +44,13 @@ from __future__ import annotations
 import logging
 import math
 from typing import Iterable, Optional, Sequence
+import hashlib
+import time
+from app.core.encryption import decrypt_value
+from app.models.ai_providers import AIProvider
+from app.services.conocimiento import ajustes, proveedores
+from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+from sqlalchemy import or_
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +84,6 @@ def trigramas(texto: str) -> list[float]:
     semántico ni guardable junto a los del índice (otra firma): solo sirve para comparar
     entre sí textos vectorizados igual cuando no hay modelo de frases.
     """
-    import hashlib
     vec = [0.0] * DIM_TRIGRAMAS
     bajo = (texto or "").lower()
     for i in range(len(bajo) - 2):
@@ -91,7 +97,7 @@ def codificar_uno_o_trigramas(texto: str) -> list[float]:
     """El vector del modelo local (`codificar_uno`) o, si no hay modelo, `trigramas`."""
     try:
         v = codificar_uno(texto)
-    except Exception:  # noqa: BLE001  sin modelo: respaldo determinista
+    except Exception:  # sin modelo: respaldo determinista
         logger.debug("vectores: sin modelo, trigramas", exc_info=True)
         v = None
     return v if v is not None else trigramas(texto)
@@ -116,7 +122,7 @@ def modelo_local():
     try:
         from app.services.semantic_classifier import _get_model
         return _get_model()
-    except Exception:  # noqa: BLE001  sin librería o sin red: no hay vectores, se busca por palabras
+    except Exception:  # sin librería o sin red: no hay vectores, se busca por palabras
         logger.debug("vectores: sin modelo de frases", exc_info=True)
         return None, False
 
@@ -137,7 +143,7 @@ def _codificar_local(textos: list[str]) -> tuple[Optional[list[list[float]]], Op
         return None, None
     try:
         return codificar_con(modelo, textos), f"local:{_nombre_del_modelo_local()}"
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("vectores: el modelo local falló", exc_info=True)
         return None, None
 
@@ -153,17 +159,13 @@ def codificar_uno(texto: str) -> Optional[list[float]]:
 # ── Proveedor de IA ──────────────────────────────────────────────────────────
 
 def proveedor_configurado(db, org) -> str:
-    from app.services.conocimiento import ajustes
     valor = ajustes.texto(db, "CONOCIMIENTO_VECTORES_PROVEEDOR", org).lower() or "local"
     return valor if valor in PROVEEDORES else "local"
 
 
 def _proveedor_de_ia(db, org):
-    from app.services.conocimiento import ajustes
-    from app.models.ai_providers import AIProvider
     ident = ajustes.texto(db, "CONOCIMIENTO_VECTORES_PROVEEDOR_ID", org)
     if ident:
-        from sqlalchemy import or_
         return db.query(AIProvider).filter(
             AIProvider.id == ident, AIProvider.is_active.is_(True),
             or_(AIProvider.organization_id == org, AIProvider.organization_id.is_(None))).first()
@@ -173,7 +175,6 @@ def _proveedor_de_ia(db, org):
 
 def _llamar_endpoint(proveedor, modelo: str, textos: list[str]) -> tuple[list[list[float]], int]:
     """Vectores y tokens usados, por la familia de API del proveedor (catálogo)."""
-    from app.core.encryption import decrypt_value
     from app.services.ai_provider_service.catalogo import (
         PROVIDER_CATALOG, _normalize_ollama_base, _normalize_openai_base, familia_de, tiene_capacidad)
     from app.services.ai_provider_service.clientes import _http, espera_de_ia
@@ -224,7 +225,7 @@ def _registrar_uso(db, org, proveedor, modelo: str, tokens: int, ms: int, error:
                               model=modelo[:100], tokens_in=tokens, tokens_out=0,
                               cost_usd=coste_de_vectores(tipo, modelo, tokens), latency_ms=ms,
                               success=error is None, error_msg=error))
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("vectores: uso de IA no registrado", exc_info=True)
 
 
@@ -242,23 +243,20 @@ def _presupuesto_agotado(db, org) -> bool:
 
 def _codificar_con_ia(db, org, textos: list[str], clasificacion: Optional[str]
                       ) -> tuple[Optional[list[list[float]]], Optional[str]]:
-    from app.services.conocimiento import ajustes, proveedores
     proveedor = _proveedor_de_ia(db, org)
     modelo = ajustes.texto(db, "CONOCIMIENTO_VECTORES_MODELO", org)
     if proveedor is None or not modelo:
         return None, None
     if clasificacion and not proveedores.es_local(db, org, proveedor):
-        from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
         if clasificacion in CLASIFICACIONES and por_encima(clasificacion, tope_ia_externa(db, org)):
             return None, None   # D6: no sale a un proveedor externo
     tipo = str(getattr(proveedor.provider, "value", proveedor.provider))
     if _presupuesto_agotado(db, org):
         return None, None   # PENDIENTE 40: con el tope diario gastado no se llama; se usa el local
-    import time
     inicio = time.monotonic()
     try:
         vectores, tokens = _llamar_endpoint(proveedor, modelo, textos)
-    except Exception as exc:  # noqa: BLE001  se cae al local
+    except Exception as exc:  # se cae al local
         logger.warning("vectores: el proveedor %s no dio vectores; se usa el local", tipo, exc_info=True)
         _registrar_uso(db, org, proveedor, modelo, 0, int((time.monotonic() - inicio) * 1000), str(exc)[:500])
         return None, None
@@ -273,7 +271,6 @@ def _codificar_con_ia(db, org, textos: list[str], clasificacion: Optional[str]
 def firma(db=None, org=None) -> Optional[str]:
     """La firma con la que se codificaría ahora (para saber si un vector guardado sigue valiendo)."""
     if db is not None and proveedor_configurado(db, org) == "ia":
-        from app.services.conocimiento import ajustes
         proveedor = _proveedor_de_ia(db, org)
         modelo = ajustes.texto(db, "CONOCIMIENTO_VECTORES_MODELO", org)
         if proveedor is not None and modelo:
@@ -327,7 +324,7 @@ def _modelo_de_imagen(nombre: str):
         try:
             from sentence_transformers import SentenceTransformer
             _MODELOS_DE_IMAGEN[nombre] = SentenceTransformer(nombre)
-        except Exception:  # noqa: BLE001  extra opcional no instalado o modelo no disponible: sin vectores de imagen
+        except Exception:  # extra opcional no instalado o modelo no disponible: sin vectores de imagen
             logger.info("vectores: modelo de imagen %s no disponible", nombre, exc_info=True)
             _MODELOS_DE_IMAGEN[nombre] = None
     return _MODELOS_DE_IMAGEN[nombre]
@@ -336,7 +333,6 @@ def _modelo_de_imagen(nombre: str):
 def modelos_de_imagen(db, org) -> tuple[str, str]:
     """`(modelo de imagen, modelo de texto alineado)` de la empresa (ajuste o catálogo)."""
     from app.services.ai_provider_service.catalogo import modelo_local_por_defecto
-    from app.services.conocimiento import ajustes
     imagen = ajustes.texto(db, "CONOCIMIENTO_IMAGEN_MODELO", org) or modelo_local_por_defecto("imagen")
     texto = (ajustes.texto(db, "CONOCIMIENTO_IMAGEN_MODELO_TEXTO", org) or modelo_local_por_defecto("imagen_texto")
              or imagen)
@@ -344,7 +340,6 @@ def modelos_de_imagen(db, org) -> tuple[str, str]:
 
 
 def vectores_de_imagen_activos(db, org) -> bool:
-    from app.services.conocimiento import ajustes
     return ajustes.booleano(db, "CONOCIMIENTO_IMAGEN_VECTORES", org)
 
 
@@ -363,7 +358,7 @@ def codificar_imagenes(db, org, imagenes: Sequence) -> tuple[Optional[list[list[
         return None, None
     try:
         return codificar_con(modelo, imagenes), firma_de_imagen(db, org)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("vectores: el modelo de imagen falló", exc_info=True)
         return None, None
 
@@ -378,6 +373,6 @@ def codificar_texto_para_imagenes(db, org, texto: str) -> tuple[Optional[list[fl
         return None, None
     try:
         return codificar_con(modelo, [texto])[0], firma_de_imagen(db, org)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("vectores: el modelo de texto para imágenes falló", exc_info=True)
         return None, None

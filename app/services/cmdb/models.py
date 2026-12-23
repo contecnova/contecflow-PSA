@@ -17,6 +17,14 @@ from app.models.service_desk.cmdb import entorno_de_ci
 from app.services.cmdb.parser import compute_config_hash, string_similarity
 from app.services.cmdb.utils import utcnow, PROVIDER_AGENT
 from app.core.codigos_de_error import error
+from app.core.tenancy import org_scoped_or_404
+from app.db.session import exigir_organizacion_activa, publicar_empresa
+from app.models.cmdb import CMDBAgentRegistration, CMDBDiscoveryProvider
+from app.services.alm_uso.inventario import procesar_checkin as inventario_alm
+from app.services.cmdb_software.correlacion import reevaluar
+from app.services.cmdb_software.importacion import procesar_checkin as inventario_software
+from app.services.service_desk.historial_del_ci import anotar, entradas as _entradas_ci, serializar as _ser_ci
+from app.services.sla_service import next_ci_number
 
 #: Lo que el descubrimiento dice del estado, en el estado de la CMDB.
 ESTADO_DESCUBIERTO = {
@@ -68,7 +76,6 @@ def write_changelog(
     Migracion 256: va a la auditoria comun encadenada, sin persona (lo hace el
     barrido) y con el resumen por clave del catalogo de textos de salida.
     """
-    from app.services.service_desk.historial_del_ci import anotar
     anotar(db, item, action, field, old_value or None, new_value or None, actor_id=None, clave=clave,
            params=params)
 
@@ -92,7 +99,6 @@ def _del_proveedor(q, provider_type: str, provider, org_id: str | None):
 
 def _crear_ci_descubierto(db: Session, ci_data: dict, provider_type: str, provider, org_id: str | None, now) -> None:
     """Alta del CI descubierto, con codigo y su entrada de historial."""
-    from app.services.sla_service import next_ci_number
 
     ext_id = ci_data["external_id"]
     new_ci = ConfigurationItem(
@@ -300,8 +306,6 @@ def aprobar_linea_base(
     descubiertos antes, sin ese dato, se siguen casando por el tipo hasta que
     el siguiente escaneo lo rellene.
     """
-    from app.core.tenancy import org_scoped_or_404
-    from app.models.cmdb import CMDBDiscoveryProvider
 
     proveedor = org_scoped_or_404(
         db, CMDBDiscoveryProvider, provider_id, current_user,
@@ -366,7 +370,6 @@ def get_drift_report(db: Session, hours: float = 24, org_id: str | None = None,
     items = []
     for ci in drifted:
         # Las 5 entradas mas recientes del historial del CI (migracion 256: de la auditoria comun).
-        from app.services.service_desk.historial_del_ci import entradas as _entradas_ci, serializar as _ser_ci
         changelog = [
             {k: v for k, v in fila.items() if k not in ("id", "action")}
             for fila in _ser_ci(db, _entradas_ci(db, ci.id, limite=5), con_usuario=False, iso=False)
@@ -482,6 +485,7 @@ def _cota_de_parecido(textos: list[str]):
     """``cota(i)``: lo máximo que `string_similarity` puede dar entre el texto `i` y cada uno de los siguientes.
 
     Dos textos no comparten más letras, en orden, que las que tienen en común sin él: 2 × comunes / total."""
+    # import tardío: numpy no se carga al arrancar
     import numpy as np
     letras = {c: n for n, c in enumerate(sorted(set("".join(textos))))}
     cuenta = np.zeros((len(textos), max(1, len(letras))), dtype=np.int32)
@@ -501,6 +505,7 @@ def _parejas_posibles(rows: list, min_confidence: float):
 
     PENDIENTE 89: comparar letra a letra todas con todas eran 57.000 comparaciones con 240 elementos (4 s). Se descartan
     antes las que no llegarían ni pareciéndose todo lo posible; las demás se comparan igual que siempre."""
+    # import tardío: numpy no se carga al arrancar
     import numpy as np
 
     def textos(campo: str) -> list[str]:
@@ -562,6 +567,7 @@ def auto_merge_duplicates(
     usuario=None,
 ) -> dict:
     """Fusiona los duplicados probables, dentro de una misma organizacion (`fusion.py`)."""
+    # import tardío: ciclo con app.services.cmdb.fusion
     from app.services.cmdb.fusion import fusionar
     candidates = deduplicate_candidates(
         db,
@@ -616,7 +622,6 @@ def generate_agent_token(
             "name": str,
         }
     """
-    from app.models.cmdb import CMDBAgentRegistration
 
     raw_token = secrets.token_hex(32)          # 64-char hex = 256-bit entropy
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
@@ -648,7 +653,6 @@ def generate_agent_token(
 
 def _agentes(db: Session, org_id: str | None):
     """Los agentes de una organizacion; `None` es el superadministrador."""
-    from app.models.cmdb import CMDBAgentRegistration
 
     q = db.query(CMDBAgentRegistration)
     return q if org_id is None else q.filter(CMDBAgentRegistration.organization_id == org_id)
@@ -656,7 +660,6 @@ def _agentes(db: Session, org_id: str | None):
 
 def list_agent_registrations(db: Session, org_id: str | None = None) -> list[dict]:
     """Return agent registrations with last check-in info."""
-    from app.models.cmdb import CMDBAgentRegistration
 
     rows = _agentes(db, org_id).order_by(CMDBAgentRegistration.created_at.desc()).all()
     return [
@@ -679,7 +682,6 @@ def list_agent_registrations(db: Session, org_id: str | None = None) -> list[dic
 
 def revoke_agent_token(db: Session, agent_id: str, org_id: str | None = None) -> None:
     """Deactivate an agent registration (revoke its token)."""
-    from app.models.cmdb import CMDBAgentRegistration
 
     reg = _agentes(db, org_id).filter(CMDBAgentRegistration.id == agent_id).first()
     if not reg:
@@ -693,7 +695,6 @@ def rotate_agent_token(db: Session, agent_id: str, org_id: str | None = None) ->
 
     The old token is immediately invalidated.  Returns the new raw token once.
     """
-    from app.models.cmdb import CMDBAgentRegistration
 
     reg = _agentes(db, org_id).filter(CMDBAgentRegistration.id == agent_id).first()
     if not reg:
@@ -728,19 +729,18 @@ def process_agent_checkin(
 
     Returns summary dict with `agent_id`, `ci_id`, `created`/`updated` flags.
     """
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import resolve_agent_by_token, normalize_agent_payload
 
     reg = resolve_agent_by_token(db, raw_token)
     if not reg:
         raise error(401, "oauth_token_revocado", detail="Invalid or revoked agent token")
     # Segunda auditoría 2026-11 (#10): organización desactivada → 403.
-    from app.db.session import exigir_organizacion_activa
     exigir_organizacion_activa(db, reg.organization_id)
     # 24-11-2026 (migración 208): la ruta es anónima (token del agente); desde
     # aquí, la empresa del agente: el filtro acota la búsqueda del CI por
     # `external_id` y el sellado pone la empresa en los CI, activos de ALM y
     # software que crea el inventario.
-    from app.db.session import publicar_empresa
     publicar_empresa(db, reg.organization_id)
 
     ci_dict = normalize_agent_payload(payload, reg.id)
@@ -772,15 +772,12 @@ def process_agent_checkin(
     db.flush()
 
     # Licencias y hardware — fase 2: nº de serie y software instalado → activos e instalaciones de ALM.
-    from app.services.alm_uso.inventario import procesar_checkin as inventario_alm
     alm = inventario_alm(db, reg.organization_id, reg.id, payload)
 
     # CMDB de software (19-11-2026): lo que corre en el host, su versión, su
     # configuración (enmascarada) y su composición (`software_inventory`).
     software = None
     if payload.get("software_inventory") and ci is not None:
-        from app.services.cmdb_software.importacion import procesar_checkin as inventario_software
-        from app.services.cmdb_software.correlacion import reevaluar
         software = inventario_software(db, reg.organization_id, ci.id, payload)
         reevaluar(db, reg.organization_id)
 

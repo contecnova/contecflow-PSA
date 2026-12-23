@@ -21,6 +21,17 @@ from app.core.paginacion import Pagina, Paginacion, paginar
 from app.models.public_forms import PublicForm, PublicFormSubmission
 from app.models.service_desk import Ticket, TicketStatus, TicketType, TicketPriority
 from app.core.codigos_de_error import ErrorConCodigo
+import json as _json
+from app.core.codigos_de_error import error as _error
+from app.models.formularios import FrmPlantilla
+from app.models.mfa import Organization
+from app.models.project import Project
+from app.models.service_desk.agents import AgentGroup
+from app.services.formularios import adaptadores, modulos
+from app.services.service_desk.ticket_events import como_organizacion
+from html import escape
+from sqlalchemy import or_, select
+from sqlalchemy.orm import object_session
 
 log = logging.getLogger(__name__)
 
@@ -43,8 +54,6 @@ ORIGEN_FRM = "envio_publico"
 
 
 def _plantilla(db: Session, form: PublicForm, crear: bool = False, usuario_id: Optional[str] = None):
-    from app.models.formularios import FrmPlantilla
-    from app.services.formularios import modulos
     p = db.get(FrmPlantilla, form.id)
     if p is None and crear:
         p = modulos.plantilla_de_modulo(db, form.organization_id, uso="publico", plantilla_id=form.id,
@@ -54,7 +63,6 @@ def _plantilla(db: Session, form: PublicForm, crear: bool = False, usuario_id: O
 
 def version_y_definicion(db: Session, form: PublicForm):
     """(versión vigente, definición) de los campos adicionales del formulario (vacía si no tiene)."""
-    from app.services.formularios import modulos
     p = _plantilla(db, form)
     if p is None:
         return None, {"secciones": []}
@@ -64,8 +72,8 @@ def version_y_definicion(db: Session, form: PublicForm):
 
 def guardar_campos(db: Session, form: PublicForm, campos: list, usuario_id: Optional[str] = None) -> None:
     """Los campos adicionales (forma de siempre `[{id, label, type, required, options}]` o la del motor)."""
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
-    from app.services.formularios import adaptadores, modulos
     if not campos and _plantilla(db, form) is None:
         return
     p = _plantilla(db, form, crear=True, usuario_id=usuario_id)
@@ -77,14 +85,12 @@ def guardar_campos(db: Session, form: PublicForm, campos: list, usuario_id: Opti
 
 
 def campos_de(db: Session, form: PublicForm) -> list:
-    from app.services.formularios import adaptadores
     _, definicion = version_y_definicion(db, form)
     return adaptadores.campos_desde_motor(definicion)
 
 
 def extra_fields_de(db: Session, subs) -> dict:
     """{id del envío: extra_fields (forma de siempre)} de varios envíos en una consulta."""
-    from app.services.formularios import adaptadores, modulos
     envios = modulos.envios(db, ORIGEN_FRM, [s.id for s in subs or []])
     # Cierre de F7 (01-12-2026): las definiciones de todas las versiones en bloque (antes, una por envío).
     defs = modulos.definiciones(db, [e.version_id for e in envios.values() if e.version_id])
@@ -176,8 +182,6 @@ def list_submissions(db: Session, form_id: str, pagina: Optional[Paginacion] = N
 # ── Public (unauthenticated) ───────────────────────────────────────────────────
 
 def get_active_form_by_token(db: Session, token: str) -> Optional[PublicForm]:
-    from sqlalchemy import or_, select
-    from app.models.mfa import Organization
     return (
         db.query(PublicForm)
         .filter(PublicForm.token == token, PublicForm.is_active == True,
@@ -185,13 +189,14 @@ def get_active_form_by_token(db: Session, token: str) -> Optional[PublicForm]:
                 # desactivada no se sirve ni acepta envios (404, como uno inactivo).
                 or_(PublicForm.organization_id.is_(None),
                     PublicForm.organization_id.in_(
-                        select(Organization.id).where(Organization.is_active == True))))  # noqa: E712
+                        select(Organization.id).where(Organization.is_active == True))))
         .first()
     )
 
 
 def _next_ticket_number(ticket_type: str, db: Session, org_id: Optional[str] = None) -> str:
     """El numerador comun: antes esta copia no bloqueaba ni miraba la organizacion."""
+    # import tardío: los tests sustituyen `next_ticket_number`
     from app.services.sla_service import next_ticket_number
     return next_ticket_number(ticket_type, db, org_id)
 
@@ -202,8 +207,6 @@ def destino_de_la_empresa(db: Session, org_id: Optional[str], target_project_id:
     son de la empresa del formulario. Antes se aceptaba cualquier id, y un
     envio anonimo creaba tickets/tareas en el proyecto o grupo de otra empresa.
     Se compara la empresa explicitamente (un superadmin no lleva filtro)."""
-    from app.models.project import Project
-    from app.models.service_desk.agents import AgentGroup
     for modelo, ident in ((Project, target_project_id), (AgentGroup, target_group_id)):
         if not ident:
             continue
@@ -245,10 +248,7 @@ def submit_form(
     empresa lo veía en su Service Desk. Además, `form_type="task"` no creaba
     nada. Ahora todo se hace como la empresa del formulario.
     """
-    from app.services.service_desk.ticket_events import como_organizacion
 
-    from app.core.codigos_de_error import error as _error
-    from app.services.formularios import adaptadores, modulos
 
     created_entity_id = None
     created_entity_type = None
@@ -330,8 +330,9 @@ def submit_form(
 def avisar_por_correo(form_nombre: str, destinatarios: list, asunto: str, descripcion: Optional[str],
                       remitente: Optional[str], referencia: Optional[str]) -> None:
     """Avisa a `notify_emails` de un envío (revisión 2026-11: se guardaban y no se usaban)."""
-    from html import escape
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: los tests sustituyen `send_email_notification`
     from app.services.notification_service import send_email_notification
     cuerpo = (f"<p><strong>{escape(form_nombre)}</strong></p><p>{escape(asunto)}</p>"
               f"<p>{escape(descripcion or '')}</p><p>{escape(remitente or '')}</p>"
@@ -346,8 +347,6 @@ def avisar_por_correo(form_nombre: str, destinatarios: list, asunto: str, descri
 # ── Serialization helper ───────────────────────────────────────────────────
 
 def serialize_form(form) -> dict:
-    import json as _json
-    from sqlalchemy.orm import object_session
     db = object_session(form)
     return {
         "id": form.id,

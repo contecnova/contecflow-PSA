@@ -54,3 +54,18 @@ class APIListResponse(BaseModel, Generic[T]):
                 has_more=has_more,
             ),
         )
+
+    @classmethod
+    def pagina(cls, items: List[T], page: Optional[int] = None,
+               page_size: Optional[int] = None) -> "APIListResponse[T]":
+        """La página pedida de una lista ya calculada, con el total real (PENDIENTE 116, 22-12-2026).
+
+        Sin `page_size`, la lista entera hasta el tope del servidor (`LIST_MAX_ROWS`), como `paginacion`. Antes 24
+        listados recibían `page`/`page_size`, devolvían todas las filas y `meta.total` era `len(items)`.
+        """
+        # import tardío: ciclo con app.core.paginacion
+        from app.core.paginacion import Paginacion, paginar_lista
+        corte = paginar_lista(items, Paginacion(page=page or 1, page_size=page_size), origen="listado")
+        fin = corte.pagina.offset + len(corte.items)
+        return cls.ok(items=corte.items, total=corte.total, page=page if page_size else None,
+                      page_size=page_size, has_more=fin < corte.total)

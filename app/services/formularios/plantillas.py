@@ -25,6 +25,14 @@ from app.models.formularios import USOS, USOS_DE_MODULO, FrmPlantilla, FrmPregun
 from app.services.auditorias.comun import auditar, org_de, propio
 from app.services.formularios import biblioteca, esquema
 from app.services.formularios.evaluar import evaluar as _evaluar
+from app.models.auditorias import AudNivelLpa, CLASIFICACIONES, FAMILIAS
+from app.models.documents import Document
+from app.models.enterprise import AuditLog
+from app.models.formularios import EVIDENCIAS, TIPOS_DE_PREGUNTA
+from app.services.auditorias.comun import RECURSO, exigir_segregacion
+from app.services.auditorias.datos import config
+from app.services.formularios.evaluar import COMBINADORES, OPERADORES, PUNTUABLES
+from sqlalchemy.exc import IntegrityError
 
 #: Formato del fichero de intercambio (exportar / importar).
 FORMATO = "contecflow.formulario"
@@ -64,7 +72,6 @@ def _versiones(db: Session, org: str, plantilla_id: str) -> list[FrmVersion]:
 
 def asegurar_biblioteca(db: Session, org: str) -> None:
     """Una empresa creada después del arranque aún no tiene la biblioteca sembrada: se siembra al entrar."""
-    from sqlalchemy.exc import IntegrityError
 
     def hay() -> bool:
         return db.query(FrmPlantilla.id).filter(FrmPlantilla.organization_id == org,
@@ -150,9 +157,6 @@ def evaluar(db: Session, usuario, version_id: str, respuestas: Optional[dict], o
 
 def catalogo(db: Session, usuario) -> dict:
     """Lo que el constructor necesita para ofrecer: tipos, evidencias, usos, familias, clasificaciones y niveles LPA."""
-    from app.models.auditorias import CLASIFICACIONES, FAMILIAS, AudNivelLpa
-    from app.models.formularios import EVIDENCIAS, TIPOS_DE_PREGUNTA
-    from app.services.formularios.evaluar import COMBINADORES, OPERADORES, PUNTUABLES
     org = org_de(usuario)
     niveles = (db.query(AudNivelLpa).filter(AudNivelLpa.organization_id == org, AudNivelLpa.activo.is_(True))
                .order_by(AudNivelLpa.nivel).all())
@@ -198,7 +202,6 @@ def _idiomas(v: Any) -> list:
 
 
 def _uso_y_familia(datos: dict, p: Optional[FrmPlantilla] = None) -> tuple:
-    from app.models.auditorias import FAMILIAS
     uso = datos.get("uso", p.uso if p else "auditoria") or "auditoria"
     if uso not in USOS:
         raise error(422, "frm_contenido_no_valido", motivo="uso", donde="plantilla")
@@ -210,7 +213,6 @@ def _uso_y_familia(datos: dict, p: Optional[FrmPlantilla] = None) -> tuple:
 
 def _comprobar_documentos(db: Session, org: str, datos: dict) -> None:
     """La imagen del estándar tiene que ser un documento de la empresa."""
-    from app.models.documents import Document
     ids = {p.get("imagen_document_id") for s in datos.get("secciones") or [] for p in s.get("preguntas") or []
            if p.get("imagen_document_id")}
     for doc_id in ids:
@@ -388,8 +390,6 @@ def descartar(db: Session, usuario, version_id: str) -> None:
 
 def _disenadores(db: Session, v: FrmVersion) -> set:
     """Quién creó o guardó el borrador (creador y auditoría encadenada de la versión)."""
-    from app.models.enterprise import AuditLog
-    from app.services.auditorias.comun import RECURSO
     ids = {v.created_by} if v.created_by else set()
     filas = (db.query(AuditLog.user_id).filter(AuditLog.organization_id == v.organization_id,
                                                AuditLog.resource == RECURSO, AuditLog.resource_id == v.id,
@@ -399,7 +399,6 @@ def _disenadores(db: Session, v: FrmVersion) -> set:
 
 def publicar(db: Session, usuario, version_id: str, notas: Optional[str] = None) -> dict:
     """Valida, congela con huella y pasa a ser la versión vigente."""
-    from app.services.auditorias.datos import config
     v = propio(db, FrmVersion, version_id, usuario, "version")
     esquema.exigir_editable(v)
     p = db.get(FrmPlantilla, v.plantilla_id)
@@ -409,7 +408,6 @@ def publicar(db: Session, usuario, version_id: str, notas: Optional[str] = None)
         raise error(422, "frm_no_valida", n=len(malos))
     if config(db, v.organization_id).disenador_no_publica:
         # F2: la regla `auditorias.disenar` ↔ `auditorias.publicar` de `grc_sod_rules` registra la infracción.
-        from app.services.auditorias.comun import exigir_segregacion
         exigir_segregacion(db, usuario, _disenadores(db, v), "disenar", "publicar", "version", v.id)
     if isinstance(notas, str) and notas.strip():
         v.notas_cambio = notas.strip()[:2000]

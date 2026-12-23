@@ -43,6 +43,16 @@ from sqlalchemy.orm import Session
 
 from app.services.horario import tramos as tr
 from app.services.horario.tramos import Tramo
+from app.core.memo_de_lectura import ambito, memo
+from app.models.advanced_config import Office
+from app.models.billing_reports import ApprovalGroup
+from app.models.horario import AsignacionDeJornada, JornadaLaboral
+from app.models.resources import Absence
+from app.models.settings import Holiday
+from app.models.user import User
+from app.services.externos.disponibilidad import ventanas
+from sqlalchemy import event, inspect
+from sqlalchemy.orm import lazyload
 
 ESPECIFICIDAD = {"persona": 6, "grupo": 5, "equipo": 4, "departamento": 3, "sede": 2, "empresa": 1}
 AMBITOS = tuple(ESPECIFICIDAD)
@@ -194,7 +204,6 @@ def _empresa(db: Session, org: Optional[str]) -> _Empresa:
 
 
 def _limpiar_al_confirmar(db: Session) -> None:
-    from sqlalchemy import event
     if db.info.get("_horario_empresa_escucha"):
         return
     db.info["_horario_empresa_escucha"] = True
@@ -207,11 +216,11 @@ def _limpiar_al_confirmar(db: Session) -> None:
 
 
 def _cargar_empresa(db: Session, org: Optional[str]) -> _Empresa:
-    from app.models.advanced_config import Office
-    from app.models.billing_reports import ApprovalGroup
-    from app.models.horario import AsignacionDeJornada, JornadaLaboral
-    from app.services.ausencias import turnos as turnos_srv
+    # import tardío: ciclo con app.services.ausencias.turnos
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.planificador.calendario import interpretar_dias_laborables
+    from app.services.ausencias import turnos as turnos_srv  # import tardío: ídem
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float, get_runtime_str
     try:
         laborables = interpretar_dias_laborables(get_runtime_str(db, "PLANNING_WORKDAYS", org))
@@ -228,7 +237,6 @@ def _cargar_empresa(db: Session, org: Optional[str]) -> _Empresa:
     def _de_la_empresa(q, modelo):
         return q.filter(modelo.organization_id == org) if org and hasattr(modelo, "organization_id") else q
 
-    from sqlalchemy.orm import lazyload
     # PENDIENTE 79: las asignaciones de las jornadas activas y sus jornadas en UNA consulta (antes, tres: jornadas,
     # su `asignaciones` en `selectin` y las asignaciones). Solo se usan las jornadas que tienen asignación.
     q = db.query(AsignacionDeJornada, JornadaLaboral) \
@@ -344,8 +352,6 @@ def _org_de(db: Session, usuarios: list) -> Optional[str]:
 
 def _festivos_de_la_empresa(db: Session, org: Optional[str], desde: date, hasta: date) -> dict:
     """{fecha: [festivos]} del rango (de la empresa `org` si la hay)."""
-    from app.core.memo_de_lectura import ambito, memo
-    from app.models.settings import Holiday
 
     def cargar(d0: date, d1: date):
         fest_q = db.query(Holiday).filter(Holiday.date >= d0, Holiday.date <= d1)
@@ -374,6 +380,7 @@ def _horas_por_dia(u, emp: _Empresa) -> float:
 def _poner_turno(dia: DiaEfectivo, tid: Optional[str], origen: str, emp: _Empresa, sede):
     """El día sale del cuadrante (rotación o cambio). Devuelve la oficina que manda
     para los festivos: la de la persona o, si no tiene, la del turno."""
+    # import tardío: ciclo con app.services.ausencias.turnos
     from app.services.ausencias import turnos as turnos_srv
     dia.origen = origen
     t = emp.turnos.get(tid) if tid else None
@@ -454,8 +461,6 @@ def _horario_de_persona(u, emp: _Empresa, plan: dict, festivos: dict, contrato, 
 def personas(db: Session, ids: list) -> dict:
     """{id: User} de esas personas. PENDIENTE 79: dentro de un ámbito de lectura que las cubre, las del ámbito se
     leen una vez (la bandeja pedía las mismas personas en cada horario)."""
-    from app.core.memo_de_lectura import ambito, memo
-    from app.models.user import User
 
     def cargar(ids_) -> dict:
         return {u.id: u for u in db.query(User).filter(User.id.in_(ids_)).all()} if ids_ else {}
@@ -469,9 +474,8 @@ def personas(db: Session, ids: list) -> dict:
 def _del_mapa_o_cargar(db: Session, ids: list, cargar) -> dict:
     """Las personas que ya están en la sesión (sin caducar: p. ej., las que trajo la bandeja con sus ausencias) y
     las demás en una consulta."""
-    from sqlalchemy import inspect
+    # import tardío: sqlalchemy.orm.util no se carga al arrancar
     from sqlalchemy.orm.util import identity_key
-    from app.models.user import User
     hallados = {}
     for i in ids:
         u = db.identity_map.get(identity_key(User, i))
@@ -485,8 +489,8 @@ def horarios(db: Session, user_ids: Iterable[str], desde: date, hasta: date, *,
              estados_ausencia: Optional[tuple] = ("approved",), excluir_ausencia: Optional[str] = None,
              org: Optional[str] = None) -> dict[str, dict[date, DiaEfectivo]]:
     """{user_id: {fecha: DiaEfectivo}} de [desde, hasta]. `estados_ausencia=None`: sin ausencias."""
+    # import tardío: ciclo con app.services.ausencias.turnos
     from app.services.ausencias import turnos as turnos_srv
-    from app.services.externos.disponibilidad import ventanas
 
     ids = sorted({u for u in user_ids if u})
     if not ids or hasta < desde:
@@ -510,7 +514,6 @@ def horarios(db: Session, user_ids: Iterable[str], desde: date, hasta: date, *,
 
 def _aplicar_ausencias(db: Session, salida: dict, ids: list, desde: date, hasta: date, estados: tuple,
                        excluir: Optional[str]) -> None:
-    from app.models.resources import Absence
     q = db.query(Absence).filter(Absence.user_id.in_(ids), Absence.is_active.is_(True),
                                  Absence.start_date <= hasta, Absence.end_date >= desde)
     q = q.filter(Absence.status.in_(list(estados)))
@@ -602,12 +605,9 @@ def media_diaria(dias_persona: dict, defecto: float = 8.0) -> float:
     return round(sum(valores) / len(valores), 4) if valores else defecto
 
 
-def media_diaria_de(db: Session, user_id: str, desde: date, hasta: date) -> float:
-    return medias_diarias_de(db, [user_id], desde, hasta)[user_id]
-
-
 def medias_diarias_de(db: Session, user_ids: Iterable[str], desde: date, hasta: date) -> dict[str, float]:
     """{user_id: media_diaria} de varias personas con un solo cálculo de horarios (PENDIENTE 55)."""
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     defecto = float(get_runtime_float(db, "DEFAULT_WORKING_HOURS_PER_DAY", (db.info or {}).get("organization_id"))
                     or 8.0)

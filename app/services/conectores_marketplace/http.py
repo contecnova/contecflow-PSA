@@ -18,6 +18,10 @@ import time
 from typing import Any, Callable, Optional
 
 from app.services.conectores_marketplace.base import ErrorDeConector
+import httpx
+from app.core.metrics import track_external_call
+from app.services.alm_uso.proveedores.http import siguiente_de_link as _de_alm
+from app.services.settings_service import outbound_http_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +33,7 @@ _REINTENTABLES = frozenset({429, 502, 503, 504})
 def mensaje_de_fuente(resp) -> str:
     try:
         cuerpo = resp.json()
-    except Exception:  # noqa: BLE001 - cuerpo que no es JSON
+    except Exception:  # cuerpo que no es JSON
         logging.getLogger(__name__).debug("conector: el cuerpo de la respuesta no es JSON", exc_info=True)
         return str(getattr(resp, "text", "") or "")[:300]
     if isinstance(cuerpo, list) and cuerpo and isinstance(cuerpo[0], dict):
@@ -74,7 +78,7 @@ class ClienteConReintentos:
 
     # Una petición, sin reintentos. Los tests la sustituyen.
     def _enviar(self, metodo: str, url: str, **kw):
-        from app.core.metrics import track_external_call
+        # import tardío: los tests sustituyen `cliente_httpx`
         from app.core.outbound_url import cliente_httpx, validate_outbound_url
 
         validate_outbound_url(url, field="conector", require_https=True)
@@ -83,7 +87,6 @@ class ClienteConReintentos:
                 return c.request(metodo, url, **kw)
 
     def peticion(self, metodo: str, url: str, **kw):
-        import httpx
 
         intento = 0
         while True:
@@ -118,7 +121,7 @@ class ClienteConReintentos:
             return {}
         try:
             return resp.json()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise ErrorDeConector("BAD_RESPONSE", "La fuente no devolvió JSON") from exc
 
     def get(self, url: str, **kw) -> Any:
@@ -127,7 +130,6 @@ class ClienteConReintentos:
 
 def cliente_para(db, metrica: str) -> ClienteConReintentos:
     from app.core.config import settings
-    from app.services.settings_service import outbound_http_timeout
     return ClienteConReintentos(timeout=outbound_http_timeout(db, default=30), metrica=metrica,
                                 reintentos=settings.CONECTOR_REINTENTOS,
                                 espera_maxima=settings.CONECTOR_ESPERA_MAXIMA_SEGUNDOS)
@@ -135,5 +137,4 @@ def cliente_para(db, metrica: str) -> ClienteConReintentos:
 
 def siguiente_de_link(cabeceras: Optional[dict]) -> Optional[str]:
     """La URL `rel="next"` de una cabecera Link (Greenhouse)."""
-    from app.services.alm_uso.proveedores.http import siguiente_de_link as _de_alm
     return _de_alm(dict(cabeceras or {}))

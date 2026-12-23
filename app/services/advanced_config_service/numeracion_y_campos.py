@@ -6,7 +6,6 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 from app.models.advanced_config import NumberingSequence
@@ -16,8 +15,22 @@ from app.models.advanced_config import CustomFieldValue
 from app.services.advanced_config_service._comun import NotFoundError, logger
 from app.services.advanced_config_service.semillas import seed_numbering
 from app.services.audit import audit_log
+from app.services.numbering import _current_year
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
+from app.models.billing_reports import Invoice
+from app.models.clients import Client
+from app.models.pipeline import Contract, Opportunity, Risk
+from app.models.project import Project
+from app.models.service_desk import Ticket
+from app.models.user import User, UserRole
+from app.services.billing_reports_service._comun import _scope_invoice_query
+from app.services.cab_service.busqueda import MODULO_DE_FACTURAS, MODULO_DE_OPORTUNIDADES
+from app.services.contract_service import scope_contract_query
+from app.services.pipeline_service import scope_opportunity_query
+from app.services.project_service import scope_projects_query
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.task_service import get_task_record
 
 
 # ── Numbering sequences ───────────────────────────────────────────────────────
@@ -27,8 +40,8 @@ def list_numbering(db: Session) -> list:
     # Los contadores internos de cada proyecto (sprints) no son series que se configuren: llevaban el id en el nombre.
     seqs = db.query(NumberingSequence).filter(~NumberingSequence.entity.like("sprint:%")).order_by(NumberingSequence.entity).all()
     result = []
+    year = _current_year(db)   # PENDIENTE 114: el mismo año (zona de la empresa) con el que numerará
     for s in seqs:
-        year = datetime.now().year
         next_val = s.current_value + 1
         year_part = f"{year}{s.separator}" if s.include_year else ""
         padded = str(next_val).zfill(s.padding)
@@ -54,7 +67,7 @@ def update_numbering_seq(entity: str, data: dict, db: Session) -> dict:
     else:
         for k, v in data.items():
             setattr(s, k, v)
-    year = datetime.now().year
+    year = _current_year(db)
     year_part = f"{year}{data['separator']}" if data.get("include_year") else ""
     padded = "1".zfill(data.get("padding", 4))
     prefix = data.get("prefix", "")
@@ -169,19 +182,15 @@ def delete_custom_field(field_id: str, db: Session) -> dict:
 MODULO_DE_CONTRATOS = "contracts"
 
 def _ve_proyecto(db, viewer, entity_id) -> bool:
-    from app.models.project import Project
-    from app.services.project_service import scope_projects_query
     return scope_projects_query(db.query(Project.id), db, viewer).filter(Project.id == entity_id).first() is not None
 
 
 def _ve_tarea(db, viewer, entity_id) -> bool:
-    from app.services.task_service import get_task_record
     get_task_record(db, entity_id, viewer)  # 404/403 si no la ve
     return True
 
 
 def _ve_persona(db, viewer, entity_id) -> bool:
-    from app.models.user import User
     from app.services import politica_de_visibilidad
     objetivo = db.query(User).filter(User.id == entity_id).first()
     # Los campos extra son de la ficha completa: con la mínima, no.
@@ -189,45 +198,33 @@ def _ve_persona(db, viewer, entity_id) -> bool:
 
 
 def _ve_cliente(db, viewer, entity_id) -> bool:
-    from app.models.clients import Client
     return db.query(Client.id).filter(Client.id == entity_id).first() is not None
 
 
 def _ve_ticket(db, viewer, entity_id) -> bool:
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.scoping import scope_ticket_query
     return scope_ticket_query(db.query(Ticket.id), db, viewer).filter(Ticket.id == entity_id).first() is not None
 
 
 def _ve_riesgo(db, viewer, entity_id) -> bool:
-    from app.models.pipeline import Risk
     riesgo = db.query(Risk.project_id).filter(Risk.id == entity_id).first()
     return riesgo is not None and riesgo.project_id is not None and _ve_proyecto(db, viewer, riesgo.project_id)
 
 
 def _ve_factura(db, viewer, entity_id) -> bool:
-    from app.models.billing_reports import Invoice
     from app.services import politica_de_visibilidad
-    from app.services.billing_reports_service._comun import _scope_invoice_query
-    from app.services.cab_service.busqueda import MODULO_DE_FACTURAS
     return (politica_de_visibilidad.ve_modulo_financiero(db, viewer, MODULO_DE_FACTURAS)
             and _scope_invoice_query(db).filter(Invoice.id == entity_id).first() is not None)
 
 
 def _ve_oportunidad(db, viewer, entity_id) -> bool:
-    from app.models.pipeline import Opportunity
     from app.services import politica_de_visibilidad
-    from app.services.pipeline_service import scope_opportunity_query
-    from app.services.cab_service.busqueda import MODULO_DE_OPORTUNIDADES
     return (politica_de_visibilidad.ve_modulo_financiero(db, viewer, MODULO_DE_OPORTUNIDADES)
             and scope_opportunity_query(db.query(Opportunity), db, viewer)
             .filter(Opportunity.id == entity_id).first() is not None)
 
 
 def _ve_contrato(db, viewer, entity_id) -> bool:
-    from app.models.pipeline import Contract
     from app.services import politica_de_visibilidad
-    from app.services.contract_service import scope_contract_query
     return (politica_de_visibilidad.ve_modulo_financiero(db, viewer, MODULO_DE_CONTRATOS)
             and scope_contract_query(db.query(Contract), db, viewer)
             .filter(Contract.id == entity_id).first() is not None)
@@ -251,7 +248,6 @@ _LECTURA_POR_ENTIDAD = {
 
 def exigir_lectura_de_valores(db: Session, viewer, entity_id: str) -> None:
     """404 si `viewer` no puede leer la entidad dueña de esos valores."""
-    from app.models.user import UserRole
     tipos = {fila[0] for fila in db.query(CustomField.entity).join(
         CustomFieldValue, CustomFieldValue.field_id == CustomField.id,
     ).filter(CustomFieldValue.entity_id == entity_id).distinct()}

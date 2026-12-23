@@ -17,6 +17,7 @@ import { apiUrl } from '../services/api'
 import { registerCollabPush } from '../utils/collabPush'
 import { useAppLang } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { Button } from '../components/ui'
 import { POLL_DEFAULT_MS, POLL_FREQUENT_MS, PRESENCE_POLL_MS, STALE_5_MIN_MS, STALE_DEFAULT_MS } from '../constants/timings'
 import { type Channel, type ChatBot, type CollabNotification, type Conv, type Presence, type Team } from './chat/compartido'
@@ -41,7 +42,7 @@ export default function ChatPage(): JSX.Element {
   const [draft, setDraft] = useState('')
   const [searchModalOpen, setSearchModalOpen] = useState(false)
   // En pantalla estrecha se ve una sola columna: la lista o la conversación.
-  const narrow = useMediaQuery('(max-width: 900px)')
+  const narrow = useMediaQuery(hasta('tabletaAncha'))
   const [mobileShowConv, setMobileShowConv] = useState(false)
 
   // ── Data ───────────────────────────────────────────────────────────────────

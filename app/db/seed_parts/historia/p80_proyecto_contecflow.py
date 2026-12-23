@@ -32,6 +32,10 @@ from pathlib import Path
 from sqlalchemy import select, text
 
 from app.db.seed_parts.historia._util_b import Lote, M, Recuento, fin_de_mes, js, meses, plantilla, usuario_admin, utc
+from app.db.seed_parts.historia.p50_aprobaciones_bpm import _Bandeja
+from app.db.seed_parts.historia.p60_flujos_tardios import _cargar_flujos
+from app.db.seed_parts.historia.p62_proyectos_completos import TIPOS_DOC
+from app.models.mfa import Budget
 
 logger = logging.getLogger(__name__)
 
@@ -620,7 +624,6 @@ class _Siembra:
 
     # ── presupuesto (el plan) ────────────────────────────────────────────────
     def presupuesto(self) -> None:
-        from app.models.mfa import Budget
         from app.services import presupuestos_preparar as prep
         b = Budget(organization_id=self.ctx.org_id, name=f"Presupuesto {NOMBRE}", year=self.inicio.year,
                    project_id=self.pid, total_amount=0, currency="EUR", ambito="proyecto", cliente_id=self.cid,
@@ -959,7 +962,7 @@ class _Siembra:
 
     # ── documentos (ficheros pequeños en el almacén) ─────────────────────────
     def documentos(self) -> None:
-        from app.db.seed_parts.historia.p62_proyectos_completos import TIPOS_DOC
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.documentos.carpetas import carpeta_de_ficha
         self.tipos = self._tipos_doc(TIPOS_DOC)
         self.carpeta = carpeta_de_ficha(self.db, self.ctx.org_id, "project", self.pid).id
@@ -1032,6 +1035,7 @@ class _Siembra:
         return did
 
     def _subir(self, contenido: bytes, nombre: str, did: str) -> tuple[str, int]:
+        # import tardío: los tests sustituyen `file_storage`
         from app.services.s3_service import clave_de_documento, file_storage
         try:
             if file_storage.is_available():
@@ -1094,8 +1098,6 @@ class _Siembra:
 
     # ── aprobaciones (flujos de p50) ─────────────────────────────────────────
     def aprobaciones(self) -> None:
-        from app.db.seed_parts.historia.p50_aprobaciones_bpm import _Bandeja
-        from app.db.seed_parts.historia.p60_flujos_tardios import _cargar_flujos
         b = _Bandeja(self.db, self.ctx, self.lote, plantilla(self.db, self.ctx))
         if not _cargar_flujos(self.db, self.ctx, b):
             self.avisos.append("sin flujos de aprobación (p50 no sembrado): presupuesto, cambios y actas sin solicitud")

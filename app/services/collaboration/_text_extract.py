@@ -49,7 +49,7 @@ def _from_pdf(data: bytes) -> str:
         from pdfminer.high_level import extract_text as pdf_extract
         return pdf_extract(io.BytesIO(data)) or ""
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
+    except Exception:  # motivo: extraccion de texto opcional: el documento se guarda igualmente
         logger.debug("_from_pdf: fallo best-effort ignorado", exc_info=True)
     # Fallback: pdftotext binary
     if shutil.which("pdftotext"):

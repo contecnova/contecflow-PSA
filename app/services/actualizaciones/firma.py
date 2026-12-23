@@ -232,7 +232,9 @@ def verificar(contenido: bytes, firma_armada: str, firmantes_texto: str) -> str:
 def firmar(contenido: bytes, clave_privada_openssh: bytes) -> str:
     """Firma SSHSIG armada (lo mismo que `ssh-keygen -Y sign -n contecflow-version`). Requiere `cryptography`.
     La usan `scripts/release.py` cuando no hay `ssh-keygen` y las pruebas (con una clave de prueba)."""
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import serialization
+    # import tardío: cryptography.hazmat.primitives.asymmetric.ed25519 no se carga al arrancar
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     privada = serialization.load_ssh_private_key(clave_privada_openssh, password=None)
@@ -248,6 +250,7 @@ def firmar(contenido: bytes, clave_privada_openssh: bytes) -> str:
 
 def linea_de_firmante(correo: str, clave_privada_openssh: bytes) -> str:
     """Línea `allowed_signers` de la clave pública de una privada (para las pruebas y la documentación)."""
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import serialization
 
     privada = serialization.load_ssh_private_key(clave_privada_openssh, password=None)

@@ -30,6 +30,11 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services._pdf_marca import PALETA_DE_FACTURA
 from app.core.constantes import NOMBRE_DEL_PRODUCTO, NOMBRE_COMPLETO_DEL_PRODUCTO
+from app.services._pdf_marca import logotipo_de_cabecera
+from app.services.formato_regional import formatear_fecha, formatear_importe, separador_decimal
+from app.services.settings_service import simbolos_de_moneda
+from app.services.traduccion.idiomas import normalizar
+from xml.sax.saxutils import escape
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +145,6 @@ RECTIFICATIVA: dict[str, dict[str, str]] = {
 
 def etiquetas(idioma: Optional[str]) -> dict[str, str]:
     """Las etiquetas de la factura en `idioma` (castellano para lo que falte)."""
-    from app.services.traduccion.idiomas import normalizar
     return {**ETIQUETAS[IDIOMA_DE_RESPALDO], **ETIQUETAS.get(normalizar(idioma) or IDIOMA_DE_RESPALDO, {})}
 
 
@@ -152,13 +156,14 @@ def nombre_del_impuesto(db, org_id: Optional[str], idioma: Optional[str]) -> str
             propio = (get_runtime_str(db, "TAX_NAME", org_id) or "").strip()
             if propio:
                 return propio
-        except Exception:
+        except Exception:  # motivo: ajuste ilegible: se usa el valor por defecto en el PDF
             logger.debug("nombre_del_impuesto: ajuste no legible", exc_info=True)
     return etiquetas(idioma)["impuesto"]
 
 
 def idioma_de_la_factura(db, inv, org_id: Optional[str] = None) -> str:
     """El del cliente (idioma de su portal) y, si no, el de la empresa."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     preferido = None
     client_id = getattr(inv, "client_id", None)
@@ -167,7 +172,7 @@ def idioma_de_la_factura(db, inv, org_id: Optional[str] = None) -> str:
             from app.models.clients import ClientPortalConfig
             preferido = db.query(ClientPortalConfig.default_language).filter(
                 ClientPortalConfig.client_id == client_id).scalar()
-        except Exception:
+        except Exception:  # motivo: ajuste ilegible: se usa el valor por defecto en el PDF
             logger.debug("idioma_de_la_factura: portal no legible", exc_info=True)
     return idioma_de_salida(db, org_id=org_id, preferido=preferido)
 
@@ -181,13 +186,11 @@ _ANCHO_MAXIMO_DE_UNIDAD = 2.5 * cm   # la unidad es texto libre: a partir de aqu
 def _importe(valor, etiqueta: str, idioma: Optional[str] = None) -> str:
     """Importe con la etiqueta de la moneda (su símbolo de `CURRENCY_SYMBOLS`, o su código: «1.234,00 CHF») y los
     separadores del idioma de la factura."""
-    from app.services.formato_regional import formatear_importe
     return formatear_importe(valor, etiqueta, 2, idioma)
 
 
 def _numero(valor, idioma: Optional[str] = None) -> str:
     """Cantidad o porcentaje sin decimales sobrantes («2» y no «2.0»), con la coma decimal del idioma."""
-    from app.services.formato_regional import separador_decimal
     return f"{float(valor):.10g}".replace(".", separador_decimal(idioma))
 
 
@@ -196,7 +199,6 @@ def _fecha(d, idioma: Optional[str] = None) -> str:
 
     La raya y no «None»: es un documento que se manda al cliente.
     """
-    from app.services.formato_regional import formatear_fecha
     if d is None:
         return "—"
     if isinstance(d, (date, datetime)):
@@ -218,10 +220,12 @@ _FUENTE_CJK = "STSong-Light"
 
 def _fuentes(idioma: Optional[str]) -> tuple[str, str]:
     """(normal, negrita) registradas para el idioma de la factura."""
+    # import tardío: reportlab.pdfbase no se carga al arrancar
     from reportlab.pdfbase import pdfmetrics
     registradas = pdfmetrics.getRegisteredFontNames()
     if (idioma or "").lower().startswith("zh"):
         if _FUENTE_CJK not in registradas:
+            # import tardío: reportlab.pdfbase.cidfonts no se carga al arrancar
             from reportlab.pdfbase.cidfonts import UnicodeCIDFont
             pdfmetrics.registerFont(UnicodeCIDFont(_FUENTE_CJK))
         return _FUENTE_CJK, _FUENTE_CJK
@@ -230,6 +234,7 @@ def _fuentes(idioma: Optional[str]) -> tuple[str, str]:
         logger.warning("invoice_pdf: sin DejaVu en %s; Helvetica (sin letras fuera de Latin-1)", _DIR_FUENTES)
         return "Helvetica", "Helvetica-Bold"
     if "DejaVuSans" not in registradas:
+        # import tardío: reportlab.pdfbase.ttfonts no se carga al arrancar
         from reportlab.pdfbase.ttfonts import TTFont
         pdfmetrics.registerFont(TTFont("DejaVuSans", str(normal)))
         pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", str(negrita)))
@@ -238,7 +243,6 @@ def _fuentes(idioma: Optional[str]) -> tuple[str, str]:
 
 def _esc(texto) -> str:
     """Texto de datos para un `Paragraph` (XML de ReportLab): escapado y con saltos de línea."""
-    from xml.sax.saxutils import escape
     return escape("" if texto is None else str(texto)).replace("\n", "<br/>")
 
 
@@ -292,7 +296,6 @@ def _cabecera_de_factura(company_name: str, est: dict, paleta) -> list:
         ("ALIGN", (1, 0), (1, 0), "RIGHT"),
     ]))
     # PENDIENTE 96: el logotipo subido de la empresa delante (`paleta.logotipo`), si lo hay.
-    from app.services._pdf_marca import logotipo_de_cabecera
     return logotipo_de_cabecera(paleta) + [
         tabla,
         HRFlowable(width="100%", thickness=1.5, color=paleta.color("acento"),
@@ -528,7 +531,6 @@ def _bloque_de_notas(notes, est: dict, paleta) -> list:
 
 def _pie_de_factura(generated_by: str, invoice_number: str, est: dict, paleta,
                     generado_el: Optional[str] = None) -> list:
-    from app.services.formato_regional import formatear_fecha
     # Baja (auditoría 22-11-2026): la hora en la zona de la empresa (`timeutil.now_local`),
     # no la del servidor.
     from app.core import timeutil
@@ -582,7 +584,6 @@ def generate_invoice_pdf(
     # El símbolo lo resuelve quien llama con el ajuste de su empresa
     # (`settings_service.simbolos_de_moneda(db, org)`); sin él, el ajuste global.
     if simbolo is None:
-        from app.services.settings_service import simbolos_de_moneda
         simbolo = simbolos_de_moneda().get(str(currency).upper(), currency)
     # `paleta` la resuelve el llamador con `marca_de_organizacion()`, que es
     # quien tiene el `db` y el `organization_id`. Sin ella se usa la de
@@ -634,6 +635,7 @@ def pdf_de_factura(db, inv, lineas=None, *, org_id=None, company_name: str = NOM
     18-11-2026: en el idioma del cliente (o de la empresa), con el impuesto y
     la moneda de la empresa y la hora del pie en su zona horaria.
     """
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import codigo_de_moneda, sello_de_hora, simbolo_de_moneda
 
     if lineas is None:

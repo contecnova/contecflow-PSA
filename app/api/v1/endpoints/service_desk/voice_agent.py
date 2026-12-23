@@ -39,6 +39,20 @@ from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre
+import copy
+from app.core.async_db import run_db
+from app.services.audit import auditar_y_confirmar
+from app.services.service_desk.sms_service import urls_de_firma_de_twilio
+from app.services.service_desk.voice_agent_service import (
+    LLAMADA_ACEPTADA,
+    LLAMADA_NUMERO_DESCONOCIDO,
+    atender_llamada_de_twilio,
+    registrar_opcion_de_twilio,
+    verificar_llamada_de_twilio,
+)
+from app.services.webhooks_entrantes import anotar
+from fastapi import Response
+from html import escape
 
 router = APIRouter(prefix="/voice", tags=["Service Desk - Voice Agent IVR"])
 
@@ -66,7 +80,7 @@ class CloseSession(BaseModel):
 
 
 @router.get("/config", summary="Obtener configuración del agente de voz IVR")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_ivr_config(
     request: Request,
     db: Session = Depends(get_db),
@@ -77,7 +91,7 @@ def get_ivr_config(
 
 
 @router.put("/config", summary="Actualizar configuración del agente de voz")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def update_ivr_config(
     request: Request,
     body: ConfigUpdate,
@@ -91,8 +105,6 @@ def update_ivr_config(
     # 19-11-2026 (la configuración pasa a Configuración → Service desk → Agente
     # de voz): el cambio queda en la auditoría con antes y después; antes no
     # dejaba rastro. La config no lleva secretos.
-    import copy
-    from app.services.audit import auditar_y_confirmar
     antes = copy.deepcopy(get_config(db, org))
     despues = update_config(db, org, updates)
     auditar_y_confirmar(db, current_user, "UPDATE", "sd_voice_config", org,
@@ -101,7 +113,7 @@ def update_ivr_config(
 
 
 @router.post("/sessions", summary="Crear nueva sesión de llamada de voz", status_code=201)
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_FRECUENTE)
 def start_voice_session(
     request: Request,
     body: SessionCreate,
@@ -114,7 +126,7 @@ def start_voice_session(
 
 
 @router.get("/sessions", summary="Listar sesiones de voz")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_voice_sessions(
     request: Request,
     status: Optional[str] = Query(None, description="active | closed"),
@@ -128,7 +140,7 @@ def get_voice_sessions(
 
 
 @router.get("/sessions/{session_id}", summary="Detalle de sesión de voz")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_voice_session(
     request: Request,
     session_id: str,
@@ -144,7 +156,7 @@ def get_voice_session(
 
 
 @router.post("/sessions/{session_id}/turn", summary="Añadir turno de transcripción + clasificar intención")
-@limiter.limit("120/minute")
+@limiter.limit(settings.RATE_LIMIT_INTERACTIVO)
 def add_turn(
     request: Request,
     session_id: str,
@@ -158,7 +170,7 @@ def add_turn(
 
 
 @router.post("/sessions/{session_id}/close", summary="Cerrar sesión de voz")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def end_session(
     request: Request,
     session_id: str,
@@ -172,7 +184,7 @@ def end_session(
 
 
 @router.post("/sessions/{session_id}/ticket", summary="Crear ticket desde sesión de voz", status_code=201)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def create_ticket(
     request: Request,
     session_id: str,
@@ -194,7 +206,6 @@ def create_ticket(
 # aplicacion; 403 si no). Firma invalida: 403.
 
 def _twiml(cuerpo: str, status_code: int = 200):
-    from fastapi import Response
 
     return Response(content=f'<?xml version="1.0" encoding="UTF-8"?>\n<Response>{cuerpo}</Response>',
                     media_type="application/xml", status_code=status_code)
@@ -202,13 +213,6 @@ def _twiml(cuerpo: str, status_code: int = 200):
 
 async def _llamada_verificada(request: Request, db: Session):
     """`(form, org_id, None)` si se atiende; `(form, None, respuesta)` si no."""
-    from app.core.async_db import run_db
-    from app.services.service_desk.voice_agent_service import (
-        LLAMADA_ACEPTADA,
-        LLAMADA_NUMERO_DESCONOCIDO,
-        verificar_llamada_de_twilio,
-    )
-    from app.services.service_desk.sms_service import urls_de_firma_de_twilio
 
     form = dict(await request.form())
     veredicto, org_id = await run_db(
@@ -219,7 +223,6 @@ async def _llamada_verificada(request: Request, db: Session):
         await run_db(publicar_empresa, db, org_id)
         # D-17: la llamada queda anotada en el sitio común de webhooks entrantes (sin el formulario:
         # lleva el número de quien llama; el rastro de la sesión de voz va en su propia ficha).
-        from app.services.webhooks_entrantes import anotar
         await run_db(lambda: anotar(db, proveedor="voz", organization_id=org_id, evento=request.url.path.rsplit("/", 1)[-1],
                                     ip=ip_del_cliente(request)))
         return form, org_id, None
@@ -233,7 +236,7 @@ async def _llamada_verificada(request: Request, db: Session):
     summary="Twilio IVR webhook — recibe llamadas y responde con TwiML",
     include_in_schema=False,
 )
-@limiter.limit("120/minute")
+@limiter.limit(settings.RATE_LIMIT_WEBHOOK_VOZ)
 async def twilio_ivr_webhook(
     request: Request,
     db: Session = Depends(sesion_de_sistema("voz: firma de Twilio")),
@@ -248,10 +251,7 @@ async def twilio_ivr_webhook(
       3. Give the organization its own auth token (credential `twilio.auth_token`;
          since migration 258 never a setting); without one the global env token is used.
     """
-    from html import escape
 
-    from app.core.async_db import run_db
-    from app.services.service_desk.voice_agent_service import atender_llamada_de_twilio
 
     # Audit #C7: async is needed for await request.form(); DB ops are
     # offloaded to the threadpool via run_db so the sync ORM never blocks
@@ -291,17 +291,14 @@ async def twilio_ivr_webhook(
     summary="Twilio IVR gather callback — procesa selección DTMF",
     include_in_schema=False,
 )
-@limiter.limit("120/minute")
+@limiter.limit(settings.RATE_LIMIT_WEBHOOK_VOZ)
 async def twilio_gather_webhook(
     request: Request,
     session_id: Optional[str] = Query(None),
     db: Session = Depends(sesion_de_sistema("voz: firma de Twilio")),
 ):
     """Processes DTMF digit selection from a Twilio <Gather> verb."""
-    from html import escape
 
-    from app.core.async_db import run_db
-    from app.services.service_desk.voice_agent_service import registrar_opcion_de_twilio
 
     # Auditoria 2026-11: este callback no tenia ninguna autenticacion y escribia
     # en la transcripcion de cualquier `session_id`. Ahora firma de la

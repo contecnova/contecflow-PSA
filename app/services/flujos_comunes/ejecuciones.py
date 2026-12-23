@@ -21,6 +21,12 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
+from app.models.automations import AutomationExecution
+from app.models.billing_reports import ApprovalRequest, WorkflowExecution
+from app.models.bpmn_process import BPMNInstance
+from app.models.demanda import DemandRequest
+from app.models.workflow_designer import WorkflowRun
+from app.services.flujos_comunes import retirada
 
 logger = logging.getLogger(__name__)
 
@@ -69,11 +75,6 @@ class Ejecucion:
 
 def _fuentes():
     """(motor, tipo, modelo, definición, inicio, fin, estado) de cada registro de ejecución."""
-    from app.models.automations import AutomationExecution
-    from app.models.billing_reports import ApprovalRequest, WorkflowExecution
-    from app.models.bpmn_process import BPMNInstance
-    from app.models.demanda import DemandRequest
-    from app.models.workflow_designer import WorkflowRun
     return (
         ("M1", "bpmn", BPMNInstance, "process_id", "started_at", "ended_at", "status"),
         ("M2", "aprobacion", ApprovalRequest, "workflow_id", "created_at", "completed_at", "status"),
@@ -110,7 +111,7 @@ def _leer_filas(db, modelo, cols, columnas: tuple, desde: datetime, org_id: Opti
             if org_id:
                 q = q.filter(modelo.organization_id == org_id)
             return q.order_by(ini_c.desc()).limit(limite).all(), de_flujo
-    except Exception:  # noqa: BLE001 — una tabla que falta no tapa las demás
+    except Exception:  # una tabla que falta no tapa las demás
         logger.warning("ejecuciones: no se pudo leer %s", modelo.__tablename__, exc_info=True)
         return None, de_flujo
 
@@ -138,10 +139,9 @@ def ejecuciones(db, org_id: Optional[str], desde: datetime, *, motor: Optional[s
     salida: list[Ejecucion] = []
     try:
         fuentes = _fuentes()
-    except Exception:  # noqa: BLE001 — sin modelos (instalación parcial) no hay nada que leer
+    except Exception:  # sin modelos (instalación parcial) no hay nada que leer
         logger.warning("ejecuciones: no se pudieron cargar los modelos", exc_info=True)
         return salida
-    from app.services.flujos_comunes import retirada
     for m, tipo, modelo, col_def, col_ini, col_fin, col_est in fuentes:
         if _de_otro_motor(motor, m):
             continue

@@ -47,6 +47,12 @@ def pytest_collection_modifyitems(config, items):
         salto = pytest.mark.skip(reason="solo con `python scripts/e2e.py` (copia aislada)")
         for it in items:
             it.add_marker(salto)
+        return
+    if EN_MOVIL:   # las capturas del manual son de escritorio: en el teléfono no se repiten
+        salto = pytest.mark.skip(reason="recorrido del manual: solo en escritorio")
+        for it in items:
+            if it.path.name.startswith("test_2"):
+                it.add_marker(salto)
 
 
 @pytest.fixture(scope="session")
@@ -54,9 +60,22 @@ def base_url() -> str:
     return URL
 
 
+#: Pantalla de la pasada (PENDIENTE 143, 22-12-2026): escritorio (1440×900) o, con `python scripts/e2e.py --movil`
+#: (`E2E_PANTALLA=movil`), un teléfono de 360×740 con pantalla táctil. Los flujos son los mismos; los recorridos del
+#: manual (capturas) se quedan en escritorio porque sus imágenes son las del manual.
+PANTALLAS = {
+    "escritorio": {"viewport": {"width": 1440, "height": 900}},
+    "movil": {"viewport": {"width": 360, "height": 740}, "is_mobile": True, "has_touch": True, "device_scale_factor": 2},
+}
+PANTALLA = os.environ.get("E2E_PANTALLA", "escritorio")
+if PANTALLA not in PANTALLAS:
+    raise pytest.UsageError(f"E2E_PANTALLA no válida: {PANTALLA!r} (escritorio o movil)")
+EN_MOVIL = PANTALLA == "movil"
+
+
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args):
-    return {**browser_context_args, "locale": "es-ES", "viewport": {"width": 1440, "height": 900}}
+    return {**browser_context_args, "locale": "es-ES", **PANTALLAS[PANTALLA]}
 
 
 @pytest.fixture
@@ -138,8 +157,7 @@ def como(browser, api, errores_de_consola_globales):
         if idioma != "es":   # el idioma guardado en el perfil manda sobre el del navegador
             en_otro_idioma.append(usuario)
             _idioma_del_perfil(usuario, idioma)
-        ctx = browser.new_context(storage_state=api(usuario).storage_state(), locale="es-ES",
-                                  viewport={"width": 1440, "height": 900})
+        ctx = browser.new_context(storage_state=api(usuario).storage_state(), locale="es-ES", **PANTALLAS[PANTALLA])
         # `cf_authed`: la marca con la que el frontend sabe que hay sesión y pide `/auth/me` (AuthContext.tsx);
         # la entrada por pantalla la pone sola, la que llega por cookie no.
         ctx.add_init_script(f"localStorage.setItem('contecflow_operator_lang', '{idioma}');"
@@ -247,7 +265,7 @@ def pytest_sessionfinish(session, exitstatus):
     ok = sum(f["resultado"] == "passed" for f in _filas)
     casos_ok = sorted({c for f in _filas if f["resultado"] == "passed" for c in f["casos"]})
     casos_ko = sorted({c for f in _filas if f["resultado"] == "failed" for c in f["casos"]})
-    lineas = [f"# Pasada extremo a extremo · {datetime.now():%d-%m-%Y %H:%M}", "",
+    lineas = [f"# Pasada extremo a extremo ({PANTALLA}) · {datetime.now():%d-%m-%Y %H:%M}", "",
               f"Flujos: {ok}/{len(_filas)} OK · casos UAT comprobados OK: {len(casos_ok)} · KO: {len(casos_ko)}", "",
               "| Flujo | Casos UAT | Resultado | s | Errores de consola/5xx |", "|---|---|---|---|---|"]
     for f in _filas:
@@ -256,8 +274,9 @@ def pytest_sessionfinish(session, exitstatus):
     for f in _filas:
         if f["resultado"] != "passed" or f["errores"]:
             lineas += ["", f"## {f['flujo']}", "", "```", f["detalle"], *f["errores"][:30], "```"]
-    (RESULTADOS / "ultima_pasada.md").write_text("\n".join(lineas) + "\n", encoding="utf-8")
-    print(f"\n[e2e] informe: {RESULTADOS / 'ultima_pasada.md'}")
+    informe = RESULTADOS / ("ultima_pasada_movil.md" if EN_MOVIL else "ultima_pasada.md")
+    informe.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    print(f"\n[e2e] informe: {informe}")
 
 
 def datos(r):

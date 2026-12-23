@@ -301,7 +301,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
       )}
 
       <style>{`
-        @media (max-width: 880px) {
+        @media (width <= 900px) {
           .portal-sidebar {
             position: fixed !important;
             top: 0; left: 0;

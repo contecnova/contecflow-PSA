@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from app.core.config import settings
+from app.core.codigos_de_error import ErrorConCodigo
 
 logger = logging.getLogger(__name__)
 
@@ -106,15 +107,16 @@ def _valor(clave: str, db=None, org_id: Optional[str] = None) -> float:
             v = get_runtime_float(db, clave, org_id)
             if v is not None:
                 return float(v)
-        except Exception:
+        except Exception:  # motivo: ajuste en vivo opcional: se usa el valor por defecto
             logger.debug("umbrales: no se pudo leer %s en vivo", clave, exc_info=True)
     return float(getattr(settings, clave))
 
 
 def _org(db, org_id: Optional[str], registro: Any) -> Optional[str]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.settings_service.por_empresa import empresa_de
     if db is None:
         return org_id
-    from app.services.settings_service.por_empresa import empresa_de
     return empresa_de(db, registro, org_id)
 
 
@@ -214,7 +216,6 @@ def validar_umbral(clave: str, valor: float, otro: Optional[float]) -> None:
     `otro` es el valor vigente del otro umbral del par (aviso ↔ crítico).
     «Más es peor»: aviso ≤ crítico. «Menos es peor»: aviso ≥ crítico.
     """
-    from app.core.codigos_de_error import ErrorConCodigo
     if clave in SUELTOS:
         if valor < 0:
             raise ErrorConCodigo("ajuste_valor_no_valido", detail=f"invalid value for {clave}: {valor} (must be ≥ 0)",

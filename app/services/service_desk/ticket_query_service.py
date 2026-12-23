@@ -9,6 +9,8 @@ from app.models.service_desk import Ticket
 from app.models.user import User
 from app.services.service_desk.status_compat import normalize_ticket_status
 import logging
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.service_desk.ticket_update_service import _aware, _vencido
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,6 @@ def _acotar_a_lo_visible(q, db: Session, current_user: User):
     sin agente—. El listado y el detalle tienen que decir lo mismo: una sola
     regla.
     """
-    from app.services.service_desk.scoping import scope_ticket_query
     return scope_ticket_query(q, db, current_user)
 
 
@@ -97,7 +98,7 @@ def build_ticket_list_query(
 
 
 # PENDIENTE 55 [A2]: una sola implementación en `app/db/buscar_texto.py`; se reexporta por compatibilidad.
-from app.db.buscar_texto import escapar_like  # noqa: E402,F401
+from app.db.buscar_texto import escapar_like
 
 
 def _ids_con_sla_incumplido(q, db: Session) -> list[str]:
@@ -112,7 +113,6 @@ def _ids_con_sla_incumplido(q, db: Session) -> list[str]:
     parado desde `sla_paused_at`. Un ticket cerrado no incumple: el SLA se
     mide mientras esta vivo.
     """
-    from app.services.service_desk.ticket_update_service import _aware, _vencido
     ahora = datetime.now(timezone.utc)
     candidatos = q.filter(
         Ticket.status.notin_(ESTADOS_DE_TICKET_CERRADOS),

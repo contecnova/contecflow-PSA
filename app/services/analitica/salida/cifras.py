@@ -7,6 +7,12 @@ from datetime import timezone
 from sqlalchemy.orm import Session
 
 from app.core.periodo import Periodo
+from app.core.periodo import expresion_de_bucket, filtro_de_periodo
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.project import Project, ProjectStatus
+from app.models.service_desk import Ticket
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
+from sqlalchemy import func
 
 
 def cifras_del_periodo(db: Session, p: Periodo) -> dict:
@@ -21,13 +27,7 @@ def cifras_del_periodo(db: Session, p: Periodo) -> dict:
     La empresa la pone el filtro automático de la sesión (no se repite aquí). Tramos mensuales
     con la agrupación común (``expresion_de_bucket``).
     """
-    from sqlalchemy import func
 
-    from app.core.periodo import expresion_de_bucket, filtro_de_periodo
-    from app.models.billing_reports import Invoice, InvoiceStatus
-    from app.models.project import Project, ProjectStatus
-    from app.models.service_desk import Ticket
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
 
     claves = p.claves()
     mes_factura = expresion_de_bucket(db, Invoice.issue_date, p).label("clave")

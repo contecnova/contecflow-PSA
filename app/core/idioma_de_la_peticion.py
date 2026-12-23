@@ -33,6 +33,7 @@ def actual() -> Optional[str]:
 
 def fijar(idioma: Optional[str]):
     """Fija el idioma de la petición (devuelve el token para `restaurar`); para tareas y tests."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.traduccion.idiomas import normalizar
     return _IDIOMA.set(normalizar(idioma) if idioma else None)
 
@@ -62,6 +63,9 @@ def en_idioma(idioma: Optional[str]):
 
 def _de_las_cabeceras(headers) -> Optional[str]:
     """`X-Idioma` (idioma de la interfaz) → `Accept-Language` (primer idioma)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.formato_regional import idiomas_del_navegador
+    from app.services.traduccion.idiomas import normalizar  # import tardío: ídem
     valores = {}
     for nombre, valor in headers or []:
         if nombre in (b"x-idioma", b"accept-language") and nombre not in valores:
@@ -70,12 +74,10 @@ def _de_las_cabeceras(headers) -> Optional[str]:
             except Exception:  # pragma: no cover - cabecera ilegible: sin idioma
                 logging.getLogger(__name__).debug("_de_las_cabeceras: excepcion ignorada", exc_info=True)
                 continue
-    from app.services.traduccion.idiomas import normalizar
     propio = normalizar((valores.get(b"x-idioma") or "").strip())
     if propio:
         return propio
     # PENDIENTE 64: de `Accept-Language`, el primero admitido por orden de preferencia (`q`), no solo el primero.
-    from app.services.formato_regional import idiomas_del_navegador
     return next((c for c in map(normalizar, idiomas_del_navegador(valores.get(b"accept-language"))) if c), None)
 
 

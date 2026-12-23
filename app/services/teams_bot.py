@@ -42,7 +42,8 @@ _token: dict = {"valor": None, "caduca": 0.0}
 # Ronda 2 auditoria 2026-11-22: el token de aplicacion se lee y renueva bajo
 # cerrojo; antes dos hilos podian ver uno a medio escribir (valor nuevo con la
 # caducidad vieja) o pedir token a la vez.
-import threading as _threading  # noqa: E402
+import threading as _threading
+from app.services.service_desk.kb_calidad import contexto
 _TOKEN_LOCK = _threading.Lock()
 
 
@@ -50,7 +51,6 @@ _TOKEN_LOCK = _threading.Lock()
 
 def respuesta_de_la_base(db, usuario, pregunta: str) -> str:
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
-    from app.services.service_desk.kb_calidad import contexto
     ctx = contexto(db, pregunta, solo_publico=False, origen="teams")
     if not ctx["prompt"]:
         db.commit()   # el hueco queda apuntado

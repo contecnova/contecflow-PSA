@@ -59,7 +59,7 @@ def _tras_confirmar(session) -> None:
     for nombre, org in pendientes:
         try:
             cache.invalidar(nombre, None if org == _TODAS else org)
-        except Exception:  # noqa: BLE001 — queda el TTL
+        except Exception:  # queda el TTL
             logger.warning("invalidación de la caché %s no hecha", nombre, exc_info=True)
 
 

@@ -25,6 +25,17 @@ from app.core.codigos_de_error import error
 from app.models.portal_autoservicio import (ESTADOS_DE_PETICION, TIPOS_DE_PETICION, PapelDelPortal,
                                             PeticionDelPortal)
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.core.paginacion import avisar_si_tope
+from app.models.client_portal import ClientUser
+from app.models.enterprise import SSOConfig
+from app.models.service_desk.catalog import ServiceItem
+from app.schemas.client_portal import ClientCreateIn
+from app.services.client_portal_service.clientes import create_client
+from app.services.client_portal_service.usuarios import eliminar_o_archivar
+from app.services.portal_servicio import formacion_asignar, integraciones
+from app.services.textos_de_salida import texto
+from sqlalchemy import func
 
 _ABIERTAS = ("pendiente_cliente", "pendiente", "en_curso")
 #: Lo que pasa por la aprobación interna del cliente (altas, bajas y lo que cuesta dinero).
@@ -52,7 +63,6 @@ def usuarios_y_papeles(db, cliente) -> dict:
 
 
 def _tiene_sso(db, org: str) -> bool:
-    from app.models.enterprise import SSOConfig
     return db.query(SSOConfig.id).filter(SSOConfig.organization_id == org, SSOConfig.ambito == "portal",
                                          SSOConfig.is_active.isnot(False)).first() is not None
 
@@ -100,7 +110,6 @@ def _publica(db, p: PeticionDelPortal, personas: Optional[dict] = None) -> dict:
 
 
 def _personas(db, ids) -> dict:
-    from app.models.client_portal import ClientUser
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -109,7 +118,6 @@ def _personas(db, ids) -> dict:
 
 def catalogo(db, cliente) -> list[dict]:
     """Servicios del catálogo visibles para clientes, con precio y plazo."""
-    from app.models.service_desk.catalog import ServiceItem
     filas = db.query(ServiceItem).filter(ServiceItem.organization_id == cliente.organization_id,
                                          ServiceItem.is_visible_to_clients.is_(True)).limit(500).all()
     salida = []
@@ -151,7 +159,6 @@ def _necesita_aprobacion(db, cliente, importe: Optional[float]) -> bool:
 
 
 def _alta(db, cliente, client_id, datos, idioma) -> dict:
-    from app.services.textos_de_salida import texto
     if not datos.get("correo") or not datos.get("nombre"):
         raise error(422, "valor_no_valido", valor="correo")
     _exigir_correo_libre(db, cliente.organization_id, datos["correo"])
@@ -159,14 +166,12 @@ def _alta(db, cliente, client_id, datos, idioma) -> dict:
 
 
 def _baja(db, cliente, client_id, datos, idioma) -> dict:
-    from app.services.textos_de_salida import texto
     persona = _usuario_de_mi_empresa(db, cliente, client_id, datos.get("usuario"))
     datos["nombre"], datos["correo"] = persona.full_name, persona.email
     return {"titulo": texto("ps.peticion.baja", idioma, nombre=persona.full_name)}
 
 
 def _servicio(db, cliente, client_id, datos, idioma) -> dict:
-    from app.services.textos_de_salida import texto
     servicio = next((s for s in catalogo(db, cliente) if s["clave"] == datos.get("servicio")), None)
     if servicio is None:
         raise error(404, "no_encontrado", que="servicio")
@@ -179,10 +184,9 @@ def _servicio(db, cliente, client_id, datos, idioma) -> dict:
 
 def _horas_o_bolsa(tipo: str):
     def leer(db, cliente, client_id, datos, idioma) -> dict:
-        from app.services.textos_de_salida import texto
         try:
             horas = Decimal(str(datos.get("horas") or 0))
-        except Exception:  # noqa: BLE001
+        except Exception:
             raise error(422, "valor_no_valido", valor="horas")
         if horas <= 0:
             raise error(422, "valor_no_valido", valor="horas")
@@ -192,7 +196,6 @@ def _horas_o_bolsa(tipo: str):
 
 
 def _formacion(db, cliente, client_id, datos, idioma) -> dict:
-    from app.services.textos_de_salida import texto
     comun.exigir_papel(db, cliente, comun.PAPEL_FORMACION)
     return {"titulo": texto("ps.peticion.formacion", idioma,
                             tema=str(datos.get("tema") or datos.get("curso") or "")[:200])}
@@ -244,13 +247,10 @@ def pedir(db, cliente, tipo: str, datos: dict) -> dict:
 def _al_equipo(db, p: PeticionDelPortal) -> None:
     comun.avisar_equipo(db, p.organization_id, "clientes.gestionar", "ps.aviso.peticion_nueva",
                         f"/portal-autoservicio?peticion={p.codigo}", codigo=p.codigo, titulo=p.titulo)
-    from app.services.portal_servicio import integraciones
     integraciones.notificar(db, p.organization_id, p.client_id, "peticion", titulo=f"{p.codigo} · {p.titulo}")
 
 
 def _exigir_correo_libre(db, org: str, correo: str) -> None:
-    from sqlalchemy import func
-    from app.models.client_portal import ClientUser
     if db.query(ClientUser.id).filter(ClientUser.organization_id == org,
                                       func.lower(ClientUser.email) == correo.strip().lower()).first():
         raise error(409, "portal_usuario_ya_existe")
@@ -307,7 +307,6 @@ def cancelar(db, cliente, codigo: str) -> dict:
 
 
 def _avisar_solicitante(db, p: PeticionDelPortal) -> None:
-    from app.models.client_portal import ClientUser
     if not p.solicitado_por:
         return
     cu = db.query(ClientUser).filter(ClientUser.id == p.solicitado_por).first()
@@ -326,7 +325,7 @@ def listar_equipo(db, org: str, estado: Optional[str] = None, client_id: Optiona
         q = q.filter(PeticionDelPortal.estado != "pendiente_cliente")   # lo que aún decide el cliente no es nuestro
     if client_id:
         q = q.filter(PeticionDelPortal.client_id == client_id)
-    filas = q.order_by(PeticionDelPortal.created_at.desc()).limit(1000).all()
+    filas = avisar_si_tope(q.order_by(PeticionDelPortal.created_at.desc()).limit(MAX_LISTA_COMPLETA).all(), MAX_LISTA_COMPLETA, "peticiones.filas")
     personas = _personas(db, [x for p in filas for x in (p.solicitado_por, p.aprobado_por_cliente)])
     refs = comun.refs_clientes(db, org, {p.client_id for p in filas})
     return [{**_publica(db, p, personas), "cliente": refs.get(p.client_id)} for p in filas]
@@ -357,8 +356,6 @@ def resolver(db, user, codigo: str, estado: str, nota: Optional[str]) -> dict:
 def _aplicar(db, user, p: PeticionDelPortal) -> Optional[str]:
     d = p.datos or {}
     if p.tipo == "alta_usuario":
-        from app.schemas.client_portal import ClientCreateIn
-        from app.services.client_portal_service.clientes import create_client
         alta = create_client(ClientCreateIn(client_org_id=p.client_id, full_name=d["nombre"], email=d["correo"],
                                             job_title=d.get("cargo"), can_view_budget=False,
                                             can_approve_deliverables=False), db, actor=user)
@@ -367,12 +364,9 @@ def _aplicar(db, user, p: PeticionDelPortal) -> Optional[str]:
             for papel in d.get("papeles") or []:
                 if papel in comun.papeles_validos(db, p.organization_id):
                     poner_papel(db, p.organization_id, p.client_id, cu_id, papel, False, actor=user)
-            from app.services.portal_servicio import formacion_asignar
             formacion_asignar.al_dar_de_alta(db, p.organization_id, cu_id)
         return "sso" if _tiene_sso(db, p.organization_id) else "invitacion"
     if p.tipo == "baja_usuario":
-        from app.models.client_portal import ClientUser
-        from app.services.client_portal_service.usuarios import eliminar_o_archivar
         cu = db.query(ClientUser).filter(ClientUser.organization_id == p.organization_id,
                                          ClientUser.email == d.get("correo")).first()
         if cu is not None:

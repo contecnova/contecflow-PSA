@@ -57,6 +57,8 @@ from app.services.portal_conversation_service._comun import (
 from app.services.portal_conversation_service.mensajes import _despues_de_enviar, _validar_padre
 from app.services.portal_conversation_service.politicas import _apply_message_policy
 from app.services.portal_conversation_service.serializacion import _message_out
+from app.core.uploads import UploadProfile, detect_mime_from_magic, read_upload_within_limit_sync, validate_upload
+from app.services.portal_conversation_service._comun import _conversacion_del_cliente, _conversacion_del_equipo
 
 #: Qué tipos reales (bytes mágicos) puede tener cada extensión. Si los bytes
 #: dicen otra cosa, se rechaza. Las que no tienen firma reconocible (texto,
@@ -104,7 +106,6 @@ def validar_fichero(nombre: str, declarado: str, datos: bytes, ajustes: "_ajuste
     bytes; si no hay firma, el de la extensión). Lanza `ErrorDeDominio` (415)
     con el código de `uploads` o los propios del portal.
     """
-    from app.core.uploads import UploadProfile, detect_mime_from_magic, validate_upload
 
     ext = _extension(nombre)
     if not ext or ext not in ajustes.extensiones:
@@ -112,7 +113,8 @@ def validar_fichero(nombre: str, declarado: str, datos: bytes, ajustes: "_ajuste
                              aceptados=", ".join(ajustes.extensiones))
     # Plataforma: extensión del catálogo, MIME declarado, ejecutables,
     # comprimidos y coherencia declarado/real. Lanza ErrorDeDominio (415).
-    validate_upload(nombre, declarado or "", datos, UploadProfile.ATTACHMENT)
+    # 121: sin antivirus aquí: lo pasa `_crear` con `collaboration.files.escanear` (cuarentena).
+    validate_upload(nombre, declarado or "", datos, UploadProfile.ATTACHMENT, antivirus=False)
     detectado = detect_mime_from_magic(datos)
     validos = MIME_POR_EXTENSION.get(ext, set())
     if detectado and detectado not in validos:
@@ -129,7 +131,9 @@ def _comprobar_que_se_puede_escribir(conversation) -> None:
 
 def _crear(db: Session, conversation, *, nombre: str, mime: str, datos: bytes,
            mensaje: PortalConversationMessage, user_id: Optional[str], client_id: Optional[str]) -> AdjuntoDelPortal:
+    # import tardío: los tests sustituyen `storage`
     from app.services.collaboration._storage import storage
+    # import tardío: ciclo con app.services.collaboration.files
     from app.services.collaboration.files import escanear, nombre_para_clave_de_objeto
 
     av_status, _av, dlp_status, _dlp, en_cuarentena = escanear(datos)
@@ -152,7 +156,6 @@ def _crear(db: Session, conversation, *, nombre: str, mime: str, datos: bytes,
 
 
 def _leer_con_tope(fichero, ajustes) -> bytes:
-    from app.core.uploads import read_upload_within_limit_sync
     return read_upload_within_limit_sync(fichero, ajustes.max_mb * 1024 * 1024)
 
 
@@ -225,7 +228,6 @@ def _leer(db: Session, conversation, adjunto, *, user_id=None, client_id=None, q
 
 
 def descargar_como_equipo(db: Session, conversation_id: str, attachment_id: str, current_user) -> tuple[bytes, str, str]:
-    from app.services.portal_conversation_service._comun import _conversacion_del_equipo
     conversation = _conversacion_del_equipo(db, conversation_id, current_user)
     if not _equipo_participa(db, conversation, current_user):
         raise error(403, "portal_adjunto_sin_acceso")
@@ -234,7 +236,6 @@ def descargar_como_equipo(db: Session, conversation_id: str, attachment_id: str,
 
 
 def descargar_como_cliente(db: Session, conversation_id: str, attachment_id: str, current_client) -> tuple[bytes, str, str]:
-    from app.services.portal_conversation_service._comun import _conversacion_del_cliente
     conversation = _conversacion_del_cliente(db, conversation_id, current_client)
     if not _cliente_puede_ver(conversation, current_client):
         raise error(403, "portal_adjunto_sin_acceso")

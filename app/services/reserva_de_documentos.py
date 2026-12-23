@@ -19,6 +19,7 @@ from typing import Optional
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.models.documents import DocumentAccessLevel
 
 
 
@@ -60,13 +61,15 @@ def exigir_libre(doc, usuario) -> None:
 
 def _horas(db, org) -> int:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, "DOCUMENT_CHECKOUT_HOURS", org) or settings.DOCUMENT_CHECKOUT_HOURS)
 
 
 def reservar(db, doc, usuario) -> dict:
-    from app.models.documents import DocumentAccessLevel
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.documents_service
     from app.services.documents_service import check_document_access
     check_document_access(doc, usuario, DocumentAccessLevel.editor)
     exigir_libre(doc, usuario)
@@ -81,8 +84,9 @@ def reservar(db, doc, usuario) -> dict:
 
 
 def liberar(db, doc, usuario, *, forzar: bool = False) -> None:
-    from app.models.documents import DocumentAccessLevel
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.documents_service
     from app.services.documents_service import check_document_access
     reserva = vigente(doc)
     if reserva is None:

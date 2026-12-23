@@ -25,6 +25,32 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select, update
 
+from app.core.config import settings
+import uuid
+from app.db.seed_parts.historia._util_c import ajustar_numeracion
+from app.models.billing_reports import ApprovalDecision, ApprovalRequest, ApprovalWorkflow, Invoice
+from app.models.cab import MaintenanceWindow
+from app.models.client_portal import (
+    ClientUser,
+    FeatureRequest,
+    FeatureRequestPriority,
+    FeatureRequestStatus,
+    client_user_projects,
+)
+from app.models.clients import Client
+from app.models.fde import ClienteDespliegue
+from app.models.pipeline import Risk
+from app.models.portal_valor import (
+    AprobacionDelCliente,
+    DestinatarioDeInforme,
+    InformeEjecutivo,
+    PagoDelPortal,
+    VotoDelPortal,
+)
+from app.models.project import Project
+from app.models.resources import Deliverable
+from app.models.user import User, UserRole
+
 ORDEN = 71
 
 TIPOS = (("presupuesto", "Presupuesto de la fase {n}"), ("cambio_alcance", "Ampliación de alcance: {area}"),
@@ -125,9 +151,6 @@ def _dt(d: date, hora: int = 9) -> datetime:
 
 def _cuentas(db, ctx) -> list[dict]:
     """Empresas cliente con proyectos: proyectos, usuarios del portal y desde cuándo."""
-    from app.models.client_portal import ClientUser, client_user_projects
-    from app.models.clients import Client
-    from app.models.project import Project
     proyectos: dict[str, list] = {}
     for p in db.execute(select(Project.id, Project.code, Project.client_id, Project.start_date, Project.currency)
                         .where(Project.organization_id == ctx.org_id, Project.client_id.isnot(None))).all():
@@ -155,9 +178,8 @@ def _cuentas(db, ctx) -> list[dict]:
 
 
 def _informes(db, ctx, cuentas) -> dict:
-    from app.models.portal_valor import DestinatarioDeInforme, InformeEjecutivo
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_valor.informes import plantilla
-    from app.services.textos_de_salida import TEXTOS  # noqa: F401 (carga el bloque del portal)
     filas, destinatarios, n = [], [], 0
     ultimo = (ctx.hoy.replace(day=1) - timedelta(days=1)).replace(day=1)
     for c in cuentas:
@@ -191,13 +213,12 @@ def _informes(db, ctx, cuentas) -> dict:
                                   "creado_por_client_user_id": c["usuarios"][0] if c["usuarios"] else None})
     ctx.insertar_masivo(db, InformeEjecutivo, filas)
     ctx.insertar_masivo(db, DestinatarioDeInforme, destinatarios)
-    from app.db.seed_parts.historia._util_c import ajustar_numeracion
     ajustar_numeracion(db, ctx, "portal_informes_ejecutivos", "codigo", "INF-", "portal_informe")
     return {"portal_informes_ejecutivos": len(filas), "portal_informe_destinatarios": len(destinatarios)}
 
 
 def _flujo(db, ctx) -> str:
-    from app.models.billing_reports import ApprovalWorkflow
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_valor.aprobaciones import asegurar_flujo
     asegurar_flujo(db, ctx.org_id)
     return db.execute(select(ApprovalWorkflow.id).where(ApprovalWorkflow.organization_id == ctx.org_id,
@@ -205,9 +226,6 @@ def _flujo(db, ctx) -> str:
 
 
 def _aprobaciones(db, ctx, cuentas, personas) -> dict:
-    import uuid
-    from app.models.billing_reports import ApprovalDecision, ApprovalRequest
-    from app.models.portal_valor import AprobacionDelCliente
     wf = _flujo(db, ctx)
     fichas, solicitudes, decisiones, n = [], [], [], 0
     for c in cuentas:
@@ -261,15 +279,12 @@ def _aprobaciones(db, ctx, cuentas, personas) -> dict:
     ctx.insertar_masivo(db, ApprovalRequest, solicitudes)
     ctx.insertar_masivo(db, AprobacionDelCliente, fichas)
     ctx.insertar_masivo(db, ApprovalDecision, decisiones)
-    from app.db.seed_parts.historia._util_c import ajustar_numeracion
     ajustar_numeracion(db, ctx, "portal_aprobaciones", "codigo", "APC-", "portal_aprobacion")
     return {"portal_aprobaciones": len(fichas), "approval_requests": len(solicitudes),
             "approval_decisions": len(decisiones)}
 
 
 def _pagos(db, ctx, cuentas) -> dict:
-    from app.models.billing_reports import Invoice
-    from app.models.portal_valor import PagoDelPortal
     usuarios = {c["id"]: c["usuarios"] for c in cuentas}
     desde = ctx.hoy - timedelta(days=730)
     filas, n = [], 0
@@ -281,18 +296,15 @@ def _pagos(db, ctx, cuentas) -> dict:
         n += 1
         filas.append({"codigo": f"PAG-{n:04d}", "client_id": f.client_id, "invoice_id": f.id,
                       "client_user_id": ctx.rng.choice(usuarios[f.client_id]), "pasarela": "doble",
-                      "referencia_externa": f"doble_{n:08x}", "importe": f.total or 0, "moneda": f.currency or "EUR",
+                      "referencia_externa": f"doble_{n:08x}", "importe": f.total or 0, "moneda": f.currency or settings.DEFAULT_CURRENCY,
                       "estado": "completado", "completado_at": _dt(f.paid_date, 11),
                       "created_at": _dt(f.paid_date, 10)})
     ctx.insertar_masivo(db, PagoDelPortal, filas)
-    from app.db.seed_parts.historia._util_c import ajustar_numeracion
     ajustar_numeracion(db, ctx, "portal_pagos", "codigo", "PAG-", "portal_pago")
     return {"portal_pagos": len(filas)}
 
 
 def _mantenimientos(db, ctx, cuentas) -> dict:
-    from app.models.cab import MaintenanceWindow
-    from app.models.fde import ClienteDespliegue
     despliegues: dict[str, list] = {}
     for d in db.execute(select(ClienteDespliegue.id, ClienteDespliegue.client_id)
                         .where(ClienteDespliegue.organization_id == ctx.org_id)).all():
@@ -320,8 +332,6 @@ def _mantenimientos(db, ctx, cuentas) -> dict:
 
 def _transparencia(db, ctx, cuentas) -> dict:
     """Riesgos que ve el cliente (con su texto) y demos de entregas entregadas (actualiza filas existentes)."""
-    from app.models.pipeline import Risk
-    from app.models.resources import Deliverable
     pids = [p.id for c in cuentas for p in c["proyectos"]]
     riesgos = db.execute(select(Risk.id).where(Risk.organization_id == ctx.org_id, Risk.project_id.in_(pids))).all()
     visibles = [r for (r,) in riesgos if ctx.rng.random() < .3]
@@ -339,7 +349,6 @@ def _transparencia(db, ctx, cuentas) -> dict:
 
 def _peticiones(db, ctx, cuentas) -> int:
     """Peticiones del portal (origen «portal») de cada empresa con usuarios: lo que luego se vota."""
-    from app.models.client_portal import FeatureRequest, FeatureRequestPriority, FeatureRequestStatus
     estados = (FeatureRequestStatus.new, FeatureRequestStatus.reviewing, FeatureRequestStatus.estimated,
                FeatureRequestStatus.approved, FeatureRequestStatus.in_development, FeatureRequestStatus.done,
                FeatureRequestStatus.rejected)
@@ -372,8 +381,6 @@ def _ficha(titulo: str, estado: str, i: int) -> dict:
 
 
 def _votos(db, ctx, cuentas) -> dict:
-    from app.models.client_portal import FeatureRequest
-    from app.models.portal_valor import VotoDelPortal
     creadas = _peticiones(db, ctx, cuentas)
     filas = []
     for c in cuentas:
@@ -393,7 +400,6 @@ def _votos(db, ctx, cuentas) -> dict:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.models.user import User, UserRole
     cuentas = _cuentas(db, ctx)
     if not cuentas:
         return {}

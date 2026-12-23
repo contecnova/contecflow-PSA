@@ -6,16 +6,17 @@ from __future__ import annotations
 import logging
 
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.models.ai_chat import AIMeeting
+from app.services.reuniones import consultas, servicio
+from app.services.reuniones.transcripcion import a_texto
 
 
 def _search_meetings(tool_input, db, user, now, is_financial_role):
-    from app.services.reuniones import consultas, servicio
-    from app.services.reuniones.transcripcion import a_texto
     reunion_id = (tool_input.get("meeting_id") or "").strip()
     if reunion_id:
         try:
             m = consultas.obtener(db, user, reunion_id)
-        except Exception:  # noqa: BLE001 - fuera de lo visible es «no existe»
+        except Exception:  # fuera de lo visible es «no existe»
             logging.getLogger(__name__).debug("_search_meetings: excepcion ignorada", exc_info=True)
             return {"error": _msg(db, user, "reunion_no_encontrada")}
         if m.consent_required and not consultas.consentimiento_completo(m):
@@ -34,7 +35,6 @@ def _search_meetings(tool_input, db, user, now, is_financial_role):
     limite = min(int(tool_input.get("limit") or 10), 30)
     if consulta:
         return {"results": servicio.buscar(db, user, consulta, limite)}
-    from app.models.ai_chat import AIMeeting
     filas = consultas.visibles(db, user).order_by(AIMeeting.created_at.desc()).limit(limite).all()
     return {"results": [{"meeting_id": m.id, "title": m.title, "status": m.status,
                          "meeting_date": m.meeting_date.isoformat() if m.meeting_date else None,

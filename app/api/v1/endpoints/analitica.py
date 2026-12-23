@@ -32,6 +32,17 @@ from app.services.analitica.metricas.modelo import MetricQuery
 from app.services.formato_regional import idioma_en_curso
 from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
+import json
+from app.api.descargas import respuesta_de_descarga
+from app.core.codigos_de_error import error
+from app.db.contexto_de_tenant import con_empresa
+from app.services.analitica.pregunta.flujo import resolver_idioma
+from app.services.analitica.salida import recibos
+from app.services.analitica.salida.exportar import auditar_exportacion, exportar
+from app.services.analitica.salida.legible import cabecera
+from app.services.etiquetas_legibles import nombre_de_fichero
+from app.services.user_service import get_user_by_id
+from fastapi.responses import StreamingResponse
 
 router = APIRouter()
 
@@ -46,7 +57,6 @@ def _org(org_id: Optional[str] = Query(None, max_length=64),
     # 30-11-2026: el superadmin trabaja SOLO en la empresa que ha elegido (acceso_de_superadmin
     # la fija en `organization_id`); antes podía pedir otra con `org_id` y consultarla sin elegirla.
     if org_id and org_id != current_user.organization_id:
-        from app.core.codigos_de_error import error
         raise error(409, "empresa_requerida", detail="Elige esa empresa para consultar sus datos", motivo="superadmin")
     return empresa_valida(current_user.organization_id)
 
@@ -147,7 +157,6 @@ def ficha_metrica(clave: str, request: Request, org: str = Depends(_org), db: Se
     caps = capacidades(db, current_user)
     m = gobierno.cargar_metrica(db, org, clave)
     if m.estado != "certificada" and "analitica.catalogo" not in caps:
-        from app.core.codigos_de_error import error
         raise error(404, "analitica_metrica_no_encontrada", clave=clave)
     datos = gobierno.serializar(m, _idioma(request), detalle="analitica.catalogo" in caps)
     return APIResponse.ok(data=gobierno.con_etiquetas_de_dimension(db, org, _idioma(request), [datos])[0])
@@ -284,7 +293,6 @@ def activar_relacion(relacion_id: str, datos: ActivaIn, org: str = Depends(_org)
 
 @router.get("/recibos/clave-publica", summary="Clave pública Ed25519 de los recibos (y las anteriores aceptadas)")
 def clave_publica(current_user: User = Depends(requiere_capacidad("analitica.metricas"))):
-    from app.services.analitica.salida import recibos
     return APIResponse.ok(data=recibos.clave_publica() or {"kid": None, "algoritmo": "Ed25519", "clave": None,
                                                            "anteriores": []})
 
@@ -373,13 +381,11 @@ class ExplicarIn(BaseModel):
 
 def _idioma_de_respuesta(request: Request, db: Session, usuario) -> str:
     """El idioma de la interfaz (`X-Idioma`/`Accept-Language`) o, si no es es/en/zh, el del perfil."""
-    from app.services.analitica.pregunta.flujo import resolver_idioma
     cabecera = request.headers.get("x-idioma") or request.headers.get("accept-language")
     return resolver_idioma(db, usuario, cabecera)
 
 
 def _evento_sse(datos: dict) -> str:
-    import json
     return f"data: {json.dumps(datos, ensure_ascii=False, default=str)}\n\n"
 
 
@@ -389,9 +395,8 @@ def _flujo_sse(user_id: str, org: str, datos: PreguntaIn, idioma: str):
     Se recarga a la persona, se publica su contexto de tenant y se trabaja en la empresa de
     la petición (`con_empresa`): el filtro de `TenantSession` actúa igual que en `/preguntar`.
     """
-    from app.db.contexto_de_tenant import con_empresa
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal, publicar_contexto_de_tenant, sin_filtro_de_tenant
-    from app.services.user_service import get_user_by_id
     db = SessionLocal()
     try:
         with sin_filtro_de_tenant(db):
@@ -425,7 +430,6 @@ def preguntar_stream(datos: PreguntaIn, request: Request, org: str = Depends(_or
                      current_user: User = Depends(requiere_capacidad("analitica.preguntar"))):
     """Eventos `data: {json}`: `{"tipo": "fase", "fase": "entendiendo|consultando|verificando|dibujando|
     redactando"}` y uno final `aclaracion`, `respuesta` o `error` (con `codigo`, `params` y `estado_http`)."""
-    from fastapi.responses import StreamingResponse
     idioma = _idioma_de_respuesta(request, db, current_user)
     return StreamingResponse(_flujo_sse(current_user.id, org, datos, idioma), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -554,9 +558,6 @@ def exportar_metrica(clave: str, datos: ConsultaIn, request: Request,
                      current_user: User = Depends(requiere_capacidad("analitica.metricas"))):
     """La misma ejecución que `/consultar` (alcance, capacidad de la métrica, auditoría y recibo) servida
     como fichero por el exportador único. Exige además `exportar.usar` y deja `exportar.analitica`."""
-    from app.api.descargas import respuesta_de_descarga
-    from app.core.codigos_de_error import error
-    from app.services.analitica.salida.exportar import auditar_exportacion, exportar
     if not getattr(current_user, "is_superadmin", False) and "exportar.usar" not in capacidades(db, current_user):
         raise error(403, "capacidad_requerida", capacidad="exportar.usar")
     consulta = datos.consulta.model_copy(update={"metric": clave})
@@ -564,12 +565,10 @@ def exportar_metrica(clave: str, datos: ConsultaIn, request: Request,
                                    preferencia=datos.preferencia, frescura_max_min=datos.frescura_max_min,
                                    pregunta=datos.pregunta or f"exportar {clave} ({formato})", idioma=_idioma(request))
     # §18.7: `r` ya viene por la capa legible: cabecera de negocio (idioma y unidad), filas sin ids.
-    from app.services.analitica.salida.legible import cabecera
     columnas, filas = cabecera(r, _idioma(request)), list(r.get("filas") or [])
     recibo = (r.get("recibo") or {}).get("id")
     titulo = (r.get("etiquetas") or {}).get(clave) or clave   # el nombre de negocio de la métrica
     # Sin ids a la vista (30-11-2026): el fichero se llama como la métrica para el negocio, no por su clave.
-    from app.services.etiquetas_legibles import nombre_de_fichero
     descarga = exportar(formato, nombre=nombre_de_fichero(titulo), cabecera=columnas, filas=filas, titulo=titulo,
                         cabeceras={"X-Recibo": recibo} if recibo else None)
     auditar_exportacion(db, current_user, "analitica", formato, len(filas), objeto=clave,

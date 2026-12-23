@@ -28,6 +28,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.codigos_de_error import error
 from app.models.almacen import MODO_PLATAFORMA, MODO_PROPIO, MigracionDeAlmacen
+from app.db.bloqueo_legal import bloqueos_activos, documento_retenido
+from app.models.documents import DocumentVersion
+from app.services.documentos.adjuntos import ALMACEN_DOCUMENTOS
+from app.services.s3_service import empresa_de_la_clave
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +58,6 @@ def publicas(db: Session, org: str) -> list[dict]:
 
 
 def _versiones(db: Session, org: str):
-    from app.models.documents import DocumentVersion
-    from app.services.documentos.adjuntos import ALMACEN_DOCUMENTOS
     return db.query(DocumentVersion).filter(DocumentVersion.organization_id == org,
                                             DocumentVersion.almacen == ALMACEN_DOCUMENTOS)
 
@@ -77,6 +79,7 @@ def _exigir_destinos(db: Session, org: str) -> dict:
 
 def iniciar(db: Session, usuario, org: str, destino: str) -> dict:
     """Crea la migración hacia `destino` (`propio` o `plataforma`) desde el otro y la manda al worker."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if destino not in (MODO_PROPIO, MODO_PLATAFORMA):
         raise error(422, "valor_no_valido", valor=destino)
@@ -99,6 +102,7 @@ def iniciar(db: Session, usuario, org: str, destino: str) -> dict:
 
 def reanudar(db: Session, usuario, org: str, codigo: str) -> dict:
     """Vuelve a mandar una migración interrumpida o con fallos: sigue desde su cursor (lo hecho no se repite)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     m = (db.query(MigracionDeAlmacen).filter(MigracionDeAlmacen.organization_id == org,
                                              MigracionDeAlmacen.codigo == codigo).first())
@@ -119,6 +123,7 @@ def reanudar(db: Session, usuario, org: str, codigo: str) -> dict:
 
 
 def _mandar(db: Session, m: MigracionDeAlmacen) -> dict:
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
     encolar(ejecutar, migracion_id=m.id, _sesion=db)
     db.refresh(m)
@@ -129,7 +134,6 @@ def _mandar(db: Session, m: MigracionDeAlmacen) -> dict:
 
 def clave_con_empresa(clave: str, org: str) -> str:
     """La clave con la empresa (`documents/<empresa>/...`); la que ya la lleva, igual."""
-    from app.services.s3_service import empresa_de_la_clave
     if empresa_de_la_clave(clave):
         return clave
     resto = clave[len("documents/"):] if clave.startswith("documents/") else clave
@@ -143,7 +147,6 @@ def _ya_esta(destino, clave: str, tamano: Optional[int]) -> bool:
 
 def _mover(db: Session, version, origen, destino, bloqueos: list) -> tuple[str, bool]:
     """`(resultado, renombrada)` de una versión: copiado | omitido | retenido | fallido."""
-    from app.db.bloqueo_legal import documento_retenido
     if documento_retenido(db, version.document, bloqueos) is not None:
         return "retenido", False   # bajo bloqueo legal no se toca: sigue legible donde está
     vieja = version.file_key
@@ -152,7 +155,7 @@ def _mover(db: Session, version, origen, destino, bloqueos: list) -> tuple[str, 
         try:
             datos = origen.get_file_bytes(vieja)
             destino.put_bytes(nueva, datos, version.file_mime_type or "application/octet-stream")
-        except Exception:  # noqa: BLE001 - un fichero que falla no para la migración; queda contado
+        except Exception:  # un fichero que falla no para la migración; queda contado
             logger.warning("migración de almacén: no se pudo copiar la versión %s", version.id, exc_info=True)
             return "fallido", False
         if destino.get_file_size(nueva) != len(datos):
@@ -168,8 +171,7 @@ def _mover(db: Session, version, origen, destino, bloqueos: list) -> tuple[str, 
 
 def _lote(db: Session, m: MigracionDeAlmacen, origen, destino) -> bool:
     """Un lote: mueve, confirma el progreso y el cursor. False si no quedaba nada."""
-    from app.db.bloqueo_legal import bloqueos_activos
-    from app.models.documents import DocumentVersion
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     q = _versiones(db, m.organization_id)
     if m.cursor:
@@ -196,8 +198,10 @@ def _lote(db: Session, m: MigracionDeAlmacen, origen, destino) -> bool:
 
 def ejecutar(db: Session, migracion_id: str) -> Optional[dict]:
     """Ejecuta (o continúa) la migración. Idempotente: solo avanza desde `pendiente` o `en_curso`."""
+    # import tardío: los tests sustituyen `utcnow_aware`
     from app.core.timeutil import utcnow_aware
     from app.services import almacen_por_empresa as _alm
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     m = db.get(MigracionDeAlmacen, migracion_id)
     if m is None or m.estado not in ABIERTAS:
@@ -209,7 +213,7 @@ def ejecutar(db: Session, migracion_id: str) -> Optional[dict]:
         origen, destino = _alm.destino(m.origen, cfg), _alm.destino(m.destino, cfg)
         while _lote(db, m, origen, destino):
             pass
-    except Exception as exc:  # noqa: BLE001 - queda interrumpida con su cursor: se reanuda
+    except Exception as exc:  # queda interrumpida con su cursor: se reanuda
         logger.warning("migración de almacén %s interrumpida", migracion_id, exc_info=True)
         db.rollback()
         m = db.get(MigracionDeAlmacen, migracion_id)

@@ -254,9 +254,11 @@ def test_EL_ESTRUCTURAL_no_queda_un_segundo_enum_ChangeStatus():
     Se importa el que no toca y el intérprete no se queja hasta que se accede
     al miembro que falta — que es exactamente lo que pasó tres veces.
     """
+    from app.models.service_desk import ChangeStatus
     from app.services.service_desk import change_management_service as cms
 
-    assert not hasattr(cms, "ChangeStatus"), (
+    # Desde la 156 el servicio importa el del modelo en la cabecera: el nombre existe, pero tiene que ser ese.
+    assert getattr(cms, "ChangeStatus", ChangeStatus) is ChangeStatus, (
         "ha vuelto el segundo enum ChangeStatus en change_management_service")
 
 

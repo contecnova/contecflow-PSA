@@ -13,17 +13,18 @@ from app.core.errores import ErrorDeDominio
 
 from app.services.bookings_service._comun import logger
 from app.services.textos_de_salida import texto
+import bcrypt as _bcrypt
+from app.core.codigos_de_error import error
+from app.models.user import User
 
 
 # ── API key helpers ───────────────────────────────────────────────────────────
 
 def _hash_api_key(key: str) -> str:
-    import bcrypt as _bcrypt
     return _bcrypt.hashpw(key.encode(), _bcrypt.gensalt()).decode()
 
 
 def _verify_api_key(key: str, hashed: str) -> bool:
-    import bcrypt as _bcrypt
     try:
         return _bcrypt.checkpw(key.encode(), hashed.encode())
     except Exception:
@@ -52,10 +53,10 @@ def list_api_keys_records(user_id, is_superadmin: bool, db) -> list:
 
 
 def create_api_key_record(payload, user_id, db) -> dict:
+    # import tardío: ciclo con app.core.credenciales_delegadas
     from app.core.credenciales_delegadas import ALCANCES_VALIDOS, huella
     invalidos = sorted(set(payload.scopes) - set(ALCANCES_VALIDOS))
     if invalidos or not payload.scopes:
-        from app.core.codigos_de_error import error
         raise error(422, "oauth_alcances_no_validos", alcances=", ".join(invalidos) or "-",
                     validos=", ".join(ALCANCES_VALIDOS),
                     detail=f"Alcances no válidos: {', '.join(invalidos) or 'ninguno'}. "
@@ -89,7 +90,6 @@ def create_api_key_record(payload, user_id, db) -> dict:
 
 
 def _quien(db, user_id):
-    from app.models.user import User
     return db.get(User, user_id) if user_id else None
 
 

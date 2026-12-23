@@ -26,6 +26,15 @@ from app.models.mfa import (
 from sqlalchemy.orm import joinedload as jl
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+import bcrypt
+import hashlib
+import hmac
+from app.core.codigos_de_error import error
+from app.core.periodo import expresion_de_bucket, filtro_de_periodo
+from app.core.timeutil import resolve_zone
+from app.db.session import exigir_organizacion_activa
+from app.models.mfa import Organization
+from sqlalchemy import case
 
 
 #: A14 (auditoría 22-11-2026): alcances de un token BI. `read` = todo lo de
@@ -43,8 +52,6 @@ _VERIFICADOS_MAX = 2048
 
 
 def _huella(token: str) -> str:
-    import hashlib
-    import hmac
     from app.core.config import settings
     return hmac.new(str(settings.SECRET_KEY).encode(), token.encode(), hashlib.sha256).hexdigest()
 
@@ -57,13 +64,13 @@ def _vigente(bt: BIToken) -> bool:
 def _contar_peticion(bt: BIToken, db: Session) -> None:
     """A14: `requests_today` se reinicia al cambiar el día (UTC) y no pasa del
     límite diario (`BI_TOKEN_DAILY_REQUEST_LIMIT`, por empresa; 0 = sin límite)."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     ahora = datetime.now(timezone.utc)
     ultimo = bt.last_used_at.replace(tzinfo=timezone.utc) if bt.last_used_at and not bt.last_used_at.tzinfo else bt.last_used_at
     hoy = 0 if (ultimo is None or ultimo.date() != ahora.date()) else int(bt.requests_today or 0)
     tope = get_runtime_int(db, "BI_TOKEN_DAILY_REQUEST_LIMIT", getattr(bt, "organization_id", None), default=0) or 0
     if tope and hoy >= tope:
-        from app.core.codigos_de_error import error
         raise error(429, "bi_token_limite_diario", limite=tope)
     bt.last_used_at = ahora
     bt.requests_today = hoy + 1
@@ -81,7 +88,6 @@ def verify_bi_token(token: str, db: Session) -> Optional[BIToken]:
             return None
         _contar_peticion(bt, db)
         return bt
-    import bcrypt
     prefix = token[:10]
     candidates = db.query(BIToken).filter(
         BIToken.token_prefix == prefix,
@@ -130,7 +136,6 @@ def _alcances_validos(scopes) -> list:
 
 
 def create_bi_token(payload_dict: dict, created_by: str, db: Session) -> dict:
-    import bcrypt
     raw_token = "bi_" + secrets.token_hex(24)
     prefix = raw_token[:10]
     hashed = bcrypt.hashpw(raw_token.encode(), bcrypt.gensalt()).decode()
@@ -178,22 +183,18 @@ def _check_bi_token_auth(raw_token: Optional[str], db: Session, alcance: Optiona
     if alcance:
         tiene = alcances_de(bt)
         if "read" not in tiene and alcance not in tiene:
-            from app.core.codigos_de_error import error
             raise error(403, "bi_token_sin_alcance", alcance=alcance)
     org_id = getattr(bt, "organization_id", None)
     info = getattr(db, "info", None)
     if isinstance(info, dict):
         info["organization_id"] = org_id
         info["is_superadmin"] = False
-        from app.db.session import exigir_organizacion_activa
         exigir_organizacion_activa(db, org_id)
     return bt
 
 
 def zona_del_token(bt: BIToken, db: Session):
     """Zona de la empresa del token (no hay usuario): ``Organization.timezone`` o UTC."""
-    from app.core.timeutil import resolve_zone
-    from app.models.mfa import Organization
 
     org_id = getattr(bt, "organization_id", None)
     org = db.get(Organization, org_id) if org_id else None
@@ -242,6 +243,7 @@ def bi_data_timesheets(
     bt = _check_bi_token_auth(raw_token, db, "timesheets:read")
     p = None
     if any((desde, hasta, date_from, date_to, granularidad)):
+        # import tardío: los tests sustituyen `limites_de_periodo`
         from app.core.periodo import SIN_HORA, limites_de_periodo, resolver_periodo, zona_de
 
         if not desde and date_from:
@@ -262,15 +264,13 @@ def bi_data_timesheets(
         )
 
     if granularidad and p is not None:
-        from app.core.periodo import expresion_de_bucket, filtro_de_periodo
-        from sqlalchemy import case
 
         tramo = expresion_de_bucket(db, Imputation.date, p).label("clave")
         filas = (
             db.query(
                 tramo,
                 func.sum(Imputation.hours),
-                func.sum(case((Imputation.is_billable == True, Imputation.hours), else_=0)),  # noqa: E712
+                func.sum(case((Imputation.is_billable == True, Imputation.hours), else_=0)),
                 func.count(Imputation.id),
             )
             .filter(filtro_de_periodo(Imputation.date, p), Imputation.is_active.is_(True))
@@ -289,7 +289,6 @@ def bi_data_timesheets(
 
     q = db.query(Imputation).options(jl(Imputation.user), jl(Imputation.project)).filter(Imputation.is_active.is_(True))
     if p is not None:
-        from app.core.periodo import filtro_de_periodo
         q = q.filter(filtro_de_periodo(Imputation.date, p))
     imputations = (
         q.order_by(Imputation.date.desc())

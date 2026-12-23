@@ -1,22 +1,41 @@
 """Seed ITSM v2: routing, templates, changes, major incidents, KEDB, CMDB, CI relations."""
 from datetime import datetime, timezone, timedelta
+import json
+from app.db.base import Base
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.pir import PirRevision
+from app.models.service_desk import (
+    AgentGroup,
+    CIRelation,
+    CIRelationType,
+    CIStatus,
+    CIType,
+    ChangeRisk,
+    ChangeStatus,
+    ChangeType,
+    ConfigurationItem,
+    ITSMChangeRequest,
+    MajorIncident,
+    MajorIncidentStatus,
+    Problem,
+    ProblemStatus,
+    RoutingRule,
+    SLAPolicy,
+    TicketPriority,
+    TicketTemplate,
+    TicketType,
+)
+from app.models.user import User
 
 def seed_itsm_v2():
     """Seed datos demo para módulos ITSM v2: Routing, Templates, Changes, Major Incidents, KEDB."""
-    from app.db.base import Base
-    from app.db.session import engine as _engine
-    from app.models.service_desk import (
-        RoutingRule, TicketTemplate, ITSMChangeRequest, ChangeType, ChangeStatus, ChangeRisk,
-        MajorIncident, MajorIncidentStatus, Problem, ProblemStatus, TicketPriority, TicketType,
-        CIRelation, CIRelationType, ConfigurationItem, SLAPolicy, AgentGroup,
-    )
-    from app.models.user import User
-    import json
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.sla_service import next_ci_number
+    from app.db.session import engine as _engine  # import tardío: ídem
 
     # Asegurar que todas las tablas nuevas existen (migraciones implícitas)
     Base.metadata.create_all(bind=_engine)
 
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
 
     if db.query(RoutingRule).count() > 0:
@@ -134,7 +153,6 @@ def seed_itsm_v2():
 
     # PIR del cambio implantado (migración 206, docs/PIR.md): antes eran las
     # columnas `pir_notes`/`pir_success`/`pir_date` del propio cambio.
-    from app.models.pir import PirRevision
     implantado = changes[-1]
     db.add(PirRevision(
         organization_id=implantado.organization_id or (admin.organization_id if admin else None),
@@ -201,8 +219,6 @@ def seed_itsm_v2():
                           relation_type=CIRelationType.hosts, notes="API alojada en AWS"))
 
     # ── CMDB — datos demo con red y atributos por clase ───────────────────────
-    from app.models.service_desk import CIStatus, CIType
-    from app.services.sla_service import next_ci_number
     org_demo = admin.organization_id if admin else None
     demo = [
         dict(name='web-prod-01', ci_type=CIType.server, environment='production',

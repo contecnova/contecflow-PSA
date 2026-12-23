@@ -17,13 +17,15 @@ from typing import Optional
 from sqlalchemy import and_, false
 
 from app.services.conocimiento.fuentes import _texto
+from app.db.session import sin_filtro_de_tenant
+from app.models.epics import WikiPage, WikiSpace
+from app.services.epics_service import acotar_espacios
+from sqlalchemy import select
 
 FUENTE = "wiki"
 
 
 def _pagina(db, org, page_id):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.epics import WikiPage
     with sin_filtro_de_tenant(db):
         return db.query(WikiPage).filter(WikiPage.id == page_id, WikiPage.organization_id == org).first()
 
@@ -33,7 +35,6 @@ def clasificacion_de(p) -> str:
 
 
 def _espacio_activo(db, p) -> bool:
-    from app.models.epics import WikiSpace
     return db.query(WikiSpace.id).filter(WikiSpace.id == p.space_id, WikiSpace.is_active.isnot(False)).first() is not None
 
 
@@ -45,13 +46,12 @@ def cargar(db, org, page_id):
 
 
 def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
-    from app.models.epics import WikiPage, WikiSpace
-    from app.services.epics_service import acotar_espacios
     union = and_(F.fuente == FUENTE, F.fuente_id == WikiPage.id, WikiPage.organization_id == F.organization_id)
     if user is None:
         cliente = (alcance or {}).get("cliente_portal")
         if cliente is None:
             return WikiPage, union, false()
+        # import tardío: ciclo con app.services.client_portal_service.wiki_y_encuestas
         from app.services.client_portal_service.wiki_y_encuestas import _portal_visible_wiki_filter
         return WikiPage, union, and_(
             WikiSpace.id == WikiPage.space_id, WikiSpace.is_active.isnot(False), WikiPage.is_active.isnot(False),
@@ -61,7 +61,6 @@ def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
 
 
 def clasificaciones(db, user, ids, mapa=None) -> dict:
-    from app.models.epics import WikiPage
     if not ids:
         return {}
     return {p.id: clasificacion_de(p) for p in db.query(WikiPage).filter(WikiPage.id.in_(list(ids)))}
@@ -72,19 +71,15 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 
 def _activas():
-    from app.models.epics import WikiPage, WikiSpace
-    from sqlalchemy import select
     return [WikiPage.is_active.isnot(False),
             WikiPage.space_id.in_(select(WikiSpace.id).where(WikiSpace.is_active.isnot(False)))]
 
 
 def pendientes(db, org, limite: int) -> list[str]:
-    from app.models.epics import WikiPage
     return _texto.pendientes_por_fecha(db, org, FUENTE, WikiPage, _activas(), limite)
 
 
 def todos(db, org) -> list[str]:
-    from app.models.epics import WikiPage
     return [i for (i,) in db.query(WikiPage.id).filter(WikiPage.organization_id == org, *_activas())]
 
 

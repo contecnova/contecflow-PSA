@@ -18,6 +18,10 @@ from app.models.user import User
 from app.services import bi_smart_alerts_service as svc
 from app.core.codigos_de_error import desde_valor, error_http
 from app.core.topes_de_texto import TextoCodigo, TextoNombre
+from app.core.constantes import MAX_LISTA_LARGA
+from app.core.capacidades import capacidades_de
+from app.services.analitica.catalogo.fichas import PREFIJO_SERIE, etiquetas_i18n
+from app.services.bi_smart_alerts.catalogo import declarativas_de_alerta
 
 router = APIRouter()
 
@@ -63,11 +67,11 @@ def get_supported_metrics(
 ):
     org_id = getattr(current_user, "organization_id", None)
     customs = svc.list_custom_metrics(db, organization_id=org_id)
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import con_moneda, simbolo_de_moneda
     # F5: las métricas de alerta son las de serie del catálogo único (`serie_<clave>`): se ocultan las
     # retiradas por la empresa y las que exigen una capacidad que la persona no tiene.
-    from app.core.capacidades import capacidades_de
-    from app.services.analitica.catalogo.fichas import PREFIJO_SERIE, etiquetas_i18n
+    # import tardío: los tests sustituyen `retiradas`
     from app.services.bi_smart_alerts.catalogo import retiradas, visible_para
     fuera = retiradas(db, org_id)
     caps = None if getattr(current_user, "is_superadmin", False) else set(capacidades_de(db, current_user))
@@ -77,7 +81,6 @@ def get_supported_metrics(
                          simbolo_de_moneda(db, org_id))
     custom_items = [{"key": c["key"], "label": c["label"], "is_custom": True} for c in customs]
     # 24-11-2026: métricas declarativas certificadas del catálogo (las evalúa la identidad de sistema).
-    from app.services.bi_smart_alerts.catalogo import declarativas_de_alerta
     declarativas = [{"key": k, "label": (v["etiqueta_i18n"] or {}).get("es") or k, "is_custom": False,
                      "catalogo": k, "etiqueta_i18n": v["etiqueta_i18n"], "declarativa": True}
                     for k, v in declarativas_de_alerta(db, org_id).items()]
@@ -226,7 +229,7 @@ def evaluate_alerts(
 
 @router.get("/bi/alerts/history", summary="Historial de alertas BI disparadas")
 def get_alert_history(
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

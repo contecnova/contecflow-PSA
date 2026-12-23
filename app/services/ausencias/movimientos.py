@@ -16,6 +16,13 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.horario import MovimientoDeSaldo
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.paginacion import Paginacion, paginar
+from app.db.buscar_texto import contiene
+from app.models.ausencias import TipoDeAusencia
+from app.models.user import User
+from app.services.ausencias import catalogo, saldos
+from app.services.politica_de_visibilidad import ids_de_personas_visibles
 
 
 def movimiento_dict(m: MovimientoDeSaldo) -> dict:
@@ -34,8 +41,6 @@ def listar(db: Session, user_id: str, saldo_clave: Optional[str] = None, limite:
 
 def _saldo_valido(db: Session, clave: str) -> str:
     """La unidad del saldo `clave` (error si no existe)."""
-    from app.models.ausencias import TipoDeAusencia
-    from app.services.ausencias import catalogo, saldos
     if clave == "vacaciones":
         tipo = next((t for t in catalogo.tipos(db) if t.descuenta_saldo and t.saldo == "vacaciones"), None)
     else:
@@ -47,7 +52,7 @@ def _saldo_valido(db: Session, clave: str) -> str:
 
 
 def crear(db: Session, usuario, datos: dict) -> dict:
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     uid = datos.get("user_id")
     if not uid or db.query(User.id).filter(User.id == uid).first() is None:
@@ -81,6 +86,7 @@ def crear(db: Session, usuario, datos: dict) -> dict:
 
 
 def borrar(db: Session, usuario, movimiento_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     m = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.id == movimiento_id).first()
     if m is None:
@@ -93,11 +99,13 @@ def borrar(db: Session, usuario, movimiento_id: str) -> None:
 
 
 def saldos_de_personas(db: Session, viewer, ref: Optional[date] = None, user_ids: Optional[list[str]] = None,
-                       equipo: Optional[str] = None, departamento: Optional[str] = None) -> list[dict]:
-    """Los saldos de cada persona (en su unidad y su equivalente) para la pantalla de RRHH."""
-    from app.models.user import User
-    from app.services.ausencias import saldos
-    from app.services.politica_de_visibilidad import ids_de_personas_visibles
+                       equipo: Optional[str] = None, departamento: Optional[str] = None, *,
+                       texto: Optional[str] = None, pagina=None):
+    """Los saldos de cada persona (en su unidad y su equivalente) para la pantalla de RRHH.
+
+    PENDIENTE 154 (22-12-2026): con `pagina` (``page_size``) devuelve la `Pagina` pedida con el total real y solo
+    calcula los saldos de esas personas; antes calculaba los de hasta 500 personas (tope fijo) en cada apertura.
+    Sin ella, la lista hasta `MAX_TAMANO_DE_PAGINA` como antes (los que piden por `user_ids`)."""
     q = db.query(User).filter(User.is_active.is_(True))
     if user_ids:
         q = q.filter(User.id.in_(user_ids))
@@ -108,10 +116,16 @@ def saldos_de_personas(db: Session, viewer, ref: Optional[date] = None, user_ids
     visibles = ids_de_personas_visibles(db, viewer)
     if visibles is not None:
         q = q.filter(User.id.in_(visibles))
-    personas = q.order_by(User.full_name).limit(500).all()
+    if texto:
+        q = q.filter(contiene(User.full_name, texto))
+    pide = pagina is not None and pagina.pide_pagina
+    corte = paginar(q.order_by(User.full_name, User.id),
+                    pagina if pide else Paginacion(page=1, page_size=MAX_TAMANO_DE_PAGINA), origen="ausencias.saldos")
+    personas = corte.items
     # PENDIENTE 55 (rendimiento): un cálculo compartido entre personas (tipos, tipo que manda y horarios en lote).
     # Antes, 414 consultas con 25 personas (unas 16 por persona); ver docs/auditoria/55_RENDIMIENTO.md.
     cache: dict = {"_personas": [u.id for u in personas]}
-    return [{"user_id": u.id, "nombre": u.full_name, "equipo": u.team, "departamento": u.department,
-             "saldos": saldos.todos(db, u.id, ref or timeutil.today(), _cache=cache)}
-            for u in personas]
+    corte = corte.mapear(lambda u: {"user_id": u.id, "nombre": u.full_name, "equipo": u.team,
+                                    "departamento": u.department,
+                                    "saldos": saldos.todos(db, u.id, ref or timeutil.today(), _cache=cache)})
+    return corte if pide else corte.items

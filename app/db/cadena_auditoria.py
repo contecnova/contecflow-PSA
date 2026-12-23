@@ -45,7 +45,12 @@ from collections import deque
 from datetime import datetime, timezone
 from typing import Iterable, Optional
 
-from sqlalchemy import text
+import logging
+
+from sqlalchemy import inspect, text
+from sqlalchemy.orm import object_session
+
+from app.db.session import sin_filtro_de_tenant
 
 CERO = "0" * 64
 CAMPOS = ("organization_id", "user_name", "ip_address", "user_agent", "action", "resource", "resource_id",
@@ -55,6 +60,8 @@ _CACHE = "_cadena_auditoria"
 _SQL_CABEZA = ("SELECT seq, entry_hash FROM audit_logs "
                "WHERE (organization_id = :org OR (organization_id IS NULL AND :org IS NULL)) "
                "AND seq IS NOT NULL ORDER BY seq DESC LIMIT 1")
+#: PENDIENTE 148: la cabeza desde `audit_log_chain_heads` (`app/db/auditoria_inmutable.instalar_cabezas`).
+_SQL_CABEZA_RAPIDA = "SELECT seq, entry_hash FROM audit_log_chain_heads WHERE org_key = :k"
 _SQL_SIN_ENCADENAR = ("SELECT id, organization_id, user_name, ip_address, user_agent, action, resource, resource_id, "
                       "resource_name, old_values, new_values, metadata, created_at FROM audit_logs "
                       "WHERE (organization_id = :org OR (organization_id IS NULL AND :org IS NULL)) "
@@ -92,7 +99,6 @@ def claves_del_llavero() -> list[bytes]:
         if len(k) == 32:
             salida.append(k)
         else:
-            import logging
             logging.getLogger(__name__).warning("AUDIT_CHAIN_KEYS: una clave no es base64 de 32 bytes; se ignora")
     return salida
 
@@ -115,6 +121,7 @@ def _semilla_de_firma(clave: bytes) -> bytes:
 
 
 def _clave_de_firma():
+    # import tardío: cryptography.hazmat.primitives.asymmetric.ed25519 no se carga al arrancar
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     llavero = claves_del_llavero()
     if llavero:
@@ -137,6 +144,7 @@ def huella_de_clave_publica() -> str:
 
 
 def clave_publica_pem() -> str:
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import serialization
     return _clave_de_firma().public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
@@ -175,7 +183,7 @@ def _fila_de(objeto) -> dict:
 def _cabeza(conexion, org) -> tuple[int, str]:
     """(seq, huella) de la última fila de la cadena de la empresa (0, ceros si no hay)."""
     postgres = conexion.dialect.name == "postgresql"
-    previo = None
+    previo, cabezas = None, False
     if postgres:
         # Un candado por empresa hasta el final de la transacción: dos escrituras
         # a la vez no pueden coger la misma cabeza.
@@ -183,21 +191,40 @@ def _cabeza(conexion, org) -> tuple[int, str]:
         # La política RLS sólo deja ver la empresa de la sesión; la cabeza de otra
         # cadena (la global, o la de la empresa a la que escribe un superadmin) no
         # se vería. Se lee sin empresa y se restaura lo que hubiera.
-        previo = conexion.execute(text("SELECT current_setting('app.tenant', true)")).scalar()
+        # PENDIENTE 148 (migración 386): si está la tabla de cabezas (la mantiene un disparador en la misma
+        # transacción y bajo el mismo candado), la cabeza es una fila por clave primaria; sin ella, el índice
+        # `(organization_id, seq)` como siempre (con `audit_logs` particionada recorrería cada partición).
+        previo, cabezas = conexion.execute(text(
+            "SELECT current_setting('app.tenant', true), to_regclass('audit_log_chain_heads') IS NOT NULL")).first()
         conexion.execute(text("SELECT set_config('app.tenant', '', true)"))
     try:
-        fila = conexion.execute(text(_SQL_CABEZA), {"org": org}).first()
+        if postgres and cabezas:
+            fila = conexion.execute(text(_SQL_CABEZA_RAPIDA), {"k": org or ""}).first()
+        else:
+            fila = conexion.execute(text(_SQL_CABEZA), {"org": org}).first()
     finally:
         if postgres:
             conexion.execute(text("SELECT set_config('app.tenant', :v, true)"), {"v": previo or ""})
     return (int(fila[0]), fila[1]) if fila else (0, CERO)
 
 
+_PENDIENTES = "_auditoria_por_encadenar"
+
+
+def al_confirmar() -> bool:
+    from app.core.config import settings
+    return getattr(settings, "AUDITORIA_ENCADENAR", "al_confirmar") == "al_confirmar"
+
+
 def encadenar(conexion, objeto) -> None:
-    from sqlalchemy.orm import object_session
     if objeto.created_at is None:
         objeto.created_at = datetime.now(timezone.utc)
     sesion = object_session(objeto)
+    if sesion is not None and al_confirmar():
+        # PENDIENTE 128: sin `seq` hasta el commit (`encadenar_pendientes`); el disparador deja encadenar una fila sin
+        # `seq` una vez. Sin candado aquí: una transacción larga ya no bloquea a las demás de su empresa.
+        sesion.info.setdefault(_PENDIENTES, []).append(objeto)
+        return
     cache = sesion.info.setdefault(_CACHE, {}) if sesion is not None else {}
     org = str(objeto.organization_id) if objeto.organization_id is not None else None
     seq, anterior = cache[org] if org in cache else _cabeza(conexion, org)
@@ -205,6 +232,95 @@ def encadenar(conexion, objeto) -> None:
     objeto.seq, objeto.prev_hash, objeto.chain_key_id = seq + 1, anterior, clave_id
     objeto.entry_hash = huella(clave, _fila_de(objeto), seq + 1, anterior)
     cache[org] = (seq + 1, objeto.entry_hash)
+
+
+_SQL_ENCADENAR = text("UPDATE audit_logs SET seq = :seq, prev_hash = :prev, entry_hash = :hash, chain_key_id = :clave "
+                      "WHERE id = :id AND seq IS NULL")
+
+
+def encadenar_pendientes(sesion) -> int:
+    """`before_commit` (PENDIENTE 128): encadena las filas de auditoría de esta transacción justo antes del commit.
+
+    Por empresa en orden fijo (sin interbloqueos entre dos transacciones con varias empresas): candado de la empresa
+    (dura lo que queda hasta el commit, que es esto), cabeza, y cada fila en su orden. Las filas ya insertadas sin
+    `seq` se encadenan con un `UPDATE`; las que aún no se han volcado (`before_commit` llega ANTES del flush final)
+    se insertan ya encadenadas, sin consulta de más. Si algo falla, el commit falla y la transacción entera se
+    deshace: no quedan filas sin encadenar.
+    """
+    # import tardío: ciclo con app.models.enterprise
+    from app.models.enterprise import AuditLog
+    volcadas = [o for o in sesion.info.pop(_PENDIENTES, []) if o.seq is None and o.id is not None]
+    # Solo las que ya llevan su empresa: si no, la sella `before_flush` (`session._sellar_organizacion`) y la huella
+    # saldría con otra; esas (y las globales) se encadenan tras el volcado, como las ya insertadas.
+    sin_volcar = sorted((o for o in sesion.new if isinstance(o, AuditLog) and o.seq is None and o.organization_id),
+                        key=lambda o: inspect(o).insert_order or 0)
+    hechas = _encadenar_filas(sesion, volcadas, sin_volcar)
+    if sesion.new or sesion.dirty or sesion.deleted:
+        sesion.flush()          # lo que quede (algún oyente puede añadir filas de auditoría al volcar)
+        resto = [o for o in sesion.info.pop(_PENDIENTES, []) if o.seq is None and o.id is not None]
+        hechas += _encadenar_filas(sesion, resto, [])
+    sesion.info.pop(_PENDIENTES, None)
+    return hechas
+
+
+def _encadenar_filas(sesion, volcadas: list, sin_volcar: list) -> int:
+    """Primero las ya insertadas (por fecha; a igual fecha, el orden de inserción), luego las por insertar en el
+    orden en que se insertarán: el disparador de cabezas niega un `seq` que no sea mayor que la cabeza."""
+    if not volcadas and not sin_volcar:
+        return 0
+    conexion = sesion.connection()
+    por_empresa: dict = {}
+    for o in sorted(volcadas, key=lambda x: _instante(x.created_at) or ""):
+        por_empresa.setdefault(_empresa(o), ([], []))[0].append(o)
+    for o in sin_volcar:
+        if o.created_at is None:
+            o.created_at = datetime.now(timezone.utc)
+        por_empresa.setdefault(_empresa(o), ([], []))[1].append(o)
+    postgres = conexion.dialect.name == "postgresql"
+    for org in sorted(por_empresa, key=lambda k: k or ""):
+        seq, anterior = _cabeza(conexion, org)
+        previo = conexion.execute(text("SELECT current_setting('app.tenant', true)")).scalar() if postgres else None
+        if postgres:
+            conexion.execute(text("SELECT set_config('app.tenant', '', true)"))
+        try:
+            _encadenar_de_una_empresa(conexion, seq, anterior, *por_empresa[org])
+        finally:
+            if postgres:
+                conexion.execute(text("SELECT set_config('app.tenant', :v, true)"), {"v": previo or ""})
+    return len(volcadas) + len(sin_volcar)
+
+
+def _encadenar_de_una_empresa(conexion, seq: int, anterior: str, ya: list, nuevas: list) -> None:
+    """Las ya volcadas, con un solo `UPDATE` en lote (executemany); las nuevas, con sus campos puestos antes de
+    insertarse."""
+    # import tardío: sqlalchemy.orm.attributes no se carga al arrancar
+    from sqlalchemy.orm.attributes import set_committed_value
+    clave_id, clave = next(iter(claves().items()))
+    lote = []
+    for o in ya:
+        seq += 1
+        entrada = huella(clave, _fila_de(o), seq, anterior)
+        lote.append({"seq": seq, "prev": anterior, "hash": entrada, "clave": clave_id, "id": o.id})
+        for campo, valor in (("seq", seq), ("prev_hash", anterior), ("entry_hash", entrada),
+                             ("chain_key_id", clave_id)):
+            set_committed_value(o, campo, valor)
+        anterior = entrada
+    if lote:
+        conexion.execute(_SQL_ENCADENAR, lote)
+    for o in nuevas:
+        seq += 1
+        entrada = huella(clave, _fila_de(o), seq, anterior)
+        o.seq, o.prev_hash, o.entry_hash, o.chain_key_id = seq, anterior, entrada, clave_id
+        anterior = entrada
+
+
+def _empresa(o):
+    return str(o.organization_id) if o.organization_id is not None else None
+
+
+def descartar_pendientes(sesion) -> None:
+    """Tras un rollback: lo insertado ya no existe."""
+    sesion.info.pop(_PENDIENTES, None)
 
 
 def olvidar_cabezas(sesion) -> None:
@@ -224,7 +340,7 @@ def _filas(db, org, desde_seq: int = 0) -> Iterable:
     consultas en vez de un `ORDER BY seq NULLS FIRST`, que el índice `(organization_id, seq)` no sirve:
     PostgreSQL leía la tabla entera y ordenaba en disco. Mismo orden que antes.
     """
-    from app.db.session import sin_filtro_de_tenant
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.models.enterprise import AuditLog
     columnas = [AuditLog.id, AuditLog.seq, AuditLog.prev_hash, AuditLog.entry_hash, AuditLog.chain_key_id,
                 AuditLog.user_id, *(AuditLog.metadata_.label("metadata_") if c == "metadata" else getattr(AuditLog, c)
@@ -314,7 +430,7 @@ def verificar(db, org, cabeza_esperada: Optional[dict] = None, ultimas: Optional
 
 
 def _fila_en(db, org, seq):
-    from app.db.session import sin_filtro_de_tenant
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.models.enterprise import AuditLog
     with sin_filtro_de_tenant(db):
         return db.query(AuditLog).filter(
@@ -359,7 +475,9 @@ def exportar(db, org, limite: int) -> dict:
 
 def comprobar_firma(doc: dict) -> bool:
     """Lo mismo que haría el auditor con la clave pública del documento."""
+    # import tardío: cryptography.exceptions no se carga al arrancar
     from cryptography.exceptions import InvalidSignature
+    # import tardío: cryptography.hazmat.primitives.serialization no se carga al arrancar
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
     resto = {k: v for k, v in doc.items() if k != "signature"}
     try:

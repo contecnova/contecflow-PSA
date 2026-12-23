@@ -392,9 +392,12 @@ from tests.test_motor_analitico_f2 import _certificar, ajustes_f2  # noqa: E402,
 #: catálogo de la empresa leído dos veces, la comprobación de siembra y la pregunta, el recibo y la métrica releídos
 #: tras confirmar) → 17. Las métricas del panel de BI (`/analytics/query`, sin su caché de respuesta) no crecían
 #: (9 y 19, lecturas en lote del horario): quedan vigiladas.
+#: 23-12-2026 (PENDIENTE 128, MEDIDO): 19 → 20. La fila de auditoría se encadena al confirmar; aquí la ruta la vuelca
+#: antes (necesita el id de la pregunta para el recibo), así que el commit añade un `UPDATE` de la cadena (uno por
+#: empresa y transacción, en lote). Las filas aún sin volcar se insertan ya encadenadas, sin consulta de más.
 RUTAS_DEL_MOTOR = [
     ("motor_consultar", "post", "/api/v1/analitica/metricas/horas_imputadas/consultar",
-     {"consulta": {"metric": "horas_imputadas"}}, 19),
+     {"consulta": {"metric": "horas_imputadas"}}, 20),
     ("bi_carga_semanal", "get", "/api/v1/analytics/query/load_by_week?no_cache=true", None, 11),
     ("bi_productividad", "get", "/api/v1/analytics/query/productivity_by_person?no_cache=true", None, 21),
 ]

@@ -46,6 +46,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.services import revenue_service as svc
 from app.core import timeutil
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto as _texto
 
 router = APIRouter(tags=["Revenue Recognition"])
 
@@ -214,7 +215,6 @@ def reopen_period(
     # PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): ya no se reabre directo; se pide la reapertura y la aprueba otra
     # persona con `cierre.aprobar` (SoD). Antes reabría quien lo pedía, sin segunda persona.
     from app.services import cierre_de_periodos
-    from app.services.textos_de_salida import texto as _texto
     pedida = cierre_de_periodos.pedir_reapertura(db, current_user, "ingresos", year, month,
                                                  motivo or _texto("cierre.motivo_desde_ingresos"))
     return APIResponse.ok(data={"ok": True, "pendiente": True, "reapertura": pedida["codigo"]})

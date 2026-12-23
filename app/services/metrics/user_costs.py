@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.user_cost import CountryEmployerCost, UserCostProfile
 from ._registro import register_metric
 from app.services.textos_de_salida import texto
+from app.services.rotulos import etiqueta_de_mes, etiqueta_de_metrica
 
 
 def _profiles_active_on(db: Session, on_date: date) -> list[UserCostProfile]:
@@ -53,7 +54,6 @@ def metric_cost_per_hour_by_department(db: Session, d_from: date, d_to: date,
     bucket: dict[str, list[float]] = {}
     for p in profiles:
         u = users.get(p.user_id)
-        from app.services.rotulos import etiqueta_de_metrica  # 12d (01-12-2026)
         dept = (u.department if u else None) or etiqueta_de_metrica("sin_departamento")
         bucket.setdefault(dept, []).append(p.cost_per_hour or 0)
     rows = [
@@ -176,7 +176,6 @@ def metric_cost_per_hour_drift(db: Session, d_from: date, d_to: date,
         samples.append((sample_date, rates))
         cursor = next_month
     # 01-12-2026 (cierre del 12d): el mes en el idioma de la petición (antes, abreviaturas castellanas fijas).
-    from app.services.rotulos import etiqueta_de_mes
     rows = [
         {"label": etiqueta_de_mes(d),
          "value": round(sum(rates) / len(rates), 2) if rates else 0}

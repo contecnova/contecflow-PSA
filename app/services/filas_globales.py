@@ -34,6 +34,11 @@ from __future__ import annotations
 from app.db.buscar_texto import empieza_por
 import re
 from typing import Optional
+from app.models.mfa import Organization
+from app.models.service_desk.changes import ITSMChangeRequest
+from app.models.settings import AppSetting
+from app.models.user import User
+from sqlalchemy import or_
 
 _SUFIJO = (
     re.compile(r"^bi\.embed\.(?:tokens|config)\.(?P<org>[^.]+)$"),
@@ -53,8 +58,6 @@ PREFIJOS = ("bi.embed.", "bi.versioning.", "bi.etl.sync_data.", "sd.auto_resolut
 
 def deducir(db, clave: str) -> tuple[Optional[str], str]:
     """(empresa, motivo) de una clave; empresa None si no se puede deducir."""
-    from app.models.service_desk.changes import ITSMChangeRequest
-    from app.models.user import User
     for patron in _SUFIJO:
         m = patron.match(clave)
         if m:
@@ -79,10 +82,7 @@ def asignar(db, *, aplicar: bool = False) -> list[dict]:
     `db` es una sesión con contexto de sistema declarado (lee y escribe filas de
     todas las empresas). Con `aplicar`, asigna y confirma; si no, solo informa.
     """
-    from sqlalchemy import or_
 
-    from app.models.mfa import Organization
-    from app.models.settings import AppSetting
 
     empresas = {o for (o,) in db.query(Organization.id).all()}
     filas = db.query(AppSetting).filter(

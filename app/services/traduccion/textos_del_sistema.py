@@ -19,6 +19,9 @@ import json
 from typing import Optional
 
 from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR, IDIOMAS_DEL_PORTAL, normalizar
+from app.models.client_portal import ClientUser
+from app.models.user import User
+from app.services.traduccion.ajustes import idioma_por_defecto
 
 #: Etiquetas de los vencimientos de un activo (`alm_ciclo_de_vida.VENCIMIENTOS`).
 VENCIMIENTOS = {
@@ -212,7 +215,6 @@ def renderizar(codigo: str, params: dict, idioma: Optional[str]) -> Optional[tup
 def aplicar(db, ticket, codigo: str, params: dict, idioma: Optional[str] = None) -> None:
     """Escribe en el ticket la plantilla, sus datos y el texto en `idioma` (o el
     de quien lo pide, o el de la empresa)."""
-    from app.services.traduccion.ajustes import idioma_por_defecto
     if idioma is None:
         idioma = _idioma_del_solicitante(db, ticket) or idioma_por_defecto(db, ticket.organization_id)
     texto = renderizar(codigo, params, idioma)
@@ -225,12 +227,11 @@ def aplicar(db, ticket, codigo: str, params: dict, idioma: Optional[str] = None)
 
 
 def _idioma_del_solicitante(db, ticket) -> Optional[str]:
-    from app.models.user import User
     if ticket.requester_client_id:
-        from app.models.client_portal import ClientUser
         c = db.get(ClientUser, ticket.requester_client_id)
         return normalizar(getattr(c, "language", None))
     if ticket.requester_user_id:
+        # import tardío: ciclo con app.services.traduccion.mensajes
         from app.services.traduccion.mensajes import idioma_de_usuario
         u = db.get(User, ticket.requester_user_id)
         return idioma_de_usuario(db, u) if u is not None else None
@@ -312,7 +313,6 @@ def comentario(codigo: str, params: dict, idioma: Optional[str]) -> dict:
 def idioma_para_comentario(db, ticket, publico: bool) -> str:
     """Idioma en que se guarda un comentario del sistema: el del solicitante si
     es publico (lo recibe por correo), si no el de la empresa."""
-    from app.services.traduccion.ajustes import idioma_por_defecto
     if publico:
         return _idioma_del_solicitante(db, ticket) or idioma_por_defecto(db, ticket.organization_id)
     return idioma_por_defecto(db, ticket.organization_id)

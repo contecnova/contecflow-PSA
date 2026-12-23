@@ -12,12 +12,13 @@ import logging
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from app.models.collaboration import CollaborationChannel, CollaborationGroupConversation
+from app.services.etiquetas_legibles import etiquetas
 
 _logger = logging.getLogger(__name__)
 
 
 def _por_conversacion(db: Session, org: str, conv_ids: set) -> dict:
-    from app.models.collaboration import CollaborationChannel, CollaborationGroupConversation
     if not conv_ids:
         return {}
     salida = {}
@@ -36,7 +37,6 @@ def _por_conversacion(db: Session, org: str, conv_ids: set) -> dict:
 
 def etiquetas_de_auditoria(db: Session, org: Optional[str], filas: list) -> tuple[dict, dict]:
     """({(tipo, id): etiqueta}, {user_id: nombre}) para las filas del registro. Nunca lanza."""
-    from app.services.etiquetas_legibles import etiquetas
     entidades: dict = {}
     personas: dict = {}
     try:
@@ -72,6 +72,6 @@ def etiquetas_de_auditoria(db: Session, org: Optional[str], filas: list) -> tupl
             else:
                 entidades.update({(tipo, i): n for i, n in etiquetas(db, org, tipo, ids).items()})
         personas = etiquetas(db, org, "user", [r.actor_user_id for r in filas])
-    except Exception:  # noqa: BLE001 - una etiqueta nunca rompe el registro
+    except Exception:  # una etiqueta nunca rompe el registro
         _logger.debug("etiquetas de auditoría del chat no resueltas", exc_info=True)
     return entidades, personas

@@ -1,0 +1,13 @@
+/* PENDIENTE 138: pie de las listas por páginas (`CargarMas`). */
+.ui-cargar-mas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.ui-cargar-mas-resumen {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}

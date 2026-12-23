@@ -21,7 +21,7 @@
 @media (width <= 900px) {
   .bipd-grid2 { grid-template-columns: 1fr; }
 }
-@media (width <= 600px) {
+@media (width <= 640px) {
   .bipd-kpis { grid-template-columns: 1fr; }
 }
 

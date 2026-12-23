@@ -82,7 +82,7 @@ def _denegar(user: User, resource_type: str, resource_id, action: str,
             resource_type=resource_type or "unknown",
             action=action or "unknown",
         ).inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; la denegacion 403 se aplica igualmente
         logger.debug("enforce_abac: fallo best-effort ignorado", exc_info=True)
     raise error(403, "sin_permiso", detail="Access denied")
 
@@ -94,7 +94,8 @@ def evaluar(db: Session, user: User, org_id, resource_type: str, resource_id, ac
     Revisión 2026-11: la usan `enforce_abac` y el explicador de accesos (este
     con `auditar=False`, para no escribir decisiones que nadie tomó).
     """
-    from app.services.abac import ABACService  # core no importa servicios al cargarse (#43)
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.abac import ABACService
     svc = ABACService(db=db, org_id=str(org_id))
     # PENDIENTE 14 (06-12-2026): «¿tiene la empresa políticas activas?» se pregunta en cada petición; caché corta
     # por empresa, que se vacía al guardar una política (app/core/cache_de_politicas.py).

@@ -23,6 +23,8 @@ import logging
 from typing import Any, Optional
 
 from app.core.config import settings as app_settings
+from app.models.settings import AppSetting
+from sqlalchemy import event
 
 logger = logging.getLogger("contecflow.settings")
 
@@ -48,6 +50,7 @@ def ajuste_de_empresa(db, clave: str, org_id: Optional[str] = None, *, registro:
     respaldo = getattr(app_settings, clave)
     if db is None:
         return respaldo
+    # import tardío: ciclo con app.services.settings_service.runtime
     from app.services.settings_service.runtime import (
         get_runtime_bool, get_runtime_float, get_runtime_int, get_runtime_str,
     )
@@ -183,7 +186,7 @@ def _columnas_a_rellenar(clase) -> list:
                         continue
                     if defecto.arg == getattr(app_settings, clave, object()):
                         salida.append((atributo.key, clave))
-    except Exception:
+    except Exception:  # motivo: clase sin mapeo: se omite
         logger.debug("_columnas_a_rellenar(%s): sin mapeo", clase, exc_info=True)
     _columnas_por_clase[clase] = salida
     return salida
@@ -198,7 +201,7 @@ def rellenar_altas_por_empresa(session, flush_context=None, instances=None) -> N
 
 
 def _registrar() -> None:
-    from sqlalchemy import event
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session
     if not event.contains(Session, "before_flush", rellenar_altas_por_empresa):
         event.listen(Session, "before_flush", rellenar_altas_por_empresa)
@@ -219,7 +222,6 @@ _registrar()
 
 def fila_de_ajuste_propia(db, clave: str):
     """La fila de `clave` de la empresa de la sesión (sin empresa: la global). Para escribir."""
-    from app.models.settings import AppSetting
     org = (getattr(db, "info", None) or {}).get("organization_id")
     q = db.query(AppSetting).filter(AppSetting.key == clave)
     q = q.filter(AppSetting.organization_id == org) if org else q.filter(AppSetting.organization_id.is_(None))
@@ -228,14 +230,12 @@ def fila_de_ajuste_propia(db, clave: str):
 
 def fila_de_ajuste_para_leer(db, clave: str):
     """La fila de `clave` de la empresa de la sesión y, si no hay, la global."""
-    from app.models.settings import AppSetting
     return (db.query(AppSetting).filter(AppSetting.key == clave)
             .order_by(AppSetting.organization_id.is_(None)).first())
 
 
 def guardar_ajuste_propio(db, clave: str, valor: str, descripcion: Optional[str] = None):
     """Escribe `valor` en la fila de la empresa de la sesión (la crea si no existe). Devuelve la fila."""
-    from app.models.settings import AppSetting
     fila = fila_de_ajuste_propia(db, clave)
     if fila is None:
         org = (getattr(db, "info", None) or {}).get("organization_id")

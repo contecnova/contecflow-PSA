@@ -7,12 +7,14 @@ import { ambitoSinConexion, fijarAmbitoSinConexion } from '../services/ambitoSin
 import { borrarCachesDeApi, vaciarCacheDeConsultas } from '../utils/limpiezaDeSesion'
 import { useToast } from './ToastContext'
 import { useIdleTimeout } from '../hooks/useIdleTimeout'
+import { EVENTO_AUDITORIAS_SIN_SUBIR } from '../hooks/useOfflineSync'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useDialogo } from '../components/ui/useDialogo'
 import { Button } from '../components/ui'
 import { SESSION_EXPIRED_NOTICE_MS } from '../constants/timings'
 import { tieneCapacidad } from '../permisos/capacidades'
 import { useMarcoAbierto } from '../lib/marcoDiferido'
+import { fijarUsuarioDeSesion, puedePedirDatosDeEmpresa } from '../services/empresaActiva'
 import type { Capacidad } from '../permisos/capacidades'
 import './AuthContext.estilos.css'
 
@@ -181,6 +183,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [idleEnabled, setIdleEnabled] = useState<boolean>(false)
   const [idleMinutes, setIdleMinutes] = useState<number>(30)
   const toast = useToast()
+  // PENDIENTE 132: la sesión, para lo que se pide solo de fondo (avisos en vivo, contador del chat). En el render y no
+  // en un efecto: los efectos de los hijos (que ya piden) corren antes que los del proveedor. Es idempotente.
+  fijarUsuarioDeSesion(user)
 
   useEffect(() => {
     // Skip the operator-session restore entirely on the client portal — that
@@ -232,19 +237,38 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => window.removeEventListener('offline:imputaciones-abandonadas', handler)
   }, [toast, t])
 
+  // PENDIENTE 153: la subida de auditorías hechas sin conexión ha fallado; siguen en este navegador.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const count = (e as CustomEvent<{ count?: number }>).detail?.count ?? 0
+      toast.warning(t('authcontext.auditorias_sin_subir', { count }), 10000)
+    }
+    window.addEventListener(EVENTO_AUDITORIAS_SIN_SUBIR, handler)
+    return () => window.removeEventListener(EVENTO_AUDITORIAS_SIN_SUBIR, handler)
+  }, [toast, t])
+
   // Fetch idle timeout settings whenever a user session is active
   // PENDIENTE 72: espera a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts); el plazo es de minutos.
   const marco = useMarcoAbierto()
   useEffect(() => {
     if (!user || !marco) return
-    api.get('/settings/general').then((res: { data: Array<{ key: string; value: string }> }) => {
-      const settings = res.data || []
-      const find = (k: string): string | undefined => settings.find(s => s.key === k)?.value
-      const enabled = find('idle_timeout_enabled')
-      const minutes = find('idle_timeout_minutes')
-      if (enabled !== undefined) setIdleEnabled(enabled === 'true')
-      if (minutes !== undefined) setIdleMinutes(Math.max(1, parseInt(minutes, 10) || 30))
-    }).catch(() => {})
+    let vigente = true
+    // PENDIENTE 132: el superadmin sin empresa elegida no la pide (daba 409 `empresa_requerida` en cada entrada).
+    void puedePedirDatosDeEmpresa(user).then(puede => {
+      if (!puede || !vigente) return
+      return api.get('/settings/general').then((res: { data: Array<{ key: string; value: string }> }) => {
+        const settings = res.data || []
+        const find = (k: string): string | undefined => settings.find(s => s.key === k)?.value
+        const enabled = find('idle_timeout_enabled')
+        const minutes = find('idle_timeout_minutes')
+        if (enabled !== undefined) setIdleEnabled(enabled === 'true')
+        if (minutes !== undefined) setIdleMinutes(Math.max(1, parseInt(minutes, 10) || 30))
+      })
+    }).catch((e: unknown) => {
+      // PENDIENTE 153: sin los ajustes se queda el cierre por inactividad por defecto; se deja constancia.
+      console.warn('[sesión] no se han podido leer los ajustes de inactividad', e)
+    })
+    return () => { vigente = false }
   }, [user, marco])
 
   // Listen for session-expired events fired by the axios interceptor when

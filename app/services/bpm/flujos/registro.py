@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -35,6 +35,10 @@ from app.models.bpmn_process import BPMFlujoOrigen, BPMNProcess, BPMNProcessStat
 from app.services.bpm.flujos import uso as U
 from app.services.bpm.flujos.adaptadores import ADAPTADORES, TIPOS, Definicion
 from app.services.bpm.flujos.grafo import a_bpmn
+from app.db.contexto_de_tenant import con_empresa
+from app.models.politicas import Politica
+from app.models.user import User
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +53,7 @@ def clave_de_proceso(tipo: str, origen_id: str) -> str:
 def xml_de(clave: str, defn: Definicion) -> str:
     """El XML del proceso: documentación o, en los tipos de la P4, la traducción ejecutable."""
     if defn.ejecutable:
+        # import tardío: ciclo con app.services.flujos_comunes.traduccion
         from app.services.flujos_comunes.traduccion import ERRORES
         return a_bpmn(clave, defn.nombre, defn.grafo, ejecutable=True, errores=ERRORES)
     return a_bpmn(clave, defn.nombre, defn.grafo)
@@ -60,10 +65,13 @@ def huella(defn: Definicion) -> str:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _auditar(db: Session, accion: str, proc: BPMNProcess, vinculo: BPMFlujoOrigen, **datos) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, None, accion, "bpmn_process", proc.id, proc.name,
               new_values={"origen": {"tipo": vinculo.tipo, "id": vinculo.origen_id},
@@ -203,7 +211,7 @@ def sincronizar_empresa(db: Session, org: str) -> dict:
     for tipo, adaptador in ADAPTADORES.items():
         try:
             ids = set(adaptador.ids(db, org))
-        except Exception:  # noqa: BLE001 - un tipo que falla no impide los demás
+        except Exception:  # un tipo que falla no impide los demás
             logger.warning("flujos en BPM: no se pudieron listar los %s de %s", tipo, org, exc_info=True)
             db.rollback()
             continue
@@ -212,7 +220,7 @@ def sincronizar_empresa(db: Session, org: str) -> dict:
         for origen_id in sorted(ids):
             try:
                 hecho = sincronizar_origen(db, org, tipo, origen_id)
-            except Exception:  # noqa: BLE001 - un origen roto no para el resto
+            except Exception:  # un origen roto no para el resto
                 logger.warning("flujos en BPM: no se pudo sincronizar %s %s de %s", tipo, origen_id, org, exc_info=True)
                 db.rollback()
                 hecho = "error"
@@ -222,7 +230,7 @@ def sincronizar_empresa(db: Session, org: str) -> dict:
 
 def sincronizar_todas(db: Session) -> dict:
     """Arranque: todas las empresas activas, cada una con su contexto. Devuelve {org: resumen}."""
-    from app.db.contexto_de_tenant import con_empresa
+    # import tardío: los tests sustituyen `organizaciones_activas`
     from app.services.trabajos_de_fondo import organizaciones_activas
 
     total: dict = {}
@@ -251,7 +259,6 @@ def sincronizar_en_fondo(db: Session, tipo: str, clave: str) -> str:
 
 def origenes_de(db: Session, procesos: list) -> dict[str, dict]:
     """{process_id: origen serializado} de los procesos que vienen de un flujo (una consulta + nombres)."""
-    from app.models.user import User
 
     ids = [p.id for p in procesos if p.source_kind == SOURCE_KIND]
     if not ids:
@@ -280,7 +287,6 @@ def _editor(db: Session, v: BPMFlujoOrigen) -> dict:
     if v.tipo in ("automatizacion_regla", "automatizacion_flujo"):
         return {"ruta": "/automations"}
     if v.tipo == "politica":
-        from app.models.politicas import Politica
         fila = db.query(Politica.dominio).filter(Politica.familia_id == v.origen_id,
                                                  Politica.organization_id == v.organization_id).first()
         return {"seccion": "policies", **({"consulta": f"dominio={fila[0]}"} if fila else {})}
@@ -303,7 +309,6 @@ def uso_del_proceso(db: Session, proc: BPMNProcess, dias: int = U.DIAS_POR_DEFEC
 def resumen_de_procesos(db: Session, org: str) -> dict:
     """Para la evidencia de Certificaciones (`procesos_documentados`): procesos de la empresa en el BPM,
     los que vienen de flujos y si cada uno tiene responsable y versión (medido, no declarado)."""
-    from sqlalchemy import func
     procesos = (db.query(BPMNProcess.id, BPMNProcess.source_kind, BPMNProcess.latest_version, BPMNProcess.owner,
                          BPMNProcess.status)
                 .filter(BPMNProcess.organization_id == org, BPMNProcess.is_active.is_(True)).all())

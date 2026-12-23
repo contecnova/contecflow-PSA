@@ -34,6 +34,17 @@ from app.core.errores import ErrorDeDominio
 from app.services.analitica.ajustes import volcar
 from app.services.analitica.pregunta import ia
 from app.services.formato_regional import idioma_en_curso
+from app.core.codigos_de_error import error, texto, texto as texto_error
+from app.models.analitica import AnaliticaPregunta
+from app.services.analitica.ajustes import cargar, texto as texto_i18n
+from app.services.analitica.explicar import cambio
+from app.services.analitica.gobierno.alcance import capacidades
+from app.services.analitica.gobierno.auditoria import registrar
+from app.services.analitica.mejora import ejemplos
+from app.services.analitica.metricas.modelo import MetricQuery
+from app.services.analitica.pregunta import aclarar, contexto, conversaciones, limites, prompts, verificacion
+from app.services.analitica.pregunta.limites import IDIOMAS
+from app.services.analitica.salida import confianza as conf, graficos, legible, narrativa
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -63,14 +74,13 @@ def _huella(texto: str) -> str:
 def resolver_idioma(db: Session, usuario, cabecera: Optional[str] = None) -> str:
     """El idioma de la respuesta, es/en/zh, con la cadena única (PENDIENTE 64): el que eligió la persona →
     el de la interfaz o el navegador (`cabecera`) → el de su empresa → el de la instalación."""
-    from app.services.analitica.pregunta.limites import IDIOMAS
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
     return idioma(db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None),
                   navegador=cabecera, admitidos=IDIOMAS)
 
 
 def _ev_error(exc: Exception) -> dict:
-    from app.core.codigos_de_error import texto
     if isinstance(exc, ia.IANoDisponible):
         return {"tipo": "error", "estado_http": 503 if exc.codigo == "analitica_ia_no_disponible" else 422,
                 "codigo": exc.codigo, "params": {}, "mensaje": texto(exc.codigo)}
@@ -83,12 +93,13 @@ def _ev_error(exc: Exception) -> dict:
 
 
 def _auditar_limite(db: Session, usuario, org: str, ev: dict) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     try:
         audit_log(db, usuario, "REJECT", "analitica_preguntas", None, ev["codigo"],
                   metadata={"evento": "analitica.limite", "codigo": ev["codigo"]})
         db.commit()
-    except Exception:  # noqa: BLE001
+    except Exception:
         db.rollback()
         logger.warning("analitica: no se pudo auditar un límite", exc_info=True)
 
@@ -96,7 +107,6 @@ def _auditar_limite(db: Session, usuario, org: str, ev: dict) -> None:
 # ── Planificar ───────────────────────────────────────────────────────────────
 
 def _planificar(db, usuario, ctx, texto: str, ajustes, uso: ia.Uso, correccion: Optional[str] = None) -> dict:
-    from app.services.analitica.pregunta import prompts
     sistema = prompts.sistema_plan(ctx)
     plan, _crudo, u = ia.llamar_json(db, usuario, ctx.org, sistema, prompts.mensaje_plan(ctx, texto, correccion),
                                      ajustes)
@@ -107,13 +117,11 @@ def _planificar(db, usuario, ctx, texto: str, ajustes, uso: ia.Uso, correccion: 
             prompts.mensaje_plan(ctx, texto, "No devolviste un JSON válido con una acción de la lista."), ajustes)
         uso.sumar(u)
     if not plan or plan.get("accion") not in prompts.ACCIONES:
-        from app.core.codigos_de_error import error
         raise error(502, "analitica_plan_no_valido")
     return plan
 
 
 def _plan_de_ejemplo(ctx, ej) -> Optional[dict]:
-    from app.services.analitica.ajustes import cargar
     consulta = cargar(ej.plan, None)
     if consulta and ctx.metrica(consulta.get("metric", "")):
         return {"accion": "metrica", "claridad": 10, "metrica": consulta}
@@ -126,12 +134,12 @@ def _plan_de_ejemplo(ctx, ej) -> Optional[dict]:
 
 def _ejecutar_metrica(db, usuario, ctx, plan: dict, *, preferencia: str, frescura_max_min: Optional[int],
                      comunes: dict) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.analitica import servicio
-    from app.services.analitica.metricas.modelo import MetricQuery
     datos = plan.get("metrica") if isinstance(plan.get("metrica"), dict) else {}
     try:
         consulta = MetricQuery.model_validate(datos)
-    except Exception as exc:  # noqa: BLE001  pydantic
+    except Exception as exc:  # pydantic
         raise _Corregir(f"La intención de la métrica no es válida: {str(exc)[:400]}")
     if ctx.metrica(consulta.metric) is None:
         raise _Corregir(f"La métrica «{consulta.metric}» no está en la lista de métricas certificadas.")
@@ -143,6 +151,7 @@ def _ejecutar_metrica(db, usuario, ctx, plan: dict, *, preferencia: str, frescur
 
 def _ejecutar_sql(db, usuario, ctx, plan: dict, *, preferencia: str, frescura_max_min: Optional[int],
                   comunes: dict) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.analitica import servicio
     sql = str(plan.get("sql") or "").strip()
     if not sql:
@@ -154,7 +163,6 @@ def _ejecutar_sql(db, usuario, ctx, plan: dict, *, preferencia: str, frescura_ma
 
 def _ejecutar_explicar(db, usuario, ctx, plan: dict, *, preferencia: str, frescura_max_min: Optional[int],
                        comunes: dict) -> dict:
-    from app.services.analitica.explicar import cambio
     datos = plan.get("explicar") if isinstance(plan.get("explicar"), dict) else {}
     clave = str(datos.get("metric") or "")
     if ctx.metrica(clave) is None:
@@ -193,7 +201,6 @@ def _ejecutar(db, usuario, ctx, plan: dict, texto: str, *, canal: str, conversac
             if corregir is None:
                 raise
             raise corregir
-    from app.core.codigos_de_error import error
     if accion == "fuera_de_alcance":
         raise error(422, "analitica_sin_respuesta" if ctx.limites.sql_libre else "analitica_sin_metrica_sql_apagado")
     raise _Corregir(f"Acción desconocida: {accion!r}.")
@@ -205,8 +212,7 @@ def _fila_final(db, usuario, ctx_org: str, *, pregunta_id: Optional[str], canal:
                 texto: str, original: str, estado: str, modo: str, respuesta: dict, plan: dict, idioma: str,
                 uso: ia.Uso, ms: int, verificacion=None, confianza=None, grafico=None, alcance=None):
     """Completa la fila de la consulta ejecutada o crea la del turno (aclarar o error)."""
-    from app.models.analitica import AnaliticaPregunta
-    from app.services.analitica.gobierno.auditoria import registrar
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = None
     if pregunta_id:
@@ -239,7 +245,6 @@ def _fila_final(db, usuario, ctx_org: str, *, pregunta_id: Optional[str], canal:
 
 def _marcar_descartada(db, org: str, pregunta_id: Optional[str], motivo: str) -> None:
     """Una consulta ejecutada cuyo plan se corrigió después: queda auditada, fuera del historial."""
-    from app.models.analitica import AnaliticaPregunta
     if not pregunta_id:
         return
     fila = db.query(AnaliticaPregunta).filter(AnaliticaPregunta.organization_id == org,
@@ -279,9 +284,6 @@ class _Turno:
 def _limites_y_conversacion(db: Session, usuario, org: str, original: str, conversacion_id: Optional[str],
                             canal: str, idioma: str):
     """Paso 1: límites (cortan antes de crear filas: no consumen la cuota) y la conversación. (ajustes, conv)."""
-    from app.core.codigos_de_error import error
-    from app.services.analitica.gobierno.alcance import capacidades
-    from app.services.analitica.pregunta import conversaciones, limites
     if not original:
         raise error(422, "analitica_pregunta_vacia")
     if "analitica.preguntar" not in capacidades(db, usuario) and not getattr(usuario, "is_superadmin", False):
@@ -310,7 +312,6 @@ def _ev_sin_empezar(db: Session, usuario, org: str, exc: Exception) -> dict:
 
 def _plan_inicial(turno: _Turno, ctx, ajustes) -> None:
     """Paso 2: el plan de un ejemplo validado exacto o, si no hay, el del modelo (en `turno.plan`)."""
-    from app.services.analitica.mejora import ejemplos
     ej = ejemplos.exacto(turno.db, turno.org, turno.texto)
     plan_ej = _plan_de_ejemplo(ctx, ej) if ej is not None else None
     if plan_ej is None:
@@ -330,8 +331,8 @@ def _ev_aclaracion(turno: _Turno, ctx, veredicto) -> dict:
 
 
 def _verificar(turno: _Turno, ctx, resultado: dict) -> list:
+    # import tardío: los tests sustituyen `ajuste`
     from app.services.analitica.ajustes import ajuste
-    from app.services.analitica.pregunta import verificacion
     plan = turno.plan
     return verificacion.verificar(
         turno.texto, accion=plan.get("accion"), consulta=resultado.get("_consulta"),
@@ -343,7 +344,6 @@ def _verificar(turno: _Turno, ctx, resultado: dict) -> list:
 
 def _sin_intentos(corr: _Corregir):
     """Sin intentos (la verificación no corrige en el último: se entrega con confianza baja)."""
-    from app.core.codigos_de_error import error
     if corr.codigo == "analitica_sql_libre_desactivado":
         raise error(422, "analitica_sin_metrica_sql_apagado")
     if corr.exc is not None:
@@ -361,7 +361,6 @@ def _replanificar(turno: _Turno, ctx, ajustes, motivo: str) -> dict:
 
 def _consultar(turno: _Turno, ctx, ajustes, *, preferencia: str, frescura_max_min: Optional[int]):
     """Paso 4: consultar, verificar y corregir. Emite las fases; devuelve (resultado, checks, intentos)."""
-    from app.services.analitica.pregunta import verificacion
     intentos = 0
     resultado: dict = {}
     checks: list = []
@@ -399,7 +398,6 @@ def _metrica_de(ctx, resultado: dict, idioma: str):
     metrica_meta = resultado.get("metrica") or {}
     fila_metrica = ctx.metrica(metrica_meta.get("clave") or "")
     if fila_metrica is not None:
-        from app.services.analitica.ajustes import texto as texto_i18n
         metrica_meta = {**metrica_meta, "etiqueta": texto_i18n(fila_metrica.etiqueta_i18n, idioma)}
     return metrica_meta, fila_metrica
 
@@ -407,7 +405,6 @@ def _metrica_de(ctx, resultado: dict, idioma: str):
 def _respaldo(idioma: str, plan: dict, metrica_meta: dict, resultado: dict, *, cabeceras, filas, periodo,
               totales) -> str:
     """El texto determinista (si el modelo falla o se le cuela un id); «¿por qué ha cambiado?» con su plantilla."""
-    from app.services.analitica.salida import narrativa
     respaldo = narrativa.determinista(idioma, accion=plan.get("accion"), metrica=metrica_meta,
                                       columnas=cabeceras, filas=filas, truncado=bool(resultado.get("truncado")),
                                       periodo=periodo, totales=totales)
@@ -422,8 +419,6 @@ def _respaldo(idioma: str, plan: dict, metrica_meta: dict, resultado: dict, *, c
 
 def _presentar_y_redactar(turno: _Turno, ctx, cat, ajustes, resultado: dict, checks: list, intentos: int):
     """Pasos 5 y 6: presentación (sin ids: código y nombre, etiquetas de negocio), gráfico, confianza y texto."""
-    from app.services.analitica.salida import confianza as conf
-    from app.services.analitica.salida import graficos, legible, narrativa
     db, usuario, org, idioma, plan = turno.db, turno.usuario, turno.org, turno.idioma, turno.plan
     yield {"tipo": "fase", "fase": "dibujando"}
     metrica_meta, fila_metrica = _metrica_de(ctx, resultado, idioma)
@@ -500,12 +495,11 @@ def _ev_de_fallo(turno: _Turno, exc: Exception) -> dict:
                              respuesta={"error": {"codigo": ev["codigo"], "params": ev["params"]}},
                              plan={"accion": turno.plan.get("accion"), "intentos": turno.plan.get("intentos", 0)})
         ev["pregunta_id"] = fila.id
-    except Exception:  # noqa: BLE001
+    except Exception:
         db.rollback()
         logger.warning("analitica: no se pudo guardar la fila de error", exc_info=True)
     ev["conversacion_id"] = turno.conversacion_id
     if ev.get("mensaje") is None:
-        from app.core.codigos_de_error import texto as texto_error
         ev["mensaje"] = texto_error(ev["codigo"], ev["params"])
     return ev
 
@@ -515,8 +509,6 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
             preferencia: str = "auto", frescura_max_min: Optional[int] = None,
             sin_aclarar: bool = False) -> Iterator[dict]:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.pregunta import aclarar, contexto, limites
-    from app.services.analitica.salida import legible
 
     inicio = time.monotonic()
     idioma = limites.idioma_valido(idioma)
@@ -525,7 +517,7 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
     # 1. Límites (cortan antes de crear filas: no consumen la cuota)
     try:
         ajustes, conv = _limites_y_conversacion(db, usuario, org, original, conversacion_id, canal, idioma)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         yield _ev_sin_empezar(db, usuario, org, exc)
         return
     turno = _Turno(db, usuario, org, canal, conv.id, aclarar.pregunta_con_aclaraciones(original, aclaraciones or []),
@@ -553,12 +545,11 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
                                                             frescura_max_min=frescura_max_min)
         # 5 y 6. Presentación y texto
         yield from _presentar_y_redactar(turno, ctx, cat, ajustes, resultado, checks, intentos)
-    except Exception as exc:  # noqa: BLE001  toda salida deja su fila final y un evento de error
+    except Exception as exc:  # toda salida deja su fila final y un evento de error
         yield _ev_de_fallo(turno, exc)
 
 
 def _marcar_auxiliar(db, org: str, pregunta_id: str) -> None:
-    from app.models.analitica import AnaliticaPregunta
     fila = db.query(AnaliticaPregunta).filter(AnaliticaPregunta.organization_id == org,
                                               AnaliticaPregunta.id == pregunta_id).first()
     if fila is not None:
@@ -577,6 +568,5 @@ def preguntar(db: Session, usuario, org: str, pregunta: str, **kw: Any) -> dict:
                                  params={**(ev.get("params") or {}), "pregunta_id": ev.get("pregunta_id"),
                                          "conversacion_id": ev.get("conversacion_id")})
     if final is None:
-        from app.core.codigos_de_error import error
         raise error(500, "analitica_error_interno")
     return final

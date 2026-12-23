@@ -5,7 +5,8 @@
 import { useState, useId } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { customFieldsApi, semanticApi, usersApi, type ProjectListItem, type PersonaVisible } from '../../services/api'
+import { customFieldsApi, semanticApi, usersApi, type PersonaVisible } from '../../services/api'
+import type { ProyectoDeOpciones } from '../../services/api/projects'
 import { Button, Modal, PieDeModal, Select, IconButton, useErroresDeCampo, Input } from '../../components/ui'
 import { Brain, X } from 'lucide-react'
 import { fmtNumber, extractErr } from '../../utils/helpers'
@@ -29,7 +30,7 @@ import {
 import { useWorkflowStatusOptions } from './TarjetasKanban'
 import { CamposPersonalizadosDeTarea, claveDeCampo, erroresDeObligatorios, valoresParaGuardar } from './CamposPersonalizados'
 
-export function CreateTaskModal({ open, onClose, projects }: { open: boolean; onClose: () => void; projects: ProjectListItem[] }) {
+export function CreateTaskModal({ open, onClose, projects }: { open: boolean; onClose: () => void; projects: ProyectoDeOpciones[] }) {
   const idCampo = useId()
   const t = useAppT()
   const toast = useToast()

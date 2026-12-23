@@ -28,6 +28,13 @@ from app.services.service_desk import inbound_mail
 from app.services.settings_service import outbound_http_timeout
 from app.core.config import settings
 from app.services.textos_de_salida import texto
+from app.core.conexion_fijada import Imap4SslFijado
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
+from app.models.service_desk import Ticket
+from app.models.settings import IntegrationCredential
+from app.services.notification_service import contexto_tls
+from sqlalchemy import or_, select
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +49,6 @@ class Mensaje:
 
 
 def organizaciones_con_buzon(db: Session) -> list[Optional[str]]:
-    from sqlalchemy import or_, select
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.mfa import Organization
-    from app.models.settings import IntegrationCredential
 
     with sin_filtro_de_tenant(db):
         filas = db.query(IntegrationCredential.organization_id).filter(
@@ -56,7 +59,7 @@ def organizaciones_con_buzon(db: Session) -> list[Optional[str]]:
             # no se sigue leyendo (ni abre tickets).
             or_(IntegrationCredential.organization_id.is_(None),
                 IntegrationCredential.organization_id.in_(
-                    select(Organization.id).where(Organization.is_active == True))),  # noqa: E712
+                    select(Organization.id).where(Organization.is_active == True))),
         ).all()
     return [f[0] for f in filas]
 
@@ -69,6 +72,7 @@ def _host_imap(cfg: dict) -> Optional[str]:
     servidor interno legítimo se declara en `OUTBOUND_PRIVATE_HOSTS_ALLOWED`.
     Devuelve la IP validada a la que se conecta (`None` para un privado
     permitido, que va por nombre): imaplib ya no vuelve a resolver."""
+    # import tardío: los tests sustituyen `ip_fijada`
     from app.core.conexion_fijada import ip_fijada
     return ip_fijada(cfg["host"], field="IMAP host")
 
@@ -78,8 +82,6 @@ def _abrir_imap(cfg: dict, timeout: float) -> imaplib.IMAP4_SSL:
     certificado del nombre configurado. 23-11-2026: con `contexto_tls()`;
     antes `imaplib` usaba su contexto por defecto, que NO verifica el
     certificado (`SMTP_TLS_VERIFY=false` lo relaja igual que en SMTP)."""
-    from app.core.conexion_fijada import Imap4SslFijado
-    from app.services.notification_service import contexto_tls
     return Imap4SslFijado(cfg["host"], int(cfg.get("port") or 993), ip_fijada=_host_imap(cfg),
                           ssl_context=contexto_tls(), timeout=timeout)
 
@@ -105,7 +107,7 @@ def _leer_imap(cfg: dict, maximo: int) -> Iterator[Mensaje]:
     finally:
         try:
             conexion.logout()
-        except (imaplib.IMAP4.error, OSError):
+        except (imaplib.IMAP4.error, OSError):  # motivo: cierre de conexion IMAP; sin consecuencia
             pass
 
 
@@ -116,6 +118,7 @@ def _token_graph(db: Session, org_id: Optional[str]) -> str:
     plataforma solo con `M365_PLATFORM_CREDENTIALS_ENABLED`); antes
     `get_provider_config` caia a los `AZURE_*` globales. Token cacheado por
     credencial en `m365_service`."""
+    # import tardío: los tests sustituyen `credenciales_de_graph`
     from app.services.m365_service import credenciales_de_graph, token_de_graph_sync
     cred = credenciales_de_graph(db, org_id)
     if cred is None:
@@ -261,7 +264,6 @@ def probar_buzon(db: Session, org_id: Optional[str]) -> dict:
 
 def ultimos_mensajes(db: Session, limite: int) -> list[dict]:
     """Los ultimos correos recibidos y que se hizo con cada uno."""
-    from app.models.service_desk import Ticket
 
     filas = (db.query(InboundMessage, Ticket.number)
              .outerjoin(Ticket, Ticket.id == InboundMessage.ticket_id)

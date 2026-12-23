@@ -46,6 +46,7 @@ def convert_opportunity_to_project_record(opportunity_id: str, payload: dict, cu
     else:
         from app.services import numbering as _numeracion
         code = _numeracion.next_numbered_code(db, "project", prefix=_numeracion.PREFIJO_PROYECTO, padding=4)
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     _proj_type = get_runtime_str(db, "DEFAULT_PROJECT_TYPE", db.info.get("organization_id")) or settings.DEFAULT_PROJECT_TYPE
     _bill_type = get_runtime_str(db, "DEFAULT_BILLING_TYPE", db.info.get("organization_id")) or settings.DEFAULT_BILLING_TYPE

@@ -5,6 +5,7 @@
     python scripts/e2e.py --ver              # con el navegador visible (y más lento, para seguirlo)
     python scripts/e2e.py --historia         # siembra además la historia de 10 años (~7 min más)
     python scripts/e2e.py --capturas         # recorridos del manual en es/en/zh, guardando sus capturas
+    python scripts/e2e.py --movil            # los mismos flujos en un teléfono de 360×740 (táctil)
     python scripts/e2e.py --abrir 60         # sin pruebas: la copia abierta 60 min (UAT manual o diagnóstico)
 
 Qué hace, sin tocar nunca nada del usuario (ni su base `contecflow-postgres`, ni su Redis, ni sus ficheros):
@@ -117,10 +118,10 @@ def _esperar_http(url: str, segundos: int, proc: subprocess.Popen, log: Path) ->
         if proc.poll() is not None:
             raise RuntimeError(f"{url}: el proceso terminó antes de responder:\n{log.read_text(encoding='utf-8')[-3000:]}")
         try:
-            with urllib.request.urlopen(url, timeout=5) as r:
+            with urllib.request.urlopen(url, timeout=5) as r:  # noqa: S310 - url http://127.0.0.1 que arma el propio script
                 if r.status < 500:
                     return
-        except Exception:  # noqa: BLE001 — aún arrancando
+        except Exception:  # noqa: BLE001, S110 — aún arrancando: se reintenta en la vuelta siguiente
             pass
         time.sleep(1)
     raise RuntimeError(f"{url} no responde tras {segundos} s:\n{log.read_text(encoding='utf-8')[-3000:]}")
@@ -135,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="no ejecuta pruebas: deja la copia abierta MIN minutos (UAT manual o diagnóstico) y la borra")
     p.add_argument("--capturas", action="store_true",
                    help="solo los recorridos del manual, en es/en/zh, y guarda sus capturas (frontend/public/manual)")
+    p.add_argument("--movil", action="store_true",
+                   help="los flujos en un teléfono de 360×740 táctil (PENDIENTE 143); sin los recorridos del manual")
     p.add_argument("--imagen", default=os.environ.get("CONTECFLOW_TEST_PG_IMAGE", IMAGEN))
     a, resto = p.parse_known_args(argv)
 
@@ -206,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         resultados = RAIZ / "e2e" / "resultados"
         args = ["-m", "pytest", "e2e", "-c", "e2e/pytest.ini", "--browser", "chromium",
                 "--screenshot", "only-on-failure", "--output", str(resultados / "capturas"), *resto]
+        env_pytest["E2E_PANTALLA"] = "movil" if a.movil else "escritorio"
         if a.capturas:
             env_pytest["E2E_CAPTURAS"] = "1"
             args += [] if "-k" in resto else ["-k", "manual"]

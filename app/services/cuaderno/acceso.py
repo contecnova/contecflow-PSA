@@ -18,6 +18,7 @@ from sqlalchemy import and_, false, or_
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.cuaderno import Notebook, NotebookPage, NotebookPage as P, NotebookSection, NotebookShare as S
 
 LEER, EDITAR, DUENO = "read", "edit", "owner"
 _RANGO = {None: 0, LEER: 1, EDITAR: 2, DUENO: 3}
@@ -33,7 +34,6 @@ def _org(u):
 
 def condicion_de_destinatario(usuario):
     """Filtro SQL: la compartición va dirigida a `usuario` (persona, su equipo o su departamento)."""
-    from app.models.cuaderno import NotebookShare as S
     conds = [and_(S.target_type == "user", S.target_id == usuario.id)]
     if getattr(usuario, "team", None):
         conds.append(and_(S.target_type == "team", S.target_id == usuario.team))
@@ -44,7 +44,6 @@ def condicion_de_destinatario(usuario):
 
 def comparticiones_para(db: Session, usuario) -> list:
     """Las comparticiones dirigidas a `usuario` en su empresa."""
-    from app.models.cuaderno import NotebookShare as S
     return db.query(S).filter(S.organization_id == _org(usuario), condicion_de_destinatario(usuario)).all()
 
 
@@ -87,7 +86,6 @@ def permiso_en_seccion(db: Session, usuario, seccion, nb=None) -> Optional[str]:
 
 def permiso_en_pagina_por_id(db: Session, usuario, page_id: str) -> Optional[str]:
     """`permiso_en_pagina` a partir del id (la sala de edición simultánea, `/ws/notebook`)."""
-    from app.models.cuaderno import NotebookPage
     return permiso_en_pagina(db, usuario, db.get(NotebookPage, page_id))
 
 
@@ -110,26 +108,22 @@ def _exigir(permiso: Optional[str], minimo: str, que: str):
 
 
 def cuaderno(db: Session, usuario, nb_id: str, minimo: str = LEER):
-    from app.models.cuaderno import Notebook
     nb = db.get(Notebook, nb_id)
     return nb, _exigir(permiso_en_cuaderno(db, usuario, nb), minimo, "cuaderno")
 
 
 def seccion(db: Session, usuario, sec_id: str, minimo: str = LEER):
-    from app.models.cuaderno import NotebookSection
     s = db.get(NotebookSection, sec_id)
     return s, _exigir(permiso_en_seccion(db, usuario, s), minimo, "seccion_de_cuaderno")
 
 
 def pagina(db: Session, usuario, page_id: str, minimo: str = LEER):
-    from app.models.cuaderno import NotebookPage
     p = db.get(NotebookPage, page_id)
     return p, _exigir(permiso_en_pagina(db, usuario, p), minimo, "pagina_de_cuaderno")
 
 
 def filtro_paginas_legibles(db: Session, usuario, incluir_papelera: bool = False):
     """Filtro SQL de las páginas que `usuario` puede leer (suyas o compartidas)."""
-    from app.models.cuaderno import Notebook, NotebookPage as P, NotebookSection
     por_cuaderno, por_seccion = permisos_compartidos(db, usuario)
     propias = P.owner_id == usuario.id
     if not incluir_papelera:
@@ -146,5 +140,4 @@ def filtro_paginas_legibles(db: Session, usuario, incluir_papelera: bool = False
 
 
 def paginas_legibles(db: Session, usuario):
-    from app.models.cuaderno import NotebookPage
     return db.query(NotebookPage).filter(filtro_paginas_legibles(db, usuario))

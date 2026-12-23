@@ -5,6 +5,14 @@ from app.db.contexto_de_tenant import fijar_contexto
 from app.db.session import SessionLocal
 from app.services.semantic_classifier import SemanticAssigner
 import logging
+from app.models.service_desk import Ticket
+from app.services.semantic_engine_service import (
+    _item_de_la_empresa,
+    cerrar_item,
+    resolver_por_reasignacion,
+    texto_del_item,
+)
+from app.services.service_desk.ml_routing_service import record_routing_outcome
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +30,7 @@ def enqueue_profile_refresh(background_tasks: ProgramadorDeTareas, user_id: str,
         db = fijar_contexto(SessionLocal(), org_id, _MOTIVO)
         try:
             SemanticAssigner(db).refresh_user_profile(user_id)
-        except Exception:
+        except Exception:  # motivo: refresco de perfil en segundo plano: se repite en el siguiente evento
             logger.debug("_run: fallo best-effort ignorado", exc_info=True)
         finally:
             db.close()
@@ -40,7 +48,6 @@ def enqueue_reassign_feedback(background_tasks: ProgramadorDeTareas, item_id: st
     """
 
     def _run():
-        from app.services.semantic_engine_service import resolver_por_reasignacion
         db = fijar_contexto(SessionLocal(), org_id, _MOTIVO)
         try:
             if resolver_por_reasignacion(db, item_type, item_id, nuevo_user_id) is not None:
@@ -63,7 +70,6 @@ def enqueue_cierre_semantico(background_tasks: ProgramadorDeTareas, item_type: s
     """
 
     def _run():
-        from app.services.semantic_engine_service import _item_de_la_empresa, cerrar_item, texto_del_item
         db = fijar_contexto(SessionLocal(), org_id, _MOTIVO)
         try:
             item = _item_de_la_empresa(db, item_type, item_id)
@@ -90,7 +96,6 @@ def registrar_cierre_semantico(db, item, item_type: str = "ticket") -> bool:
     auto-resueltos). Va en un punto de guardado: si falla (p. ej. el
     codificador), se registra en el log y no deshace el cierre.
     """
-    from app.services.semantic_engine_service import cerrar_item, texto_del_item
     if item is None:
         return False
     try:
@@ -110,8 +115,6 @@ def enqueue_routing_outcome(background_tasks: ProgramadorDeTareas, ticket_id: st
     """Record ML routing outcome (resolution time + CSAT) when a ticket is resolved/closed."""
 
     def _run():
-        from app.models.service_desk import Ticket
-        from app.services.service_desk.ml_routing_service import record_routing_outcome
 
         db = fijar_contexto(SessionLocal(), org_id, _MOTIVO)
         try:

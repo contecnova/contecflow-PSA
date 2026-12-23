@@ -31,10 +31,12 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Awaitable, Callable, Optional
 
 from app.core.config import settings
+from app.core.deps import require_internal_user
+from app.models.service_desk import ChannelConversation
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +50,9 @@ _bandejas: dict[str, dict[str, float]] = {}
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _clave_de_bandeja(org_id: str) -> str:
@@ -86,7 +90,7 @@ def _empujar(destinos: list[str], mensaje: dict) -> None:
             for d in destinos:
                 r.publish(canal_de_usuario(d), texto)
             return
-        except Exception:
+        except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
             logger.debug("canales en vivo: Redis no disponible; se entrega en este proceso", exc_info=True)
     try:
         import anyio.from_thread
@@ -111,7 +115,7 @@ def operadores_en_bandeja(org_id: Optional[str]) -> list[str]:
             r = _redis_sincrono()
             filas = r.hgetall(_clave_de_bandeja(org_id))
             return [u for u, ts in filas.items() if float(ts) >= limite]
-        except Exception:
+        except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
             logger.debug("canales en vivo: bandeja sin Redis", exc_info=True)
     return [u for u, ts in _bandejas.get(org_id, {}).items() if ts >= limite]
 
@@ -140,7 +144,7 @@ def avisar_mensaje(db, conv, mensaje, cambio: Optional[str] = None) -> None:
         if conv.channel == "livechat":
             _al_cliente(conv, "message", {"message": conversaciones.serializar_para_cliente(db, conv, mensaje),
                                           **extra})
-    except Exception:
+    except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
         logger.debug("canales en vivo: aviso de mensaje no enviado", exc_info=True)
 
 
@@ -154,7 +158,7 @@ def avisar_reaccion(conv, message_id: str) -> None:
     try:
         _a_operadores(conv, "reaction", {"message_id": message_id})
         _al_cliente(conv, "reaction", {"message_id": message_id})
-    except Exception:
+    except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
         logger.debug("canales en vivo: aviso de reaccion no enviado", exc_info=True)
 
 
@@ -163,7 +167,7 @@ def avisar_llamada(conv, datos: dict) -> None:
     try:
         _a_operadores(conv, "call", datos)
         _al_cliente(conv, "call", datos)
-    except Exception:
+    except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
         logger.debug("canales en vivo: aviso de llamada no enviado", exc_info=True)
 
 
@@ -175,7 +179,7 @@ def avisar_estado(db, conv) -> None:
         _a_operadores(conv, "status", {"conversation": datos})
         _al_cliente(conv, "status", {"conversation": {"id": conv.id, "status": conv.status,
                                                       "ticket_number": datos.get("ticket_number")}})
-    except Exception:
+    except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
         logger.debug("canales en vivo: aviso de estado no enviado", exc_info=True)
 
 
@@ -193,7 +197,7 @@ def _apuntar_en_bandeja(org_id: str, user_id: str) -> None:
             r.hset(clave, user_id, ahora)
             r.expire(clave, TTL_DE_BANDEJA_S * 2)
             return
-        except Exception:
+        except Exception:  # motivo: aviso en vivo opcional: el mensaje ya esta guardado
             logger.debug("canales en vivo: bandeja en memoria", exc_info=True)
     filas = _bandejas.setdefault(org_id, {})
     filas[user_id] = ahora
@@ -203,19 +207,16 @@ def _apuntar_en_bandeja(org_id: str, user_id: str) -> None:
 
 
 def _es_operador(usuario) -> bool:
-    from app.core.deps import require_internal_user
     return getattr(usuario, "role", None) in require_internal_user.roles and bool(
         getattr(usuario, "organization_id", None))
 
 
 def _conv_de_la_empresa(db, conv_id: str, org_id):
-    from app.models.service_desk import ChannelConversation
     return db.query(ChannelConversation).filter(ChannelConversation.id == conv_id,
                                                 ChannelConversation.organization_id == org_id).first()
 
 
 def _conv_del_cliente(db, conv_id: str, client_user_id: str):
-    from app.models.service_desk import ChannelConversation
     return db.query(ChannelConversation).filter(ChannelConversation.id == conv_id,
                                                 ChannelConversation.client_user_id == client_user_id).first()
 

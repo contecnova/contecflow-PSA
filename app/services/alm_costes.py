@@ -52,6 +52,13 @@ from app.core import timeutil
 from sqlalchemy.orm import object_session
 from app.services.settings_service import por_empresa as _pe
 from app.models.alm import ALMAsignacion, ALMAsset, ALMContract, ALMLicense, LicenseMetric
+from app.models.alm import ALMCostCenter, ALMFacturaProveedor
+from app.models.clients import Client
+from app.models.project import Project
+from app.models.settings import Department
+from app.models.user import User
+from app.services.alm_ajustes import ajuste_float, ajuste_int
+from app.services.profitability_service import get_fx_rate
 
 DIAS_DEL_ANO = 365.0
 UN_DIA = timedelta(days=1)
@@ -98,7 +105,6 @@ class _Cache:
         if not pid or self.solo_importes:
             return None
         if self.proyectos is None:
-            from app.models.project import Project
             self.proyectos = dict(self.db.query(Project.id, Project.client_id).filter(Project.client_id.isnot(None)).all())
         return self.proyectos.get(pid)
 
@@ -106,7 +112,6 @@ class _Cache:
         if self.solo_importes:
             return None
         if self.centros_por_dep is None:
-            from app.models.alm import ALMCostCenter
             self.centros_por_dep = {d: c for c, d in self.db.query(ALMCostCenter.id, ALMCostCenter.department_id)
                                     .filter(ALMCostCenter.department_id.isnot(None), ALMCostCenter.is_active.isnot(False))}
         return self.centros_por_dep.get(dep_id)
@@ -115,8 +120,6 @@ class _Cache:
         if self.solo_importes:
             return None
         if self.usuarios is None:   # de una vez: eran 204 consultas en el coste de una unidad (16-12-2026)
-            from app.models.settings import Department
-            from app.models.user import User
             por_nombre = {n: i for i, n in self.db.query(Department.id, Department.name)}
             self.usuarios = {u: por_nombre.get(d) for u, d in
                              self.db.query(User.id, User.department).filter(User.department.isnot(None))}
@@ -230,7 +233,6 @@ def _amortizacion_de_licencia(db: Session, lic: ALMLicense, sin_amortizacion: bo
     volumen con precio y fecha de compra; ``(0.0, None)`` si no se amortiza."""
     meses = lic.amortization_months
     if not meses:
-        from app.services.alm_ajustes import ajuste_int
         meses = ajuste_int(db, "ALM_PERPETUAL_AMORTIZATION_MONTHS", lic.organization_id) or 36
     tipo = getattr(lic.type, "value", lic.type)
     if not (lic.purchase_price and lic.purchase_date and tipo in ("perpetual", "oem", "volume")) or sin_amortizacion:
@@ -505,7 +507,6 @@ def lineas(db: Session, desde: date, hasta: date, *, project_id: Optional[str] =
 def _convertir(db: Session, importe: float, de: str, a: str, fecha: date, cache: dict) -> float:
     if (de or a).upper() == a.upper():
         return importe
-    from app.services.profitability_service import get_fx_rate
     return importe * get_fx_rate(db, de.upper(), a.upper(), fecha, _cache=cache)
 
 
@@ -516,6 +517,7 @@ def en_moneda_de_empresa(db: Session, importe, de: Optional[str], fecha: Optiona
     D-21 (DUPLICADOS.md, 30-11-2026): la conversión común del coste anual de
     ALM (panel y aprobaciones). Un tipo que falte se cuenta 1:1 y queda en el
     `TiposQueFaltan` de quien llama (`tipo_o_aviso`)."""
+    # import tardío: los tests sustituyen `tipo_o_aviso`
     from app.services.currency_rates_service import tipo_o_aviso
     moneda = (moneda or _pe.moneda_de_empresa(db)).upper()
     de = (de or moneda).upper()
@@ -552,7 +554,6 @@ def coste_anual_estimado(db: Session, lic: Optional[ALMLicense], activo: Optiona
         if lic.purchase_price and tipo in ("perpetual", "oem", "volume"):
             meses = lic.amortization_months
             if not meses:
-                from app.services.alm_ajustes import ajuste_int
                 meses = ajuste_int(db, "ALM_PERPETUAL_AMORTIZATION_MONTHS", lic.organization_id) or 36
             coste += float(lic.purchase_price) * 12 / max(1, meses)
         metrica = lic.metric or LicenseMetric.named_user.value
@@ -631,9 +632,7 @@ class _Nombres:
     """Los nombres de todo lo que citan las líneas, leídos de una vez (PENDIENTE 89: eran una consulta por línea)."""
 
     def __init__(self, db: Session, lineas_: list[Linea]):
-        from app.models.alm import ALMCostCenter
-        from app.models.clients import Client
-        from app.models.project import Project
+        # import tardío: ciclo con app.services.alm_asignaciones
         from app.services.alm_asignaciones import nombres_de_titulares
         self._titulares = nombres_de_titulares(db, {(li.holder_type, li.holder_id) for li in lineas_})
 
@@ -674,7 +673,6 @@ class _Nombres:
 
 def refacturable(db: Session, desde: date, hasta: date, moneda: Optional[str] = None) -> dict:
     """Coste refacturable por cliente, con el margen `ALM_REBILL_MARKUP_PCT`."""
-    from app.services.alm_ajustes import ajuste_float
     org = (getattr(db, "info", None) or {}).get("organization_id")
     margen = ajuste_float(db, "ALM_REBILL_MARKUP_PCT", org)
     r = resumen(db, desde, hasta, agrupar="client", moneda=moneda)
@@ -705,7 +703,6 @@ def meses_facturados(db: Session) -> dict:
     """{(contract_id|license_id): {mes}} cubiertos por una factura de proveedor ya pagada con un gasto.
 
     Ese mes ya es real (el gasto) y no puede contar también como comprometido."""
-    from app.models.alm import ALMFacturaProveedor
     salida: dict = defaultdict(set)
     for f in db.query(ALMFacturaProveedor).filter(ALMFacturaProveedor.is_active.isnot(False),
                                                   ALMFacturaProveedor.expense_id.isnot(None)):

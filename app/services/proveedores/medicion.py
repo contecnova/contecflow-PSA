@@ -47,6 +47,12 @@ from app.services.proveedores import serializar as ser
 from app.services.proveedores.tipos import (
     METERING_AGGREGATIONS, METERING_COUNTS, METERING_SOURCES, UNIDADES_RECUENTO,
 )
+from app.models.cmdb_software import SoftwareInstance as SI, SoftwareProduct
+from app.models.project import Project
+from app.models.proveedores import SupplierPricingLine, SupplierService, SupplierUsageRecord as U
+from app.models.service_desk._enums import CIStatus, CIType
+from app.models.service_desk.cmdb import ConfigurationItem as CI
+from sqlalchemy import func, or_
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +103,6 @@ class FuenteCMDB:
     automatica = True
 
     def validar(self, db: Session, config: dict) -> dict:
-        from app.models.service_desk._enums import CIType
         c = dict(config or {})
         tipos = _lista(c.get("ci_types"))
         validos = {t.value for t in CIType}
@@ -119,12 +124,10 @@ class FuenteCMDB:
             dias = None
         producto = (c.get("software_product_id") or "").strip() or None
         if producto:
-            from app.models.cmdb_software import SoftwareProduct
             if not db.query(SoftwareProduct.id).filter(SoftwareProduct.id == producto).first():
                 raise error(404, "no_encontrado", detail="Producto de software no encontrado", que="producto_de_software")
         proyecto = (c.get("project_id") or "").strip() or None
         if proyecto:
-            from app.models.project import Project
             if not db.query(Project.id).filter(Project.id == proyecto).first():
                 raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
         return {
@@ -137,10 +140,7 @@ class FuenteCMDB:
         }
 
     def _consulta(self, db: Session, config: dict, fecha: date):
-        from sqlalchemy import or_
 
-        from app.models.service_desk._enums import CIStatus, CIType
-        from app.models.service_desk.cmdb import ConfigurationItem as CI
         q = db.query(CI).filter(CI.is_active.isnot(False), or_(CI.status.is_(None), CI.status != CIStatus.retired))
         if config.get("ci_types"):
             q = q.filter(CI.ci_type.in_([CIType(t) for t in config["ci_types"]]))
@@ -156,7 +156,6 @@ class FuenteCMDB:
             limite = datetime.combine(fecha, datetime.min.time(), tzinfo=timezone.utc) - timedelta(
                 days=int(config["seen_within_days"]))
         if config.get("software_product_id"):
-            from app.models.cmdb_software import SoftwareInstance as SI
             sub = db.query(SI.ci_id).filter(SI.product_id == config["software_product_id"], SI.ci_id.isnot(None),
                                             SI.is_active.isnot(False), SI.status != "retired")
             if limite is not None:
@@ -167,9 +166,7 @@ class FuenteCMDB:
         return q
 
     def contar(self, db: Session, servicio, config: dict, fecha: date) -> Recuento:
-        from sqlalchemy import func
 
-        from app.models.service_desk.cmdb import ConfigurationItem as CI
         q = self._consulta(db, config, fecha)
         if config.get("count") == "owners":
             n = q.filter(CI.owner_user_id.isnot(None)).with_entities(func.count(func.distinct(CI.owner_user_id))).scalar()
@@ -236,7 +233,6 @@ def validar_servicio(db: Session, s) -> None:
 # ── Registro de muestras ─────────────────────────────────────────────────────
 
 def _linea_del_servicio(db: Session, s) -> Optional[str]:
-    from app.models.proveedores import SupplierPricingLine
     if not s.contract_id:
         return None
     lineas = db.query(SupplierPricingLine.id).filter(SupplierPricingLine.contract_id == s.contract_id,
@@ -261,7 +257,6 @@ def anotar(db: Session, s, cantidad: float, fecha: date, origen: str, sistema: O
 
     Devuelve el `SupplierUsageRecord`, o None si el mes ya esta cerrado en un estado de cuenta.
     """
-    from app.models.proveedores import SupplierUsageRecord as U
     if s.unit not in UNIDADES_RECUENTO:
         raise error(422, "proveedor_medicion_sin_unidad")
     if cantidad is None or float(cantidad) < 0:
@@ -338,7 +333,6 @@ def medir_servicio(db: Session, s, actor=None, fecha: Optional[date] = None) -> 
 
 def medir_todo(db: Session, org_id: Optional[str] = None, hoy: Optional[date] = None) -> dict:
     """Trabajo diario: cada servicio activo con fuente automatica anota su muestra del dia."""
-    from app.models.proveedores import SupplierService
     hoy = hoy or timeutil.today()
     automaticas = [k for k, f in FUENTES.items() if f.automatica]
     q = db.query(SupplierService).filter(SupplierService.metering_source.in_(automaticas),
@@ -400,7 +394,6 @@ def ingerir(db: Session, s, datos: dict, actor, origen: str = "api") -> dict:
 
 def importar(db: Session, filas: list[dict], actor, sub_id: Optional[str] = None) -> dict:
     """Importacion de recuentos (CSV/JSON de un SIEM u otro sistema): fila a fila, sin parar."""
-    from app.models.proveedores import SupplierService
     resultado = []
     ok = 0
     for i, fila in enumerate(filas):

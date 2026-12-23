@@ -16,23 +16,25 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.stt import candidatos
 
 logger = logging.getLogger(__name__)
 
 
 def proveedores_configurados(db: Session, org: Optional[str]) -> list[str]:
     """Los STT de la empresa en su orden (primario + respaldos), estén o no permitidos."""
-    from app.services.stt import candidatos
     return candidatos(db=db, org_id=org)
 
 
 def _externo_permitido(db: Session, org: Optional[str]) -> bool:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.reuniones.config import leer
     tr = leer(db, org)["transcription"]
     return bool(tr.get("allow_external_stt") and (tr.get("external_stt_contract") or "").strip())
 
 
 def proveedores_permitidos(db: Session, org: Optional[str]) -> list[str]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.reuniones.config import STT_LOCALES
     externos = _externo_permitido(db, org)
     candidatos = proveedores_configurados(db, org)
@@ -48,13 +50,14 @@ def _ia_local(db: Session, org: Optional[str]) -> bool:
     try:
         from app.services.stt.hub_stt import HubSTTProvider
         return HubSTTProvider(db=db, org_id=org).es_local()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("reuniones: no se pudo saber si el STT de IA es local", exc_info=True)
         return False
 
 
 def es_local(db: Session, org: Optional[str], proveedor: str) -> bool:
     """El proveedor no saca el audio de la red: whisper local o el del centro de IA con dirección local."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.reuniones.config import STT_LOCALES
     base = (proveedor or "").split(":", 1)[0]
     return base in STT_LOCALES or (base == "ia" and _ia_local(db, org))
@@ -65,6 +68,7 @@ def transcribir(db: Session, org: Optional[str], datos: bytes, nombre: str, mime
     """`STTResult` del primer proveedor permitido y disponible que lo consiga.
 
     `solo_locales` (PENDIENTE 51, D6): lo confidencial nunca a un STT externo, aunque la empresa lo permita."""
+    # import tardío: los tests sustituyen `get_stt_provider`
     from app.services.stt import STTError, get_stt_provider
     if org:
         from app.services.ai_provider_service import _exigir_presupuesto
@@ -76,7 +80,7 @@ def transcribir(db: Session, org: Optional[str], datos: bytes, nombre: str, mime
             continue
         try:
             proveedor = get_stt_provider(nombre_p, db=db, org_id=org)
-        except Exception as exc:  # noqa: BLE001 - un proveedor mal configurado no tumba los demás
+        except Exception as exc:  # un proveedor mal configurado no tumba los demás
             logger.warning("reuniones: STT %s no instanciable: %s", nombre_p, exc)
             continue
         if not proveedor.is_available():

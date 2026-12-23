@@ -19,6 +19,9 @@ from sqlalchemy import func as sqlfunc
 from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
 from app.services.ai_provider_service.resolucion import proveedor_desde_entorno
 from app.core.codigos_de_error import error as error_con_codigo, ErrorConCodigo
+from app.core.encryption import decrypt_value
+from app.services.integration_credentials_service import CONEXION_IA, guardar_secreto_de_conexion
+from types import SimpleNamespace
 
 def _validar_base_url(url):
     """`api_base_url` editable por el admin de empresa: guardia SSRF al guardar.
@@ -32,6 +35,7 @@ def _validar_base_url(url):
     if url:
         from app.services.ai_provider_service.clientes import _es_de_plataforma
         if not _es_de_plataforma(url):
+            # import tardío: los tests sustituyen `validate_outbound_url`
             from app.core.outbound_url import validate_outbound_url
             validate_outbound_url(url, field="api_base_url")
     return url
@@ -96,7 +100,6 @@ def _guardar_clave(db: Session, p, clave, *, actor_id=None) -> None:
     """La API key del proveedor, en el almacén común (D-16, migración 258), con su auditoría. No confirma."""
     if not clave:
         return
-    from app.services.integration_credentials_service import CONEXION_IA, guardar_secreto_de_conexion
     guardar_secreto_de_conexion(db, proveedor=CONEXION_IA, conexion_id=p.id, clave="api_key", valor=str(clave),
                                 organization_id=p.organization_id, actor_id=actor_id)
 
@@ -219,7 +222,6 @@ def get_stats(db: Session, *, is_superadmin: bool, organization_id) -> dict:
 
 def proveedor_sin_guardar(datos: dict):
     """Un proveedor en memoria con lo escrito en el formulario (nada se guarda)."""
-    from types import SimpleNamespace
     tipo = (datos.get("provider") or "").strip()
     if tipo not in PROVIDER_CATALOG:
         raise ErrorConCodigo("proveedor_no_soportado", proveedor=tipo)
@@ -238,11 +240,11 @@ def importar_proveedor_de_entorno(db: Session, actor) -> "AIProvider":
     if entorno is None:
         raise ErrorConCodigo("ia_sin_proveedor", detail="No hay proveedor de IA en el .env")
     org = None if getattr(actor, "is_superadmin", False) else actor.organization_id
-    ya = db.query(AIProvider).filter(AIProvider.provider == entorno.provider, AIProvider.is_active == True,  # noqa: E712
+    ya = db.query(AIProvider).filter(AIProvider.provider == entorno.provider, AIProvider.is_active == True,
                                      AIProvider.organization_id == org).first()
     if ya is not None:
         raise ErrorConCodigo("ia_proveedor_ya_existe", tipo=entorno.provider, nombre=ya.name)
-    hay_por_defecto = db.query(AIProvider.id).filter(AIProvider.is_default == True,  # noqa: E712
+    hay_por_defecto = db.query(AIProvider.id).filter(AIProvider.is_default == True,
                                                      AIProvider.is_active == True).first()
     p = AIProvider(
         id=str(uuid.uuid4()),
@@ -254,7 +256,6 @@ def importar_proveedor_de_entorno(db: Session, actor) -> "AIProvider":
     db.add(p)
     db.flush()
     # La clave del `.env` (el ProveedorDeEntorno la lleva cifrada), al almacén común (D-16).
-    from app.core.encryption import decrypt_value
     _guardar_clave(db, p, decrypt_value(entorno.api_key) if entorno.api_key else None, actor_id=actor.id)
     db.commit()
     db.refresh(p)

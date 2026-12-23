@@ -43,7 +43,7 @@ CPE: las distribuciones parchean sin cambiar la versión de origen.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -55,6 +55,7 @@ from app.services.audit import audit_log
 from app.services.cmdb_software import ajustes
 from app.services.cmdb_software import identificadores as ids
 from app.services.cmdb_software.versiones import en_rango, valida
+from app.models.cmdb_software import VulnerabilitySyncRun
 
 ABIERTOS = ("open", "triaged", "in_progress", "mitigated")
 #: Estados en los que el hallazgo sigue vivo (y la reevaluación lo puede cerrar).
@@ -72,7 +73,9 @@ ORDEN_SEV = {"critical": 4, "high": 3, "medium": 2, "unknown": 2, "low": 1, "non
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _q(db, modelo, org):
@@ -301,6 +304,7 @@ def reevaluar(db: Session, org, usuario=None) -> dict:
     hallazgo; y un hallazgo que ya no ve la correlación pero sigue informado
     por un tercero (``detected_by``: defender, qualys…) no se cierra.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cmdb_software.riesgo.calculo import reducciones_activas
     conf = ajustes.leer(db, org)
     indice = _Indice(db, org)
@@ -340,7 +344,6 @@ def reevaluar(db: Session, org, usuario=None) -> dict:
 
 
 def reevaluar_y_registrar(db: Session, org, usuario=None, disparo: str = "manual") -> dict:
-    from app.models.cmdb_software import VulnerabilitySyncRun
     r = VulnerabilitySyncRun(organization_id=org, source="correlate", triggered_by=disparo,
                              created_by=getattr(usuario, "id", None))
     db.add(r)

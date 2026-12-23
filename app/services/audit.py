@@ -52,8 +52,10 @@ def audit_log(
     if elevacion:
         # PENDIENTE 54: lo hecho con una elevación temporal lleva su código (docs/seguridad/elevacion_temporal.md).
         metadata = {**(metadata or {}), "elevation": elevacion}
+    # 23-12-2026 (PENDIENTE 128): la empresa de la sesión ya aquí (es la que sellaría `before_flush`), para que la fila
+    # se inserte ya encadenada al confirmar y no haga falta un `UPDATE` de la cadena después.
     entry = AuditLog(
-        organization_id=organization_id,
+        organization_id=organization_id or (getattr(db, "info", None) or {}).get("organization_id"),
         user_id=user.id if user else user_id,
         user_name=(getattr(user, "full_name", None) or user_name or "System") if user else (user_name or "System"),
         action=(action if action_literal else action.upper())[:50],

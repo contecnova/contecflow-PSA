@@ -12,6 +12,11 @@ import '@testing-library/jest-dom';
 import { loadLanguage } from './i18n/appTranslations.ts';
 await loadLanguage('es');
 
+// PENDIENTE 131 (22-12-2026): los diccionarios del portal también se cargan por idioma (`i18n/portalIdiomas.ts`).
+// Los tests pintan piezas del portal sin su proveedor perezoso, así que se precargan los 8.
+import { cargarTodosLosIdiomasDelPortal } from './i18n/portalIdiomas';
+await cargarTodosLosIdiomasDelPortal();
+
 // PENDIENTE 72: lo accesorio del marco espera a la primera carga (`src/lib/marcoDiferido.ts`), que en la app vigila
 // `main.tsx`. Los tests montan piezas sueltas sin esa vigilancia: el marco se da por abierto, como se comportaba antes.
 import { abrirMarco } from './lib/marcoDiferido';

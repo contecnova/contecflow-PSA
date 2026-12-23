@@ -18,11 +18,28 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.user import User
 from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
+from app.core.security import get_password_hash
+from app.db.session import _miembros_de, sin_filtro_de_tenant
+from app.models.seguridad_de_cuentas import AccessReviewCampaign, AccessReviewItem
+from app.models.sessions import UserSession
+from app.services.seguridad_de_cuentas import (
+    acceso,
+    alertas,
+    bloqueo,
+    contrasenas,
+    mfa,
+    politica,
+    recertificacion,
+    separacion,
+    sesiones,
+)
+from app.services.seguridad_de_cuentas.politica import leer
+from app.services.seguridad_de_cuentas.restablecimiento import enviar_enlace_al_operador
+from sqlalchemy import func
 
 
 def miembro(db: Session, org: str, user_id: str, actor: User) -> User:
     """El usuario `user_id` de la empresa `org` (un superadmin solo lo ve otro superadmin)."""
-    from app.db.session import _miembros_de, sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         u = db.query(User).filter(User.id == user_id, _miembros_de(User, org)).first()
     if u is None or (u.is_superadmin and not actor.is_superadmin):
@@ -34,7 +51,6 @@ def miembro(db: Session, org: str, user_id: str, actor: User) -> User:
 
 def describir_politica(db: Session, org: str) -> dict:
     from app.core.config import settings
-    from app.services.seguridad_de_cuentas import politica, separacion
     salida = politica.describir(db, org)
     salida["pending_requests"] = sum(1 for r in separacion.listar(db, org) if r["status"] == "pending")
     salida["platform"] = {"superadmin_bypass_enabled": bool(settings.ENABLE_SUPERADMIN_BYPASS),
@@ -46,7 +62,6 @@ def describir_politica(db: Session, org: str) -> dict:
 
 def aplicar_politica(db: Session, org: str, actor: User, cambios: dict, origen: Origen,
                      solicitud: Optional[str] = None) -> dict:
-    from app.services.seguridad_de_cuentas import alertas, politica
     actual = politica.leer(db, org)
     antes = {k: getattr(actual, k) for k in cambios}
     politica.escribir(db, org, cambios, actor, origen.ip)
@@ -61,7 +76,6 @@ def aplicar_politica(db: Session, org: str, actor: User, cambios: dict, origen: 
 def cambiar_politica(db: Session, org: str, actor: User, cambios_pedidos: dict, motivo: Optional[str],
                      origen: Origen) -> dict:
     """Valida y aplica, o deja la solicitud al segundo administrador si se exige."""
-    from app.services.seguridad_de_cuentas import acceso, politica, separacion
     actual = politica.leer(db, org)
     cambios = politica.validar(cambios_pedidos, actual)
     if not cambios:
@@ -82,11 +96,6 @@ def cambiar_politica(db: Session, org: str, actor: User, cambios_pedidos: dict, 
 # ── Usuarios ────────────────────────────────────────────────────────────────
 
 def estado_de_usuarios(db: Session, org: str) -> dict:
-    from sqlalchemy import func
-    from app.db.session import _miembros_de, sin_filtro_de_tenant
-    from app.models.sessions import UserSession
-    from app.services.seguridad_de_cuentas import bloqueo, contrasenas, mfa
-    from app.services.seguridad_de_cuentas.politica import leer
     p = leer(db, org)
     ahora = datetime.now(timezone.utc)
     with sin_filtro_de_tenant(db):
@@ -114,7 +123,6 @@ def estado_de_usuarios(db: Session, org: str) -> dict:
 
 
 def desbloquear(db: Session, org: str, actor: User, user_id: str, origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import bloqueo
     u = miembro(db, org, user_id, actor)
     antes = u.locked_until
     bloqueo.desbloquear(db, u)
@@ -124,7 +132,6 @@ def desbloquear(db: Session, org: str, actor: User, user_id: str, origen: Origen
 
 
 def forzar_cambio(db: Session, org: str, actor: User, user_id: str, origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import alertas
     u = miembro(db, org, user_id, actor)
     if not u.hashed_password:
         raise error(409, "cuenta_sso_sin_contrasena")
@@ -139,8 +146,6 @@ def forzar_restablecimiento(db: Session, org: str, actor: User, user_id: str, or
                             motivo: str, enviar_enlace: bool) -> dict:
     """Cambio obligatorio en el próximo acceso, revoca TODAS sus sesiones y, si se
     pide, le manda el enlace de un solo uso (`PASSWORD_RESET_FORCED`)."""
-    from app.services.seguridad_de_cuentas import alertas, contrasenas, sesiones
-    from app.services.seguridad_de_cuentas.restablecimiento import enviar_enlace_al_operador
     u = miembro(db, org, user_id, actor)
     if u.id == actor.id:
         raise error(403, "separacion_de_funciones_misma_persona")
@@ -157,7 +162,6 @@ def forzar_restablecimiento(db: Session, org: str, actor: User, user_id: str, or
 
 
 def forzar_cambio_a_todos(db: Session, org: str, actor: User, origen: Origen) -> dict:
-    from app.db.session import _miembros_de, sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         usuarios = db.query(User).filter(_miembros_de(User, org), User.is_active.is_(True),
                                          User.is_superadmin.isnot(True), User.hashed_password.isnot(None),
@@ -172,8 +176,6 @@ def forzar_cambio_a_todos(db: Session, org: str, actor: User, origen: Origen) ->
 
 def poner_temporal(db: Session, org: str, actor: User, user_id: str, origen: Origen,
                    clave_pedida: Optional[str]) -> dict:
-    from app.core.security import get_password_hash
-    from app.services.seguridad_de_cuentas import bloqueo, contrasenas, sesiones
     u = miembro(db, org, user_id, actor)
     if u.id == actor.id:
         raise error(403, "separacion_de_funciones_misma_persona")
@@ -191,7 +193,6 @@ def poner_temporal(db: Session, org: str, actor: User, user_id: str, origen: Ori
 
 def aplicar_reset_mfa(db: Session, org: str, actor: User, u: User, origen: Origen, motivo: Optional[str],
                       solicitud: Optional[str] = None) -> dict:
-    from app.services.seguridad_de_cuentas import alertas, mfa
     hecho = mfa.restablecer(db, u)
     auditar(db, actor, "MFA_RESET_BY_ADMIN", u, org_id=org, origen=origen,
             datos={**hecho, "reason": motivo, "change_request_id": solicitud})
@@ -203,7 +204,6 @@ def aplicar_reset_mfa(db: Session, org: str, actor: User, u: User, origen: Orige
 
 def restablecer_mfa(db: Session, org: str, actor: User, user_id: str, origen: Origen,
                     motivo: Optional[str]) -> dict:
-    from app.services.seguridad_de_cuentas import separacion
     u = miembro(db, org, user_id, actor)
     if separacion.exige_segundo(db, org) and not actor.is_superadmin:
         if u.id == actor.id:
@@ -217,7 +217,6 @@ def restablecer_mfa(db: Session, org: str, actor: User, user_id: str, origen: Or
 
 
 def revocar_sesiones_de(db: Session, org: str, actor: User, user_id: str, origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import mfa, sesiones
     u = miembro(db, org, user_id, actor)
     n = sesiones.revocar_todas(db, u.id, "revoked_by_admin")
     d = mfa.revocar_dispositivos(db, u.id, "revoked_by_admin")
@@ -228,7 +227,6 @@ def revocar_sesiones_de(db: Session, org: str, actor: User, user_id: str, origen
 
 
 def revocar_sesion(db: Session, org: str, actor: User, session_id: str, origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import sesiones
     s, u = sesiones.revocar_una_de_la_empresa(db, org, session_id)
     auditar(db, actor, "SESSION_REVOKED_BY_ADMIN", u, org_id=org, origen=origen,
             datos={"session_id": s.id, "ip": s.ip_address})
@@ -239,7 +237,6 @@ def revocar_sesion(db: Session, org: str, actor: User, session_id: str, origen: 
 # ── Solicitudes con segundo administrador ──────────────────────────────────
 
 def listar_solicitudes(db: Session, org: str) -> dict:
-    from app.services.seguridad_de_cuentas import separacion
     items = separacion.listar(db, org)
     db.commit()
     return {"items": items, "total": len(items)}
@@ -247,7 +244,6 @@ def listar_solicitudes(db: Session, org: str) -> dict:
 
 def aprobar_solicitud(db: Session, org: str, actor: User, request_id: str, comentario: Optional[str],
                       origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import politica, separacion
     s, datos = separacion.decidir(db, org, request_id, actor, True, comentario)
     auditar(db, actor, "SECURITY_CHANGE_APPROVED", s.id, org_id=org, origen=origen,
             recurso="security_change_requests", datos={"kind": s.kind, "requested_by": s.requested_by})
@@ -260,7 +256,6 @@ def aprobar_solicitud(db: Session, org: str, actor: User, request_id: str, comen
 
 def rechazar_solicitud(db: Session, org: str, actor: User, request_id: str, comentario: Optional[str],
                        origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import separacion
     s, _ = separacion.decidir(db, org, request_id, actor, False, comentario)
     auditar(db, actor, "SECURITY_CHANGE_REJECTED", s.id, org_id=org, origen=origen,
             recurso="security_change_requests", datos={"kind": s.kind, "comment": comentario})
@@ -272,9 +267,6 @@ def rechazar_solicitud(db: Session, org: str, actor: User, request_id: str, come
 
 def abrir_campana(db: Session, org: str, actor: User, nombre: str, vence: Optional[datetime],
                   origen: Origen) -> dict:
-    from sqlalchemy import func
-    from app.models.seguridad_de_cuentas import AccessReviewItem
-    from app.services.seguridad_de_cuentas import alertas, recertificacion
     c, n = recertificacion.abrir(db, org, actor, nombre, vence)
     auditar(db, actor, "ACCESS_REVIEW_OPENED", c.id, org_id=org, origen=origen,
             recurso="access_review_campaigns", despues={"name": c.name, "items": n})
@@ -287,8 +279,6 @@ def abrir_campana(db: Session, org: str, actor: User, nombre: str, vence: Option
 
 
 def mis_revisiones(db: Session, org: str, revisor: User) -> dict:
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign
-    from app.services.seguridad_de_cuentas import recertificacion
     abiertas = db.query(AccessReviewCampaign).filter(AccessReviewCampaign.organization_id == org,
                                                      AccessReviewCampaign.status == "open").all()
     return {"items": [{"campaign": {"id": c.id, "name": c.name, "due_at": c.due_at},
@@ -298,8 +288,8 @@ def mis_revisiones(db: Session, org: str, revisor: User) -> dict:
 
 def decidir_elemento(db: Session, org: str, actor: User, campaign_id: str, item_id: str, decision: str,
                      comentario: str, origen: Origen) -> dict:
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
-    from app.services.seguridad_de_cuentas import recertificacion
     es_admin = actor.is_superadmin or tiene(db, actor, "seguridad.administrar")
     e, antes = recertificacion.decidir(db, org, campaign_id, item_id, actor, decision, comentario, es_admin)
     auditar(db, actor, "ACCESS_REVIEW_DECIDED", e.user_id, org_id=org, origen=origen,
@@ -311,7 +301,6 @@ def decidir_elemento(db: Session, org: str, actor: User, campaign_id: str, item_
 
 def cerrar_campana(db: Session, org: str, actor: User, campaign_id: str, aplicar_revocaciones: bool,
                    origen: Origen) -> dict:
-    from app.services.seguridad_de_cuentas import recertificacion
     hecho = recertificacion.cerrar(db, org, campaign_id, actor, aplicar_revocaciones)
     auditar(db, actor, "ACCESS_REVIEW_CLOSED", campaign_id, org_id=org, origen=origen,
             recurso="access_review_campaigns", datos=hecho)
@@ -322,7 +311,6 @@ def cerrar_campana(db: Session, org: str, actor: User, campaign_id: str, aplicar
 def exportar_campana(db: Session, org: str, actor: User, campaign_id: str, formato: str,
                      origen: Origen) -> tuple:
     """(contenido, tipo MIME); la exportación queda auditada."""
-    from app.services.seguridad_de_cuentas import recertificacion
     contenido, tipo = recertificacion.exportar(db, org, campaign_id, formato)
     auditar(db, actor, "ACCESS_REVIEW_EXPORTED", campaign_id, org_id=org, origen=origen,
             recurso="access_review_campaigns", datos={"format": formato})
@@ -332,7 +320,6 @@ def exportar_campana(db: Session, org: str, actor: User, campaign_id: str, forma
 
 def nombre_de_campana(db: Session, org: str, campaign_id: str):
     """El nombre de la campaña (para el fichero exportado; sin ids a la vista). 02-12-2026: antes en la API."""
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign
     fila = db.query(AccessReviewCampaign.name).filter(AccessReviewCampaign.id == campaign_id,
                                                      AccessReviewCampaign.organization_id == org).first()
     return fila[0] if fila else None

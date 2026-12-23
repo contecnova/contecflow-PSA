@@ -11,7 +11,7 @@ import { queueImputation } from '../services/offlineQueue'
 import { Button, Card, Drawer, EmptyState, IconButton, Page, Select, Checkbox, Switch, useErroresDeCampo, Textarea, Input, StatusBadge } from '../components/ui'
 import { AlertTriangle, CalendarClock, Check, CheckCircle2, Clock, FolderX, Lightbulb, Timer, TrendingDown, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { fmtDate, fmtNumber, extractErr, localeActivo } from '../utils/helpers'
+import { fmtDate, fmtNumber, extractErr, localeActivo, fmtFijo } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { NOTIFICATIONS_POLL_MS, STALE_5_MIN_MS, UI_FEEDBACK_SAVED_MS } from '../constants/timings'
 import { useAppT } from '../i18n/AppLangContext'
@@ -21,6 +21,7 @@ import AvisoDeHorasExtra from '../components/horas-extra/AvisoDeHorasExtra'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import AccionesDeImputacion from '../components/partes/AccionesDeImputacion'
 import './ImputarPage.css'
+import { registrarYNulo } from '../utils/registrarFallo'
 
 const HOUR_OPTIONS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8]
 
@@ -129,7 +130,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
         <span>{t('imputa_page.total')}: <span className="imput-label">{fmtNumber(weekData.total_hours, 2)}h</span></span>
         <span>{t('imputa_page.capacity')}: <span className="u-text1">{weekData.capacity_hours}h</span></span>
         <span className="imput-carga-coloreada imputar-page-carga-coloreada" style={{ '--imputar-page-color': `var(--${tono('carga', weekData.load_pct ?? 0)})` } as CSSProperties}>
-          {weekData.load_pct?.toFixed(0)}{t('imputa_page.load_pct')}
+          {fmtFijo(weekData.load_pct, 0)}{t('imputa_page.load_pct')}
         </span>
       </div>
     </Card>
@@ -247,7 +248,7 @@ export default function ImputarPage(): JSX.Element {
   const { data: activeTimer } = useQuery<SesionDeCronometro | null>({
     queryKey: ['timer-current'],
     // accesorio: el aviso del cronómetro se sondea cada pocos segundos; un fallo suelto no merece un toast cada vez.
-    queryFn: () => imputationsApi.timerCurrent().then(r => r.data).catch(() => null),
+    queryFn: () => imputationsApi.timerCurrent().then(r => r.data).catch(registrarYNulo('imputar: cronómetro', { unaVez: true })),
     refetchInterval: NOTIFICATIONS_POLL_MS,
   })
 

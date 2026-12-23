@@ -29,6 +29,9 @@ from app.services.demanda.motor import decidir as decidir_paso
 from app.core.codigos_de_error import error
 from app.services.formato_regional import idioma_en_curso
 from app.core.topes_de_texto import TextoCodigo, TextoId, largo_de_columna
+from app.services.demanda.motor import verificar_cadena
+from app.services.demanda.visibilidad import es_visible
+from urllib.parse import quote
 
 router = APIRouter()
 
@@ -46,7 +49,6 @@ def _ip(request: Request) -> Optional[str]:
 
 
 def _descarga(contenido: bytes, nombre: str, mime: str) -> Response:
-    from urllib.parse import quote
     return Response(content=contenido, media_type=mime,
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre)}"})
 
@@ -291,7 +293,6 @@ def detalle(req_id: str, request: Request, db: Session = Depends(get_db), user: 
 
 def _visible(db: Session, user: User, req_id: str):
     """El expediente si el usuario lo ve (`demanda/visibilidad.py`, la misma regla que la lista); si no, 404."""
-    from app.services.demanda.visibilidad import es_visible
     req = _req(db, user, req_id)
     if not es_visible(db, de_usuario(user), req):
         raise error(404, "dem_expediente_no_encontrado")
@@ -349,7 +350,7 @@ def subir(req_id: str, request: Request, file: UploadFile = File(...), tag: Opti
     actor = de_usuario(user)
     if expediente.es_solicitante(actor, req):
         internal = False
-    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT)
+    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT, antivirus=False)   # 121: en documentos.subir
     documentos.subir(db, actor, req, nombre=safe_filename(file.filename), content_type=file.content_type or "",
                      contenido=contenido, etiqueta=tag, datos_personales=personal_data, interno=internal,
                      ip=_ip(request))
@@ -390,7 +391,6 @@ def ejecutar(req_id: str, payload: EjecutarIn, request: Request, db: Session = D
 
 @router.get("/requests/{req_id}/verify", summary="Comprobar la cadena del log inmutable")
 def verificar(req_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("demanda.ver"))):
-    from app.services.demanda.motor import verificar_cadena
     return APIResponse.ok(data={"ok": verificar_cadena(db, _visible(db, user, req_id))})
 
 

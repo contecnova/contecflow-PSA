@@ -21,13 +21,14 @@ from app.models.alm import ALMAsignacion, ALMLicense
 from app.models.project import Project, ProjectMember
 from app.models.user import User
 from app.services.alm_integracion import _comun as c
+from app.services.alm_asignaciones import _fecha
+from app.services.politica_de_visibilidad import exigir_proyecto_visible, ve_contacto_ajeno, ve_modulo_financiero
 
 #: Días del periodo de coste cuando la pantalla no dice desde cuándo.
 PERIODO_POR_DEFECTO_DIAS = 30
 
 
 def _proyecto(db: Session, viewer, project_id: str) -> Project:
-    from app.services.politica_de_visibilidad import exigir_proyecto_visible
     exigir_proyecto_visible(db, viewer, project_id)
     p = db.query(Project).filter(Project.id == project_id).first()
     c.exigir(p is not None, "almint_proyecto_no_encontrado", 404)
@@ -42,7 +43,6 @@ def puede_gestionar(viewer, proyecto: Project) -> bool:
 def ve_costes(db: Session, viewer, proyecto: Project) -> bool:
     if puede_gestionar(viewer, proyecto):
         return True
-    from app.services.politica_de_visibilidad import ve_modulo_financiero
     return ve_modulo_financiero(db, viewer, "budgets")
 
 
@@ -63,8 +63,6 @@ def _fila(db: Session, a: ALMAsignacion) -> dict:
 
 
 def recursos(db: Session, viewer, project_id: str, desde=None, hasta=None) -> dict:
-    from app.services.alm_asignaciones import _fecha
-    from app.services.politica_de_visibilidad import ve_contacto_ajeno
     proyecto = _proyecto(db, viewer, project_id)
     hasta = _fecha(hasta, "hasta") or c.hoy()
     desde = _fecha(desde, "desde") or (hasta - timedelta(days=PERIODO_POR_DEFECTO_DIAS - 1))

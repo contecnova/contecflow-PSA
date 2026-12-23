@@ -369,7 +369,7 @@ def _retirar_trabajos_duplicados(scheduler) -> list:
         try:
             scheduler.remove_job(viejo)
             quitados.append(viejo)
-        except JobLookupError:
+        except JobLookupError:  # motivo: la tarea ya no estaba programada: no hay nada que quitar
             pass
     return quitados
 
@@ -645,7 +645,7 @@ def _parar_planificador_de_colaboracion() -> None:
     try:
         from app.services.collaboration._scheduler import stop as _collab_stop
         _collab_stop()
-    except Exception:
+    except Exception:  # motivo: apagado: un servicio que no para no impide cerrar el resto
         logger.debug("lifespan: fallo best-effort ignorado", exc_info=True)
 
 
@@ -658,7 +658,7 @@ def _parar_servicios(_scheduler) -> None:
     try:
         from app.core.settings_pubsub import stop_subscriber as _stop_settings_sub
         _stop_settings_sub()
-    except Exception:
+    except Exception:  # motivo: apagado: un servicio que no para no impide cerrar el resto
         logger.debug("lifespan: fallo best-effort ignorado", exc_info=True)
     if _scheduler:
         try:
@@ -694,7 +694,7 @@ def _avisar_si_rls_desarmada() -> None:
         from app.db.session import engine
         with engine.connect() as conexion:
             estado = rls.estado(conexion)
-    except Exception:
+    except Exception:  # motivo: arranque: medir RLS es informativo; sin medida se avisa justo debajo
         logger.debug("lifespan: no se pudo medir RLS", exc_info=True)
     if estado is None:
         if _rls_exigido() and not settings.DATABASE_URL.startswith("sqlite"):
@@ -714,6 +714,9 @@ def _avisar_si_rls_desarmada() -> None:
 async def lifespan(_app: FastAPI):
     # ── Dependency preflight check ─────────────────────────────────────────
     _comprobar_dependencias_opcionales()
+    # PENDIENTE 101: hilos de los endpoints `def` coherentes con el control de admisión (API_HILOS).
+    from app.core.admision import ajustar_hilos
+    ajustar_hilos()
 
     logger.info("━" * 54)
     logger.info("  ◈  CONTECFLOW PSA — Iniciando servidor")
@@ -791,7 +794,7 @@ async def lifespan(_app: FastAPI):
 # ── Middleware global de manejo de errores ─────────────────────────────
 import uuid as _uuid
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import MutableHeaders
 
 def _traza_saneada(exc: BaseException) -> str:
     """Traza para el log sin datos personales en el mensaje (auditoría 22-11-2026, 01 B14).
@@ -817,10 +820,30 @@ def _traza_saneada(exc: BaseException) -> str:
     return "Traceback (most recent call last):" + chr(10) + f"{marcos}{type(exc).__name__}: {mensaje}"
 
 
-class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request, call_next):
+class ExceptionHandlerMiddleware:
+    """Excepción sin tratar → 500 con `request_id`, traza saneada en staging/producción.
+
+    PENDIENTE 120: ASGI puro (antes `BaseHTTPMiddleware`: una tarea y un canal de memoria más por petición). Si la
+    respuesta ya había empezado no se puede cambiar: se registra y se relanza, como hace el servidor.
+    """
+
+    def __init__(self, app_asgi):
+        self.app = app_asgi
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        empezada = False
+
+        async def enviar(mensaje):
+            nonlocal empezada
+            if mensaje["type"] == "http.response.start":
+                empezada = True
+            await send(mensaje)
+
         try:
-            return await call_next(request)
+            await self.app(scope, receive, enviar)
         except Exception as exc:
             req_id = str(_uuid.uuid4())
             if settings.ENVIRONMENT in {"production", "staging"}:
@@ -828,18 +851,16 @@ class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
                 logger.error("❌ Unhandled exception [req_id=%s] %s", req_id, _traza_saneada(exc))
             else:
                 logger.error("❌ Unhandled exception [req_id=%s]", req_id, exc_info=True)
-            return JSONResponse(
-                status_code=500,
-                content={
-                    "detail": "Internal Server Error",
-                    "request_id": req_id,
-                },
-            )
+            if empezada:
+                raise
+            respuesta = JSONResponse(status_code=500, content={"detail": "Internal Server Error", "request_id": req_id})
+            await respuesta(scope, receive, send)
 
 # Audit #C2: API docs (Swagger/ReDoc/openapi.json) leak full surface area.
 # Disabled in production unless EXPOSE_API_DOCS=1 is explicitly set.
+# PENDIENTE 150 (22-12-2026): tampoco en staging (suele ser accesible desde fuera y con datos parecidos a los reales).
 _expose_docs = (
-    settings.ENVIRONMENT != "production"
+    settings.ENVIRONMENT not in ("production", "staging")
     or settings.EXPOSE_API_DOCS
 )
 app = FastAPI(
@@ -853,6 +874,10 @@ app = FastAPI(
 )
 if not _expose_docs:
     logger.info("🔒 API docs disabled (production). Set EXPOSE_API_DOCS=1 to override.")
+
+# PENDIENTE 120: el router solo prueba las rutas que pueden casar (índice por prefijo, app/core/indice_de_rutas.py).
+from app.core.indice_de_rutas import instalar_en_router as _instalar_indice_de_rutas  # noqa: E402
+_instalar_indice_de_rutas(app.router)
 
 if _OTEL_READY:
     try:
@@ -931,6 +956,14 @@ async def integridad_de_datos(_request: Request, exc: _IntegrityError):
                                                   "code": "datos_relacionados_no_validos", "params": {}})
 
 
+# PENDIENTE 100 y 101 (22-12-2026): pool agotado → 503 `servidor_ocupado` con Retry-After; consulta cortada por
+# statement_timeout (o sesión por transacción inactiva) → 503 `operacion_demasiado_larga`. Antes, 500 genérico.
+from sqlalchemy.exc import TimeoutError as _PoolAgotado  # noqa: E402
+from app.core import admision as _admision  # noqa: E402
+app.add_exception_handler(_PoolAgotado, _admision.pool_agotado)
+app.add_exception_handler(OperationalError, _admision.operacion_de_base)
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_sanitizer(_request: Request, exc: RequestValidationError):
     # 17-11-2026: con codigo traducible (`app/core/validacion.py`): `detail` en
@@ -947,7 +980,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-ID", "X-Requested-With", "X-Idioma"],
-    expose_headers=["Content-Disposition", "X-Marca-De-Agua"],  # F4 gestor documental: estado de la marca de agua
+    expose_headers=["Content-Disposition", "X-Marca-De-Agua", "X-Calculado-En"],  # F4 gestor documental: estado de la marca de agua
 )
 
 # Audit #C1: CSRF protection — Origin/Referer check (always on) + optional
@@ -979,10 +1012,8 @@ app.add_middleware(CorsPublico)
 # reciben el resource_type y la action correctos. La cobertura de esos puntos la
 # vigila tests/test_abac_coverage.py.
 
-@app.middleware("http")
-async def security_headers_middleware(request: Request, call_next):
-    response = await call_next(request)
-    path = request.url.path
+def _poner_cabeceras_de_seguridad(path: str, headers) -> None:
+    """Cabeceras de seguridad de cada respuesta (`headers`: las del inicio de la respuesta, mutables)."""
     docs_base = settings.API_V1_STR
     is_docs_route = (
         path.startswith(f"{docs_base}/docs")
@@ -998,9 +1029,9 @@ async def security_headers_middleware(request: Request, call_next):
     # obsoleta por un /api/v2 de tres rutas que nadie usaba; ahora sólo lleva
     # `Deprecation` la ruta que de verdad tiene sucesora (y la dice en `Link`).
     if path.startswith(settings.API_V1_STR):
-        response.headers["x-api-version"] = "1"
+        headers["x-api-version"] = "1"
 
-    response.headers["X-Content-Type-Options"] = "nosniff"
+    headers["X-Content-Type-Options"] = "nosniff"
     # Document file/preview endpoints need to render inside the SPA's iframe (same origin).
     # Everything else stays DENY for click-jacking protection.
     is_doc_file_route = (
@@ -1011,26 +1042,26 @@ async def security_headers_middleware(request: Request, call_next):
     # dominios de la empresa, Teams, SharePoint…): aquí no se pisa.
     es_pagina_de_incrustacion = path == f"{settings.API_V1_STR}/bi/embed/view"
     if not es_pagina_de_incrustacion:
-        response.headers["X-Frame-Options"] = "SAMEORIGIN" if is_doc_file_route else "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        headers["X-Frame-Options"] = "SAMEORIGIN" if is_doc_file_route else "DENY"
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if settings.ENVIRONMENT == "production":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
     # Permissions-Policy: el voice modal (Item I25) necesita el micrófono en
     # same-origin para grabar comandos. Cámara y geo siguen denegadas.
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+    headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
     # Cross-Origin isolation hardening (Spectre / side-channel mitigation).
     # COOP same-origin evita que ventanas abiertas con window.open compartan
     # browsing context con el origen actual. CORP same-origin restringe los
     # subresources a same-origin (los docs preview son same-origin igual).
-    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    headers["Cross-Origin-Opener-Policy"] = "same-origin"
     # El widget de estado lo carga la web de un cliente: otro origen.
-    response.headers["Cross-Origin-Resource-Policy"] = (
+    headers["Cross-Origin-Resource-Policy"] = (
         "cross-origin" if path in ("/status/embed.js", "/widget/ticket.js") else "same-origin")
     # Legacy Flash/PDF cross-domain policy: ningún dominio puede leerlo.
-    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    headers["X-Permitted-Cross-Domain-Policies"] = "none"
     if is_docs_route:
         # Swagger/ReDoc HTML uses CDN assets and an inline bootstrap script.
-        response.headers["Content-Security-Policy"] = (
+        headers["Content-Security-Policy"] = (
             "default-src 'self' https://cdn.jsdelivr.net https://fastapi.tiangolo.com; "
             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -1050,7 +1081,7 @@ async def security_headers_middleware(request: Request, call_next):
         # Content-Security-Policy: the Vite production build emits a single
         # bundled script — no unsafe-inline or unsafe-eval needed for scripts.
         # Inline styles are still needed for dynamic CSS-in-JS (e.g. Tailwind).
-        response.headers["Content-Security-Policy"] = (
+        headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
@@ -1074,7 +1105,30 @@ async def security_headers_middleware(request: Request, call_next):
             # podría enviar a otro sitio.
             "form-action 'self';"
         )
-    return response
+
+
+class CabecerasDeSeguridad:
+    """PENDIENTE 120: ASGI puro (antes el decorador `app.middleware` de HTTP, un `BaseHTTPMiddleware`: una tarea y un canal de
+    memoria más por petición). Pone las cabeceras al empezar la respuesta, sin envolverla."""
+
+    def __init__(self, app_asgi):
+        self.app = app_asgi
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = Request(scope).url.path
+
+        async def enviar(mensaje):
+            if mensaje["type"] == "http.response.start":
+                _poner_cabeceras_de_seguridad(path, MutableHeaders(scope=mensaje))
+            await send(mensaje)
+
+        await self.app(scope, receive, enviar)
+
+
+app.add_middleware(CabecerasDeSeguridad)
 
 # ABAC por ruta, vía dependencia (auditoría 2026-08, P1-5). Reemplaza al
 # ABACMiddleware borrado: una dependencia se resuelve en la misma fase que
@@ -1232,23 +1286,13 @@ def _url_sin_secretos(request: Request) -> str:
     return safe_url
 
 
-@app.middleware("http")
-async def request_logger(request: Request, call_next):
-    from app.core import consultas_por_peticion as _cpp
-    start = time.time()
-    _token_cpp = _cpp.empezar()
-    try:
-        response = await call_next(request)
-    finally:
-        consultas = _cpp.terminar(_token_cpp)
-    duration = round((time.time() - start) * 1000)
-
+def _registrar_peticion(request: Request, status: int, duration: int, consultas: int) -> None:
+    """Línea de registro, consultas por ruta y aviso de bucle de una petición ya respondida."""
     path   = request.url.path
     method = request.method
-    status = response.status_code
 
     if path in _RUTAS_SIN_LOG or path.startswith("/static"):
-        return response
+        return
 
     level, icon = _nivel_y_icono(status, path)
     user_hint = _pista_de_usuario(request)
@@ -1269,7 +1313,36 @@ async def request_logger(request: Request, call_next):
     if status >= 400:
         logger.log(level, f"   └─ {method} {_url_sin_secretos(request)}")
 
-    return response
+
+class RegistroDePeticiones:
+    """PENDIENTE 120: ASGI puro (antes el decorador `app.middleware` de HTTP). La duración llega hasta el último byte enviado
+    (antes, hasta la cabecera: en descargas y respuestas en flujo, ahora cuenta el envío entero)."""
+
+    def __init__(self, app_asgi):
+        self.app = app_asgi
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        from app.core import consultas_por_peticion as _cpp
+        estado = {"status": 500}
+
+        async def enviar(mensaje):
+            if mensaje["type"] == "http.response.start":
+                estado["status"] = mensaje["status"]
+            await send(mensaje)
+
+        start = time.time()
+        token = _cpp.empezar()
+        try:
+            await self.app(scope, receive, enviar)
+        finally:
+            consultas = _cpp.terminar(token)
+        _registrar_peticion(Request(scope), estado["status"], round((time.time() - start) * 1000), consultas)
+
+
+app.add_middleware(RegistroDePeticiones)
 
 
 # Segunda auditoría 2026-11 (#23): el esquema que vio el cliente (https) cuando
@@ -1282,6 +1355,10 @@ app.add_middleware(EsquemaDelProxyMiddleware)
 # el más externo para que corte antes de que nada lea ni parsee el cuerpo.
 from app.core.limite_de_cuerpo import LimiteDeCuerpoMiddleware  # noqa: E402
 app.add_middleware(LimiteDeCuerpoMiddleware)
+
+# PENDIENTE 101 (22-12-2026): control de admisión (app/core/admision.py). Fuera del límite de cuerpo y de todo lo que
+# toca la base: lo que no cabe recibe 503 + Retry-After sin entrar. Dentro del idioma y la compresión.
+app.add_middleware(_admision.ControlDeAdmision)
 
 # 30-11-2026 (textos de salida): el idioma de la interfaz que pide (`X-Idioma` →
 # `Accept-Language`) en un ContextVar; `textos_de_salida.texto(clave)` sin idioma
@@ -1381,3 +1458,11 @@ def readiness():
         # planificador ni los motivos, que describen la arquitectura).
         payload["checks"] = {k: {"status": v.get("status")} for k, v in checks.items()}
     return JSONResponse(status_code=http_status, content=payload)
+
+
+# Escuchadores de sesión completos antes de la primera petición o tarea (app/db/flujos_en_bpm.py).
+from app.db import flujos_en_bpm as _flujos_en_bpm  # noqa: E402
+# PENDIENTE 139: el oyente de los contadores en vivo se registra al cargarse (se importa por su efecto).
+from app.services import contadores_en_vivo as _contadores_en_vivo  # noqa: E402,F401
+
+_flujos_en_bpm.precargar(__name__)

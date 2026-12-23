@@ -20,6 +20,7 @@ import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { CLAVES_PS, ESTADOS_DE_PETICION, RESOLUCIONES, autoservicioApi } from '../../services/api/portalServicio'
 import type { Comentario, Peticion, Reserva, Resolucion } from '../../services/api/portalServicio'
 import { EstadoPS, textoCliente, textoPersona, useAvisoDeErrorPS, useEtiquetaPS, useOpcionesPS } from './comun'
+import { CLAVE_PISTA_DEL_PORTAL, pistaDelPortal } from '../../pages/portal-client/portalClientContext'
 
 const ABIERTAS = ['pendiente', 'en_curso']
 
@@ -236,7 +237,7 @@ export function ComentariosPortal() {
 /** Pista que el portal lee al abrir para saber que hay sesión (la sesión es la cookie que pone el servidor). */
 function guardarPistaDelPortal(cliente: Record<string, unknown>) {
   try {
-    localStorage.setItem('client_user', JSON.stringify(cliente))
+    localStorage.setItem(CLAVE_PISTA_DEL_PORTAL, pistaDelPortal(cliente))
     if (typeof cliente.language === 'string' && cliente.language) localStorage.setItem('portal_lang', cliente.language)
   } catch { /* accesorio: sin almacenamiento, el portal pide entrar de nuevo */ }
 }

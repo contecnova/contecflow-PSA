@@ -1,6 +1,5 @@
 """Service layer for NPS and Client Health Snapshot operations."""
 
-from datetime import datetime
 from typing import List, Optional
 
 from sqlalchemy import func, or_
@@ -9,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.periodo import Periodo, filtro_de_periodo
 from app.models.nps import ClientNPS, ClientHealthSnapshot, NPSCategory
 from app.models.clients import Client, ClientStatus
+from app.services.customer_health_service import actividad_combinada, compute_composite_health, nota_de_foto
 
 
 #: Solo las respuestas NPS (0-10). Las CSAT (1-5) del portal interno viven en la
@@ -78,19 +78,6 @@ def list_nps_responses(db: Session, client_id: str, limit: int) -> List[ClientNP
         .filter(ClientNPS.client_id == client_id, solo_nps())
         .order_by(ClientNPS.created_at.desc())
         .limit(limit)
-        .all()
-    )
-
-
-def get_nps_responses_since(db: Session, client_id: str, cutoff: datetime) -> List[ClientNPS]:
-    return (
-        db.query(ClientNPS)
-        .filter(
-            ClientNPS.client_id == client_id,
-            ClientNPS.created_at >= cutoff,
-            solo_nps(),
-        )
-        .order_by(ClientNPS.created_at)
         .all()
     )
 
@@ -187,8 +174,6 @@ def compute_and_save_health(db: Session, client_id: str, user=None) -> ClientHea
     combinados por sus pesos (la tabla no tiene columna para cada uno; el
     desglose va en ``note``). Quién recalcula queda en auditoría.
     """
-    from app.services.customer_health_service import (
-        actividad_combinada, compute_composite_health, nota_de_foto)
     client = get_client(db, client_id)
     r = compute_composite_health(client_id, db)
     c = r["components"]
@@ -213,6 +198,7 @@ def compute_and_save_health(db: Session, client_id: str, user=None) -> ClientHea
 
 def _auditar_foto(db: Session, user, snap: ClientHealthSnapshot, client, origen: str,
                   extra: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, user, "CREATE", "client_health_snapshot", str(snap.id),
               client.name if client else snap.client_id,

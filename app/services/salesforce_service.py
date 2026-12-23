@@ -8,6 +8,12 @@ from app.models.marketplace import IntegrationInstance
 from app.models.marketplace import IntegrationConnector
 from app.models.pipeline import Opportunity
 from app.core.codigos_de_error import error
+import logging
+from app.core.outbound_url import mismo_origen
+from app.models.pipeline import OpportunityStage
+from app.services.conectores_marketplace import oauth
+from app.services.conectores_marketplace.base import Contexto, ErrorDeConector
+from app.services.numbering import next_numbered_code
 
 #: 09-12-2026 (PENDIENTE 42, segunda parte): entrada, salida y bidireccional, de verdad
 #: (antes solo entrada y las otras dos daban 422). Conflictos: ver `resolver_conflicto`.
@@ -70,7 +76,6 @@ def upsert_opportunity(db: Session, sf_opp: dict, mapped_stage: str, close_date:
     PENDIENTE 16 (04-12-2026): el alta fallaba siempre (`code` NOT NULL sin valor); además la fecha de cierre no se
     guardaba (el campo es `expected_close_date`) y el cliente quedaba con el id de la cuenta de Salesforce.
     """
-    from app.models.pipeline import OpportunityStage
     sf_id = sf_opp.get("Id")
     existing = find_opportunity_by_external_id(db, sf_id, org_id)
     etapa = OpportunityStage(mapped_stage)
@@ -84,7 +89,6 @@ def upsert_opportunity(db: Session, sf_opp: dict, mapped_stage: str, close_date:
         if close_date:
             existing.expected_close_date = close_date
         return None
-    from app.services.numbering import next_numbered_code
     new_opp = Opportunity(
         code=next_numbered_code(db, "opportunity", prefix="OPP", padding=4, org_id=org_id),
         name=(sf_opp.get("Name") or "Salesforce")[:255],
@@ -99,11 +103,6 @@ def upsert_opportunity(db: Session, sf_opp: dict, mapped_stage: str, close_date:
     db.add(new_opp)
     db.flush()   # el siguiente código de la numeración ya ve este
     return new_opp
-
-
-def commit_opportunities(db: Session) -> None:
-    """Flush upserted opportunities to the database."""
-    db.commit()
 
 
 def update_instance_sync_status(
@@ -173,7 +172,6 @@ def preparar_sincronizacion(db: Session, instance_id: str, org_id: Optional[str]
 
 
 def _instancia_y_config(db: Session, instance_id: str, org_id: Optional[str]):
-    import logging
     inst = get_salesforce_instance(db, instance_id, org_id)
     if not inst:
         raise error(404, "no_encontrado", detail="Salesforce integration instance not found or disabled", que="integracion")
@@ -192,13 +190,14 @@ class _Sesion:
     """Llamadas a la API REST de Salesforce de una instalación, con renovación del token en un 401."""
 
     def __init__(self, db: Session, inst, config: dict, http=None):
-        from app.services.conectores_marketplace.base import Contexto
+        # import tardío: los tests sustituyen `cliente_para`
         from app.services.conectores_marketplace.http import cliente_para
         self.db, self.inst, self.config = db, inst, config
         self.http = http or cliente_para(db, "salesforce")
         self.ctx = Contexto(config=config, http=self.http, guardar=self._guardar)
 
     def _guardar(self, cambios: dict) -> None:
+        # import tardío: ciclo con app.services.conectores_marketplace.sincronizacion
         from app.services.conectores_marketplace.sincronizacion import _guardar_config
         self.config.update(cambios)
         _guardar_config(self.db, self.inst, self.config, None)
@@ -206,6 +205,7 @@ class _Sesion:
 
     @property
     def base(self) -> str:
+        # import tardío: los tests sustituyen `validate_outbound_url`
         from app.core.outbound_url import validate_outbound_url
         url = str(self.config.get("instance_url") or "").rstrip("/")
         validate_outbound_url(url, field="instance_url", require_https=True)
@@ -213,12 +213,10 @@ class _Sesion:
 
     def _token(self, forzar: bool) -> str:
         from app.core.config import settings
-        from app.services.conectores_marketplace import oauth
         tok = self.config.get("access_token")
         if tok and not forzar:
             return str(tok)
         if not (self.config.get("refresh_token") and self.config.get("client_id")):
-            from app.services.conectores_marketplace.base import ErrorDeConector
             raise ErrorDeConector("AUTH_FAILED", "Token de Salesforce caducado y sin refresh_token", estado_http=401)
         cuerpo = {"grant_type": "refresh_token", "refresh_token": self.config["refresh_token"],
                   "client_id": self.config["client_id"]}
@@ -228,7 +226,6 @@ class _Sesion:
                              cuerpo)
 
     def json(self, metodo: str, ruta_o_url: str, **kw):
-        from app.services.conectores_marketplace import oauth
 
         def llamar(tok):
             url = ruta_o_url if ruta_o_url.startswith("https://") else f"{self.base}{ruta_o_url}"
@@ -236,7 +233,6 @@ class _Sesion:
         return oauth.con_renovacion(self.ctx, self._token, llamar)
 
     def consulta(self, soql: str, max_paginas: int) -> list:
-        from app.core.outbound_url import mismo_origen
         r = self.json("GET", "/query", params={"q": soql})
         filas = list(r.get("records") or [])
         for _ in range(max_paginas - 1):
@@ -260,7 +256,6 @@ def probar_conexion(db: Session, instance_id: str, org_id: Optional[str], http=N
       oportunidades (`createable`/`updateable`), lo que usa la salida. No escribe nada.
 
     Nunca devuelve el texto de la respuesta remota más allá del mensaje de error recortado."""
-    from app.services.conectores_marketplace.base import ErrorDeConector
 
     preparar_sincronizacion(db, instance_id, org_id)
     inst, config = _instancia_y_config(db, instance_id, org_id)
@@ -276,7 +271,7 @@ def probar_conexion(db: Session, instance_id: str, org_id: Optional[str], http=N
         resultado["salida"] = bool(d.get("createable") and d.get("updateable"))
     except ErrorDeConector as exc:
         resultado.update(codigo=exc.codigo, status=exc.estado_http, error=exc.mensaje[:300])
-    except Exception as exc:  # noqa: BLE001 - se informa la clase, no el texto
+    except Exception as exc:  # se informa la clase, no el texto
         import logging
         logging.getLogger(__name__).info("prueba de Salesforce fallida", exc_info=True)
         resultado["error"] = type(exc).__name__
@@ -310,6 +305,7 @@ def resolver_conflicto(regla: str, cambio_sf: Optional[datetime], cambio_local: 
 
 
 def _cuerpo_de_salida(opp, *, al_crear: bool) -> dict:
+    # import tardío: los tests sustituyen `utcnow`
     from app.core.timeutil import utcnow
     cuerpo = {"Name": (opp.name or "")[:120], "StageName": FASE_DE_SALIDA.get(getattr(opp.stage, "value", opp.stage),
                                                                              "Prospecting")}
@@ -353,7 +349,6 @@ def _gana_contecflow(p: _Pasada, local, sf_opp: dict) -> bool:
 
 
 def _importar(p: _Pasada, sf_opp: dict) -> None:
-    import logging
     try:
         close_date = date.fromisoformat(sf_opp["CloseDate"]) if sf_opp.get("CloseDate") else None
     except ValueError:
@@ -362,14 +357,13 @@ def _importar(p: _Pasada, sf_opp: dict) -> None:
         upsert_opportunity(p.db, sf_opp, STAGE_MAP.get(sf_opp.get("StageName", ""), "lead"), close_date, p.org)
         p.importadas.add(sf_opp.get("Id"))
         p.entrada += 1
-    except Exception as exc:  # noqa: BLE001  una oportunidad mala no para las demás
+    except Exception as exc:  # una oportunidad mala no para las demás
         logging.getLogger(__name__).warning("salesforce: oportunidad no importada", exc_info=True)
         p.errores.append(f"Salesforce opportunity: {type(exc).__name__}")
 
 
 def _traer(p: _Pasada) -> None:
     from app.core.config import settings
-    from app.services.conectores_marketplace.base import ErrorDeConector
     filtro = "IsClosed = false"
     if p.ultimo:
         filtro = f"({filtro} OR LastModifiedDate > {p.ultimo.strftime('%Y-%m-%dT%H:%M:%SZ')})"
@@ -387,7 +381,6 @@ def _traer(p: _Pasada) -> None:
 
 
 def _enviar_una(p: _Pasada, opp, crear: bool) -> None:
-    from app.services.conectores_marketplace.base import ErrorDeConector
     try:
         if opp.external_id:
             p.sesion.json("PATCH", f"/sobjects/Opportunity/{opp.external_id}", json=_cuerpo_de_salida(opp, al_crear=False))
@@ -417,7 +410,9 @@ def _llevar(p: _Pasada, crear: bool) -> None:
 def sincronizar_oportunidades(db: Session, *, instance_id: str, direction: str,
                               org_id: Optional[str], http=None) -> dict:
     """Entrada, salida o las dos, con resolución de conflictos (ver la cabecera de esta sección)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.marketplace_service
     from app.services.marketplace_service import sentido_para
 
     direction = sentido_para("salesforce", direction)

@@ -18,6 +18,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.core import timeutil
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from calendar import month_abbr
 
 router = APIRouter()
 
@@ -268,7 +269,6 @@ def get_weighted_forecast(
     Returns expected revenue weighted by win probability, aggregated by expected close month.
     Only includes active opportunities (not won/lost/cancelled).
     """
-    from calendar import month_abbr
 
     today = timeutil.today()
     opps = pipeline_service.get_active_opportunities_for_forecast(db)

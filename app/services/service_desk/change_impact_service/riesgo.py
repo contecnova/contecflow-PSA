@@ -26,6 +26,7 @@ from app.models.service_desk import (
 
 import math
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.config import settings
 
 
 logger = logging.getLogger("app.services.service_desk.change_impact_service")
@@ -186,7 +187,7 @@ def suggest_maintenance_window(
           "confidence": "low|medium|high",
         }
     """
-    cutoff = datetime.now(tz=timezone.utc) - timedelta(days=28)
+    cutoff = datetime.now(tz=timezone.utc) - timedelta(days=settings.SD_CAMBIOS_HISTORIAL_DIAS)
 
     q = db.query(Ticket.created_at).filter(
         Ticket.created_at >= cutoff,
@@ -346,6 +347,7 @@ def generate_impact_report(db: Session, change_id: str, idioma: Optional[str] = 
     }
     # 19-11-2026: el resumen por clave (`cambio.resumen_impacto`), pintado en
     # `idioma` y guardado en `_textos` para pintarlo luego en el de quien lea.
+    # import tardío: ciclo con app.services.service_desk.change_impact_service.textos
     from app.services.service_desk.change_impact_service.textos import (
         con_textos, diferido, idioma_de, riesgo_diferido, ventana_diferida,
     )
@@ -361,7 +363,7 @@ def generate_impact_report(db: Session, change_id: str, idioma: Optional[str] = 
         from app.services.cmdb_software.analisis import resumen_de_cis
         with db.begin_nested():
             report["software_on_cis"] = resumen_de_cis(db, change.organization_id, risk_data["ci_ids_expanded"])
-    except Exception:  # noqa: BLE001 - el informe de impacto no depende de este bloque
+    except Exception:  # el informe de impacto no depende de este bloque
         logger.debug("software_on_cis: no disponible", exc_info=True)
 
     return report

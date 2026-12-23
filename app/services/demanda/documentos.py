@@ -28,6 +28,10 @@ from app.services.demanda.acceso import Actor
 from app.services.demanda.motor import CERRADOS, flujo_de
 from app.services.documentos import adjuntos
 from app.services.documentos.adjuntos import Campo, Vista
+from app.core.uploads import safe_filename, validate_upload
+from app.db.session import sin_filtro_de_tenant
+from app.models.documents import Document
+from sqlalchemy import or_
 
 MODULO = "demanda"
 
@@ -52,7 +56,6 @@ class DocumentoDeDemanda(Vista):
 
 def del_expediente(db: Session, req) -> list:
     """Los documentos del expediente, por fecha de subida."""
-    from app.models.documents import Document
     q = adjuntos.consulta(db, MODULO, entidad="demand_request", entidad_id=req.id, org=req.organization_id)
     return DocumentoDeDemanda.de(q.order_by(Document.created_at, Document.id).all())
 
@@ -60,6 +63,7 @@ def del_expediente(db: Session, req) -> list:
 def _crear(db: Session, req, *, nombre: str, mime: str, contenido: bytes, creado_por: Optional[str],
            metadatos: dict):
     """Documento del módulo con su fichero (el id del documento va en la clave, como siempre)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     doc = adjuntos.crear(db, MODULO, org=req.organization_id, titulo=nombre[:255], creado_por=creado_por,
                          enlaces=[("demand_request", req.id)], metadatos=metadatos)
@@ -76,16 +80,18 @@ def subir(db: Session, actor: Actor, req, *, nombre: str, content_type: str, con
           etiqueta: Optional[str] = None, datos_personales: bool = False, interno: Optional[bool] = None,
           ip: Optional[str] = None):
     from app.core.config import settings
-    from app.core.uploads import safe_filename, validate_upload
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `scan_with_av`
     from app.services.collaboration._storage import scan_with_av
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     if req.status in CERRADOS and req.status != "approved":
         raise error(409, "dem_estado_no_permite", estado=req.status)
     maximo = (get_runtime_int(db, "MAX_FILE_SIZE_MB", req.organization_id) or settings.MAX_FILE_SIZE_MB) * 1024 * 1024
     if len(contenido) > maximo:
         raise error(413, "fichero_demasiado_grande", max=maximo // (1024 * 1024))
-    validate_upload(nombre or "", content_type or "", contenido)
+    validate_upload(nombre or "", content_type or "", contenido, antivirus=False)   # 121: escanea aquí, con su auditoría
     av, detalle = scan_with_av(contenido)
     usuario = actor.user if actor.kind == "user" else None
     if av in ("infected", "unavailable"):   # A24: antivirus caído = no se acepta
@@ -135,10 +141,7 @@ def leer(almacen, clave: str) -> bytes:
 def suprimir(db: Session, empresas, nombres: dict) -> int:
     """Art. 17: su nombre en `metadatos.subido_por` (antes la columna `uploaded_by_name`, que la supresión
     genérica ya cubría; el JSON no lo alcanza). `nombres`: nombre o usuario → seudónimo. No confirma."""
-    from sqlalchemy import or_
 
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.documents import Document
     empresas = sorted(e for e in empresas if e)
     if not empresas or not nombres:
         return 0
@@ -159,11 +162,13 @@ def suprimir(db: Session, empresas, nombres: dict) -> int:
 def descargar(db: Session, actor: Actor, req, doc_id: str, ip: Optional[str] = None) -> tuple[bytes, str, str]:
     """(contenido, nombre, mime). Auditado. El cliente solo baja lo no interno. Con la marca de agua del gestor
     si la clasificación del documento llega al umbral de la empresa (docs/DOCUMENTOS.md §26)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = adjuntos.uno(db, MODULO, doc_id, req.organization_id)
     doc = DocumentoDeDemanda.o_nada(fila)
     if doc is None or doc.request_id != req.id or (actor.kind == "client" and doc.internal) or not doc.file_key:
         raise error(404, "dem_documento_no_encontrado")
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     datos = leer(file_storage, doc.file_key)   # también S3 (el almacén de los documentos)
     usuario = actor.user if actor.kind == "user" else None

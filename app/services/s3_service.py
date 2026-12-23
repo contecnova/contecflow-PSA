@@ -22,6 +22,8 @@ from app.core.config import settings
 from app.core.security import create_access_token
 from botocore.exceptions import ClientError
 from app.core.codigos_de_error import ErrorConCodigo
+import shutil
+from app.services.cifrado.sobres import cifrar_bytes, descifrar_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +91,6 @@ def validar_prefijo(prefijo: str) -> str:
 
 def borrar_carpeta_local(raiz: Path, prefijo: str) -> int:
     """Borra la carpeta `raiz/prefijo` con todo lo suyo; devuelve cuántos ficheros había (0 si no existía)."""
-    import shutil
     base = raiz.resolve()
     carpeta = (base / validar_prefijo(prefijo)).resolve()
     if carpeta == base or not carpeta.is_relative_to(base):
@@ -146,7 +147,6 @@ class LocalFileStorage:
             raise PermissionError("Access denied: path outside upload root")
         full_path.parent.mkdir(parents=True, exist_ok=True)
         # PENDIENTE 54 (docs/seguridad/cifrado_en_reposo.md §4): con la clave de la empresa si la tiene.
-        from app.services.cifrado.sobres import cifrar_bytes
         with open(full_path, "xb") as destino:   # 29-11-2026: nunca pisa un fichero existente
             destino.write(cifrar_bytes(organization_id, file_content))
         almacen_local.sumar(len(file_content))
@@ -167,7 +167,6 @@ class LocalFileStorage:
             raise PermissionError("Access denied: path outside upload root")
         if not path.exists():
             raise FileNotFoundError(f"File not found: {file_key}")
-        from app.services.cifrado.sobres import descifrar_bytes   # PENDIENTE 54: lo cifrado sale en claro
         return descifrar_bytes(path.read_bytes())
 
     def delete_file(self, file_key: str, estricto: bool = False) -> bool:
@@ -197,7 +196,6 @@ class LocalFileStorage:
             raise PermissionError("Access denied: path outside upload root")
         ruta.parent.mkdir(parents=True, exist_ok=True)
         # PENDIENTE 54: lo que llega de otro destino se guarda cifrado con la clave de la empresa de la clave.
-        from app.services.cifrado.sobres import cifrar_bytes
         ruta.write_bytes(cifrar_bytes(empresa_de_la_clave(file_key), contenido))
         almacen_local.sumar(len(contenido))
         return len(contenido)
@@ -258,7 +256,9 @@ class S3Service:
         con una configuración distinta a la inicial — el tipo de divergencia que
         sólo se manifiesta después de cambiar credenciales en caliente.
         """
+        # import tardío: boto3 no se carga al arrancar
         import boto3
+        # import tardío: botocore.config no se carga al arrancar
         from botocore.config import Config as BotoConfig
 
         kwargs = {
@@ -381,7 +381,6 @@ class S3Service:
         """
         if not self.is_available():
             raise FileNotFoundError(f"Almacén S3 no disponible para {s3_key}")
-        from botocore.exceptions import ClientError
         try:
             respuesta = self.client.get_object(Bucket=self.bucket, Key=s3_key)
         except ClientError as e:
@@ -460,6 +459,7 @@ class AlmacenPorEmpresa:
         org = organization_id or empresa_de_la_clave(clave)
         if not org:
             return [self.plataforma]
+        # import tardío: ciclo con app.services.almacen_por_empresa
         from app.services.almacen_por_empresa import destinos
         return destinos(org, self.plataforma)
 
@@ -516,6 +516,7 @@ class AlmacenPorEmpresa:
         purga los fija ANTES de borrar las filas (después ya no sabría que tenía un destino propio)."""
         if db is None:
             return self._destinos(None, organization_id)
+        # import tardío: ciclo con app.services.almacen_por_empresa
         from app.services.almacen_por_empresa import destinos_con_sesion
         return destinos_con_sesion(db, organization_id, self.plataforma)
 

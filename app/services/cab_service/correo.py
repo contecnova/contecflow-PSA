@@ -17,6 +17,7 @@ from app.core.codigos_de_error import error
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.audit import audit_log
 from app.services.textos_de_salida import texto as _texto_de_salida
+from app.services.textos_de_salida import texto
 
 
 # ─── Email helpers ────────────────────────────────────────────────────────────
@@ -102,6 +103,7 @@ def send_email_smtp(to: list, subject: str, body_html: str, cc: list = None, db:
     antes devolvia True y el registro quedaba como «enviado» (PENDIENTE 55 [A3]). Auditoria 2026-11
     (hallazgo 20): ya no abre SMTP aqui. Sin los destinatarios ni el asunto en el log (datos personales).
     """
+    # import tardío: los tests sustituyen `enviar_correo`
     from app.services.notification_service import ServidorSmtp, enviar_correo
     servidor = ServidorSmtp.de_organizacion(db, org_id) if db is not None else ServidorSmtp.del_entorno()
     if not (servidor.host and servidor.user):
@@ -117,13 +119,13 @@ def send_email_smtp(to: list, subject: str, body_html: str, cc: list = None, db:
 # ─── Email templates + send ───────────────────────────────────────────────────
 
 def _idioma_de_la_sesion(db: Session) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, org_id=(db.info or {}).get("organization_id"))
 
 
 def plantillas_de_serie(idioma: Optional[str] = None) -> list:
     """Las plantillas de serie con nombre y asunto en `idioma`."""
-    from app.services.textos_de_salida import texto
     salida = []
     for t in SYSTEM_EMAIL_TEMPLATES:
         c = {k: v for k, v in t.items() if k != "subject_prefijo"}

@@ -17,6 +17,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.services.analitica.pregunta.limites import MODULO_IA, AjustesPregunta, comprobar_gasto
+from app.db.session import sin_filtro_de_tenant
+from app.models.ai_providers import AIUsageLog
+from app.services.ai_modules._base import _parse_llm_json
+from sqlalchemy import func
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -45,9 +49,6 @@ class IANoDisponible(Exception):
 
 
 def _uso_desde(db, org: str, user_id: Optional[str], desde: datetime) -> Uso:
-    from sqlalchemy import func
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.ai_providers import AIUsageLog
     try:
         with sin_filtro_de_tenant(db):
             q = db.query(func.count(AIUsageLog.id), func.sum(AIUsageLog.tokens_in), func.sum(AIUsageLog.tokens_out),
@@ -60,7 +61,7 @@ def _uso_desde(db, org: str, user_id: Optional[str], desde: datetime) -> Uso:
                 AIUsageLog.organization_id == org, AIUsageLog.module == MODULO_IA,
                 AIUsageLog.created_at >= desde).distinct() if m]
         return Uso(int(n or 0), int((t_in or 0) + (t_out or 0)), float(coste or 0), modelos)
-    except Exception:  # noqa: BLE001  la contabilidad no tumba la respuesta
+    except Exception:  # la contabilidad no tumba la respuesta
         logger.debug("analitica: no se pudo leer el uso de IA", exc_info=True)
         return Uso(1)
 
@@ -78,7 +79,7 @@ def llamar(db, usuario, org: str, sistema: str, mensaje: str, ajustes: AjustesPr
         texto = call_ai(db, mensajes, system=sistema, module=MODULO_IA, user_id=getattr(usuario, "id", None),
                         max_tokens=ajustes.tokens_max, organization_id=org,
                         is_superadmin=False)
-    except Exception as exc:  # noqa: BLE001  el tope general sube tal cual; lo demás, como IA no disponible
+    except Exception as exc:  # el tope general sube tal cual; lo demás, como IA no disponible
         from app.services.ai_provider_service import PresupuestoDeIAAgotado
         if isinstance(exc, PresupuestoDeIAAgotado):
             raise
@@ -100,7 +101,6 @@ def llamar_json(db, usuario, org: str, sistema: str, mensaje: str, ajustes: Ajus
 
 
 def extraer_json(texto: str) -> Optional[dict]:
-    from app.services.ai_modules._base import _parse_llm_json
     try:
         datos: Any = _parse_llm_json(texto or "")
     except ValueError:

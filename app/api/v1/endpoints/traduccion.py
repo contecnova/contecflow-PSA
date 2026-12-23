@@ -33,6 +33,7 @@ from app.services.traduccion import ajustes, glosario, kb, mensajes, salida, ser
 from app.services.traduccion import versiones_del_portal as versiones
 from app.services.traduccion.idiomas import IDIOMAS, IDIOMAS_DE_OPERADOR, IDIOMAS_DEL_PORTAL, normalizar
 from app.core.topes_de_texto import TextoCodigo
+from app.services.politica_de_visibilidad import es_externo
 
 router = APIRouter()
 
@@ -128,7 +129,6 @@ def config(db: Session = Depends(get_db), current_user: User = Depends(get_curre
 @router.post("/messages", summary="Traducción: mensajes guardados en el idioma de quien mira")
 def traducir_mensajes(payload: MensajesIn, db: Session = Depends(get_db),
                       current_user: User = Depends(get_current_user)):
-    from app.services.politica_de_visibilidad import es_externo
     if es_externo(current_user) and any(i.type != "chat_message" for i in payload.items):
         raise ErrorDeDominio(403, "trad_sin_permiso")
     return APIResponse.ok(data=mensajes.traducir_mensajes(

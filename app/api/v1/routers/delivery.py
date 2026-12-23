@@ -78,10 +78,10 @@ router.include_router(raci.router,                                         tags=
 
 # ── Canonical modules ──────────────────────────────────────────────────────────
 # Licencias y hardware, fase 4 (integración): antes que `/alm` para que sus rutas no las tape ninguna de ALM.
-from app.api.v1.endpoints import alm_integracion  # noqa: E402
+from app.api.v1.endpoints import alm_integracion
 router.include_router(alm_integracion.router,  prefix="/alm/integracion",  tags=["ALM — integración"])
 # Licencias y hardware, fase 2 (16-11-2026): uso real. Antes que `/alm` (prefijo más concreto).
-from app.api.v1.endpoints import alm_uso  # noqa: E402
+from app.api.v1.endpoints import alm_uso
 router.include_router(alm_uso.router,          prefix="/alm/uso",          tags=["ALM — uso real"])
 router.include_router(alm.router,              prefix="/alm",              tags=["ALM"])
 router.include_router(clients.router,          prefix="/clients",          tags=["Clients"])
@@ -95,7 +95,7 @@ router.include_router(performance.router,      prefix="/performance",      tags=
 router.include_router(training.router,         prefix="/training",         tags=["Training"])
 # PENDIENTE 32 (07-12-2026, D-33): las tres partes de `/documents` (gestor, documento y colaboración) en un
 # solo router con su orden dentro (`endpoints/documentos_rutas.py`); antes tres líneas aquí y el orden a mano.
-from app.api.v1.endpoints import documentos_rutas  # noqa: E402
+from app.api.v1.endpoints import documentos_rutas
 router.include_router(documentos_rutas.router)
 router.include_router(resources.router,        prefix="/resources",        tags=["Resources"])
 router.include_router(invoices.router,         prefix="/invoices",         tags=["Invoices"])
@@ -144,13 +144,13 @@ router.include_router(bi_etl.router,                                        tags
 router.include_router(bi_o365.router,                                       tags=["BI Office 365"])
 # Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §9): API base de F1 (métricas, SQL libre validado,
 # capa semántica, recibos, auditoría y almacén). Las pantallas y la pregunta en lenguaje natural, en F2/F3.
-from app.api.v1.endpoints import analitica  # noqa: E402
+from app.api.v1.endpoints import analitica
 router.include_router(analitica.router,        prefix="/analitica",        tags=["Motor analítico"])
 # Cierre de F5 (24-11-2026, docs/MOTOR_ANALITICO.md §15.1): el generador ÚNICO de informes sustituye a
 # `/reports/*` (entidades), `/bi/reports/v2/*`, `/bi/intelligence/reports/*` y `/billing-reports/report-catalog/*`.
-from app.api.v1.endpoints import analitica_informes  # noqa: E402
+from app.api.v1.endpoints import analitica_informes
 router.include_router(analitica_informes.router, prefix="/analitica",      tags=["Motor analítico"])
 # Índice de conocimiento F2 del gestor documental (30-11-2026, docs/DOCUMENTOS.md §19): búsqueda híbrida y
 # preguntas con cita sobre lo que cada uno puede leer (permisos de F1 en SQL antes de ordenar).
-from app.api.v1.endpoints import conocimiento  # noqa: E402
+from app.api.v1.endpoints import conocimiento
 router.include_router(conocimiento.router,                                  tags=["Documentos (índice y preguntas)"])

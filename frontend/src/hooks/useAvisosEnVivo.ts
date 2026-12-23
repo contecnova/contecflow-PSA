@@ -17,6 +17,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import api, { apiWsUrl } from '../services/api'
 import { WS_PING_INTERVAL_MS } from '../constants/timings'
 import { cuandoMarcoAbierto } from '../lib/marcoDiferido'
+import { puedePedirDatosDeEmpresaAhora } from '../services/empresaActiva'
 
 /** Un mensaje del WebSocket de avisos (`type`: notifications, notification_push…). */
 export interface MensajeDeAvisos {
@@ -80,6 +81,9 @@ function programarReintento(gen: number) {
 
 async function conectar(gen: number) {
   if (gen !== generacion || usuarios === 0) return
+  // PENDIENTE 132: el superadmin sin empresa elegida no tiene avisos de empresa; el ticket daba 409 en cada entrada.
+  // Elegir empresa recarga la página, que vuelve a conectar.
+  if (!(await puedePedirDatosDeEmpresaAhora()) || gen !== generacion || usuarios === 0) return
   intentos += 1
   let ticket: string | undefined
   try {

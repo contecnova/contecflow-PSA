@@ -66,7 +66,7 @@ Medido en el código. «Arreglado» lleva comentario fechado 29-11-2026 en el si
 
 | Fichero (antes del arreglo) | Riesgo | Arreglo |
 |---|---|---|
-| `app/services/currency_rates_service.py` (`get_rate`, `get_rate_inverse`, `TablaDeTipos`) — PENDIENTE 20, 06-12-2026 | **Medio** (dinero). La consulta de tipos confiaba en el filtro de la sesión: en una sesión sin empresa (tarea de fondo que recorre todo) veía los tipos propios de todas las empresas y, a igual fecha, podía coger el de otra | Toda consulta de tipos se acota en el SQL a la empresa (la indicada con `tipos_de_la_empresa`/`organization_id=` o la de la sesión) y a los globales; sin empresa, solo globales. La rentabilidad usa la empresa del proyecto. La tabla precargada es de una sola empresa |
+| `app/services/currency_rates_service.py` (`_fila_vigente`, antes `get_rate`/`get_rate_inverse` — PENDIENTE 129; `TablaDeTipos`) — PENDIENTE 20, 06-12-2026 | **Medio** (dinero). La consulta de tipos confiaba en el filtro de la sesión: en una sesión sin empresa (tarea de fondo que recorre todo) veía los tipos propios de todas las empresas y, a igual fecha, podía coger el de otra | Toda consulta de tipos se acota en el SQL a la empresa (la indicada con `tipos_de_la_empresa`/`organization_id=` o la de la sesión) y a los globales; sin empresa, solo globales. La rentabilidad usa la empresa del proyecto. La tabla precargada es de una sola empresa |
 | `app/db/session.py` `_sellar_organizacion` | **Alto.** Los modelos `_tenant_filter_include_global` (ajustes, catálogos, tipos de cambio, proveedores de IA, matriz GRC) no se sellaban: lo que una empresa creaba sin poner la empresa quedaba **global** y lo leían todas (plantillas del Report Builder, estado del despliegue de cambios, planes de impacto, estadísticas de autorresolución, marca de aviso de rotación) | Se sellan en las sesiones de empresa; una fila global solo la crea el superadmin o quien declara `fila_global` |
 | `app/db/session.py` `_acotar_core` y criterio ORM masivo | **Alto.** Un UPDATE/DELETE masivo de una empresa sobre un catálogo llevaba `org = X OR org IS NULL`: cambiaba o borraba el valor común de todas | Estricto en escrituras masivas |
 | `app/db/session.py` (sin guarda de escritura) | **Alto.** Una fila nueva con `organization_id` de otra empresa (llegado en el cuerpo de la petición) o una fila movida de empresa se guardaban en SQLite; en Postgres las cortaba RLS sin mensaje. El cambio de una fila global por una empresa no lo cortaba nadie (RLS la enseña a todas) | Guarda `_vigilar_escrituras_entre_empresas` en `TenantSession` |
@@ -575,3 +575,55 @@ la línea base («leída 17-12-2026»), y `--pendientes` acepta ya cualquier fec
 
 **Mantenerlo.** Una entrada nueva en `--strict`: pasar `python scripts/alcance_sin_filtro.py --pendientes`; si sale,
 leerla y arreglarla o escribir su motivo; si no, anotar su contexto y cómo se acota su modelo.
+
+## 10. Rutas con sesión de sistema, auditoría inmutable y proyectos del cliente (PENDIENTE 106-108, 22-12-2026, migración 383)
+
+### 10.1 Rutas con `sesion_de_sistema` (PENDIENTE 106)
+
+Revisados uno a uno los **88 usos** de `sesion_de_sistema(` en `app/api` (35 ficheros), con su ruta montada. Tabla
+completa, cómo resuelve cada una la empresa y por qué es segura: [rutas_con_sesion_de_sistema.md](rutas_con_sesion_de_sistema.md).
+Regla: en cuanto la credencial resuelve la empresa, se publica (`publicar_empresa`, `con_empresa`,
+`como_organizacion`, `fijar_contexto`) y el resto corre con filtro y RLS; todo id que llega se busca dentro de esa
+empresa. Cambios:
+
+- **Publican ya la empresa** al resolver la credencial (antes solo filtraban a mano): webhooks de GitHub/GitLab tras la
+  firma, Adobe Sign, callback OAuth de colaboración, `userinfo` del portal de desarrolladores, página de estado
+  pública, entrada del portal (clave y SSO) y Slack (antes `db.info` a mano).
+- **Credencial y empresa cruzadas**: el token de BI embebido tiene que ser de la empresa pedida (`claims.org ==
+  org_id`, si no 401 `bi_token_otro_panel`); el acceso del auditor de Certificaciones exige auditor y acceso de la
+  misma empresa (como ya hacía Auditorías); el aviso de Teams sin elementos ya no pasa la comprobación de
+  `clientState` (403).
+- **Auditor externo de Auditorías**: `auditoria_del_alcance` busca por id, empresa y origen en una consulta (antes
+  cargaba hasta 500 auditorías por petición y filtraba en Python).
+- **Restablecer la clave del portal**: cada cuenta encontrada por correo se avisa y audita dentro de `con_empresa`.
+
+Vigilante `tests/test_rutas_con_sesion_de_sistema_106.py`: cada uso con su fila (y al revés), cada fila con motivo,
+la ruta existe, y acceso cruzado (credencial de A con id de B) en auditor externo, certificaciones, disparador de
+webhooks, BI embebido, OAuth de colaboración y Teams.
+
+### 10.2 El rol de la aplicación no borra auditoría (PENDIENTE 107)
+
+Antes `rls.crear_rol` daba `INSERT, UPDATE, DELETE` sobre todas las tablas: el rol de la aplicación podía insertar un
+permiso en `audit_log_purge_permits` y borrar el registro de auditoría de cualquier empresa. Ahora:
+
+- `rls.crear_rol` termina con `quitar_borrado_de_auditoria`: **REVOKE DELETE, TRUNCATE** de `audit_logs` e
+  **INSERT, UPDATE, DELETE, TRUNCATE** de `audit_log_purge_permits` (`REVOCADO_AL_ROL_DE_APLICACION`). El `UPDATE` de
+  `audit_logs` se mantiene (los triggers solo dejan poner `user_id` a NULL y encadenar).
+- La purga legítima (`baja_de_empresa_service.purgar`) llama a `purgar_auditoria_de_empresa(org)`, función
+  `SECURITY DEFINER` del dueño del esquema (`search_path` fijo, `REVOKE ALL FROM PUBLIC`, `GRANT EXECUTE` solo al rol
+  de la aplicación) que se niega si la empresa no tiene la cuarentena vencida (`deletion_purge_after <= now()`, el
+  criterio de `purgar_caducadas`) o tiene un bloqueo legal activo. El permiso se abre y se borra dentro de la propia
+  función. En SQLite (desarrollo y pruebas) sigue el permiso de siempre.
+- Vigilante `tests/test_auditoria_sin_borrado_107.py` (estático y, con `scripts/test_postgres.py`, con los dos roles).
+
+### 10.3 `client_user_projects` con empresa y RLS (PENDIENTE 108)
+
+La tabla de proyectos de cada usuario del portal no tenía `organization_id` ni política, y el alta buscaba cada
+proyecto con una consulta sin mirar su empresa (N+1 y, para un superadmin sin filtro, acceso a un proyecto ajeno).
+
+- Columna `organization_id` NOT NULL con clave ajena en cascada, índice y política `aislamiento_por_empresa` (migración
+  383; la rellena con la empresa del usuario del portal y **borra los enlaces a proyectos de otra empresa**, que se
+  cuentan en el registro de la migración).
+- `_proyectos_de_la_empresa` valida todos los ids en una consulta acotada a la empresa del usuario del portal (alta:
+  400 `proyecto_no_encontrado`; edición: 404) y `_enlazar_proyectos` escribe los que faltan en un solo INSERT con la
+  empresa. Antes un id ajeno o inexistente se ignoraba en silencio.

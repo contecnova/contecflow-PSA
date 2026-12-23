@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 from app.core.config import settings
+from app.services.s3_service import borrar_carpeta_local
 
 RAIZ = Path(__file__).resolve().parents[3] / settings.UPLOAD_DIR / "reuniones"
 
@@ -49,5 +50,4 @@ def borrar(clave: str) -> bool:
 
 def borrar_prefijo(prefijo: str) -> int:
     """Borra la carpeta `prefijo` entera (`<empresa>/`). PENDIENTE 99: la baja de una empresa."""
-    from app.services.s3_service import borrar_carpeta_local
     return borrar_carpeta_local(RAIZ, prefijo)

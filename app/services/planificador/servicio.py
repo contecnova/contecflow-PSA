@@ -31,6 +31,8 @@ from app.models.task import Task, TaskStatus
 from app.services.planificador.calendario import Calendario, cargar_calendarios
 from app.services.planificador.cpm import RESTRICCIONES, ResultadoPlan, TareaPlan, Vinculo, calcular
 from app.core.codigos_de_error import error
+from app.services.politica_de_visibilidad import exigir_proyecto_visible
+from app.services.tasks.queries import project_for_user
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +41,6 @@ logger = logging.getLogger(__name__)
 
 def proyecto_visible(db: Session, user, project_id: str) -> Project:
     """El proyecto, si es de la empresa del usuario y este lo ve. 404 si no."""
-    from app.services.politica_de_visibilidad import exigir_proyecto_visible
-    from app.services.tasks.queries import project_for_user
 
     proyecto = project_for_user(db, project_id, user) if user is not None else (
         db.query(Project).filter(Project.id == project_id).first())
@@ -117,6 +117,7 @@ def _tarea_plan(t: Task, cal: Calendario) -> TareaPlan:
 
 
 def _umbrales(db: Session, org_id: Optional[str]) -> tuple[float, float]:
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     critico = get_runtime_float(db, "PLANNING_CRITICAL_FLOAT_DAYS", org_id) or 0.0
     casi = get_runtime_float(db, "PLANNING_NEAR_CRITICAL_FLOAT_DAYS", org_id) or 0.0
@@ -219,6 +220,7 @@ def recalcular_si_procede(db: Session, project_id: Optional[str]) -> None:
 
 def aplicar_plan(db: Session, user, project_id: str) -> dict:
     """Mueve las tareas no terminadas a sus fechas tempranas (replanificar)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     proyecto = proyecto_visible(db, user, project_id)
@@ -264,6 +266,7 @@ def _plan_vacio(proyecto: Project) -> dict:
 def _payload(db: Session, proyecto: Project, tareas: list[Task], plan: list[TareaPlan],
              resultado: ResultadoPlan, cal_empresa: Calendario, vinculos: list[Vinculo],
              umbral_casi: float) -> dict:
+    # import tardío: ciclo con app.services.baselines_service
     from app.services.baselines_service import fechas_de_linea_base_vigente
 
     por_id = {t.id: t for t in tareas}

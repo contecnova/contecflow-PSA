@@ -18,13 +18,14 @@ from typing import Optional
 from sqlalchemy import and_, false, true
 
 from app.services.conocimiento.fuentes import _texto
+from app.db.session import sin_filtro_de_tenant
+from app.models.lecciones import Leccion
+from app.services.lecciones import predicado_visibles
 
 FUENTE = "leccion"
 
 
 def _leccion(db, org, leccion_id):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.lecciones import Leccion
     with sin_filtro_de_tenant(db):
         return db.query(Leccion).filter(Leccion.id == leccion_id, Leccion.organization_id == org).first()
 
@@ -42,8 +43,6 @@ def cargar(db, org, leccion_id):
 
 
 def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
-    from app.models.lecciones import Leccion
-    from app.services.lecciones import predicado_visibles
     union = and_(F.fuente == FUENTE, F.fuente_id == Leccion.id, Leccion.organization_id == F.organization_id)
     if user is None:
         return Leccion, union, false()
@@ -52,7 +51,6 @@ def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
 
 
 def clasificaciones(db, user, ids, mapa=None) -> dict:
-    from app.models.lecciones import Leccion
     if not ids:
         return {}
     return {l.id: clasificacion_de(l) for l in db.query(Leccion).filter(Leccion.id.in_(list(ids)))}
@@ -63,12 +61,10 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 
 def pendientes(db, org, limite: int) -> list[str]:
-    from app.models.lecciones import Leccion
     return _texto.pendientes_por_fecha(db, org, FUENTE, Leccion, [], limite)
 
 
 def todos(db, org) -> list[str]:
-    from app.models.lecciones import Leccion
     return [i for (i,) in db.query(Leccion.id).filter(Leccion.organization_id == org)]
 
 

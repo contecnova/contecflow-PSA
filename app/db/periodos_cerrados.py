@@ -19,6 +19,7 @@ from typing import Iterable, Optional
 
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import error
 
 _CACHE = "periodos_cerrados_flush"
 
@@ -32,8 +33,11 @@ MANTENIDOS_POR_EL_PROGRAMA = frozenset({
 
 
 def _modelos():
+    # import tardío: ciclo con app.models.billing_reports
     from app.models.billing_reports import Invoice, InvoiceLine
+    # import tardío: ciclo con app.models.expenses
     from app.models.expenses import Expense
+    # import tardío: ciclo con app.models.imputation
     from app.models.imputation import Imputation
     return {Imputation: ("imputaciones", "date"), Expense: ("gastos", "expense_date"),
             Invoice: ("facturas", "issue_date"), InvoiceLine: ("facturas", None)}
@@ -74,6 +78,7 @@ def _solo_libres(session: Session, obj) -> bool:
 def _cerrados(session: Session, org: str, ambito: str) -> set:
     cache = session.info.setdefault(_CACHE, {})
     if (org, ambito) not in cache:
+        # import tardío: ciclo con app.models.cierre_de_periodos
         from app.models.cierre_de_periodos import PeriodoCerrado as P
         with session.no_autoflush:
             filas = session.query(P.anio, P.mes).filter(P.organization_id == org, P.ambito == ambito).all()
@@ -82,6 +87,7 @@ def _cerrados(session: Session, org: str, ambito: str) -> set:
 
 
 def _factura_de(session: Session, linea) -> Optional[object]:
+    # import tardío: ciclo con app.models.billing_reports
     from app.models.billing_reports import Invoice
     factura = getattr(linea, "invoice", None)
     if factura is None and getattr(linea, "invoice_id", None):
@@ -96,13 +102,13 @@ def _comprobar(session: Session, org: Optional[str], ambito: str, fechas: Iterab
     cerrados = _cerrados(session, org, ambito)
     for f in fechas:
         if (f.year, f.month) in cerrados:
-            from app.core.codigos_de_error import error
             raise error(409, "periodo_cerrado", ambito=ambito, periodo=f"{f.year}-{f.month:02d}")
 
 
 def antes_de_guardar(session: Session, flush_context, instances) -> None:
     session.info.pop(_CACHE, None)
     modelos = _modelos()
+    # import tardío: ciclo con app.models.billing_reports
     from app.models.billing_reports import Invoice, InvoiceLine
     for nombre, grupo in (("new", session.new), ("dirty", session.dirty), ("deleted", session.deleted)):
         for obj in grupo:

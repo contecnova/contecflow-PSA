@@ -24,6 +24,11 @@ from app.models.mfa import (
     PDFExportJob,
 )
 from app.core.codigos_de_error import ErrorConCodigo
+import re
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.models.billing_reports import Invoice
+from app.services.textos_de_salida import nombre_de_marca, texto
+from xml.sax.saxutils import escape
 
 _logger = logging.getLogger(__name__)
 
@@ -36,7 +41,6 @@ _logger = logging.getLogger(__name__)
 # la generacion. Todo texto ajeno va escapado.
 
 def _texto(valor) -> str:
-    from xml.sax.saxutils import escape
     return escape(str(valor if valor is not None else ""))
 
 
@@ -49,7 +53,6 @@ def _color_seguro(valor: Optional[str], defecto: str = "#1C2833") -> str:
 
 def _nombre_seguro(valor: Optional[str]) -> str:
     """Para nombres de fichero y el PDF minimo: solo letras, digitos, `_` y `-`."""
-    import re
     return re.sub(r"[^A-Za-z0-9_-]", "_", str(valor or ""))[:60] or "export"
 
 
@@ -59,14 +62,13 @@ def _pdf_de_factura(source_id: str, params: dict, db: Session) -> Optional[bytes
     Auditoria 2026-11 (hallazgo 23): aqui habia un segundo generador de
     factura —sin NIF, sin direccion, con `€` fijo— duplicando a `invoice_pdf`.
     """
-    from app.models.billing_reports import Invoice
     from app.services import invoice_pdf
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import PALETA_DE_FACTURA, marca_de_organizacion
 
     invoice = db.query(Invoice).filter(Invoice.id == source_id).first()
     if not invoice:
         return None
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
     marca = marca_de_organizacion(
         db, getattr(invoice, "organization_id", None), base=PALETA_DE_FACTURA,
         nombre_por_defecto=params.get("company_name") or NOMBRE_DEL_PRODUCTO,
@@ -86,8 +88,8 @@ def generate_pdf(export_type: str, source_id: Optional[str], params: dict, db: S
         pdf = _pdf_de_factura(source_id, params, db)
         if pdf is not None:
             return pdf
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import formatear_fecha, idioma_de_salida, sello_de_hora
-    from app.services.textos_de_salida import nombre_de_marca, texto
     org_id = params.get("org_id") or (getattr(db, "info", None) or {}).get("organization_id")
     idioma = idioma_de_salida(db, org_id=org_id, preferido=params.get("idioma"))
     marca = params.get("company_name") or nombre_de_marca(db, org_id)

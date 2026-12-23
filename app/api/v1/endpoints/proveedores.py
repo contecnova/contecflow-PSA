@@ -33,6 +33,8 @@ from app.schemas.proveedores import (
 from app.services.proveedores import (
     consumo, contratos, facturacion, ficha, grc, medicion, paquetes, portal, referencias, rendimiento, servicios, tipos,
 )
+import calendar
+from app.core.codigos_de_error import error
 
 router = APIRouter()
 # Guardas por capacidad (19-11-2026, `app.core.deps.requiere_capacidad`), explicitas en
@@ -45,7 +47,6 @@ def _set(payload) -> dict:
 
 
 def _periodo(desde: Optional[date], hasta: Optional[date]) -> tuple[date, date]:
-    import calendar
 
     from app.core import timeutil
     hoy = timeutil.today()
@@ -181,7 +182,6 @@ def terminar_contrato(cid: str, db: Session = Depends(get_db), u: User = Depends
 def crear_linea(cid: str, payload: LineaIn, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("proveedores.gestionar"))):
     c = contratos.exigir(db, cid, None)  # tambien plantillas
     if not c.is_template and c.status in ("terminated", "expired"):
-        from app.core.codigos_de_error import error
         raise error(409, "proveedor_contrato_cerrado")
     return APIResponse.ok(data=contratos.crear_linea(db, c, _set(payload), u))
 
@@ -312,7 +312,7 @@ def adjuntar_al_informe(rid: str, request: Request, file: UploadFile = File(...)
                         u: User = Depends(requiere_capacidad("proveedores.gestionar"))):
     enforce_abac(db, u, "supplier_report", rid, action="update")
     r = _informe(db, rid)
-    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT)
+    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT, antivirus=False)   # 121: en guardar_adjunto
     return APIResponse.ok(data=portal.guardar_adjunto(
         db, u, ficha.exigir(db, r.subcontractor_id), r, safe_filename(file.filename), file.content_type or "",
         contenido, ip_del_cliente(request), via="internal"))

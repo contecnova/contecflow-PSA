@@ -13,6 +13,11 @@ from pathlib import Path
 from app.core.config import settings
 
 from app.core.codigos_de_error import ErrorConCodigo
+import os
+from app.core.outbound_url import validar_url_o_valueerror
+from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
+from app.models.alert import Alert
+from app.models.billing_reports import ApprovalRequest
 
 
 ALLOWED_TERRAFORM_COMMANDS = {"plan", "apply", "destroy"}
@@ -96,7 +101,6 @@ _ENTORNO_PERMITIDO = ("PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "TEMP", "TMP"
 
 
 def _entorno_minimo() -> dict:
-    import os
     env = {k: os.environ[k] for k in _ENTORNO_PERMITIDO if k in os.environ}
     env["TF_IN_AUTOMATION"] = "1"
     env["ANSIBLE_NOCOLOR"] = "1"
@@ -186,10 +190,9 @@ def _destroy_aprobado(org_id: str, context: dict) -> None:
     aprobacion = context.get("destroy_approval_id")
     if not aprobacion:
         raise ErrorConCodigo("aprovisionamiento_destroy_sin_aprobacion")
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.models.billing_reports import ApprovalRequest
     with SessionLocal() as s:
-        from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
         _fijar_contexto(s, org_id, "aprovisionamiento sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         ok = s.query(ApprovalRequest.id).filter(
             ApprovalRequest.id == str(aprobacion), ApprovalRequest.organization_id == org_id,
@@ -205,7 +208,6 @@ def _validate_provision_url(url: str) -> None:
     Ahora delega en `app.core.outbound_url` (HTTPS obligatorio) y lanza
     `ErrorConCodigo` (un `ValueError`), como antes.
     """
-    from app.core.outbound_url import validar_url_o_valueerror
 
     validar_url_o_valueerror(url, field="Provision URL", require_https=True)
 
@@ -236,6 +238,7 @@ def _execute_provision_action(config: dict, context: dict) -> dict:
     timeout_seconds = int(config.get("timeout_seconds", 15))
 
     started = datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
     with cliente_httpx(timeout=timeout_seconds) as client:
         resp = client.request(method, url, headers=headers, json=payload)
@@ -346,7 +349,7 @@ def _execute_step_action(config: dict, context: dict, db) -> dict:
         if org:
             context = {**context, "organization_id": org}
     if action_type == "create_alert":
-        from app.models.alert import Alert
+        # import tardío: ciclo con app.services.alert_service
         from app.services.alert_service import derive_alert_org_id
 
         db.add(
@@ -369,7 +372,9 @@ def _execute_step_action(config: dict, context: dict, db) -> dict:
         return {"ok": True, "action_type": action_type}
 
     if action_type == "notify_role":
+        # import tardío: los tests sustituyen `notify_role`
         from app.services.notifications import notify_role
+        # import tardío: ciclo con app.services.alert_service
         from app.services.alert_service import derive_alert_org_id
 
         notify_role(

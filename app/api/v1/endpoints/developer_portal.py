@@ -36,6 +36,8 @@ from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoSecreto, TextoToken, TextoUrl, largo_de_columna
 from pydantic import Field
+from app.db.session import con_empresa, contexto_de_sistema, publicar_empresa
+from app.services.audit import auditar_y_confirmar
 
 router = APIRouter(prefix="/developer", tags=["Developer Portal"])
 
@@ -173,7 +175,6 @@ def rotate_secret(app_id: str, db: Session = Depends(get_db), current_user: User
     raw_secret = secrets.token_urlsafe(32)
     svc.rotate_app_secret(db, app, _hash_secret(raw_secret))
     # Revisión GRC 2026-11b: rotar el secreto de cliente OAuth no dejaba rastro.
-    from app.services.audit import auditar_y_confirmar
     auditar_y_confirmar(db, current_user, "SECRET_ROTATED", "oauth_app", app.id, app.client_id)
     return APIResponse.ok(data={"client_id": app.client_id, "client_secret": raw_secret})
 
@@ -187,7 +188,6 @@ def oauth_token(
 ):
     # Auditoría 22-11-2026: ruta anónima; la app se busca entre empresas
     # (contexto de sistema declarado) y el token se emite en la de la app.
-    from app.db.session import con_empresa, contexto_de_sistema
     with contexto_de_sistema(db, "oauth_client_credentials"):
         app = svc.get_app_by_client_id(db, payload.client_id)
     if not app or not _verify_secret(payload.client_secret, app.client_secret_hash):
@@ -253,7 +253,6 @@ def revoke_token(
     if not auth.startswith("Bearer "):
         raise error_http(401, "oauth_token_bearer_requerido", detail="Token requerido en cabecera Authorization: Bearer <token>")
     raw_token = auth.removeprefix("Bearer ").strip()
-    from app.db.session import contexto_de_sistema
     with contexto_de_sistema(db, "oauth_revocar_por_huella"):
         token = svc.get_token_by_hash(db, huella(raw_token))
         if token:
@@ -277,6 +276,9 @@ def oauth_userinfo(
     vence = token_obj.expires_at
     if vence and (vence if vence.tzinfo else vence.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc):
         raise error_http(401, "token_caducado", detail="Token expirado")
+    # PENDIENTE 106 (22-12-2026): el token dice la empresa; la ficha se lee en ella (filtro del ORM, que admite al
+    # usuario por pertenencia, y RLS). Corta si la empresa está desactivada.
+    publicar_empresa(db, getattr(token_obj, "organization_id", None))
 
     user = svc.get_user_by_id(db, token_obj.user_id)
     if not user:

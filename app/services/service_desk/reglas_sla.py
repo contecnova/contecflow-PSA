@@ -23,6 +23,8 @@ from sqlalchemy.orm import Session
 
 from app.models.service_desk import OLATarget, SLAPolicy, SLARule, Ticket
 from app.core.codigos_de_error import error
+from app.models.service_desk import AgentGroup
+from app.services.sla_service import calculate_sla_due
 
 PRIORIDADES = ("p1_critical", "p2_high", "p3_medium", "p4_low")
 TIPOS_DE_TICKET = ("incident", "service_request", "change", "problem", "question")
@@ -48,7 +50,6 @@ def regla_que_aplica(db: Session, ticket: Ticket) -> Optional[SLARule]:
 
 def aplicar_regla(db: Session, ticket: Ticket) -> Optional[SLARule]:
     """Fija los plazos del ticket con la regla que encaja, desde su apertura. Devuelve la regla."""
-    from app.services.sla_service import calculate_sla_due
 
     regla = regla_que_aplica(db, ticket)
     if regla is None or (regla.response_hours is None and regla.resolution_hours is None):
@@ -139,7 +140,6 @@ def borrar_regla(db: Session, org_id, regla_id: str) -> None:
 
 
 def ola_de_la_cola(db: Session, org_id, group_id: str) -> dict:
-    from app.models.service_desk import AgentGroup
     grupo = db.query(AgentGroup).filter(AgentGroup.id == group_id, AgentGroup.organization_id == org_id).first()
     if grupo is None:
         raise error(404, "no_encontrado", detail="Cola no encontrada", que="cola")

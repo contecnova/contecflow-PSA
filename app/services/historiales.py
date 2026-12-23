@@ -25,6 +25,9 @@ from typing import Any, Iterable, Optional
 from sqlalchemy.orm import Session
 
 from app.models.enterprise import AuditLog
+from app.models.user import User
+from app.services.audit import metadatos as _m, valores
+from app.services.textos_de_salida import texto
 
 #: Revisión que importó los historiales antiguos (sus entradas llevan `metadata.bloque` = esto).
 BLOQUE_DE_IMPORTACION = "256_historiales_de_producto_en_cadena"
@@ -50,7 +53,7 @@ def anotar(db: Session, *, recurso: str, ficha_id: Optional[str], accion: str, o
     `con_valores`: si se guardan `old_values`/`new_values` como `{campo: valor}` (aunque el valor sea
     `None`). `organization_id` explícita: los barridos de fondo trabajan sin empresa en la sesión.
     """
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     usuario = None
     if actor_id:
@@ -72,13 +75,11 @@ def anotar(db: Session, *, recurso: str, ficha_id: Optional[str], accion: str, o
 
 
 def metadatos(entrada: AuditLog) -> dict:
-    from app.services.audit import metadatos as _m
     return _m(entrada)
 
 
 def valor(entrada: AuditLog, lado: str, clave: Optional[str]) -> Any:
     """El valor `clave` de `old_values` (`lado="old"`) o `new_values` (`lado="new"`)."""
-    from app.services.audit import valores
     bruto = valores(entrada.old_values if lado == "old" else entrada.new_values)
     if not isinstance(bruto, dict):
         return None
@@ -120,7 +121,6 @@ def antiguas_primero(q):
 
 def usuarios(db: Session, ids: Iterable[Optional[str]]) -> dict:
     """id → `User` de los actores de un lote de entradas (una consulta)."""
-    from app.models.user import User
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -130,7 +130,6 @@ def usuarios(db: Session, ids: Iterable[Optional[str]]) -> dict:
 
 def nombre_de_sistema(idioma: Optional[str] = None) -> str:
     """Quién figura cuando no hay persona (barridos, integraciones): por el catálogo de textos."""
-    from app.services.textos_de_salida import texto
     return texto("historial.sistema", idioma)
 
 

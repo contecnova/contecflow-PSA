@@ -14,10 +14,10 @@ from app.core.codigos_de_error import error
 from app.models.fde import ESTADOS_DE_ACTIVO, TIPOS_DE_ACTIVO
 from app.services.audit import audit_log
 from app.services.fde import comun
+from app.models.fde import ActivoReutilizable as A, ActivoUso as U, ClienteDespliegue as D
 
 
 def _usos(db, org: str, ids: list[str]) -> dict:
-    from app.models.fde import ActivoUso as U, ClienteDespliegue as D
     salida: dict[str, list] = {i: [] for i in ids}
     if not ids:
         return salida
@@ -42,7 +42,6 @@ def _ver(a, usos: list, autores: dict) -> dict:
 
 
 def listar(db, user, q: Optional[str] = None, tipo: Optional[str] = None, estado: Optional[str] = None) -> list[dict]:
-    from app.models.fde import ActivoReutilizable as A
     org = user.organization_id
     consulta = db.query(A).filter(A.organization_id == org)
     if tipo:
@@ -60,7 +59,6 @@ def listar(db, user, q: Optional[str] = None, tipo: Optional[str] = None, estado
 
 
 def _activo(db, org: str, codigo: str):
-    from app.models.fde import ActivoReutilizable as A
     a = db.query(A).filter(A.organization_id == org, A.codigo == comun.codigo_dado(codigo)).first()
     if a is None:
         raise error(404, "no_encontrado", que="activo")
@@ -72,7 +70,6 @@ def _vista(db, org: str, a) -> dict:
 
 
 def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
-    from app.models.fde import ActivoReutilizable as A
     org = user.organization_id
     a = _activo(db, org, codigo) if codigo else None
     gestion = comun.puede_gestionar(db, user)
@@ -105,7 +102,6 @@ def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
 
 
 def anotar_uso(db, user, codigo: str, datos: dict) -> dict:
-    from app.models.fde import ActivoUso as U, ClienteDespliegue as D
     org = user.organization_id
     a = _activo(db, org, codigo)
     c = comun.exigir_cuenta(db, user, datos.get("client_id"))
@@ -132,7 +128,6 @@ def anotar_uso(db, user, codigo: str, datos: dict) -> dict:
 
 
 def quitar_uso(db, user, codigo: str, uso_id: str) -> dict:
-    from app.models.fde import ActivoUso as U
     org = user.organization_id
     a = _activo(db, org, codigo)
     u = db.query(U).filter(U.organization_id == org, U.activo_id == a.id, U.id == uso_id).first()

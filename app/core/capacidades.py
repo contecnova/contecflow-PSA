@@ -519,12 +519,13 @@ def capacidades_de(db, user) -> list[str]:
     Superadmin: todas. Si no, las de su rol base menos las de módulos cerrados
     por su rol personalizado (o la fila de sistema de su rol).
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.core.modulos import vetados
     if getattr(user, "is_superadmin", False):
         return sorted(CAPACIDADES)
     rol = _valor(user.role)
     propias = {n for n, c in CAPACIDADES.items() if rol in c.roles}
     if db is not None:
-        from app.core.modulos import vetados
         cerrados = vetados(db, user)
         if cerrados:
             propias = {n for n in propias if CAPACIDADES[n].modulo not in cerrados}
@@ -536,18 +537,20 @@ def tiene(db, user, capacidad: str) -> bool:
 
     PENDIENTE 54: también si la tiene por una elevación temporal activa (`app/services/pam.py`); la guarda de la
     ruta (`RequiereCapacidad`) es la que deja el rastro de cada uso."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.pam import elevacion_para
     if capacidad not in CAPACIDADES:
         raise KeyError(capacidad)
     if capacidad in capacidades_de(db, user):
         return True
-    from app.services.pam import elevacion_para
     return elevacion_para(db, user, capacidad) is not None
 
 
 def capacidades_efectivas(db, user) -> list[str]:
     """Las de su rol y las elevadas ahora (PENDIENTE 54), para la pantalla (`/auth/me`)."""
-    propias = capacidades_de(db, user)
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.pam import capacidades_elevadas
+    propias = capacidades_de(db, user)
     return sorted(set(propias) | set(capacidades_elevadas(db, user)))
 
 

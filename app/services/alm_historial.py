@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.models.enterprise import AuditLog
 from app.services import historiales as H
 from app.services.audit import filtro_de_metadato
+from app.core.paginacion import paginar
 
 RECURSO_ACTIVO = H.RECURSO_ACTIVO_ALM
 RECURSO_EVENTO = H.RECURSO_EVENTO_ALM
@@ -141,7 +142,6 @@ def consulta_de_eventos(db: Session, *, license_id=None, asset_id=None, contract
 def historial_de_eventos(db: Session, *, license_id=None, asset_id=None, contract_id=None, holder_type=None,
                          holder_id=None, pagina=None):
     """`GET /alm/history`: quién tuvo qué, cuándo y por qué, con la forma de siempre (paginado)."""
-    from app.core.paginacion import paginar
     q = consulta_de_eventos(db, license_id=license_id, asset_id=asset_id, contract_id=contract_id,
                             holder_type=holder_type, holder_id=holder_id)
     cache: dict = {}

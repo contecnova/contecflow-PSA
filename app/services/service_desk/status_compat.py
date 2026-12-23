@@ -43,6 +43,6 @@ def sanitize_legacy_ticket_statuses(db: Session, org_id: Optional[str] = None) -
                     {"canonical": canonical, "legacy": legacy, "org": org_id},
                 )
             updated_rows += int(result.rowcount or 0)
-        except Exception:
+        except Exception:  # motivo: estado heredado sin filas o ya limpio
             logger.debug("sanitize_legacy_ticket_statuses: skipped %s (no rows or already clean)", legacy)
     return updated_rows

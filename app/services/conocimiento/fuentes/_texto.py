@@ -18,6 +18,7 @@ from sqlalchemy import and_, func, or_
 from app.services.conocimiento.extraer import Bloque, Extraccion
 from app.services.conocimiento.fuentes._base import Origen
 from app.services.conocimiento.trocear import huella
+from app.models.conocimiento import ConocimientoIndexado as E
 
 
 def extraccion(texto: str) -> Extraccion:
@@ -40,7 +41,6 @@ def origen(fuente: str, fuente_id: str, titulo: str, texto: str, clasificacion: 
 
 
 def pendientes_por_fecha(db, org: str, fuente: str, Modelo, condiciones: list, limite: int) -> list[str]:
-    from app.models.conocimiento import ConocimientoIndexado as E
     cambio = func.coalesce(Modelo.updated_at, Modelo.created_at)
     q = (db.query(Modelo.id)
          .outerjoin(E, and_(E.organization_id == Modelo.organization_id, E.fuente == fuente, E.fuente_id == Modelo.id))

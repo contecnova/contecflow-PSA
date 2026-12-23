@@ -31,6 +31,16 @@ from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.models.service_desk.tickets import Ticket as _Ticket, TicketComment
+from app.models.user import UserRole
+from app.services.etiquetas_legibles import etiquetas, tipo_normalizado
+from app.services.project_service import scope_projects_query
+from app.services.service_desk.comment_service import add_internal_comment
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
+from app.services.service_desk.ticket_query_service import escapar_like
+from app.services.tasks.queries import build_task_list_query
+from app.services.vistas_guardadas import AMBITOS_PROPIOS
+from sqlalchemy import and_
 
 
 # ── Wiki page serialisers ─────────────────────────────────────────────────────
@@ -160,15 +170,13 @@ def parse_nql(nql: str) -> dict:
 # Quien ve todos los proyectos de la empresa (gestión) no cambia.
 
 def acotar_espacios(q, db, viewer):
-    from sqlalchemy import and_
     from app.services import politica_de_visibilidad as _vis
     if not _vis.solo_proyectos_propios(viewer):
         return q
-    from app.services.project_service import scope_projects_query
     visibles = scope_projects_query(db.query(Project.id), db, viewer).subquery()
     sin_proyecto = WikiSpace.project_id.is_(None)
     if _vis.es_externo(viewer):
-        sin_proyecto = and_(sin_proyecto, WikiSpace.is_public == True)  # noqa: E712
+        sin_proyecto = and_(sin_proyecto, WikiSpace.is_public == True)
     return q.filter(or_(WikiSpace.project_id.in_(db.query(visibles.c.id)), sin_proyecto))
 
 
@@ -203,7 +211,7 @@ def acotar_plantillas(q, viewer):
     que un espacio sin proyecto. La plantilla interna las ve todas; el externo,
     solo las del sistema (no son contenido de la empresa)."""
     from app.services import politica_de_visibilidad as _vis
-    return q.filter(_WT.is_system == True) if _vis.es_externo(viewer) else q  # noqa: E712
+    return q.filter(_WT.is_system == True) if _vis.es_externo(viewer) else q
 
 
 def _ve_proyecto_de_hilo(db, viewer, entity_id: str) -> None:
@@ -214,12 +222,12 @@ def _ve_proyecto_de_hilo(db, viewer, entity_id: str) -> None:
 
 
 def _ve_tarea_de_hilo(db, viewer, entity_id: str) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.task_service import get_task_record
     get_task_record(db, entity_id, viewer)
 
 
 def _ve_ticket_de_hilo(db, viewer, entity_id: str) -> None:
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     get_scoped_ticket_or_404(db, viewer, entity_id)
 
 
@@ -238,7 +246,6 @@ def exigir_lectura_de_hilo(db, viewer, entity_type: str, entity_id: str) -> str:
     """Segunda auditoría 2026-11: los comentarios en hilo (`/epics/comments`) solo
     pedían sesión. Ahora hay que poder leer la entidad dueña, con su alcance.
     Devuelve el id resuelto (una tarea o un ticket se pueden pedir por código)."""
-    from app.models.user import UserRole
     resuelto = _resolve_threaded_entity_id(entity_type, entity_id, db)
     guarda = _LECTURA_DE_HILO.get(entity_type)
     if guarda is not None:
@@ -259,7 +266,7 @@ def list_wiki_spaces(project_id, db, viewer) -> list:
     # PENDIENTE 78 (13-12-2026): el número de páginas con un COUNT agrupado; antes se cargaban todas las
     # páginas de todos los espacios, con su contenido, solo para contarlas (180 ms con la demo).
     paginas = dict(db.query(WikiPage.space_id, func.count(WikiPage.id)).filter(
-        WikiPage.space_id.in_([s.id for s in espacios]), WikiPage.is_active == True,  # noqa: E712
+        WikiPage.space_id.in_([s.id for s in espacios]), WikiPage.is_active == True,
     ).group_by(WikiPage.space_id).all()) if espacios else {}
     return [
         {"id": s.id, "name": s.name, "slug": s.slug,
@@ -282,7 +289,7 @@ def update_wiki_space(space_id: str, data: dict, db) -> dict:
     s = db.query(WikiSpace).filter(WikiSpace.id == space_id, WikiSpace.is_active == True).first()
     if not s: raise error(404, "no_encontrado", detail="Espacio no encontrado", que="espacio")
     slug = data.get("slug")
-    if slug and slug != s.slug and db.query(WikiSpace.id).filter(WikiSpace.slug == slug, WikiSpace.is_active == True).first():  # noqa: E712
+    if slug and slug != s.slug and db.query(WikiSpace.id).filter(WikiSpace.slug == slug, WikiSpace.is_active == True).first():
         raise error(400, "espacio_ya_existe", detail=f"Ya existe un espacio con slug '{slug}'", slug=slug)
     for k, v in data.items(): setattr(s, k, v)
     db.commit(); db.refresh(s)
@@ -309,6 +316,7 @@ def delete_wiki_space(space_id: str, db) -> dict:
 
 def _al_indice(db, page) -> None:
     """Gestor documental F4 (30-11-2026): el índice común (fuente `wiki`) la indexa o la retira tras confirmar."""
+    # import tardío: ciclo con app.services.conocimiento.eventos
     from app.services.conocimiento.eventos import fuente_cambiada
     fuente_cambiada(db, "wiki", page.id, page.organization_id)
 
@@ -500,7 +508,7 @@ def create_wiki_template(name: str, description, icon, content, created_by_id, d
 def _hilo_de_pagina(db, page_id: str):
     return (db.query(ThreadedComment)
             .filter(ThreadedComment.entity_type == "wiki_page", ThreadedComment.entity_id == page_id,
-                    ThreadedComment.parent_id == None, ThreadedComment.is_active == True)  # noqa: E711,E712
+                    ThreadedComment.parent_id == None, ThreadedComment.is_active == True)
             .options(_jl(ThreadedComment.replies))
             .order_by(ThreadedComment.created_at).all())
 
@@ -535,14 +543,14 @@ def pagina_del_comentario_wiki(comment_id: str, db) -> Optional[str]:
     """La página wiki de un comentario (para comprobar que quien lo toca la ve)."""
     fila = db.query(ThreadedComment.entity_id).filter(
         ThreadedComment.id == comment_id, ThreadedComment.entity_type == "wiki_page",
-        ThreadedComment.is_active == True).first()  # noqa: E712
+        ThreadedComment.is_active == True).first()
     return fila[0] if fila else None
 
 
 def resolve_wiki_page_comment(comment_id: str, db) -> dict:
     c = db.query(ThreadedComment).filter(
         ThreadedComment.id == comment_id, ThreadedComment.entity_type == "wiki_page",
-        ThreadedComment.is_active == True).first()  # noqa: E712
+        ThreadedComment.is_active == True).first()
     if not c: raise error(404, "no_encontrado", detail="Comentario no encontrado", que="comentario")
     c.is_resolved = True; db.commit()
     return {"resolved": True}
@@ -691,12 +699,10 @@ def get_roadmap_data(project_id: str, db) -> dict:
 #: `ilike` marca las condiciones que buscan por texto parcial; las demás son
 #: igualdad exacta.
 def _nql_tareas_visibles(db, viewer):
-    from app.services.tasks.queries import build_task_list_query
     return build_task_list_query(db, viewer)
 
 
 def _nql_proyectos_visibles(db, viewer):
-    from app.services.project_service import scope_projects_query
     return scope_projects_query(db.query(Project), db, viewer)
 
 
@@ -733,7 +739,7 @@ _ENTIDADES_NQL: dict[str, dict] = {
     },
     "epic": {
         "consulta": _nql_epicas_visibles,
-        "base": lambda: Epic.is_active == True,  # noqa: E712
+        "base": lambda: Epic.is_active == True,
         "campos": {
             "status":   (lambda: Epic.status, False),
             "priority": (lambda: Epic.priority, False),
@@ -753,7 +759,6 @@ def _condicion_nql(col, op: str, valor: str, parcial: bool):
     contiene); `IN`: uno de la lista separada por comas; `LIKE`: contiene;
     `>`/`<`: orden (texto o número, como compare la base).
     """
-    from app.services.service_desk.ticket_query_service import escapar_like
     patron = f"%{escapar_like(valor)}%"
     if op == "IN":
         return col.in_([v.strip() for v in valor.split(",") if v.strip()])
@@ -800,7 +805,6 @@ def list_saved_filters(entity_type, user_id, db) -> list:
     )
     # D-20: las vistas de vulnerabilidades y las búsquedas del chat viven en `saved_filters`
     # con su ámbito; tienen su propia pantalla y no son filtros NQL.
-    from app.services.vistas_guardadas import AMBITOS_PROPIOS
     q = q.filter(SavedFilter.entity_type.notin_(AMBITOS_PROPIOS))
     if entity_type:
         q = q.filter(SavedFilter.entity_type == entity_type)
@@ -810,7 +814,6 @@ def list_saved_filters(entity_type, user_id, db) -> list:
 
 
 def create_saved_filter(data: dict, created_by_id, db) -> dict:
-    from app.services.vistas_guardadas import AMBITOS_PROPIOS
     if data.get("entity_type") in AMBITOS_PROPIOS:
         raise error(422, "valor_no_valido", valor=data.get("entity_type"))
     f = SavedFilter(**data, created_by=created_by_id)
@@ -819,7 +822,6 @@ def create_saved_filter(data: dict, created_by_id, db) -> dict:
 
 
 def delete_saved_filter(filter_id: str, user_id, db) -> dict:
-    from app.services.vistas_guardadas import AMBITOS_PROPIOS
     f = db.query(SavedFilter).filter(
         SavedFilter.id == filter_id,
         SavedFilter.created_by == user_id,
@@ -903,7 +905,6 @@ def get_my_mentions(user_id, only_unread: bool, db) -> list:
             for u in users
         }
     # Sin ids a la vista (30-11-2026): la mención trae «código · título» de lo mencionado.
-    from app.services.etiquetas_legibles import etiquetas, tipo_normalizado
     org = db.query(User.organization_id).filter(User.id == user_id).scalar()
     por_tipo: dict = {}
     for m in mentions:
@@ -931,7 +932,6 @@ def mark_all_mentions_read(user_id, db) -> dict:
 def _hilo_del_ticket(ticket_id: str, db) -> list:
     """D-02: el hilo de un ticket es `sd_ticket_comments` (todo, públicos y notas internas: la
     guarda de lectura del ticket ya se aplicó). Forma de `/epics/comments`, sin respuestas."""
-    from app.models.service_desk.tickets import TicketComment
     filas = (db.query(TicketComment).filter(TicketComment.ticket_id == ticket_id)
              .order_by(TicketComment.created_at).all())
     salida = []
@@ -950,8 +950,6 @@ def _hilo_del_ticket(ticket_id: str, db) -> list:
 def _comentar_ticket(ticket_id: str, content: str, parent_id, created_by_id, db) -> dict:
     """D-02: comentar un ticket desde el hilo es una NOTA INTERNA en `sd_ticket_comments` (la
     misma tabla que ve el service desk; nunca sale al cliente ni cuenta como primera respuesta)."""
-    from app.models.service_desk.tickets import Ticket as _Ticket
-    from app.services.service_desk.comment_service import add_internal_comment
     if parent_id:
         raise error(422, "hilo_ticket_sin_respuestas")
     ticket = db.query(_Ticket).filter(_Ticket.id == ticket_id).first()

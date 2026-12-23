@@ -15,6 +15,7 @@ from app.core.abac_enforce import enforce_abac
 from app.core.uploads import UploadProfile, read_and_validate_upload
 from app.core.paginacion import Paginacion, exponer, lista_paginada, paginacion
 from app.core.responses import APIListResponse, APIResponse
+from app.schemas.salidas import GastoSalida, JustificantesDeGastoSalida, RepartoDeGastoSalida, TotalesDeGastosSalida, UrlFirmadaSalida
 from app.models.user import User
 from app.services.expense_service import (
     acotar_gasto_del_externo,
@@ -35,6 +36,11 @@ from app.services.expense_service import (
     next_expense_code as _next_code, serialize_expense as _expense_out,
 )
 from app.schemas.expenses import ExpenseIn, ExpenseCreate, ExpenseUpdate, ExpenseReviewPayload as ReviewPayload
+from app.api.descargas import respuesta_de_descarga
+from app.core.async_db import run_db
+from app.services.expense_service import query_my_expenses, query_pending_expenses, totales_de_lista
+from app.services.gastos_avanzados import gastos_de_proyecto
+from urllib.parse import quote
 
 router = APIRouter()
 
@@ -46,7 +52,7 @@ _ORDEN = Query(None, pattern="^(code|category|description|amount|status|expense_
 _DIRECCION = Query(None, pattern="^(asc|desc)$")
 
 
-@router.get("/my", response_model=APIListResponse[dict], summary="Mis gastos")
+@router.get("/my", response_model=APIListResponse[GastoSalida], summary="Mis gastos")
 def my_expenses(
     status: Optional[str] = None,
     project_id: Optional[str] = None,
@@ -68,7 +74,7 @@ def my_expenses(
     return lista_paginada(response, resultado.mapear(_expense_out))
 
 
-@router.get("/my/totals", summary="Totales de mis gastos con los mismos filtros (no solo la página)")
+@router.get("/my/totals", response_model=APIResponse[TotalesDeGastosSalida], summary="Totales de mis gastos con los mismos filtros (no solo la página)")
 def my_expenses_totals(
     status: Optional[str] = None,
     date_from: Optional[date] = None,
@@ -78,12 +84,11 @@ def my_expenses_totals(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from app.services.expense_service import query_my_expenses, totales_de_lista
     return APIResponse.ok(data=totales_de_lista(
         query_my_expenses(db, current_user.id, status, None, date_from, date_to, category, q)))
 
 
-@router.get("/pending", summary="Gastos pendientes de aprobación (PM/admin)")
+@router.get("/pending", response_model=APIListResponse[GastoSalida], summary="Gastos pendientes de aprobación (PM/admin)")
 def pending_expenses(
     project_id: Optional[str] = None,
     date_from: Optional[date] = None,
@@ -103,7 +108,7 @@ def pending_expenses(
     return lista_paginada(response, resultado.mapear(_expense_out))
 
 
-@router.get("/pending/totals", summary="Totales de los gastos pendientes con los mismos filtros")
+@router.get("/pending/totals", response_model=APIResponse[TotalesDeGastosSalida], summary="Totales de los gastos pendientes con los mismos filtros")
 def pending_expenses_totals(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
@@ -113,11 +118,10 @@ def pending_expenses_totals(
     current_user: User = Depends(requiere_capacidad("gastos.responsables")),
 ):
     enforce_abac(db, current_user, "expense", action="read")
-    from app.services.expense_service import query_pending_expenses, totales_de_lista
     return APIResponse.ok(data=totales_de_lista(query_pending_expenses(db, None, category, q, date_from, date_to)))
 
 
-@router.get("", summary="Listar todos los gastos (admin/PM) — alias de /team")
+@router.get("", response_model=APIListResponse[GastoSalida], summary="Listar todos los gastos (admin/PM) — alias de /team")
 def list_all_expenses_alias(
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
@@ -127,7 +131,7 @@ def list_all_expenses_alias(
     items = [_expense_out(e) for e in svc_list_all_expenses(db, cu, status, user_id)]
     return APIListResponse.ok(items=items, total=len(items))
 
-@router.get("/team", summary="Todos los gastos del equipo (admin/PM)")
+@router.get("/team", response_model=APIResponse[dict], summary="Todos los gastos del equipo (admin/PM)")
 def team_expenses(
     status: Optional[str] = None,
     project_id: Optional[str] = None,
@@ -158,14 +162,13 @@ def team_expenses(
     })
 
 
-@router.get("/summary/{project_id}", summary="Resumen de gastos por proyecto")
+@router.get("/summary/{project_id}", response_model=APIResponse[dict], summary="Resumen de gastos por proyecto")
 def project_expense_summary(
     project_id: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("gastos.responsables")),
 ):
     # Revisión 2026-11: con reparto entre proyectos cuenta la parte de este proyecto.
-    from app.services.gastos_avanzados import gastos_de_proyecto
     partes = gastos_de_proyecto(db, project_id)
     expenses = [e for e, _ in partes]
     total = sum(importe for _, importe in partes)
@@ -276,7 +279,7 @@ def export_expenses(
     current_user: User = Depends(requiere_capacidad("gastos.trabajar")),
 ):
     """Los responsables, los del equipo; los demás, solo los suyos (PENDIENTE 82)."""
-    from app.api.descargas import respuesta_de_descarga
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     propios = None if tiene(db, current_user, "gastos.responsables") else current_user.id
     return respuesta_de_descarga(
@@ -297,7 +300,6 @@ async def ocr_receipt(
     # bytes mágicos y que el tipo real coincida con el declarado, y acota el
     # tamaño ANTES de bufferizar el fichero completo.
     image_bytes = await read_and_validate_upload(file, UploadProfile.RECEIPT)
-    from app.core.async_db import run_db
     extracted = await run_db(svc_ocr_receipt, db, current_user, image_bytes, file.content_type)
     return APIResponse.ok(data={"ok": True, "extracted": extracted})
 
@@ -307,10 +309,10 @@ async def ocr_receipt(
 # vista previa del envío. La lógica vive en `gastos_avanzados.py` y
 # `gastos_politicas.py`.
 
-from pydantic import BaseModel, Field  # noqa: E402
+from pydantic import BaseModel, Field
 
-from app.services import gastos_avanzados as gav  # noqa: E402
-from app.services import gastos_politicas  # noqa: E402
+from app.services import gastos_avanzados as gav
+from app.services import gastos_politicas
 
 
 class ParteIn(BaseModel):
@@ -322,13 +324,13 @@ class TipoDeDocumentoIn(BaseModel):
     document_type: Optional[str] = Field(None, max_length=40)
 
 
-@router.get("/{expense_id}/policy-preview",
+@router.get("/{expense_id}/policy-preview", response_model=APIResponse[dict],
             summary="Qué pasará al enviar el gasto: políticas, niveles, avisos y documentos (sin efectos)")
 def policy_preview(expense_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.usar"))):
     return APIResponse.ok(data=gastos_politicas.previsualizar(db, current_user, expense_id))
 
 
-@router.get("/{expense_id}/attachments", summary="Justificantes y documentos del gasto")
+@router.get("/{expense_id}/attachments", response_model=APIResponse[JustificantesDeGastoSalida], summary="Justificantes y documentos del gasto")
 def list_attachments(expense_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
     # Externos como internos (16-11-2026): justificantes del gasto propio
     # (`gastos_avanzados._gasto`: el dueño o un gestor; si no, 404).
@@ -341,7 +343,6 @@ async def add_attachment(expense_id: str, file: UploadFile = File(...),
                          current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
     # Externos como internos (16-11-2026): solo sobre el gasto propio en borrador (`_gasto(editar=True)`).
     contenido = await read_and_validate_upload(file, UploadProfile.RECEIPT)
-    from app.core.async_db import run_db
     return APIResponse.ok(data=await run_db(gav.subir_adjunto, db, current_user, expense_id, contenido,
                                             file.filename or "justificante", file.content_type, document_type))
 
@@ -353,7 +354,7 @@ def set_attachment_type(attachment_id: str, body: TipoDeDocumentoIn, db: Session
     return APIResponse.ok(data=gav.tipar_adjunto(db, current_user, attachment_id, body.document_type))
 
 
-@router.get("/attachments/{attachment_id}/url", summary="URL firmada y de corta vida para ver el justificante")
+@router.get("/attachments/{attachment_id}/url", response_model=APIResponse[UrlFirmadaSalida], summary="URL firmada y de corta vida para ver el justificante")
 def attachment_url(attachment_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
     # Externos como internos (16-11-2026): solo de un gasto propio.
     return APIResponse.ok(data={"url": gav.url_de_adjunto(db, current_user, attachment_id)})
@@ -364,7 +365,6 @@ def attachment_file(attachment_id: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
     # D-27 (01-12-2026, docs/DOCUMENTOS.md §28): el justificante es un documento del gestor del módulo `gastos`;
     # mismo permiso que la URL firmada (solo de un gasto propio o como gestor).
-    from urllib.parse import quote
     contenido, nombre, mime = gav.fichero_de_adjunto(db, current_user, attachment_id)
     return Response(content=contenido, media_type=mime or "application/octet-stream",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre or 'justificante')}",
@@ -378,7 +378,7 @@ def delete_attachment(attachment_id: str, db: Session = Depends(get_db), current
     return APIResponse.ok(data={"ok": True})
 
 
-@router.get("/{expense_id}/allocations", summary="Reparto del gasto entre proyectos")
+@router.get("/{expense_id}/allocations", response_model=APIResponse[RepartoDeGastoSalida], summary="Reparto del gasto entre proyectos")
 def get_allocations(expense_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.usar"))):
     return APIResponse.ok(data={"items": gav.reparto(db, current_user, expense_id)})
 
@@ -390,6 +390,6 @@ def put_allocations(expense_id: str, body: list[ParteIn], db: Session = Depends(
 
 
 # La última: una ruta literal declarada después (p. ej. /export) quedaría tapada por esta.
-@router.get("/{expense_id}", summary="Un gasto (el propio, o cualquiera si se gestionan gastos)")
+@router.get("/{expense_id}", response_model=APIResponse[GastoSalida], summary="Un gasto (el propio, o cualquiera si se gestionan gastos)")
 def get_expense(expense_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
     return APIResponse.ok(data=_expense_out(gav.gasto_visible(db, current_user, expense_id)))

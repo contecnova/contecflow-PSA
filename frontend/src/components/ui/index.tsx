@@ -21,6 +21,8 @@ export type { EstadoDeErrorProps } from './EstadoDeError'
 export { default as Aviso } from './Aviso'
 export type { AvisoProps, TonoDeAviso } from './Aviso'
 export { default as IconButton } from './IconButton'
+export { default as MenuDeAcciones } from './MenuDeAcciones'
+export type { OpcionDeMenu, MenuDeAccionesProps } from './MenuDeAcciones'
 // 24-11-2026 (chat del portal completo): selector de emoji y texto con enlaces seguros.
 export { SelectorDeEmoji, REACCIONES_RAPIDAS, EMOJIS_DEL_SELECTOR } from './SelectorDeEmoji'
 export type { SelectorDeEmojiProps } from './SelectorDeEmoji'
@@ -83,7 +85,10 @@ export {
   TicketSelect, ProblemSelect, SubcontractorSelect, DocumentoSelect,
 } from './EntitySelect'
 
-export { useSort, SortableTH, CabeceraSinOrden, ariaSort, ViewToggle, FilterSelect, ActiveFilters } from './TableControls'
+export { useSort, useOrdenDeServidor, SortableTH, CabeceraSinOrden, ariaSort, ViewToggle, FilterSelect, ActiveFilters } from './TableControls'
+// PENDIENTE 138/154: listas por páginas (pie «Cargar más») y virtualizadas
+export { default as CargarMas } from './CargarMas'
+export { default as VirtualList } from './VirtualList'
 // Fechas propias del kit y periodo libre de los informes (16-11-2026)
 export { CampoFecha, CampoRangoDeFechas } from './SelectorDeFecha'
 export type { CampoFechaProps, CampoRangoDeFechasProps, TextosDeFecha } from './SelectorDeFecha'
@@ -997,3 +1002,6 @@ export { Drawer } from './Drawer'
 // Cambios sin guardar (23-11-2026): ver DESIGN_SYSTEM.md, seccion Modal / Drawer.
 export { useCambiosSinGuardar, useSinGuardarDelDialogo, avisarCambio, hayCambiosSinGuardar, cambiosGuardados, confirmarDescarte, EVENTO_CAMBIO } from './useCambiosSinGuardar'
 export type { CambiosSinGuardar, OpcionesSinGuardar, SinGuardarDelDialogo } from './useCambiosSinGuardar'
+// Puntos de corte (PENDIENTE 143, 22-12-2026): la escala única de anchos (GUIA_DE_DISENO §5.6).
+export { PUNTOS_DE_CORTE, ANCHOS_DE_CORTE, hasta, desde, ventanaHasta } from './puntosDeCorte'
+export type { PuntoDeCorte } from './puntosDeCorte'

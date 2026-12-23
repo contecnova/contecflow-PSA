@@ -34,12 +34,13 @@ from app.services.transaccion import confirmar
 from app.services.ticket_a_pr import config as _config
 from app.services.ticket_a_pr import servicio as _svc
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
+from app.core.network import extract_client_ip
+from app.services.ticket_a_pr.prueba import probar
 
 router = APIRouter()
 
 
 def _ip_ua(request: Request) -> tuple[Optional[str], Optional[str]]:
-    from app.core.network import extract_client_ip
     return extract_client_ip(request), (request.headers.get("user-agent") or "")[:300] or None
 
 
@@ -185,6 +186,7 @@ class ConfigIn(BaseModel):
 @router.patch("/config", summary="Cambiar la configuración o encender/apagar el módulo (auditado)")
 def cambiar_config(payload: ConfigIn, request: Request, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("ticket_pr.config"))):
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = current_user.organization_id
     datos = payload.model_dump(exclude_unset=True)
@@ -255,7 +257,6 @@ def borrar_repo(repo_id: str, db: Session = Depends(get_db),
 
 @router.post("/prueba", summary="Prueba de conexión real: Docker, imágenes, credencial Git y modelo (`verificado`)")
 async def prueba(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("ticket_pr.config"))):
-    from app.services.ticket_a_pr.prueba import probar
     return APIResponse.ok(data=await run_db(probar, db, current_user.organization_id))
 
 

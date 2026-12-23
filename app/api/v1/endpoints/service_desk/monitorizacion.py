@@ -11,6 +11,7 @@ from app.models.user import User
 from app.services.service_desk import monitoring_ingest as svc
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.services.webhooks_entrantes import procesar_de_proveedor
 
 router = APIRouter(tags=["Service Desk - Monitorización"])
 
@@ -34,7 +35,6 @@ def recibir(
     if not publicar_empresa(db, org_id):
         exigir_organizacion_activa(db, org_id)
     # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
-    from app.services.webhooks_entrantes import procesar_de_proveedor
     cuenta = procesar_de_proveedor(db, proveedor="monitorizacion", organization_id=org_id, evento=source[:50],
                                    cuerpo=payload,
                                    funcion=lambda: svc.procesar(db, org_id, source[:50], svc.leer(payload)))

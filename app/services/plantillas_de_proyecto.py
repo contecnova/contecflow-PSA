@@ -37,6 +37,17 @@ from app.models.advanced_config import (
 )
 from app.models.marketplace import TemplateDocument, TemplateRole
 from app.core.codigos_de_error import error
+from app.models.bookings import DependencyType, TaskDependency
+from app.models.documents import Document
+from app.models.pipeline import Risk
+from app.models.project import Project, ProjectMember, ProjectPhase
+from app.models.resources import Deliverable
+from app.models.task import Task, TaskPriority, TaskStatus
+from app.models.user import User
+from app.services.documentos.enlaces import de_la_ficha as _de_la_ficha
+from app.services.numbering import next_numbered_code
+from app.services.planificador.calendario import calendario_de_empresa
+from app.services.planificador.servicio import aplicar_plan, proyecto_visible
 
 TIPOS_DE_DEPENDENCIA = ("FS", "SS", "FF", "SF")
 
@@ -205,6 +216,7 @@ def crear(db: Session, user, datos: dict) -> ProjectTemplate:
     cada tarea puede llevar `key` (si no, «fase.tarea» por posición) y cada
     dependencia `predecessor`/`successor` con esas claves.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     if not (datos.get("name") or "").strip():
@@ -277,6 +289,7 @@ def _sincronizar_fases(db: Session, org, t: ProjectTemplate, fases: list[dict]) 
 
 def actualizar(db: Session, user, template_id: str, datos: dict) -> dict:
     """Cambia los datos de una plantilla y, si vienen, sus fases con tareas, riesgos y entregables."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     propia(db, user, template_id)
     t = _cargar(db, ProjectTemplate.id == template_id).first()
@@ -298,6 +311,7 @@ def actualizar(db: Session, user, template_id: str, datos: dict) -> dict:
 
 
 def borrar(db: Session, user, template_id: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     t = propia(db, user, template_id)
     t.is_active = False
@@ -310,16 +324,8 @@ def borrar(db: Session, user, template_id: str) -> dict:
 
 def aplicar(db: Session, user, template_id: str, project_id: str, inicio: Optional[date] = None) -> dict:
     """Copia la plantilla en un proyecto y planifica sus fechas con el CPM."""
-    from app.models.bookings import DependencyType, TaskDependency
-    from app.models.pipeline import Risk
-    from app.models.project import Project, ProjectMember, ProjectPhase
-    from app.models.resources import Deliverable
-    from app.models.task import Task, TaskPriority, TaskStatus
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.numbering import next_numbered_code
-    from app.services.planificador.calendario import calendario_de_empresa
-    from app.services.planificador.servicio import aplicar_plan, proyecto_visible
 
     propia(db, user, template_id)
     proyecto: Project = proyecto_visible(db, user, project_id)
@@ -401,8 +407,7 @@ def aplicar(db: Session, user, template_id: str, project_id: str, inicio: Option
 def instanciar(db: Session, user, template_id: str, datos: dict) -> dict:
     """Proyecto nuevo desde una plantilla (lo que hacía «instantiate»)."""
     from app.core.config import settings
-    from app.models.project import Project
-    from app.services.numbering import next_numbered_code
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
 
     t = propia(db, user, template_id)
@@ -434,16 +439,6 @@ def crear_desde_proyecto(db: Session, user, project_id: str, nombre: Optional[st
                          descripcion: Optional[str]) -> dict:
     """Plantilla a partir de un proyecto: fases, tareas (rol y duración), dependencias,
     riesgos, entregables, documentos y los roles del equipo."""
-    from app.models.bookings import TaskDependency
-    from app.models.documents import Document
-    from app.services.documentos.enlaces import de_la_ficha as _de_la_ficha   # F4 (D13)
-    from app.models.pipeline import Risk
-    from app.models.project import ProjectMember, ProjectPhase
-    from app.models.resources import Deliverable
-    from app.models.task import Task, TaskStatus
-    from app.models.user import User
-    from app.services.planificador.calendario import calendario_de_empresa
-    from app.services.planificador.servicio import proyecto_visible
 
     proyecto = proyecto_visible(db, user, project_id)
     cal = calendario_de_empresa(db, proyecto.organization_id)

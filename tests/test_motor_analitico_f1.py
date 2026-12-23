@@ -527,7 +527,11 @@ def test_metrica_en_borrador_no_la_consulta_quien_no_gestiona_el_catalogo(motor)
     from app.db.contexto_de_tenant import con_empresa
     from app.services.analitica import servicio
     from app.services.analitica.metricas.modelo import MetricQuery
+    from tests.test_motor_analitico_f2 import _a_borrador
     empleado = _usuario(motor, "dev-test-id")
+    # PENDIENTE 102: las de serie nacen certificadas por el producto; aquí se fuerza el borrador (p. ej. una
+    # que no compiló al sembrarse) para comprobar la regla de siempre.
+    _a_borrador(motor, ORG_A, "horas_imputadas")
     with con_empresa(motor, ORG_A), pytest.raises(ErrorDeDominio) as e:
         servicio.consultar_metrica(motor, empleado, "horas_imputadas", MetricQuery(metric="horas_imputadas"))
     assert e.value.code == "analitica_metrica_no_certificada"

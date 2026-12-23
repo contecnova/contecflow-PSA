@@ -13,23 +13,26 @@ transacción). Un modelo no importa servicios: aquí solo se lee la fila con el 
 from __future__ import annotations
 
 from typing import Optional
+from app.db.contexto_de_tenant import declarar_sistema
+from sqlalchemy.orm import object_session
 
 
 def secreto_cifrado(instancia, proveedor: str, clave: str) -> Optional[str]:
     """El valor cifrado de `proveedor`/`clave` de la fila `instancia` (None si no hay)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.session import sin_filtro_de_tenant
     ident = getattr(instancia, "id", None)
     if not ident:
         return None
-    from sqlalchemy.orm import object_session
 
-    from app.db.session import sin_filtro_de_tenant
+    # import tardío: ciclo con app.models.settings
     from app.models.settings import IntegrationCredential
 
     db = object_session(instancia)
     propia = None
     if db is None:
         # Fila suelta (sesión ya cerrada): se lee con una sesión propia de sistema.
-        from app.db.contexto_de_tenant import declarar_sistema
+        # import tardío: los tests sustituyen `SessionLocal`
         from app.db.session import SessionLocal
         propia = db = SessionLocal()
         declarar_sistema(db, "lectura del secreto de una conexión (D-16)")

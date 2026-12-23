@@ -96,6 +96,19 @@ export function ariaSort(sort: SortState | undefined, col: string): 'ascending' 
 // Es el BOTON de ordenar; si la tabla es una <table>, envuelvelo en
 // <th aria-sort={ariaSort(sort, col)}>. En las tablas hechas con <div> en grid no
 // hay cabecera de columna a la que ponerselo: el estado va en el aria-label.
+/**
+ * Orden de una lista que ordena el SERVIDOR (PENDIENTE 138, 22-12-2026). Mismo estado y mismo clic que `useSort`
+ * (para `SortableTH`), pero no ordena filas: da `param`, la clave para el parámetro `sort` de la API (`-clave` si
+ * es descendente). Con la lista por páginas, ordenar lo cargado en el navegador daba un orden falso.
+ */
+export function useOrdenDeServidor(defaultKey: string, defaultDir: SortDir = 'asc'): { sort: SortState; setSort: (key: string) => void; param: string } {
+  const [sort, setSortState] = useState<SortState>({ key: defaultKey, dir: defaultDir })
+  const setSort = useCallback((key: string) => {
+    setSortState(prev => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }))
+  }, [])
+  return { sort, setSort, param: `${sort.dir === 'desc' ? '-' : ''}${sort.key}` }
+}
+
 export function SortableTH({ col, sort, onSort, children, style = {}, align = 'left' }: SortableTHProps) {
   const isActive = sort?.key === col
   const dir: SortDir = sort?.dir ?? 'asc'

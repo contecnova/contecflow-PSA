@@ -25,6 +25,7 @@ from app.services.alm_uso._comun import (
 from app.services.alm_uso.proveedores import proveedor
 from app.services.alm_uso.proveedores.base import ErrorDeConector
 from app.services.textos_de_salida import texto
+from app.models.alm import ALMLicense
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +107,9 @@ class _FaltanCredenciales(ErrorDeConector):
 
 def sincronizar_ahora(db: Session, usuario, conexion_id: str) -> dict:
     """Sincronización manual desde la pantalla: se registra ya y se ejecuta en segundo plano."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     c = cx.conexion_o_404(db, org, conexion_id)
@@ -169,7 +172,6 @@ def registrar_picos(db: Session, org: str) -> int:
     ninguna de las fuentes integradas da sesiones abiertas a la vez. Se anota con
     `alm_asignaciones.registrar_pico`, que deja en la licencia el máximo de su ventana.
     """
-    from app.models.alm import ALMLicense
     from app.services import alm_asignaciones
     desde = ahora() - timedelta(days=1)
     n = 0

@@ -11,6 +11,13 @@ import jwt
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.settings import AppSetting
+import time
+import uuid
+from app.core.codigos_de_error import error
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
+from app.models.white_label import OrgBranding
+from app.services.identificadores_reclamables import organizacion_unica
 
 
 logger = logging.getLogger("contecflow.client_portal")
@@ -47,12 +54,10 @@ def exigir_contrasena_cambiada(cliente, ruta: Optional[str] = None) -> None:
         return
     if ruta and ruta.rstrip("/").endswith(RUTAS_SIN_CAMBIO_DE_CONTRASENA):
         return
-    from app.core.codigos_de_error import error
     raise error(403, "portal_cambio_de_contrasena_obligatorio")
 
 
 def create_client_token(client_id: str) -> str:
-    import uuid
 
     expire = datetime.now(timezone.utc) + timedelta(hours=CLIENT_TOKEN_EXPIRE_HOURS)
     return jwt.encode(
@@ -75,7 +80,6 @@ _revocados_en_memoria: dict[str, float] = {}
 
 def revocar_token_de_cliente(token: Optional[str]) -> bool:
     """Anota el `jti` del token como revocado hasta su caducidad. True si lo anota."""
-    import time
 
     if not token:
         return False
@@ -104,10 +108,10 @@ def revocar_token_de_cliente(token: Optional[str]) -> bool:
 
 def token_de_cliente_revocado(payload: dict) -> bool:
     """Si el token (ya decodificado) se revoco al cerrar sesion."""
-    import time
 
     # 23-11-2026: restablecer o forzar el restablecimiento de la contrasena
     # cierra TODAS las sesiones del cliente (corte por cliente, sin esquema).
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.seguridad_de_cuentas.restablecimiento import sesion_del_portal_cortada
     if sesion_del_portal_cortada(payload):
         return True
@@ -163,26 +167,22 @@ def get_portal_session_config(db: Session) -> dict:
 def empresa_por_codigo_o_host(db: Session, codigo: Optional[str] = None,
                               host: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
     """(id de empresa activa, vía: `codigo` | `host`) o (None, None)."""
-    from app.models.mfa import Organization
-    from app.db.session import sin_filtro_de_tenant
     codigo = (codigo or "").strip().lower()
     host = (host or "").strip().lower()
     with sin_filtro_de_tenant(db):
         if codigo:
             org = db.query(Organization.id).filter(Organization.slug == codigo,
-                                                   Organization.is_active == True).first()  # noqa: E712
+                                                   Organization.is_active == True).first()
             if org:
                 return org[0], "codigo"
         if host:
-            from app.models.white_label import OrgBranding
             # 29-11-2026 (multitenant §6.1): era `.first()`: con el mismo dominio en dos
             # empresas, el portal y su login caían en cualquiera. Ahora la única que lo
             # declara o, entre varias, la única con el TXT verificado; si no, ninguna.
             filas = db.query(OrgBranding.organization_id).join(
                 Organization, Organization.id == OrgBranding.organization_id).filter(
-                OrgBranding.custom_domain == host, OrgBranding.is_active == True,  # noqa: E712
-                OrgBranding.enable_portal == True, Organization.is_active == True).limit(10).all()  # noqa: E712
-            from app.services.identificadores_reclamables import organizacion_unica
+                OrgBranding.custom_domain == host, OrgBranding.is_active == True,
+                OrgBranding.enable_portal == True, Organization.is_active == True).limit(10).all()
             elegida = organizacion_unica(db, "dominio_portal", host, {f[0] for f in filas})
             if elegida:
                 return elegida, "host"

@@ -42,6 +42,7 @@ from sqlalchemy.sql import func
 from sqlalchemy.types import TypeDecorator
 
 from app.db.base import Base
+from app.core.sin_emojis import sin_emojis
 
 #: Canales (tipos de fila) de la bandeja común.
 CANALES = ("general", "chat", "alerta", "alerta_recurso", "alerta_imputacion", "aviso_riesgo_sw",
@@ -185,14 +186,16 @@ class Aviso(Base):
     enviada = Column(Boolean, nullable=True, default=False, server_default="0")
     enviado_en = Column(DateTime(timezone=True), nullable=True)
     ultima_vez = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    # PENDIENTE 148 (migración 386): columna de partición en PostgreSQL (`app/db/particiones.py`), NOT NULL; la clave
+    # primaria allí es `(id, created_at)` y `uq_notifications_clave_unica` la comprueba un disparador (no admite índice
+    # único sin la fecha). El ORM sigue identificando por `id`.
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
     __mapper_args__ = {"polymorphic_on": canal, "polymorphic_identity": "aviso"}
 
     @validates("title")
     def _titulo_sin_emojis(self, _clave, valor):
         """Sin emojis en origen (campana, 16-11-2026): ver `app/core/sin_emojis.py`."""
-        from app.core.sin_emojis import sin_emojis
         return sin_emojis(valor) if valor is not None else valor
 
     def __repr__(self) -> str:

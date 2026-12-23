@@ -47,7 +47,7 @@ El guardia:
 
 ### Salidas que quedan con `httpx` directo, y por qué son seguras
 
-Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 ficheros. Todos están en la lista `_SALIDAS_REVISADAS` del test, y cualquier fichero nuevo hace fallar el test.
+Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedaban 19 ficheros. **22-12-2026 (PENDIENTE 134):** el vigilante es `tests/test_ssrf_validador_unico.py` (por AST: `httpx.*`, `requests.*`, `urllib.request.urlopen`, `aiohttp.ClientSession` y sus `from … import`), con la lista `REVISADOS` (fichero → motivo) y aviso de las entradas que sobran; quedan 18. `reuniones/conectores` sale de la lista: seguía URLs de las respuestas (`@odata.nextLink` de Graph, `download_url` de Zoom) con redirecciones, y ahora va por `cliente_httpx` (URL, cada salto y la IP final validadas).
 
 - **Hosts fijos de plataforma** (`settings.*`, constantes del proveedor):
   - `bi_o365_service`, `m365_bi_embed_service` y `m365_service`: Microsoft OAuth y Graph; el tenant va en la ruta, no en el host;
@@ -56,7 +56,6 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
   - `exchange_rate_service` (BCE y OpenExchangeRates);
   - `stripe_service`;
   - `stt/google_stt` y `stt/openai_stt`;
-  - `reuniones/conectores` (Zoom y Google Meet);
   - `buzones` (Graph; el IMAP sale por `Imap4SslFijado`, §10).
   - `actualizaciones/origen` (PENDIENTE 53; anotado el 10-12-2026, PENDIENTE 62): el origen de versiones que fija la plataforma en `.env` (`ACTUALIZACIONES_ORIGEN`), nunca una empresa; el paquete se verifica con firma SSHSIG y huella. Solo biblioteca estándar porque el actualizador corre también con la aplicación parada.
 - **Host acotado:**
@@ -74,6 +73,7 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
 
 - **Límite global:** `app/core/limite_de_cuerpo.py` es un middleware ASGI puro y el más externo. Si `Content-Length` supera `MAX_REQUEST_BODY_MB` (110 por defecto), responde 413 sin leer nada. Sin cabecera, o si la cabecera miente, cuenta los bytes según llegan y corta con 413 (`cuerpo_demasiado_grande`). nginx mantiene su `client_max_body_size`.
 - **Todos los endpoints con `UploadFile`** leen con tope y validan tipo, bytes mágicos y nombre con `app/core/uploads.py` *antes* de procesar. Esto incluye el portal de demanda, el portal de proveedores (usuarios externos, perfil DOCUMENT), ausencias, demanda, proveedores, las importaciones de CMDB (perfil nuevo `DATA_IMPORT`, 25 MB), políticas, documentos y audio (`validate_audio_upload`). Un test estático con `ast` impide un `.read()` sin tope.
+- **Antivirus en todas las subidas (PENDIENTE 121, 22-12-2026):** `validate_upload` termina con `app/core/antivirus.exigir_fichero_limpio` (clamd con `CLAMAV_ENABLED`; sin él solo la firma EICAR). Infectado → 422 `antivirus_bloqueado`; clamd sin veredicto → `CLAMAV_SI_NO_RESPONDE` (`rechazar` = 503 `antivirus_no_disponible`, por defecto; `aceptar` = se guarda con aviso en el log). El bloqueo queda en `audit_logs` como `UPLOAD_BLOCKED` (auditoría común de la API). Quien tiene su propio tratamiento (cuarentena del chat, auditoría con el recurso) llama con `antivirus=False` y escanea con `scan_with_av`: un solo análisis. Vigilante: `tests/test_antivirus_en_subidas_121.py` (toda ruta con `UploadFile` llega al escáner).
 - **Adjuntos del correo entrante del SD:** cada adjunto pasa por `safe_filename`, el tope `min(SD_MAIL_MAX_ATTACHMENT_MB, CHANNEL)` y `validate_upload(..., CHANNEL)`. Uno rechazado se anota en la nota de «no guardados» y el correo sigue; en el log solo quedan el id del ticket y el código.
 
 ## 3. Secretos en reposo

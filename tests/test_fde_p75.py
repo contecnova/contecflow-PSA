@@ -236,3 +236,21 @@ def test_estancias_con_retencion_y_bloqueo():
     t = TIPOS["estancias_en_cliente"]
     assert t.campos == ("id", "user_id", "client_id")
     assert t.modelo().__tablename__ == "estancias_en_cliente"
+
+
+def test_de_madrugada_la_asignacion_de_hoy_cuenta_en_la_zona_de_la_empresa(db, reloj_fijo, monkeypatch):
+    """23-12-2026: a las 23:30 UTC en Madrid ya es mañana. El alta (en una petición) pone el día de la persona; la
+    revisión de alertas (fuera de una petición) debe usar el de la empresa, no el UTC, o la cuenta no cuenta."""
+    from datetime import UTC, datetime
+
+    from app.core.config import settings
+    from app.models.fde import AsignacionFde
+    from app.services.fde import salud
+    monkeypatch.setattr(settings, "DEFAULT_TIMEZONE", "Europe/Madrid")
+    reloj_fijo.fijar(datetime(2026, 12, 22, 23, 30, tzinfo=UTC))
+    c, _, _ = _cliente(db)
+    dev = _usuario(db, "dev_test")
+    db.add(AsignacionFde(organization_id="1", client_id=c.id, user_id=dev.id, papel="lider",
+                         desde=date(2026, 12, 23)))
+    db.commit()
+    assert ("1", c.id) in salud._cuentas_vigentes(db)

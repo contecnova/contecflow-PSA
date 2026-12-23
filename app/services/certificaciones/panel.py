@@ -26,6 +26,10 @@ from app.services.certificaciones import catalogo, certificados, evidencias, pro
 from app.services.certificaciones.comun import (
     ahora, auditar, config, dump, hoy, iso, json_de, org_de, propio,
 )
+from app.models.certificaciones import CertAuditor
+from app.services.certificaciones import nis2
+from app.services.certificaciones.comun import nombre_de
+from app.services.informe_de_cumplimiento import firmar
 
 
 def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
@@ -62,7 +66,6 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
         CertCertificado.valido_hasta.isnot(None), CertCertificado.valido_hasta <= limite).all()]
     abiertos = aud.abiertos_por_tipo(db, org, programa_id)
     vencidas = aud.acciones(db, usuario, programa_id=programa_id, solo_vencidas=True, con_hallazgo=True)
-    from app.services.certificaciones import nis2
     incidentes = [i for i in nis2.listar(db, usuario, solo_abiertos=True)
                   if not programa_id or i["programa_id"] in (None, programa_id)]
     return {"por_norma": por_norma, "carencias": carencias,
@@ -111,7 +114,6 @@ def contenido_del_paquete(db: Session, programa: CertPrograma, usuario_o_none=No
 
 def generar_paquete(db: Session, usuario, programa_id: str, *, acceso=None) -> dict:
     """Paquete firmado y su traza. `usuario` None + `acceso` = lo descarga el auditor externo."""
-    from app.services.informe_de_cumplimiento import firmar
     if acceso is not None:
         programa = db.get(CertPrograma, acceso.programa_id)
     else:
@@ -132,7 +134,6 @@ def generar_paquete(db: Session, usuario, programa_id: str, *, acceso=None) -> d
 
 def paquetes(db: Session, usuario, programa_id: str) -> list[dict]:
     p = propio(db, CertPrograma, programa_id, usuario, "programa_de_certificacion")
-    from app.services.certificaciones.comun import nombre_de
     return [{"id": x.id, "sha256": x.sha256, "resumen": json_de(x.resumen, {}), "generado_en": iso(x.generado_en),
              "generado_por": nombre_de(db, x.generado_por), "por_auditor": x.acceso_id is not None}
             for x in db.query(CertPaquete).filter(CertPaquete.programa_id == p.id)
@@ -143,7 +144,6 @@ def vista_del_auditor(db: Session, acceso) -> dict:
     """Lo que ve el auditor con su enlace: solo su programa y solo lectura."""
     programa = db.get(CertPrograma, acceso.programa_id)
     datos = contenido_del_paquete(db, programa)
-    from app.models.certificaciones import CertAuditor
     a = db.get(CertAuditor, acceso.auditor_id)
     return {**datos, "acceso": {"auditor": a.nombre if a else None, "hasta": iso(acceso.hasta)},
             "incidentes_nis2": [], "solo_lectura": True,

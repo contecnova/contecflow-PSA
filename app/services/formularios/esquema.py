@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.formularios import EVIDENCIAS, TIPOS_DE_PREGUNTA, FrmPregunta, FrmSeccion, FrmVersion
 from app.services.formularios.evaluar import COMBINADORES, OPERADORES, PUNTUABLES, es_numero
+from app.models.auditorias import CLASIFICACIONES
 
 #: Campos de una pregunta que forman parte del contenido (y de la huella).
 CAMPOS_PREGUNTA = (
@@ -519,7 +520,6 @@ def _validar_seccion(s: dict, idiomas: list, tipo_de: dict, depende: dict, probl
 
 def validar(definicion: dict, idiomas: Optional[list] = None, nombres: Optional[dict] = None) -> list[dict]:
     """Problemas de la versión (`nivel` `error` impide publicar; `aviso` no). No lanza."""
-    from app.models.auditorias import CLASIFICACIONES
     idiomas = list(idiomas or IDIOMAS)
     if "es" not in idiomas:
         idiomas.insert(0, "es")

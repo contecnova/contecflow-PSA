@@ -34,8 +34,15 @@ from app.models.certificaciones import (
     CertAcceso, CertAuditor, CertEntidad, CertPrograma,
 )
 from app.services.certificaciones.comun import (
-    ahora, auditar, aware, config, dump, elegir, fecha, hoy, iso, json_de, nombre_de, org_de, propio,
+    ahora, auditar, aware, config, dump, elegir, fecha, iso, json_de, nombre_de, org_de, propio,
 )
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.db.session import publicar_empresa
+from app.models.documents import Document
+from app.models.enterprise import Subcontractor
+from app.services.audit import metadatos, registros_de_acceso
+from app.services.ip_de_accesos_externos import ips_de, registrar
+from app.services.proveedores import terceros
 
 TIPOS_DE_ENTIDAD = ("certificadora", "proveedor_enx", "consultora", "auditor_sox", "laboratorio_62443",
                     "autoridad", "otra")
@@ -55,7 +62,6 @@ def serializar_entidad(e: CertEntidad) -> dict:
 
 
 def entidades(db: Session, usuario) -> list[dict]:
-    from app.models.enterprise import Subcontractor
     org = org_de(usuario)
     return [serializar_entidad(e) for e in db.query(CertEntidad)
             .join(Subcontractor, Subcontractor.id == CertEntidad.subcontractor_id)
@@ -65,7 +71,6 @@ def entidades(db: Session, usuario) -> list[dict]:
 def _tercero_de_la_entidad(db: Session, usuario, org: str, e: CertEntidad, datos: dict,
                            entidad_id: Optional[str]):
     """El tercero de la ficha única: el indicado, el de ese nombre (o uno nuevo) o el que ya tenía."""
-    from app.services.proveedores import terceros
     if datos.get("subcontractor_id"):
         s = terceros.exigir(db, datos["subcontractor_id"])
         if s.organization_id != org:
@@ -102,7 +107,6 @@ def guardar_entidad(db: Session, usuario, datos: dict, entidad_id: Optional[str]
     """D-19 (01-12-2026, migración 255): la empresa colaboradora es un tercero de la ficha única
     (rol `certificacion`). Con `subcontractor_id`, ese tercero; sin él, el de la empresa con ese
     `nombre` o uno nuevo. `nombre`, `contacto_email` y `web` se escriben en la ficha del tercero."""
-    from app.services.proveedores import terceros
     org = org_de(usuario)
     e = propio(db, CertEntidad, entidad_id, usuario, "entidad") if entidad_id else CertEntidad(organization_id=org)
     if "nombre" in datos and not (datos.get("nombre") or "").strip() and not datos.get("subcontractor_id"):
@@ -166,7 +170,6 @@ def _datos_del_auditor(db: Session, usuario, org: str, a: CertAuditor, datos: di
 
 def _documento_de_nda(db: Session, org: str, document_id: Optional[str]) -> Optional[str]:
     if document_id:
-        from app.models.documents import Document
         d = db.get(Document, document_id)
         if d is None or d.organization_id != org:
             raise error(422, "cert_campo_no_valido", campo="nda_document_id")
@@ -265,10 +268,8 @@ def registro(db: Session, usuario, acceso_id: str) -> list[dict]:
 
 def consultas_del_acceso(db: Session, x) -> list[dict]:
     """Lo que consultó el auditor con su acceso (D-15: entradas marcadas de la auditoría común)."""
-    from app.services.audit import metadatos, registros_de_acceso
-    from app.services.ip_de_accesos_externos import ips_de
     filas = registros_de_acceso(db, resources=("certificaciones",), resource_id=x.id, actions=("AUDITOR_READ",),
-                                organization_id=x.organization_id).limit(1000).all()
+                                organization_id=x.organization_id).limit(MAX_LISTA_COMPLETA).all()
     metas = [metadatos(r) for r in filas]
     # 01-12-2026 (migración 260): la IP sale de su tabla (o de la propia entrada si es anterior a la 260).
     return [{"recurso": meta.get("recurso"), "detalle": meta.get("detalle"), "ip": ip, "en": iso(r.created_at)}
@@ -284,9 +285,9 @@ def resolver_token(db: Session, token: str) -> CertAcceso:
     if x is None or x.revocado_en is not None or not (aware(x.desde) <= momento <= aware(x.hasta)):
         raise error(401, "cert_acceso_no_valido")
     a = db.get(CertAuditor, x.auditor_id)
-    if a is None or not a.activo or a.suprimido_en is not None:
+    # PENDIENTE 106 (22-12-2026): el auditor tiene que ser de la empresa del acceso (como en Auditorías F5).
+    if a is None or a.organization_id != x.organization_id or not a.activo or a.suprimido_en is not None:
         raise error(401, "cert_acceso_no_valido")
-    from app.db.session import publicar_empresa
     publicar_empresa(db, x.organization_id)
     return x
 
@@ -295,8 +296,8 @@ def apuntar(db: Session, x: CertAcceso, recurso: str, detalle: Optional[str], ip
     """Lo que consulta el auditor: en su registro y en el de auditoría (sin usuario: el actor es el acceso)."""
     x.usos = (x.usos or 0) + 1
     x.ultimo_uso_en = ahora()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import MARCA_DE_ACCESO, audit_log
-    from app.services.ip_de_accesos_externos import registrar
     # 01-12-2026 (migración 260): la IP va a su tabla (plazo y supresión); la cadena lleva referencia y huella.
     ref_ip = registrar(db, org=x.organization_id, ip=ip, origen="certificaciones", acceso_id=x.id,
                        externo=f"auditor:{x.auditor_id}" if x.auditor_id else None)
@@ -307,6 +308,3 @@ def apuntar(db: Session, x: CertAcceso, recurso: str, detalle: Optional[str], ip
               organization_id=x.organization_id)
     db.commit()
 
-
-def dentro_de_plazo(fecha_fin) -> bool:
-    return fecha_fin is None or fecha_fin >= hoy()

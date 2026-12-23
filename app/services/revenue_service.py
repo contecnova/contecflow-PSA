@@ -33,6 +33,14 @@ from app.models.project import Project
 from app.core import timeutil
 from app.services.textos_de_salida import texto_para as _texto_para_plano
 from app.services.textos_guardados import por_clave_json, pintar_campo
+from app.core.asignacion import campos_asignables
+from app.models.imputation import Imputation
+from app.models.task import Task
+from app.models.user import User
+from app.services.profitability_service import _hay_tarifas
+from app.services.rate_card_service import tarifa_de_facturacion
+from calendar import monthrange
+from sqlalchemy import case
 
 
 class _TextoPorClave(str):
@@ -71,7 +79,6 @@ def get_contract(db: Session, contract_id: str) -> RevenueContract:
 
 
 def create_contract(db: Session, organization_id: str, data: dict) -> RevenueContract:
-    from app.core.asignacion import campos_asignables
     # Auditoria 2026-11: el cuerpo crudo iba con **data (id, organization_id...).
     c = RevenueContract(
         id=str(uuid.uuid4()),
@@ -86,6 +93,7 @@ def create_contract(db: Session, organization_id: str, data: dict) -> RevenueCon
 
 def _aplicar_y_auditar(db: Session, usuario, tabla: str, fila, cambios: dict) -> None:
     """Asigna lo que cambia de verdad y deja el antes y el después en la auditoría."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     antes = {k: getattr(fila, k) for k, v in cambios.items() if getattr(fila, k) != v}
     for k in antes:
@@ -143,7 +151,6 @@ def _datos_de_obligacion(data: dict) -> dict:
     `notes` los mandaba la pantalla) era un 500, y `organization_id` o `id`
     llegaban hasta el constructor.
     """
-    from app.core.asignacion import campos_asignables
 
     datos = campos_asignables(RevenueObligation, data, protegidos={"contract_id"})
     datos = {k: v for k, v in datos.items() if k in _CAMPOS_DE_OBLIGACION}
@@ -243,7 +250,7 @@ def _auditar_periodo(db: Session, accion: str, organization_id, year: int, month
                      user_id: Optional[str], notes: Optional[str] = None) -> None:
     """Auditoria 2026-11-22 (A-RZ8): cerrar y reabrir un periodo contable no
     dejaba rastro; reabrir permite reconocer o revertir ingresos ya cerrados."""
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     usuario = db.get(User, user_id) if user_id else None
     audit_log(db, usuario, accion, "revenue_periods", f"{year}-{month:02d}", f"{year}-{month:02d}",
@@ -533,9 +540,7 @@ def _recognize_over_time(db: Session, contract: RevenueContract, year: int, mont
     (revisión 2026-11). Si no hay tarifa no se reconoce nada y se AVISA:
     antes ese caso era indistinguible del «no hay horas».
     """
-    from calendar import monthrange
 
-    from app.models.imputation import Imputation
 
     # Auditoria 2026-11-22 (A-RZ8): reconocimiento ACUMULADO. Antes se miraban
     # solo las horas del mes y, como cada mes se reconoce una vez, las horas
@@ -579,9 +584,7 @@ def _recognize_over_time(db: Session, contract: RevenueContract, year: int, mont
     # falle en voz alta. Ése fue exactamente el defecto que ocultó este fallo.
     # Revisión 2026-11: con tablas de tarifas, cada hora a la tarifa con la que se factura
     # (perfil, excepción de proyecto o cliente, vigencia y escalado); si no, la del proyecto.
-    from app.services.profitability_service import _hay_tarifas
     if _hay_tarifas(db, proj):
-        from app.services.rate_card_service import tarifa_de_facturacion
         cache: dict = {}
         imps = db.query(Imputation).filter(
             Imputation.project_id == contract.project_id, Imputation.is_approved.is_(True),
@@ -739,9 +742,7 @@ def _recognize_por_avance(db: Session, contract: RevenueContract, year: int, mon
       (`end_date_real`, estado completed o closed); antes, nada.
     Idempotente por mes, como las demás vías.
     """
-    from calendar import monthrange
 
-    from app.models.task import Task
     if _ya_reconocido(db, contract, year, month):
         return 0.0
     proj = db.query(Project).filter(Project.id == contract.project_id).first()
@@ -781,7 +782,6 @@ def get_asc606_dashboard(db: Session, year: int, months: int = 12) -> dict:
     """
     Returns by-month recognized/deferred totals and contract summary.
     """
-    from sqlalchemy import case
 
     # Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): un `GROUP BY` por mes en vez de una consulta por mes (12).
     filas = {
@@ -908,7 +908,6 @@ def serialize_entries(db: Session, entries: list) -> list[dict]:
 
 def serialize_period_closes(db: Session, cierres: list) -> list[dict]:
     """Los cierres con el nombre de quien los hizo."""
-    from app.models.user import User
     ids = {pc.closed_by for pc in cierres if pc.closed_by}
     nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
     return [{**_serialize_period_close(pc), "closed_by_name": nombres.get(pc.closed_by)} for pc in cierres]

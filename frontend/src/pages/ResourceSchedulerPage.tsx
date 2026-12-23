@@ -21,7 +21,8 @@ import type { CSSProperties } from 'react'
 import { useState, useRef, useCallback, useMemo, useEffect, type MouseEvent as ReactMouseEvent, useId } from 'react'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useToast } from '../context/ToastContext'
-import { reservasApi, unwrapList, type ProjectListItem } from '../services/api'
+import { reservasApi, unwrapList } from '../services/api'
+import type { ProyectoDeOpciones } from '../services/api/projects'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { CalendarDays, Trash2, Users, X } from 'lucide-react'
@@ -29,6 +30,7 @@ import { Button, EmptyState, Tabs, useDialogo, Select, Pulsable, Input, confirma
 import { useAppT } from '../i18n/AppLangContext'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { useOrgSettings } from '../hooks/useOrgSettings'
 import { useListaDeProyectos } from '../hooks/useListas'
 import { alpha } from '../constants/theme'
@@ -178,7 +180,7 @@ function BookingBar({ booking, weekStart, weekCount, color, isSelected, onMouseD
 interface BookingPanelProps {
   booking: Booking
   position: { x: number; y: number }
-  projects: ProjectListItem[]
+  projects: ProyectoDeOpciones[]
   onSave: (data: BookingChanges) => void
   onDelete: () => void
   onClose: () => void
@@ -246,7 +248,7 @@ export default function ResourceSchedulerPage() {
   const [weeks, setWeeks]             = useState(12)
   const [department, setDepartment]   = useState('')
   const [viewMode, setViewMode]       = useState('scheduler')  // 'scheduler' | 'assign'
-  const narrow = useMediaQuery('(max-width: 900px)')
+  const narrow = useMediaQuery(hasta('tabletaAncha'))
   const [selectedBooking, setSelected] = useState<Booking | null>(null)
   const [panel, setPanel]             = useState<{ booking: Booking; position: { x: number; y: number }; isNew: boolean } | null>(null)  // { booking, position, userId, startDate, endDate }
   const [dragState, setDragState]     = useState<{ userId: string; startCol: number; endCol: number } | null>(null)  // { userId, startCol }

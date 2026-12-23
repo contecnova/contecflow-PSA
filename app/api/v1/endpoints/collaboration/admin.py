@@ -24,6 +24,11 @@ from app.services.collaboration import _push as push_svc
 from app.services.collaboration import admin as svc
 from app.services.collaboration._integrations import configured_providers, handle_callback
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+import secrets as _secrets
+from app.core.async_db import run_db
+from app.db.session import publicar_empresa
+from app.services.collaboration._email_digest import run as run_digest_svc
+from app.services.collaboration._integrations import CALLBACK_PATH, COOKIE_DE_VINCULO
 
 router = APIRouter()
 
@@ -75,11 +80,11 @@ def run_digest(
     frequency: Optional[str] = Query(None, pattern="^(daily|weekly)$"),
     db: Session = Depends(get_db),
 ):
-    from app.services.collaboration._email_digest import run as run_digest_svc
     if dry_run:  # vista previa: no manda nada, se queda en la peticion
         return APIResponse.ok(data=run_digest_svc(db, dry_run=True, frequency=frequency))
     # Segunda auditoria 2026-11 (n.º 20): un correo por usuario (SMTP) va al
     # worker. Con cola: 202 `{status: "queued"}`. Sin cola, como siempre.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     resultado = encolar(run_digest_svc, frequency=frequency, _sesion=db)
     if resultado is EN_COLA:
@@ -101,9 +106,7 @@ def oauth_start(
 ):
     # Auditoria 2026-11 (#26): el `state` queda ligado a este usuario y a este
     # navegador (cookie HttpOnly que solo viaja al callback).
-    import secrets as _secrets
     from app.core.config import settings as _settings
-    from app.services.collaboration._integrations import CALLBACK_PATH, COOKIE_DE_VINCULO
 
     vinculo = _secrets.token_urlsafe(24)
     respuesta = RedirectResponse(
@@ -139,9 +142,7 @@ async def oauth_callback(
     controlamos, y se estaba metiendo tal cual en el HTML de nuestro origen.
     `kind` sale de una columna de texto libre, asi que se escapa igual.
     """
-    from app.core.async_db import run_db
 
-    from app.services.collaboration._integrations import COOKIE_DE_VINCULO
 
     integration_id, token_data, err, org_id = await handle_callback(
         state, code, request.cookies.get(COOKIE_DE_VINCULO))
@@ -149,6 +150,9 @@ async def oauth_callback(
         return HTMLResponse(
             f"<h2>OAuth error</h2><pre>{escape(str(err))}</pre>", status_code=400)
 
+    # PENDIENTE 106 (22-12-2026): el `state` firmado dice la empresa; el guardado va en ella (filtro y RLS).
+    if org_id:
+        await run_db(publicar_empresa, db, org_id)
     kind = await run_db(svc.guardar_tokens_de_oauth, db, integration_id, token_data, org_id)
     if kind is None:
         return HTMLResponse("<h2>Integración inexistente</h2>", status_code=404)

@@ -10,6 +10,10 @@ from app.models.service_desk._enums import ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS
 import logging
 from app.core.codigos_de_error import error
 from app.core.errores import ErrorDeDominio
+from app.models.service_desk._enums import SupportLevel, TicketPriority
+from app.models.user import User
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.service_desk.ticket_update_service import cambiar_prioridad
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +115,6 @@ def _responsable_de_la_empresa(db: Session, user_id: Optional[str]) -> Optional[
     """La persona elegida, si es de la empresa de la sesión."""
     if not user_id:
         return None
-    from app.models.user import User
     org = db.info.get("organization_id")
     q = db.query(User.id).filter(User.id == user_id)
     if org:
@@ -127,6 +130,7 @@ def _foto(major_incident: MajorIncident) -> dict:
 
 
 def update_major_incident_record(db: Session, mi_id: str, payload: dict, usuario=None) -> MajorIncident:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     major_incident = get_major_incident_or_404(db, mi_id)
     personas = {c: _responsable_de_la_empresa(db, payload[c]) for c in ("commander_id", "comm_lead_id") if c in payload}
@@ -144,7 +148,6 @@ def update_major_incident_record(db: Session, mi_id: str, payload: dict, usuario
 
 def major_incident_detail_payload(db: Session, current_user, mi_id: str) -> dict:
     """La ficha: lo de la lista, quién comunica y los tickets agrupados que esta persona puede ver."""
-    from app.services.service_desk.scoping import scope_ticket_query
     mi = get_major_incident_or_404(db, mi_id)
     tickets = scope_ticket_query(db.query(Ticket), db, current_user).filter(
         Ticket.major_incident_id == mi.id).order_by(Ticket.created_at.desc()).limit(200).all()
@@ -164,8 +167,6 @@ def escalate_linked_tickets_to_major_incident(db: Session, ticket_ids: list[str]
     asi que el incidente mayor nunca tenia tickets. Solo se agrupan tickets
     de la empresa del incidente.
     """
-    from app.models.service_desk._enums import SupportLevel, TicketPriority
-    from app.services.service_desk.ticket_update_service import cambiar_prioridad
     org = getattr(major_incident, "organization_id", None) or db.info.get("organization_id")
     for tid in ticket_ids:
         ticket = db.query(Ticket).filter(Ticket.id == tid).first()

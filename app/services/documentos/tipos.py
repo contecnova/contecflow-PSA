@@ -19,6 +19,9 @@ from app.core.codigos_de_error import error
 from app.services.documentos.comun import (
     DISPOSICIONES, RECURSO_TIPO, auditar, empresa_de, validar_clasificacion,
 )
+from app.models.billing_reports import ApprovalWorkflow
+from app.models.documents import Document, DocumentCategory, DocumentoTipo
+from app.models.user import User
 
 IDIOMAS = ("es", "en", "zh")
 
@@ -45,7 +48,6 @@ TIPOS_DE_FABRICA = [
 
 def sembrar(db, org) -> dict:
     """Los tipos de fábrica que falten en la empresa. Devuelve {clave: id}."""
-    from app.models.documents import DocumentoTipo
     hay = {c: i for c, i in db.query(DocumentoTipo.clave, DocumentoTipo.id)
            .filter(DocumentoTipo.organization_id == org)}
     for orden, (clave, nombres) in enumerate(TIPOS_DE_FABRICA):
@@ -67,7 +69,6 @@ def tipo_de_clave(db, org, clave) -> Optional[str]:
 
     Si la empresa aún no tiene los tipos de fábrica, se siembran; si la clave no existe, el tipo
     «other». Sin empresa, ninguno (nunca se elige el tipo de otra)."""
-    from app.models.documents import DocumentoTipo
     if not org:
         return None
     clave = clave_de(clave)
@@ -98,7 +99,6 @@ def asignar(db, doc, categoria) -> None:
 def categoria_de(doc):
     """La categoría de la API de siempre: la clave del tipo (`DocumentCategory`; si el tipo es
     propio de la empresa y no es uno de los 8 de fábrica, «other»)."""
-    from app.models.documents import DocumentCategory
     clave = getattr(getattr(doc, "tipo", None), "clave", None)
     try:
         return DocumentCategory(clave) if clave else DocumentCategory.other
@@ -108,7 +108,6 @@ def categoria_de(doc):
 
 def de_la_categoria(categoria):
     """Predicado SQL sobre `Document`: su tipo es el de esa categoría («other» incluye sin tipo)."""
-    from app.models.documents import Document, DocumentoTipo
     clave = clave_de(categoria)
     if clave == "other":
         return ~Document.tipo.has(DocumentoTipo.clave != "other")
@@ -116,7 +115,6 @@ def de_la_categoria(categoria):
 
 
 def obtener(db, tipo_id: str):
-    from app.models.documents import DocumentoTipo
     # D-27 (docs/DOCUMENTOS.md §28): los tipos de sistema de los módulos no se tocan desde el gestor.
     t = db.query(DocumentoTipo).filter(DocumentoTipo.id == tipo_id, DocumentoTipo.modulo.is_(None)).first()
     if t is None:
@@ -133,7 +131,6 @@ def a_dict(t) -> dict:
 
 
 def listar(db, *, incluir_inactivos: bool = False) -> list[dict]:
-    from app.models.documents import DocumentoTipo
     q = db.query(DocumentoTipo).filter(DocumentoTipo.modulo.is_(None))   # D-27: sin los de sistema
     if not incluir_inactivos:
         q = q.filter(DocumentoTipo.activo.isnot(False))
@@ -176,7 +173,6 @@ def _campos(valor) -> list:
 def _flujo(db, flujo_id):
     if not flujo_id:
         return None
-    from app.models.billing_reports import ApprovalWorkflow
     wf = db.query(ApprovalWorkflow.id).filter(ApprovalWorkflow.id == flujo_id).first()
     if wf is None:
         raise error(404, "no_encontrado", que="flujo_de_aprobacion")
@@ -209,7 +205,6 @@ def _politicas(db, datos: dict) -> dict:
 
 
 def crear(db, usuario, datos: dict) -> dict:
-    from app.models.documents import DocumentoTipo
     clave = (datos.get("clave") or "").strip().lower()
     # D-27: el prefijo `sistema_` es de los tipos de sistema de los módulos (`documentos/adjuntos.py`).
     if not _CLAVE.match(clave) or clave.startswith(PREFIJO_DE_SISTEMA):
@@ -248,7 +243,6 @@ def actualizar(db, usuario, tipo, datos: dict) -> dict:
 
 def borrar(db, usuario, tipo) -> dict:
     """Sin documentos: se borra. Con documentos: se desactiva (no se pierde a qué tipo eran)."""
-    from app.models.documents import Document
     en_uso = db.query(Document.id).filter(Document.tipo_id == tipo.id).first() is not None
     if en_uso:
         tipo.activo = False
@@ -313,7 +307,6 @@ def _metadato_lista(db, campo: dict, v):
 
 
 def _metadato_persona(db, campo: dict, v):
-    from app.models.user import User
     if db.query(User.id).filter(User.id == str(v)).first() is None:
         raise ValueError
     return str(v)
@@ -338,6 +331,6 @@ def _valor_de_campo(db, campo: dict, v):
     if lector is not None:
         try:
             return lector(db, campo, v)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError):  # motivo: valor no valido: se ignora
             pass
     raise error(422, "documento_metadato_no_valido", campo=clave)

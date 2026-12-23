@@ -49,6 +49,14 @@ from app.core.config import settings
 # sirven para sondear la red interna con el estado HTTP como oráculo.
 from app.core.outbound_url import cliente_httpx, validar_host_saliente
 from app.services.textos_de_salida import texto
+import re
+from app.services.alm_uso import conexiones
+from app.services.esign_providers import _ds_auth
+from app.services.m365_service import probar_conexion
+from app.services.notification_service import ServidorSmtp, comprobar_smtp
+from app.services.portal_conversation_service import egress
+from app.services.ticket_a_pr.prueba import probar
+from types import SimpleNamespace
 
 logger = logging.getLogger("contecflow.integrations.test")
 
@@ -64,7 +72,6 @@ def _err(exc: Exception, hint: str = "") -> dict:
 def _test_smtp(cfg: dict, db: Session) -> dict:
     # Auditoria 2026-11 (hallazgo 20): la conexion la abre el emisor comun, con
     # la misma negociacion de TLS que el envio real; asi la prueba dice la verdad.
-    from app.services.notification_service import ServidorSmtp, comprobar_smtp
     host, port = cfg.get("host"), cfg.get("port") or 587
     if not host:
         return {"ok": False, "detail": texto("int.prueba.smtp_sin_host")}
@@ -109,7 +116,6 @@ def _test_ms_graph(cfg: dict, db: Session) -> dict:
     """23-11-2026 (03 A-MP3): la prueba usa la credencial de ESA empresa (la que
     usará Graph de verdad; nunca los `AZURE_*` salvo credencial de plataforma
     explícita), pide el token y lee `/organization` de su tenant."""
-    from app.services.m365_service import probar_conexion
     r = probar_conexion(db, _org_de_la_prueba.get())
     permisos = ", ".join(r.get("roles") or [])
     if r["ok"]:
@@ -159,6 +165,7 @@ def _test_teams_webhook(cfg: dict, db: Session) -> dict:
     No se publica nada: un webhook de Teams (o de un flujo de Power Automate) que recibe un
     cuerpo cualquiera puede pintarlo en el canal. Se comprueba que la dirección es HTTPS y que
     su host es público (la misma validación que el envío real); `verificado: "configuracion"`."""
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
     webhook = cfg.get("teams_webhook")
     if not webhook:
@@ -209,7 +216,6 @@ def _test_docusign(cfg: dict, db: Session) -> dict:
     faltan = [k for k in ("integration_key", "secret_key", "account_id") if not cfg.get(k)]
     if faltan:
         return {"ok": False, "detail": texto("int.prueba.faltan", campos=", ".join(faltan)), "verificado": "nada"}
-    from app.services.esign_providers import _ds_auth
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             r = c.get(f"{_ds_auth(None).rstrip('/')}/.well-known/openid-configuration")
@@ -310,6 +316,7 @@ _org_de_la_prueba: ContextVar[Optional[str]] = ContextVar("org_de_la_prueba", de
 def _test_sd_mailbox(cfg: dict, db: Session) -> dict:
     """Buzón del service desk: se conecta (IMAP con la IP validada y fijada, o
     Graph con la credencial de la empresa) y cuenta los no leídos, sin procesar."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.buzones import probar_buzon
     r = probar_buzon(db, _org_de_la_prueba.get())
     # Incidencia 10 de usuarios (23-11-2026): con `code` y `params`, la interfaz
@@ -325,9 +332,10 @@ def _test_sd_mailbox(cfg: dict, db: Session) -> dict:
 def _test_whatsapp(cfg: dict, db: Session) -> dict:
     """WhatsApp Business: lee el número (`GET /{version}/{phone_number_id}`) con el
     token de la empresa: credencial y número a la vez. No envía nada."""
-    import re
 
-    from app.services.service_desk.canal_whatsapp import GRAPH, VERSION_POR_DEFECTO
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.canal_whatsapp import GRAPH
+    from app.services.service_desk.canal_whatsapp import VERSION_POR_DEFECTO  # import tardío: ídem
     numero, token = cfg.get("phone_number_id"), cfg.get("access_token")
     if not (numero and token):
         return {"ok": False, "detail": texto("int.prueba.whatsapp_incompleto"), "verificado": "nada"}
@@ -359,9 +367,7 @@ def _probar_alm(clave: str):
     """Fuentes de uso de licencias: la prueba propia de cada fuente (la llamada
     más barata con permisos reales; `alm_uso.conexiones.probar`)."""
     def probe(cfg: dict, db: Session) -> dict:
-        from types import SimpleNamespace
 
-        from app.services.alm_uso import conexiones
         r = conexiones.probar(db, SimpleNamespace(organization_id=_org_de_la_prueba.get()), clave)
         if r.get("ok"):
             return {"ok": True, "verificado": "credencial_y_uso",
@@ -373,7 +379,6 @@ def _probar_alm(clave: str):
 
 def _probar_ticket_pr(cfg: dict, db: Session) -> dict:
     """«Del ticket al PR»: la prueba completa del módulo (`ticket_a_pr.prueba`), con su `verificado`."""
-    from app.services.ticket_a_pr.prueba import probar
     return probar(db, _org_de_la_prueba.get())
 
 
@@ -392,7 +397,6 @@ def _probar_livekit_egress(cfg: dict, db: Session) -> dict:
     """10-12-2026: grabación del chat del portal (`livekit_egress`). Dos pasos de verdad con las
     credenciales de ESA empresa: lista los egress del servidor LiveKit (twirp `ListEgress` con el
     token firmado) y comprueba el almacén S3 intermedio (`head_bucket`). Nada se graba ni se escribe."""
-    from app.services.portal_conversation_service import egress
     conf = egress.config(db, _org_de_la_prueba.get())
     if not conf.completa:
         return {"ok": False, "code": "portal_grabacion_servidor_sin_configurar", "params": {},
@@ -400,7 +404,7 @@ def _probar_livekit_egress(cfg: dict, db: Session) -> dict:
     cli = egress.ClienteEgress(db, conf)
     try:
         info = cli._llamar("ListEgress", {})
-    except Exception as exc:  # noqa: BLE001 - la prueba nunca da 500; el código lo pone _err
+    except Exception as exc:  # la prueba nunca da 500; el código lo pone _err
         logger.warning("_probar_livekit_egress: el servidor LiveKit fallo", exc_info=True)
         return _err(exc, "LiveKit")
     n = len(info.get("items") or [])
@@ -409,7 +413,7 @@ def _probar_livekit_egress(cfg: dict, db: Session) -> dict:
             from app.core.outbound_url import validate_outbound_url
             validate_outbound_url(conf.s3_endpoint, "s3_endpoint")
         cli._s3().head_bucket(Bucket=conf.s3_bucket)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("_probar_livekit_egress: el almacen intermedio fallo", exc_info=True)
         return _err(exc, "S3")
     return {"ok": True, "detail": texto("int.prueba.egress_ok", n=n, bucket=conf.s3_bucket),

@@ -220,7 +220,7 @@
   line-height: 1.2; border-bottom: 2px solid var(--accent); padding-bottom: var(--space-4);
 }
 .wk-present-content { font-size: var(--text-17); line-height: 1.9; color: var(--text-1); }
-@media (width <= 600px) {
+@media (width <= 640px) {
   .wk-present-body { padding: var(--space-6) var(--space-4); }
   .wk-templates { grid-template-columns: 1fr; }
 }

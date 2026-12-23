@@ -22,7 +22,7 @@ Casos de aceptación del grupo «Mi trabajo» del menú lateral: panel de trabaj
 | Horas extra | `/overtime` | UAT-MIT-157 a UAT-MIT-169 (13) |
 | Documentos: explorador, carpetas y subida | `/documents` | UAT-MIT-170 a UAT-MIT-179 (10) |
 | Documentos: ficha, vista previa y versiones | `/documents` | UAT-MIT-180 a UAT-MIT-199 (20) |
-| Gastos y políticas de gasto | `/expenses` | UAT-MIT-200 a UAT-MIT-215 (16) |
+| Gastos y políticas de gasto | `/expenses` | UAT-MIT-200 a UAT-MIT-215, UAT-MIT-269 (17) |
 | Aprobaciones (bandeja) | `/approvals` | UAT-MIT-216 a UAT-MIT-223 (8) |
 | Mis equipos y licencias | `/my-equipment` | UAT-MIT-224 a UAT-MIT-232 (9) |
 | Portal del proveedor (visto desde un operador interno) | `/supplier-portal` | UAT-MIT-233 a UAT-MIT-235 (3) |
@@ -30,8 +30,10 @@ Casos de aceptación del grupo «Mi trabajo» del menú lateral: panel de trabaj
 | Calendario y videollamada | `/calendar`, `/chat/call/:callId` | UAT-MIT-249 a UAT-MIT-251 (3) |
 | Todo se abre, se edita y se enlaza | varias | UAT-MIT-257 a UAT-MIT-261 (5) |
 | Importar mis horas y mis gastos desde Excel | `/time`, `/expenses` | UAT-MIT-266 a UAT-MIT-267 (2) |
+| «Mi día» con las métricas de serie certificadas (PENDIENTE 102) | `/work-dashboard` | UAT-MIT-268 (1) |
+| Listas largas por páginas y contadores en vivo (PENDIENTE 138, 139 y 154) | `/tasks`, `/absences`, barra superior | UAT-MIT-270 a UAT-MIT-273 (4) |
 
-Total: 263 casos.
+Total: 264 casos.
 
 ## Mi panel de trabajo («Mi día») (`/work-dashboard`)
 
@@ -3012,4 +3014,78 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   - Revisión: filas 3 a 6 «Con errores» con su columna y motivo (importe no válido, categoría no permitida, proyecto cerrado, repetida en el fichero); nada se guarda mientras haya errores.
   - El resultado dice «Gastos: 1»; el gasto sale en «Mis gastos» en borrador con su código. Al enviarlo se aplican las políticas de gasto y entra en aprobación como uno hecho a mano. Auditoría: «CREATE» del gasto y un «IMPORT».
   - Volver a importar el mismo fichero: la fila sale «Ya existe» y no se duplica.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-268 · «Mi día» de una instalación nueva: las horas salen del catálogo, sin jerga (PENDIENTE 102)
+- **Ruta:** `/work-dashboard` · **Rol:** employee (luis.vega) y hr (rrhh@example.com) · **Tipo:** funcional
+- **Precondición:** instalación recién hecha con `setup` (nadie ha certificado nada a mano) y horas imputadas esta semana.
+- **Pasos:**
+  1. Entrar como luis.vega y abrir «Mi día»; mirar la línea de origen de «Horas esta semana» y «Horas este mes».
+  2. Repetir como rrhh@example.com.
+  3. Como admin, editar la definición de «Horas imputadas» en «Métricas» (queda en borrador) y volver a «Mi día» como luis.vega; después, como admin.
+- **Esperado:**
+  - Pasos 1 y 2: la línea dice «Catálogo de métricas…» (la cifra oficial, la misma que BI y Nexus); ningún aviso de error ni «no está certificada».
+  - Paso 3, luis.vega: la tarjeta enseña la cifra del panel con «Dato del panel», sin jerga de certificación ni enlaces al catálogo (repetir en inglés «Dashboard figure» y chino «面板数据»).
+  - Paso 3, admin: «Dato del panel: La métrica «Horas imputadas» no está certificada · Ver la métrica en el catálogo»; el enlace abre su ficha en «Métricas». Nunca se ve la clave técnica.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-269 · Formulario de gasto: ayudas que no repiten la etiqueta
+- **Ruta:** `/expenses` → «Nuevo gasto» · **Rol:** employee (luis.vega) · **Tipo:** usabilidad
+- **Precondición:** ninguna. PENDIENTE 152.
+- **Pasos:**
+  1. Abrir el formulario de gasto y mirar «Descripción», «Importe» y «Notas adicionales».
+  2. Escribir kilómetros.
+- **Esperado:**
+  - Los campos vacíos no repiten su etiqueta como texto de ejemplo.
+  - Bajo «Kilómetros» sale entera la ayuda «Sólo kilometraje: el importe = km × tarifa» (antes cortada en «…km × tari»); con kilómetros, bajo «Importe» sale «Se calcula: km × tarifa» y el importe queda bloqueado.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Listas largas por páginas y contadores en vivo (PENDIENTE 138, 139 y 154)
+
+### UAT-MIT-270 · Lista de tareas por páginas con orden del servidor
+- **Ruta:** `/tasks?view=list` · **Rol:** admin (administrador de la demo) · **Tipo:** rendimiento
+- **Precondición:** la demo (decenas de miles de tareas). Pestaña «Red» abierta.
+- **Pasos:**
+  1. Abrir la vista «Lista» y bajar hasta el final de la tabla.
+  2. Pulsar la cabecera «Prioridad» dos veces.
+- **Esperado:**
+  - Al abrir: una petición `GET /tasks?…page=1&page_size=50` y una `GET /tasks/summary`; el pie dice «Se muestran 50 de N»
+    con N el total real; al acercarse al final se pide la página siguiente.
+  - Ordenar vuelve a pedir la página 1 con `sort=priority` / `sort=-priority`: el orden vale para todas las tareas. La
+    columna «Real» no ordena.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-271 · Números reales en las columnas del tablero
+- **Ruta:** `/tasks` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** la demo, sin filtros (más de 500 tareas: se ve el aviso «Se muestran 500 de N tareas»).
+- **Pasos:**
+  1. Leer el número de cada columna del tablero y pasar el ratón por él.
+- **Esperado:**
+  - El número es el de todas las tareas de ese estado con los filtros (no las cargadas); si hay más que tarjetas, el
+    texto al pasar el ratón dice «Se ven n de N en esta columna». El límite WIP se compara con el número real.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-272 · Contadores de la barra superior sin sondeo
+- **Ruta:** cualquier pantalla · **Rol:** pm (ana.torres) y admin en dos navegadores · **Tipo:** rendimiento
+- **Precondición:** pestaña «Red» abierta en el navegador de ana.torres; WebSocket conectado.
+- **Pasos:**
+  1. Dejar la pantalla quieta 3 minutos y contar peticiones a `/unread-count`, `/alerts`, `pending-my-action/count`,
+     `/activity/mentions/my` y `/collaboration/notifications`.
+  2. Desde admin, pedir una aprobación cuyo aprobador sea ana.torres; mencionarla en un comentario.
+  3. Cortar la red unos segundos (modo sin conexión) y volver.
+- **Esperado:**
+  - Paso 1: ninguna (antes, ~5 por minuto). Paso 2: llega un mensaje `contadores` por el WebSocket y se piden solo esos
+    contadores; los números suben sin recargar. Paso 3: con el socket caído vuelve el sondeo lento (cada 2 min) y, al
+    reconectar, el contador del chat se recupera.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-273 · Saldos por persona por páginas
+- **Ruta:** `/absences` → administración → «Personas» · **Rol:** hr · **Tipo:** rendimiento
+- **Precondición:** más de 50 personas visibles.
+- **Pasos:**
+  1. Abrir «Personas» y pasar a la página 2; buscar un nombre.
+- **Esperado:**
+  - Cada página pide `GET /absences/balances?page=…&page_size=50` (solo calcula esos saldos) con el total real en la
+    paginación; la búsqueda va al servidor al dejar de escribir. «Recalcular bolsa» sigue aplicando a todas las personas
+    filtradas, no solo a la página.
 - **Resultado:** ☐ OK ☐ KO — notas:

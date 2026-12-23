@@ -20,7 +20,9 @@ logger = logging.getLogger(__name__)
 
 # 01-12-2026 (cierre del 12d): era un diccionario en castellano fijo; el rótulo sale del catálogo
 # (`etiqueta.oportunidad_etapa.*`) en el idioma de la petición al leerlo.
-from app.services.rotulos import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos
+from app.models.clients import Client
+from app.services.etiquetas_legibles import etiqueta_proyecto
 
 STAGE_LABELS = Rotulos("etiqueta.oportunidad_etapa",
                        ("lead", "qualification", "proposal", "negotiation", "won", "lost", "cancelled"))
@@ -77,7 +79,6 @@ def get_pipeline_opps(db: Session, current_user: User):
 def _con_cliente(db: Session, datos: dict) -> dict:
     """Un `client_id` tiene que ser un cliente que se ve (de la empresa); su nombre manda."""
     if datos.get("client_id"):
-        from app.models.clients import Client
         cliente = db.query(Client).filter(Client.id == datos["client_id"]).first()
         if cliente is None:
             raise error(400, "no_encontrado", detail="Cliente no encontrado", que="cliente")
@@ -122,7 +123,7 @@ def oportunidad_propia(db: Session, current_user: User, opp_id: str) -> Opportun
         db.query(Opportunity), db, current_user
     ).filter(
         Opportunity.id == opp_id,
-        Opportunity.is_active == True,  # noqa: E712
+        Opportunity.is_active == True,
     ).first()
     if not opp:
         raise error(404, "no_encontrado", detail="Oportunidad no encontrada", que="oportunidad")
@@ -214,7 +215,6 @@ def add_activity(
 def convert_opportunity_to_project(db: Session, current_user: User, opp_id: str) -> dict:
     opp = oportunidad_propia(db, current_user, opp_id)
     if opp.project_id:
-        from app.services.etiquetas_legibles import etiqueta_proyecto
         raise error(400, "oportunidad_ya_vinculada",
                     proyecto=etiqueta_proyecto(db, getattr(opp, "organization_id", None), opp.project_id) or "—")
     # Revisión 2026-11: convertir marca la oportunidad como ganada; una perdida

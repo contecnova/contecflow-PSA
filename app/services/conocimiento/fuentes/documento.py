@@ -17,19 +17,22 @@ from typing import Optional
 from sqlalchemy import and_, or_
 
 from app.services.conocimiento.fuentes._base import EN_PAPELERA, Origen
+from app.db.session import sin_filtro_de_tenant
+from app.models.documents import Document, DocumentVersion, DocumentoCarpeta
+from app.services.conocimiento import ajustes, vectores, vision
+from app.services.conocimiento.extraer import Extraccion, TRANSCRIPCION_PENDIENTE, es_video, extraer as _extraer
+from app.services.documentos.permisos import legibles
+from sqlalchemy import false
 
 FUENTE = "documento"
 
 
 def _documento(db, org, documento_id):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.documents import Document
     with sin_filtro_de_tenant(db):
         return db.query(Document).filter(Document.id == documento_id, Document.organization_id == org).first()
 
 
 def version_a_indexar(db, doc):
-    from app.models.documents import DocumentVersion
     versiones = (db.query(DocumentVersion).filter(DocumentVersion.document_id == doc.id)
                  .order_by(DocumentVersion.version_num.desc()).all())
     vigente = next((v for v in versiones if (v.estado or "vigente") == "vigente"), None)
@@ -38,6 +41,7 @@ def version_a_indexar(db, doc):
 
 def clasificacion_efectiva(db, doc) -> str:
     """Sin usuario (indexado, trabajos): la de F1 (`documentos.servicio.clasificacion_efectiva`), la misma regla."""
+    # import tardío: los tests sustituyen `clasificacion_efectiva`
     from app.services.documentos.servicio import clasificacion_efectiva as de_f1
     return de_f1(db, doc)
 
@@ -45,8 +49,7 @@ def clasificacion_efectiva(db, doc) -> str:
 def _con_fotogramas(db, org, version, extraccion):
     """PENDIENTE 50: a un vídeo ya transcrito se le añaden sus fotogramas (visión y vectores de imagen, con su segundo).
     Solo si la visión o los vectores de imagen están activos y el medio no pasa del tamaño de los medios."""
-    from app.services.conocimiento import ajustes, vectores, vision
-    from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE, es_video
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     if extraccion.aviso == TRANSCRIPCION_PENDIENTE or not es_video(version.file_name or "", version.file_mime_type):
         return extraccion
@@ -64,6 +67,8 @@ def _con_fotogramas(db, org, version, extraccion):
 
 
 def cargar(db, org, documento_id) -> Optional[object]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.conocimiento import medios
     doc = _documento(db, org, documento_id)
     if doc is None:
         return None
@@ -74,8 +79,7 @@ def cargar(db, org, documento_id) -> Optional[object]:
         return None
 
     def extraer():
-        from app.services.conocimiento import ajustes, medios
-        from app.services.conocimiento.extraer import Extraccion, extraer as _extraer
+        # import tardío: los tests sustituyen `file_storage`
         from app.services.s3_service import file_storage
         if medios.es_medio_de(version):
             # F5 (D11): vídeo y audio van por su transcripción (segmentos con segundos).
@@ -100,9 +104,6 @@ def filtro(db, user, F, mapa=None, alcance=None):
 
     Sin persona (portal o trabajo de sistema): nada. F5: el portal nunca ve documentos internos del
     gestor; lo que se publica al cliente es la fuente `portal_documento`."""
-    from sqlalchemy import false
-    from app.models.documents import Document
-    from app.services.documentos.permisos import legibles
     # La misma empresa en los dos lados (además de la RLS): un fragmento no puede «apuntar» a un
     # documento de otra empresa y heredar sus permisos.
     union = and_(F.fuente == FUENTE, F.fuente_id == Document.id, Document.organization_id == F.organization_id)
@@ -114,7 +115,6 @@ def filtro(db, user, F, mapa=None, alcance=None):
 
 
 def clasificaciones(db, user, ids, mapa) -> dict:
-    from app.models.documents import Document
     if not ids or mapa is None:
         return {}
     return {d.id: mapa.clasificacion_de(d) for d in db.query(Document).filter(Document.id.in_(list(ids))).all()}
@@ -127,7 +127,6 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 
 def pendientes(db, org, limite: int) -> list[str]:
-    from app.models.documents import Document
     # D-27 (docs/DOCUMENTOS.md §28): lo que es propiedad de un módulo no entra en el índice del gestor.
     return [i for (i,) in db.query(Document.id).filter(
         Document.organization_id == org, Document.eliminado_en.is_(None), Document.modulo.is_(None),
@@ -136,7 +135,6 @@ def pendientes(db, org, limite: int) -> list[str]:
 
 
 def todos(db, org) -> list[str]:
-    from app.models.documents import Document
     return [i for (i,) in db.query(Document.id).filter(Document.organization_id == org,
                                                        Document.eliminado_en.is_(None),
                                                        Document.modulo.is_(None))]
@@ -144,7 +142,6 @@ def todos(db, org) -> list[str]:
 
 def de_la_carpeta(db, org, carpeta_id) -> list[str]:
     """Documentos de la carpeta y de toda su rama (para refrescar su clasificación)."""
-    from app.models.documents import Document, DocumentoCarpeta
     carpeta = db.get(DocumentoCarpeta, carpeta_id)
     if carpeta is None:
         return []

@@ -20,6 +20,13 @@ from app.services.cmdb.utils import (
 )
 from app.services.cmdb.models import reconcile_cis
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.resumen_de_error import resumen_de_error
+import ipaddress
+import uuid
+from app.core.tenancy import org_scoped_or_404
+from app.models.service_desk import ConfigurationItem
+from app.services.cmdb_software.escaneos import probar
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +173,7 @@ def _cliente_kubernetes(provider_config: dict[str, Any]):
     distintas a la vez (worker con varios hilos) podían usar el clúster de la otra.
     Ahora cada llamada lleva su cliente y no toca el global.
     """
+    # import tardío: kubernetes no se carga al arrancar
     from kubernetes import client as k8s_client, config as k8s_config
 
     # 22-11-2026 (02 A18): `kubeconfig` (el YAML en la propia configuración,
@@ -211,6 +219,7 @@ def _listar_paginado(listar) -> list:
 
 def probar_kubernetes(provider_config: dict[str, Any]) -> dict[str, Any]:
     """Prueba de conexión: versión del clúster y permiso de listar nodos y namespaces (1 elemento)."""
+    # import tardío: kubernetes no se carga al arrancar
     from kubernetes import client as k8s_client
     with _cliente_kubernetes(provider_config) as api:
         version = k8s_client.VersionApi(api).get_code()
@@ -452,7 +461,6 @@ def _expandir_hosts(raw_hosts: list[str]) -> list[str]:
     Acepta tanto rangos CIDR como nombres o IPs sueltas: lo que no se puede
     interpretar como red se pasa tal cual, porque puede ser un nombre DNS.
     """
-    import ipaddress
 
     host_ips: list[str] = []
     for h in raw_hosts:
@@ -619,7 +627,7 @@ def _sondear_snmp(
                 _anotar_interfaces(attributes, snmp_get_interfaces(ip, port, _auth_data(), engine))
             discovered.append(_ci_descubierto_por_snmp(ip, valores, attributes))
 
-        except Exception as exc:
+        except Exception as exc:  # motivo: host SNMP no responde: se sigue con los demas
             logger.debug("SNMP host %s error: %s", ip, exc)
 
     logger.info(
@@ -671,7 +679,6 @@ def crear_proveedor(db: Session, current_user, datos: dict) -> CMDBDiscoveryProv
     No hace `commit`: la frontera de transaccion se queda en el endpoint, que
     es donde esta el resto de las de este router.
     """
-    import uuid
     proveedor = CMDBDiscoveryProvider(
         id=str(uuid.uuid4()),
         name=datos["name"],
@@ -701,7 +708,6 @@ def jobs_de_un_proveedor(
     busca por `provider_id` de un proveedor ya verificado, asi que el ambito
     llega por la clave padre.
     """
-    from app.core.tenancy import org_scoped_or_404
 
     org_scoped_or_404(
         db, CMDBDiscoveryProvider, provider_id, current_user,
@@ -728,10 +734,10 @@ def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
     código `cmdb_discovery_sin_prueba` y su barrido real se ve en el job.
     Nunca devuelve el texto del error remoto: solo su clase o el estado HTTP.
     """
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import load_config
     tipo = provider.provider_type or ""
     if tipo.startswith("sw_"):
-        from app.services.cmdb_software.escaneos import probar
         return probar(None, provider)
     prueba = _PRUEBAS.get(tipo)
     if prueba is None:
@@ -741,22 +747,25 @@ def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
         return funcion(load_config(provider))
     except ImportError:
         return {"ok": False, "code": "sw_dependencia_no_instalada", "paquete": paquete}
-    except Exception as exc:  # noqa: BLE001 - la prueba informa, no rompe
+    except Exception as exc:  # la prueba informa, no rompe
         logger.info("probar_proveedor %s: %s", tipo, type(exc).__name__)
         return {"ok": False, "error": type(exc).__name__, "status": getattr(exc, "status", None)}
 
 
 def _probar_vsphere(conf: dict[str, Any]) -> dict[str, Any]:
+    # import tardío: ciclo con app.services.cmdb
     from app.services.cmdb import descubrimiento_vsphere
     return descubrimiento_vsphere.probar(conf)
 
 
 def _probar_azure(conf: dict[str, Any]) -> dict[str, Any]:
+    # import tardío: ciclo con app.services.cmdb
     from app.services.cmdb import descubrimiento_azure
     return descubrimiento_azure.probar(conf)
 
 
 def _probar_gcp(conf: dict[str, Any]) -> dict[str, Any]:
+    # import tardío: ciclo con app.services.cmdb
     from app.services.cmdb import descubrimiento_gcp
     return descubrimiento_gcp.probar(conf)
 
@@ -852,13 +861,12 @@ def run_discovery_for_provider(db: Session, provider: CMDBDiscoveryProvider,
 def _motivo_para_no_retirar(db: Session, provider, discovered: list, errores: list[str]):
     """None si el inventario es completo y válido; si no, el motivo (C2)."""
     # 30-11-2026: en el idioma de la empresa del proveedor (antes castellano fijo).
-    from app.services.textos_de_salida import texto_para
     org = getattr(provider, "organization_id", None)
     if errores:
         return texto_para(db, "cmdb.no_retirar.errores", org_id=org, errores="; ".join(errores))
     if not discovered:
         return texto_para(db, "cmdb.no_retirar.vacio", org_id=org)
-    from app.models.service_desk import ConfigurationItem
+    # import tardío: ciclo con app.services.cmdb.models
     from app.services.cmdb.models import _RETIRADO
     activos = db.query(ConfigurationItem.id).filter(
         ConfigurationItem.discovery_provider_id == provider.id,
@@ -899,7 +907,7 @@ def run_all_active_discoveries(db: Session) -> list[dict]:
                 "provider_id": provider.id,
                 "provider_name": provider.name,
                 "status": "error",
-                "error": str(exc),
+                **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio=provider.name),
             })
 
     return results
@@ -941,7 +949,7 @@ def run_due_discoveries(db: Session) -> list[dict]:
                 "provider_id": provider.id,
                 "provider_name": provider.name,
                 "status": "error",
-                "error": str(exc),
+                **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio=provider.name),
             })
 
     return results

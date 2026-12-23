@@ -40,6 +40,7 @@ from app.services.portal_conversation_service import en_vivo
 from app.services.portal_conversation_service._comun import visible_para_cliente
 from app.core.codigos_de_error import ErrorConCodigo, error
 from app.services.textos_de_salida import texto
+from app.services.service_desk.kb_calidad import buscar_correccion, fuentes, registrar_hueco
 
 
 def _refresh_conversation_status(conversation: PortalConversation) -> None:
@@ -78,7 +79,7 @@ def list_client_messages(conversation_id: str, current_client: ClientUser, db: S
     if _is_legacy_conversation_id(conversation_id):
         root, replies = _get_legacy_thread_for_client(conversation_id, current_client, db)
         # PENDIENTE 55 [A2]: solo los del proyecto del hilo (antes, los de todos sus proyectos), como la rama del equipo.
-        db.query(ClientMessage).filter(ClientMessage.project_id == root.project_id, ClientMessage.sender_user_id != None, ClientMessage.is_read_by_client == False).update({"is_read_by_client": True})  # noqa: E711
+        db.query(ClientMessage).filter(ClientMessage.project_id == root.project_id, ClientMessage.sender_user_id != None, ClientMessage.is_read_by_client == False).update({"is_read_by_client": True})
         db.commit()
         return [_legacy_message_out(root)] + [_legacy_message_out(reply) for reply in replies if not reply.is_internal]
     conversation = _get_client_conversation(conversation_id, current_client, db)
@@ -220,7 +221,6 @@ def send_l1_bot_reply(conversation_id: str, current_client: ClientUser, db: Sess
     # Revisión 2026-11: antes buscaba la pregunta ENTERA como subcadena literal
     # (casi nunca casaba). Ahora, la corrección pública de un experto si encaja,
     # si no los artículos públicos relevantes; sin nada, queda como hueco.
-    from app.services.service_desk.kb_calidad import buscar_correccion, fuentes, registrar_hueco
     correccion = buscar_correccion(db, query, solo_publica=True)
     citas = [] if correccion else fuentes(db, query, solo_publico=True)
 

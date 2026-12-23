@@ -58,7 +58,7 @@ def _validar_fecha_imputable(payload, current_user: User, db: Session) -> None:
         if payload.date < cierre or payload.date > today_for_user(current_user):
             try:
                 payload._excepcion_admin = "fecha_bloqueada" if payload.date < cierre else "fecha_futura"
-            except AttributeError:
+            except AttributeError:  # motivo: atributo ausente: se ignora
                 pass
         return
 

@@ -17,6 +17,8 @@ There is nothing to prepare: each person sees their own work and only the alerts
 
 When nothing is left to deal with, the summary says {{work_dashboard.all_in_order_title}}.
 
+The hours on the cards are the company's official figure, the same as in the reports. If a card says {{dashkit.cifra_del_panel}}, the figure comes from the dashboard itself: it is correct, but it is not the official one. Tell management if it looks odd.
+
 ![Luis's dashboard, with his tasks and hours](captura:mi-dia-y-avisos-panel)
 
 ## Dealing with an alert

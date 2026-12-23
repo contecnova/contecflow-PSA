@@ -29,6 +29,7 @@ from app.models.ticket_a_pr import TicketPrRepo
 from app.services.ticket_a_pr import config as _config
 from app.services.ticket_a_pr import git_clientes, sandbox
 from app.services.textos_de_salida import texto
+from app.services.ticket_a_pr.servicio import _proveedor_de_ia, compartido_no_permitido, uso_de_hoy
 
 logger = logging.getLogger(__name__)
 
@@ -45,10 +46,10 @@ def _git(db: Session, org: Optional[str]) -> tuple[Optional[bool], dict, bool]:
         configurados.append("gitlab")
     for proveedor in configurados:
         repo = db.query(TicketPrRepo).filter(TicketPrRepo.organization_id == org, TicketPrRepo.provider == proveedor,
-                                             TicketPrRepo.is_active == True).first()  # noqa: E712
+                                             TicketPrRepo.is_active == True).first()
         try:
             r = git_clientes.cliente_para(proveedor, creds).probar(repo.repo_full_name if repo else None)
-        except Exception as exc:   # noqa: BLE001 — la prueba nunca da 500
+        except Exception as exc:  # la prueba nunca da 500
             logger.info("ticket_pr: prueba de %s fallida", proveedor, exc_info=True)
             r = {"ok": False, "detail": type(exc).__name__}
         detalles[proveedor] = {"ok": bool(r.get("ok")), "detail": str(r.get("detail") or "")[:200],
@@ -62,7 +63,6 @@ def _git(db: Session, org: Optional[str]) -> tuple[Optional[bool], dict, bool]:
 
 def _modelo(db: Session, org: Optional[str], cfg: dict) -> tuple[Optional[bool], str]:
     from app.services.ai_provider_service.clientes import diagnose_provider
-    from app.services.ticket_a_pr.servicio import _proveedor_de_ia, compartido_no_permitido
     p = _proveedor_de_ia(db, org, cfg)
     if p is None:
         return None, texto("tpr.sin_ia")
@@ -70,7 +70,7 @@ def _modelo(db: Session, org: Optional[str], cfg: dict) -> tuple[Optional[bool],
         return False, texto("tpr.ia_compartida")
     try:
         d = diagnose_provider(p)
-    except Exception as exc:   # noqa: BLE001
+    except Exception as exc:
         logger.info("ticket_pr: prueba del modelo fallida", exc_info=True)
         return False, type(exc).__name__
     return d.get("status") in ("ok", "warning"), f"{d.get('provider_type')}/{cfg.get('model') or d.get('model')}"
@@ -89,11 +89,10 @@ def probar(db: Session, org: Optional[str], descargar_imagenes: bool = True) -> 
     c["anfitrion"] = salud["ok"]
     # 15-12-2026 (revisión multitenant): el anfitrión es común; cuántos agentes hay en marcha en él incluye los de
     # otras empresas. A la empresa se le muestran solo sus ejecuciones activas.
-    from app.services.ticket_a_pr.servicio import uso_de_hoy
     detalle["anfitrion"] = {**salud, "contenedores_del_agente": uso_de_hoy(db, org)["active"]}
     try:
         imagen = _config.imagen_del_motor(cfg)
-    except Exception:   # noqa: BLE001 — versión sin fijar
+    except Exception:  # versión sin fijar
         logger.debug("probar: excepcion ignorada", exc_info=True)
         imagen = None
         detalle["imagen_motor"] = "versión sin fijar"

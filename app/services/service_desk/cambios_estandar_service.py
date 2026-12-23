@@ -39,6 +39,9 @@ from app.models.service_desk import (
     StandardChangeModel,
 )
 from app.models.user import User
+from app.models.pir import PirRevision
+from app.models.service_desk import AgentGroupMember, CIRelation
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 #: Orden de los riesgos para comparar el del cambio con el máximo del modelo.
 ORDEN_DE_RIESGO = {r.value: i for i, r in enumerate((ChangeRisk.low, ChangeRisk.medium,
@@ -51,7 +54,9 @@ _LISTAS = ("applies_to_ci_ids", "applies_to_ci_types", "applies_to_service_ids")
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(dt: Optional[datetime]) -> Optional[datetime]:
@@ -143,7 +148,7 @@ def listar_modelos(db: Session, usuario: User, solo_vigentes: bool = False,
                    incluir_bajas: bool = False) -> list[dict]:
     q = _query_de_empresa(db, usuario)
     if not incluir_bajas:
-        q = q.filter(StandardChangeModel.is_active == True)  # noqa: E712
+        q = q.filter(StandardChangeModel.is_active == True)
     modelos = q.order_by(StandardChangeModel.name, StandardChangeModel.id).all()
     if solo_vigentes:
         ahora = _ahora()
@@ -174,6 +179,7 @@ def _normalizar(datos: dict) -> dict:
 
 def _auditar(db: Session, usuario: Optional[User], accion: str, modelo: StandardChangeModel,
              detalle: Optional[dict] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, {"alta": "CREATE", "baja": "DELETE"}.get(accion, "UPDATE"), "sd_standard_change_model",
               modelo.id, modelo.name, metadata={"accion": accion, "status": modelo.status, **(detalle or {})})
@@ -210,7 +216,6 @@ def editar_modelo(db: Session, usuario: User, modelo_id: str, datos: dict) -> St
 def _es_del_cab_o_admin(db: Session, usuario: User) -> bool:
     if usuario.is_superadmin or _valor(usuario.role) == "admin":
         return True
-    from app.models.service_desk import AgentGroupMember
     from app.services import settings_service as _ss
     grupo = _ss.get_runtime_str(db, "SD_CAB_GROUP_ID", usuario.organization_id)
     if not grupo:
@@ -226,7 +231,6 @@ def aprobar_modelo(db: Session, usuario: User, modelo_id: str) -> StandardChange
         raise error(409, "cambio_estandar_no_propuesto")
     if not _es_del_cab_o_admin(db, usuario):
         raise error(403, "cambio_estandar_solo_cab")
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, modelo.proposed_by, usuario, "itsm_change", modelo.id)  # mismo modulo GRC que el cambio
     ahora = _ahora()
     dias = modelo.review_interval_days or _ajuste_int(db, "SD_STANDARD_CHANGE_REVIEW_DAYS", modelo.organization_id)
@@ -278,7 +282,6 @@ def _cis_del_servicio(db: Session, servicios: list[str]) -> set[str]:
     """Los servicios y los CIs relacionados con ellos en la CMDB (un salto)."""
     if not servicios:
         return set()
-    from app.models.service_desk import CIRelation
     filas = db.query(CIRelation.source_ci_id, CIRelation.target_ci_id).filter(
         (CIRelation.source_ci_id.in_(servicios)) | (CIRelation.target_ci_id.in_(servicios))).all()
     return set(servicios) | {x for f in filas for x in f}
@@ -400,7 +403,6 @@ def _modelo_del_cambio(db: Session, change: ITSMChangeRequest) -> Optional[Stand
 
 def _pir_ya_contada(db: Session, change: ITSMChangeRequest) -> bool:
     """Una PIR «fallo» aprobada ya sumó su fallo al modelo (migración 206, docs/PIR.md)."""
-    from app.models.pir import PirRevision
     try:
         with db.begin_nested():   # sin la migración 206 aplicada, el cierre sigue contando como siempre
             return db.query(PirRevision.id).filter(PirRevision.change_id == change.id,

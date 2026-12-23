@@ -51,7 +51,7 @@ def _token(config, inquilino: str) -> str:
         datos["client_assertion"] = entra.asercion_de_cliente(config, url)
     else:
         datos["client_secret"] = decrypt_value(config.oidc_client_secret)
-    return _leer(urllib.request.Request(url, data=urllib.parse.urlencode(datos).encode()))["access_token"]  # noqa: S310 — https fijo; `abrir` valida la URL y cada redirección
+    return _leer(urllib.request.Request(url, data=urllib.parse.urlencode(datos).encode()))["access_token"]  # https fijo; `abrir` valida la URL y cada redirección
 
 
 def grupos(config) -> dict:

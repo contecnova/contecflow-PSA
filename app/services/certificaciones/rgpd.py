@@ -34,6 +34,10 @@ from app.models.certificaciones import (
     CertPrueba,
 )
 from app.services.certificaciones.comun import ahora, auditar, iso, json_de, org_de, propio
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.services.certificaciones.externos import consultas_del_acceso
+from app.services.ip_de_accesos_externos import suprimir as suprimir_ips
 
 BORRADO = "[ERASED]"
 
@@ -46,7 +50,6 @@ def auditores_por_email(db: Session, email: Optional[str], org: str) -> list[Cer
 
 
 def _copia(db: Session, a: CertAuditor) -> dict:
-    from app.services.certificaciones.externos import consultas_del_acceso
     accesos = db.query(CertAcceso).filter(CertAcceso.auditor_id == a.id).all()
     return {"nombre": a.nombre, "email": a.email, "cualificaciones": json_de(a.cualificaciones, []),
             "independencia_declarada": a.independencia_declarada, "conflictos_interes": a.conflictos_interes,
@@ -69,7 +72,6 @@ def copia_por_email(db: Session, email: str, org: str) -> dict:
 
 
 def exigir_sin_bloqueo_legal(db: Session, auditores: list[CertAuditor]) -> None:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     if not auditores:
         return
     bloqueos = bloqueos_activos(db, auditores[0].organization_id)
@@ -90,7 +92,6 @@ def _suprimir(db: Session, a: CertAuditor) -> None:
             x.revocado_en = ahora()
     # 01-12-2026 (migración 260): la IP de sus consultas (de este módulo y del de Auditorías) vive fuera de la
     # cadena y se borra aquí, salvo bloqueo legal (docs/seguridad/ip_de_accesos_externos.md).
-    from app.services.ip_de_accesos_externos import suprimir as suprimir_ips
     suprimir_ips(db, a.organization_id, [f"auditor:{a.id}"])
 
 
@@ -117,7 +118,6 @@ def suprimir_por_email(db: Session, email: str, org: str) -> Optional[dict]:
 
 def copia_de_usuario(db: Session, user_id: str, org: Optional[str] = None) -> dict:
     """Papeles de una persona interna en el módulo (responsable, implanta, evalúa, prueba, corrige, cierra)."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         def _q(modelo, *conds):
             q = db.query(modelo).filter(or_(*conds))

@@ -20,6 +20,12 @@ from sqlalchemy.orm import Session
 from app.models.bpmn_process import BPMNProcess, BPMNProcessVersion, BPMNProcessStatus
 from app.core.asignacion import es_asignable
 from app.core.codigos_de_error import error
+import json
+from app.db.bloqueo_de_fila import bloquear_fila
+from app.db.contexto_de_tenant import con_empresa
+from app.db.session import sin_filtro_de_tenant
+from app.models.bpmn_process import BPMNInstance
+from defusedxml.ElementTree import fromstring
 
 
 # ── Seed catalogue ────────────────────────────────────────────────────────────
@@ -702,7 +708,6 @@ def _filtro_de_claves_visibles(organization_id):
     de una empresa y cada empresa tiene su espacio de claves. La migracion 280
     copio las antiguas plantillas globales a cada empresa y las borro.
     """
-    from app.models.bpmn_process import BPMNProcess
 
     return BPMNProcess.organization_id == organization_id
 
@@ -723,7 +728,6 @@ def clave_unica(db, clave: str, organization_id) -> str:
     PENDIENTE 38: sin procesos globales, la regla es la de
     `_filtro_de_claves_visibles` (solo las filas de la organizacion).
     """
-    from app.models.bpmn_process import BPMNProcess
 
     base = clave
     n = 1
@@ -882,7 +886,7 @@ def validar_xml(db: Session, organization_id, xml: str) -> None:
     exige que sea *ejecutable*: un diagrama puede ser solo documentacion; eso
     se exige al publicar (`publish_version`) y al arrancar.
     """
-    from defusedxml.ElementTree import fromstring
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     tope = get_runtime_int(db, "BPMN_MAX_XML_BYTES", organization_id)
@@ -958,6 +962,7 @@ def anotar_versiones(db: Session, procesos: list[BPMNProcess], *, con_xml: bool 
 
 
 def _esquema(p: BPMNProcess) -> list:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpmn_engine import esquema
     return esquema(p)
 
@@ -1074,7 +1079,6 @@ def save_new_version(db: Session, *, process_id: str, bpmn_xml: str,
     validar_xml(db, proc.organization_id, bpmn_xml)
     # Auditoría 22-11-2026 (baja): la fila del proceso se bloquea antes de
     # numerar (dos guardados a la vez daban la misma versión).
-    from app.db.bloqueo_de_fila import bloquear_fila
     bloquear_fila(db, proc)
     next_version = (proc.latest_version or 0) + 1
     v = BPMNProcessVersion(
@@ -1111,7 +1115,7 @@ def update_metadata(db: Session, process_id: str, **fields) -> Optional[BPMNProc
 
 def validar_esquema(campos) -> Optional[str]:
     """Las variables declaradas de un proceso (lista), validadas; JSON para guardar."""
-    import json
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpmn_engine import leer_formulario
     if not campos:
         return None
@@ -1190,6 +1194,8 @@ def retire_version(db: Session, process_id: str, version: int,
 
 
 def delete_process(db: Session, process_id: str) -> bool:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.bpmn_engine import _cancelar_instancia
     proc = get_process(db, process_id)
     if not proc:
         return False
@@ -1200,8 +1206,6 @@ def delete_process(db: Session, process_id: str) -> bool:
     # bandejas de un proceso que ya no existía.
     # Revision 23-11-2026: con el motor (cierra tambien aprobaciones abiertas
     # e instancias hijas) y tambien las suspendidas.
-    from app.models.bpmn_process import BPMNInstance
-    from app.services.bpmn_engine import _cancelar_instancia
     for inst in db.query(BPMNInstance).filter(BPMNInstance.process_id == proc.id,
                                               BPMNInstance.status.in_(("running", "suspended"))).all():
         _cancelar_instancia(db, inst)
@@ -1253,8 +1257,6 @@ def sincronizar_catalogo_sembrado(db: Session) -> int:
     Se llama al arrancar (24-11-2026): antes, un cambio del catálogo solo llegaba
     a una base existente si alguien pulsaba «sembrar» con `force`.
     """
-    from app.db.session import sin_filtro_de_tenant
-    from app.db.contexto_de_tenant import con_empresa
     with sin_filtro_de_tenant(db):
         orgs = [r[0] for r in db.query(BPMNProcess.organization_id)
                 .filter(BPMNProcess.is_seeded.is_(True), BPMNProcess.organization_id.isnot(None))

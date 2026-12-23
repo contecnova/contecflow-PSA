@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import error
 
 #: Campos de una versión publicada que no cambian nunca.
 _FIJOS = ("huella", "numero", "plantilla_id", "idiomas", "publicada_por", "publicada_en", "organization_id")
@@ -30,6 +31,7 @@ def _estado_previo(version) -> str:
 
 
 def _congelada(session: Session, version_id: str, borradas: set) -> object:
+    # import tardío: ciclo con app.models.formularios
     from app.models.formularios import FrmVersion
     if not version_id or version_id in borradas:
         return None
@@ -41,7 +43,7 @@ def _congelada(session: Session, version_id: str, borradas: set) -> object:
 
 
 def antes_de_guardar(session: Session, flush_context, instances) -> None:
-    from app.core.codigos_de_error import error
+    # import tardío: ciclo con app.models.formularios
     from app.models.formularios import FrmPregunta, FrmSeccion, FrmVersion
     versiones_borradas = {o.id for o in session.deleted if isinstance(o, FrmVersion) and o.estado == "borrador"}
     for o in session.deleted:
@@ -59,7 +61,6 @@ def antes_de_guardar(session: Session, flush_context, instances) -> None:
 
 def _comprobar_parte(session: Session, o, nombre: str, versiones_borradas: set) -> None:
     """Una sección o pregunta no se crea, cambia ni borra en una versión congelada."""
-    from app.core.codigos_de_error import error
     if nombre == "dirty" and not session.is_modified(o):
         return
     version = _congelada(session, getattr(o, "version_id", None), versiones_borradas)
@@ -69,7 +70,6 @@ def _comprobar_parte(session: Session, o, nombre: str, versiones_borradas: set) 
 
 def _comprobar_version_cambiada(o) -> None:
     """Una versión no borrador no cambia sus campos fijos ni vuelve a borrador."""
-    from app.core.codigos_de_error import error
     estado = inspect(o).attrs
     if any(estado[c].history.has_changes() for c in _FIJOS):
         raise error(409, "frm_version_congelada", numero=o.numero)

@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from sqlalchemy import func
@@ -43,6 +43,18 @@ from app.services.ticket_a_pr import config as _config
 from app.services.ticket_a_pr import diff as _diff
 from app.services.ticket_a_pr import git_clientes, instruccion as _instr, motor as _motor, sandbox
 from app.services.textos_de_salida import texto as texto_de_salida
+from app.core.config import settings
+from app.core.encryption import decrypt_value
+from app.models.ai_providers import AIUsageLog
+from app.models.project import Project
+from app.models.service_desk import ITSMChangeRequest, Ticket
+from app.models.task import Task
+from app.models.user import User
+from app.services.politica_de_visibilidad import acotar_a_proyectos_visibles
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.textos_de_salida import nombre_de_marca, rotulo, texto
+from app.services.ticket_a_pr.clonado import OpcionesDeClonado
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +67,9 @@ _REPO = {"github": re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"),
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _inicio_de_hoy() -> datetime:
@@ -81,6 +95,7 @@ def _de_json(texto: Optional[str], defecto=None):
 
 def _auditar(db: Session, usuario, accion: str, run: TicketPrRun, extra: Optional[dict] = None,
              ip: Optional[str] = None, ua: Optional[str] = None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, RECURSO, run.id, run.source_ref,
               metadata={"canal": "ticket_pr", "empresa": run.organization_id, "origen": run.source_type,
@@ -114,12 +129,8 @@ def _anadir_log(db: Session, run: TicketPrRun, texto: str, usuario=None) -> None
 def obtener_origen(db: Session, usuario, tipo: str, origen_id: str):
     """El ticket o la tarea si `usuario` lo ve; 404 si no (también de otra empresa)."""
     if tipo == "ticket":
-        from app.models.service_desk import Ticket
-        from app.services.service_desk.scoping import scope_ticket_query
         origen = scope_ticket_query(db.query(Ticket), db, usuario).filter(Ticket.id == origen_id).first()
     elif tipo == "task":
-        from app.models.task import Task
-        from app.services.politica_de_visibilidad import acotar_a_proyectos_visibles
         q = db.query(Task).filter(Task.id == origen_id)
         origen = acotar_a_proyectos_visibles(q, Task.project_id, db, usuario).first()
     else:
@@ -137,7 +148,7 @@ def _referencia(tipo: str, origen) -> str:
 def repos_del_proyecto(db: Session, org: Optional[str], project_id: Optional[str]) -> list[TicketPrRepo]:
     if not project_id:
         return []
-    return db.query(TicketPrRepo).filter(TicketPrRepo.project_id == project_id, TicketPrRepo.is_active == True,  # noqa: E712
+    return db.query(TicketPrRepo).filter(TicketPrRepo.project_id == project_id, TicketPrRepo.is_active == True,
                                          TicketPrRepo.organization_id == org).order_by(TicketPrRepo.repo_full_name).all()
 
 
@@ -203,7 +214,6 @@ def listar_repos(db: Session, usuario, project_id: Optional[str] = None) -> list
 
 
 def _proyecto_de_la_empresa(db: Session, usuario, project_id: str):
-    from app.models.project import Project
     p = db.query(Project).filter(Project.id == project_id).first()
     if p is None or (p.organization_id and p.organization_id != _org(usuario)):
         raise ErrorDeDominio(404)
@@ -211,6 +221,7 @@ def _proyecto_de_la_empresa(db: Session, usuario, project_id: str):
 
 
 def crear_repo(db: Session, usuario, datos: dict) -> TicketPrRepo:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     _proyecto_de_la_empresa(db, usuario, str(datos.get("project_id") or ""))
     limpio = _validar_repo(datos)
@@ -238,6 +249,7 @@ def _repo_de_la_empresa(db: Session, usuario, repo_id: str) -> TicketPrRepo:
 
 
 def editar_repo(db: Session, usuario, repo_id: str, datos: dict) -> TicketPrRepo:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     repo = _repo_de_la_empresa(db, usuario, repo_id)
     antes = serializar_repo(repo)
@@ -251,6 +263,7 @@ def editar_repo(db: Session, usuario, repo_id: str, datos: dict) -> TicketPrRepo
 
 def borrar_repo(db: Session, usuario, repo_id: str) -> None:
     """Se desactiva (las ejecuciones lo siguen referenciando)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     repo = _repo_de_la_empresa(db, usuario, repo_id)
     repo.is_active = False
@@ -274,7 +287,6 @@ def compartido_no_permitido(p, org: Optional[str]) -> bool:
 
 def modelo_de_la_empresa(db: Session, org: Optional[str], cfg: dict) -> _motor.Modelo:
     """El proveedor de IA de la empresa (o el elegido en la configuración) y su modelo."""
-    from app.core.encryption import decrypt_value
     p = _proveedor_de_ia(db, org, cfg)
     if p is None:
         raise ErrorConCodigo("ticket_pr_sin_modelo")
@@ -348,7 +360,6 @@ def _apuntar_uso(db: Session, run: TicketPrRun, res: _motor.ResultadoMotor, mode
     run.agent_seconds = (run.agent_seconds or 0) + int(res.segundos or 0)
     if modelo is None or not (res.tokens_in or res.tokens_out or res.coste_usd):
         return
-    from app.models.ai_providers import AIUsageLog
     db.add(AIUsageLog(organization_id=run.organization_id, provider_id=modelo.provider_id, user_id=run.launched_by,
                       module=_config.MODULO, model=modelo.modelo, tokens_in=int(res.tokens_in or 0),
                       tokens_out=int(res.tokens_out or 0), cost_usd=float(res.coste_usd or 0),
@@ -407,7 +418,7 @@ def _ejecuciones_del_origen(db: Session, tipo: str, origen_id: str) -> list[Tick
 
 def _repo_para(db: Session, usuario, origen, repo_id: str) -> TicketPrRepo:
     repo = db.query(TicketPrRepo).filter(TicketPrRepo.id == repo_id, TicketPrRepo.organization_id == _org(usuario),
-                                         TicketPrRepo.is_active == True).first()  # noqa: E712
+                                         TicketPrRepo.is_active == True).first()
     if repo is None or not origen.project_id or repo.project_id != origen.project_id:
         raise error(422, "ticket_pr_repo_no_permitido")
     return repo
@@ -464,6 +475,7 @@ def lanzar(db: Session, usuario, tipo: str, origen_id: str, repo_id: str, rama: 
 
 
 def _encolar(funcion, run: TicketPrRun, db: Session) -> None:
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
     encolar(funcion, run.id, _organizacion=run.organization_id, _sesion=db)
 
@@ -471,7 +483,6 @@ def _encolar(funcion, run: TicketPrRun, db: Session) -> None:
 # ── Fases (en el worker) ─────────────────────────────────────────────────────
 
 def _usuario(db: Session, user_id: Optional[str]):
-    from app.models.user import User
     return db.get(User, user_id) if user_id else None
 
 
@@ -481,7 +492,6 @@ def _cargar(db: Session, run_id: str) -> Optional[TicketPrRun]:
 
 def opciones_de_descarga(repo: Optional[TicketPrRepo], cfg: dict):
     """(modo, opciones) de la descarga del código: el del repositorio o, si no tiene, el de la empresa."""
-    from app.services.ticket_a_pr.clonado import OpcionesDeClonado
     modo = (repo.download_mode if repo is not None and repo.download_mode else None) or cfg.get("download_mode") \
         or "archive"
     rutas = tuple(_de_json(repo.sparse_paths, []) or ()) if repo is not None else ()
@@ -572,7 +582,7 @@ def ejecutar_plan(db: Session, run_id: str) -> Optional[str]:
         db.commit()
         motor = _motor.obtener_motor(run.engine)
         res = motor.planificar(_contexto(run, run.instruction, arbol, modelo, cfg, "plan"))
-    except Exception as exc:   # noqa: BLE001 — todo fallo queda con su código en la ejecución
+    except Exception as exc:  # todo fallo queda con su código en la ejecución
         logger.warning("ticket_pr: fallo en PLAN de %s", run_id, exc_info=True)
         db.rollback()
         run = _cargar(db, run_id)
@@ -665,7 +675,7 @@ def _tests_del_build(db: Session, run, usuario, despues, modelo, cfg) -> bool:
     try:
         tres = _motor.obtener_motor(run.engine).ejecutar_tests(
             _contexto(run, "", despues, modelo, cfg, "build"), repo.test_command)
-    except Exception as exc:   # noqa: BLE001
+    except Exception as exc:
         logger.warning("ticket_pr: fallo al ejecutar los tests de %s", run.id, exc_info=True)
         codigo, params = _codigo_de(exc)
         _fallo(db, run, usuario, codigo, params)
@@ -704,7 +714,7 @@ def ejecutar_build(db: Session, run_id: str) -> Optional[str]:
                                             run.plan_text or "", cfg)
         motor = _motor.obtener_motor(run.engine)
         res = motor.construir(_contexto(run, texto, antes, modelo, cfg, "build"))
-    except Exception as exc:   # noqa: BLE001
+    except Exception as exc:
         logger.warning("ticket_pr: fallo en BUILD de %s", run_id, exc_info=True)
         db.rollback()
         run = _cargar(db, run_id)
@@ -725,7 +735,7 @@ def ejecutar_build(db: Session, run_id: str) -> Optional[str]:
         return run.status
     try:
         _abrir_pr(db, run, cliente, cambios)
-    except Exception as exc:   # noqa: BLE001
+    except Exception as exc:
         logger.warning("ticket_pr: fallo al abrir el PR de %s", run_id, exc_info=True)
         db.rollback()
         run = _cargar(db, run_id)
@@ -753,8 +763,8 @@ def _texto_de_la_empresa(db: Optional[Session], run: TicketPrRun):
 
     01-12-2026 (cierre del 12d): el PR, el commit, el estado del PR y el cambio ITSM se escribían en
     castellano fijo y con «contecflow» a mano; ahora en el idioma de la empresa y con su marca."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import nombre_de_marca, texto
     idioma = idioma_de_salida(db, org_id=run.organization_id) if db is not None else None
     marca = nombre_de_marca(db, run.organization_id)
 
@@ -766,8 +776,6 @@ def _texto_de_la_empresa(db: Optional[Session], run: TicketPrRun):
 
 def cuerpo_del_pr(run: TicketPrRun, cambio_numero: Optional[str] = None, db: Optional[Session] = None) -> str:
     """Descripción del PR. Sin nombres de personas ni datos personales (sale de la plataforma)."""
-    from app.services.textos_de_salida import rotulo
-    from sqlalchemy.orm import object_session
     t = _texto_de_la_empresa(db or object_session(run), run)
     resumen = _de_json(run.diff_summary, {}) or {}
     filas = "\n".join(f"| `{f['path']}` | {rotulo('ticket_pr.accion', f['action'], t.idioma)} | +{f['added']} | "
@@ -815,10 +823,8 @@ def _abrir_pr(db: Session, run: TicketPrRun, cliente: git_clientes.ClienteGit, c
 def _titulo_oculto(db: Session, run: TicketPrRun) -> str:
     origen = None
     if run.ticket_id:
-        from app.models.service_desk import Ticket
         origen = db.get(Ticket, run.ticket_id)
     elif run.task_id:
-        from app.models.task import Task
         origen = db.get(Task, run.task_id)
     return _instr.ocultar(getattr(origen, "title", "") or "", None, None)[:180]
 
@@ -880,7 +886,7 @@ def vincular_cambio(db: Session, run: TicketPrRun, usuario=None) -> Optional[str
                  {"change_id": cambio.id, "change_number": cambio.number,
                   "change_type": getattr(cambio.change_type, "value", cambio.change_type)})
         db.commit()
-    except Exception as exc:   # noqa: BLE001 — el PR ya existe y sigue bloqueado; se puede reintentar
+    except Exception as exc:  # el PR ya existe y sigue bloqueado; se puede reintentar
         logger.warning("ticket_pr: no se pudo vincular el cambio de %s", run.id, exc_info=True)
         db.rollback()
         run = _cargar(db, run.id)
@@ -891,7 +897,7 @@ def vincular_cambio(db: Session, run: TicketPrRun, usuario=None) -> Optional[str
     try:
         cliente = git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
         cliente.actualizar_pr(run.repo_full_name, run.pr_number, cuerpo=cuerpo_del_pr(run, cambio.number, db=db))
-    except Exception:   # noqa: BLE001 — la descripción es informativa; el bloqueo lo pone el estado
+    except Exception:  # la descripción es informativa; el bloqueo lo pone el estado
         logger.info("ticket_pr: no se pudo actualizar la descripción del PR de %s", run.id, exc_info=True)
     return run.change_id
 
@@ -913,7 +919,6 @@ def sincronizar(db: Session, run: TicketPrRun, cliente: Optional[git_clientes.Cl
     """Lleva el estado del cambio al PR (y el del PR a la ejecución). Nunca fusiona."""
     if run.status not in ("awaiting_cab", "cab_approved") or not run.pr_number:
         return run
-    from app.models.service_desk import ITSMChangeRequest
     cambio = db.get(ITSMChangeRequest, run.change_id) if run.change_id else None
     estado_cambio = getattr(getattr(cambio, "status", None), "value", getattr(cambio, "status", None))
     deseado = estado_para_el_pr(estado_cambio) if cambio is not None else "pending"
@@ -961,7 +966,7 @@ def _comentar(cliente: git_clientes.ClienteGit, run: TicketPrRun, cuerpo: str) -
     """La decisión del CAB, también como comentario en el PR/MR. Un fallo no para la sincronización."""
     try:
         cliente.comentar(run.repo_full_name, run.pr_number, cuerpo)
-    except Exception:   # noqa: BLE001 — el estado ya está publicado; el comentario es informativo
+    except Exception:  # el estado ya está publicado; el comentario es informativo
         logger.info("ticket_pr: comentario en el PR de %s no publicado", run.id, exc_info=True)
 
 
@@ -969,7 +974,7 @@ def _leer_ci(cliente: git_clientes.ClienteGit, run: TicketPrRun) -> None:
     """El estado de la CI del commit del PR (sin contar `contecflow/cab`). Un fallo no para la sincronización."""
     try:
         run.ci_state = cliente.estado_ci(run.repo_full_name, run.head_sha)
-    except Exception:   # noqa: BLE001
+    except Exception:
         logger.info("ticket_pr: CI del PR de %s no leída", run.id, exc_info=True)
 
 
@@ -1061,11 +1066,11 @@ def sincronizar_empresa(db: Session, org_id: Optional[str] = None) -> dict:
                 vincular_cambio(db, run)
             sincronizar(db, run)
             n += 1
-        except Exception:   # noqa: BLE001 — una ejecución no para a las demás
+        except Exception:  # una ejecución no para a las demás
             errores += 1
             db.rollback()
             logger.warning("ticket_pr: sincronización de %s fallida", run.id, exc_info=True)
-    limite = _ahora() - timedelta(minutes=300)
+    limite = _ahora() - timedelta(minutes=settings.TICKET_PR_RUN_ATASCADA_MIN)
     for run in db.query(TicketPrRun).filter(TicketPrRun.status.in_(("planning", "building")),
                                             TicketPrRun.updated_at < limite, *de_la_empresa).all():
         _fijar_estado(run, "failed", "ticket_pr_tiempo_agotado", {"minutos": 300})
@@ -1096,7 +1101,7 @@ def cancelar(db: Session, usuario, run_id: str, ip: Optional[str] = None, ua: Op
             cliente.poner_estado(run.repo_full_name, run.head_sha, "failure", cancelado, _enlace_del_origen(run))
             run.pr_status_state = "failure"
             _comentar(cliente, run, cancelado)
-        except Exception:   # noqa: BLE001
+        except Exception:
             logger.warning("ticket_pr: no se pudo marcar el PR de %s como cancelado", run.id, exc_info=True)
     run.cancelled_by = usuario.id
     _fijar_estado(run, "cancelled")
@@ -1130,7 +1135,6 @@ def serializar(db: Session, usuario, run: TicketPrRun) -> dict:
     from app.core import capacidades as _capacidades
     cambio = None
     if run.change_id:
-        from app.models.service_desk import ITSMChangeRequest
         c = db.get(ITSMChangeRequest, run.change_id)
         if c is not None:
             cambio = {"id": c.id, "number": c.number, "status": getattr(c.status, "value", c.status),
@@ -1164,7 +1168,6 @@ def serializar(db: Session, usuario, run: TicketPrRun) -> dict:
 
 def coste_por_proyecto(db: Session, usuario, dias: int = 30) -> list[dict]:
     """Coste de IA, tokens y horas del agente por proyecto (imputación)."""
-    from app.models.project import Project
     desde = _ahora() - timedelta(days=max(1, min(dias, 3660)))
     filas = (db.query(TicketPrRun.project_id, func.count(TicketPrRun.id), func.sum(TicketPrRun.cost_usd),
                       func.sum(TicketPrRun.tokens_in), func.sum(TicketPrRun.tokens_out),
@@ -1187,6 +1190,6 @@ def _avisar(db: Session, run: TicketPrRun, clave: str) -> None:
                     aviso={"titulo": clave, "cuerpo": None, "params": {"ref": run.source_ref or "",
                                                                        "repo": run.repo_full_name}})
         db.commit()
-    except Exception:   # noqa: BLE001
+    except Exception:
         db.rollback()
         logger.info("ticket_pr: aviso %s no enviado", clave, exc_info=True)

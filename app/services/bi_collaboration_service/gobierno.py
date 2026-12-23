@@ -65,7 +65,7 @@ def _estado_del_almacen(db: Session, organization_id: Optional[str]) -> dict[str
     try:
         from app.services.analitica.motor.almacen import estado_empresa
         estado = estado_empresa(db, organization_id)
-    except Exception:  # noqa: BLE001  el resumen de gobierno no se cae por el almacén
+    except Exception:  # el resumen de gobierno no se cae por el almacén
         logger.warning("gobierno de BI: no se pudo leer el almacén de la empresa", exc_info=True)
         return vacio
     if not estado.get("activo"):

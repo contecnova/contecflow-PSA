@@ -15,6 +15,11 @@ from datetime import timedelta
 from typing import Optional
 
 from app.services.portal_valor import comun
+from app.models.cab import MaintenanceWindow as W
+from app.models.fde import ClienteDespliegue as D
+from app.models.service_desk import ESTADOS_DE_TICKET_ABIERTOS, Ticket, TicketPriority, TicketType
+from datetime import timezone
+from sqlalchemy import and_, or_
 
 SEMAFORO = {"activo": "verde", "degradado": "ambar", "caido": "rojo"}
 _ORDEN = {"rojo": 3, "ambar": 2, "mantenimiento": 1, "verde": 0}
@@ -22,14 +27,10 @@ HISTORIAL_DE_MANTENIMIENTOS = 20
 
 
 def _aware(d):
-    from datetime import timezone
     return d.replace(tzinfo=timezone.utc) if d is not None and d.tzinfo is None else d
 
 
 def _mantenimientos_q(db, org: str, client_id: str):
-    from sqlalchemy import and_, or_
-    from app.models.cab import MaintenanceWindow as W
-    from app.models.fde import ClienteDespliegue as D
     suyos = db.query(D.id).filter(D.organization_id == org, D.client_id == client_id)
     return db.query(W).filter(W.organization_id == org, W.visible_en_portal.is_(True), or_(
         W.client_id == client_id, W.despliegue_id.in_(suyos),
@@ -43,8 +44,6 @@ def _ver_mantenimiento(w, nombres: dict) -> dict:
 
 
 def mantenimientos(db, org: str, client_id: str) -> dict:
-    from app.models.cab import MaintenanceWindow as W
-    from app.models.fde import ClienteDespliegue as D
     ahora = comun.ahora()
     q = _mantenimientos_q(db, org, client_id)
     proximos = q.filter(W.end_dt >= ahora).order_by(W.start_dt).all()
@@ -59,7 +58,6 @@ def mantenimientos(db, org: str, client_id: str) -> dict:
 
 def _en_mantenimiento(db, org: str, client_id: str) -> set:
     """Despliegues con un mantenimiento en curso (o todos, `"*"`, si es general o del cliente)."""
-    from app.models.cab import MaintenanceWindow as W
     ahora = comun.ahora()
     salida = set()
     for w in _mantenimientos_q(db, org, client_id).filter(W.start_dt <= ahora, W.end_dt >= ahora):
@@ -68,7 +66,6 @@ def _en_mantenimiento(db, org: str, client_id: str) -> set:
 
 
 def despliegues(db, org: str, client_id: str) -> list[dict]:
-    from app.models.fde import ClienteDespliegue as D
     en_mant = _en_mantenimiento(db, org, client_id)
     filas = (db.query(D).filter(D.organization_id == org, D.client_id == client_id, D.is_active.is_(True),
                                 D.estado != "retirado").order_by(D.entorno, D.codigo).all())
@@ -88,13 +85,11 @@ def semaforo_global(db, org: str, client_id: str) -> Optional[str]:
 
 
 def _incidencias_q(db, org: str, client_id: str):
-    from app.models.service_desk import Ticket, TicketType
     return db.query(Ticket).filter(Ticket.organization_id == org, Ticket.client_id == client_id,
                                    Ticket.ticket_type == TicketType.incident)
 
 
 def incidencias_en_curso(db, org: str, client_id: str) -> list[dict]:
-    from app.models.service_desk import ESTADOS_DE_TICKET_ABIERTOS, Ticket
     filas = (_incidencias_q(db, org, client_id).filter(Ticket.status.in_(ESTADOS_DE_TICKET_ABIERTOS))
              .order_by(Ticket.priority, Ticket.created_at).limit(50).all())
     return [{"numero": t.number, "titulo": t.title, "prioridad": getattr(t.priority, "value", t.priority),
@@ -103,11 +98,9 @@ def incidencias_en_curso(db, org: str, client_id: str) -> list[dict]:
 
 
 def disponibilidad(db, org: str, client_id: str) -> dict:
-    from app.models.service_desk import Ticket, TicketPriority
     dias = max(1, int(comun.ajustes(db, org).PORTAL_DISPONIBILIDAD_DIAS or 30))
     fin = comun.ahora()
     inicio = fin - timedelta(days=dias)
-    from sqlalchemy import or_
     filas = (_incidencias_q(db, org, client_id)
              .filter(Ticket.priority == TicketPriority.p1_critical, Ticket.created_at < fin,
                      or_(Ticket.resolved_at.is_(None), Ticket.resolved_at > inicio))

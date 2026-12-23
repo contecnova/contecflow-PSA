@@ -11,6 +11,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.user import User
+from app.services.textos_de_salida import TEXTOS, texto
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -20,18 +21,18 @@ _logger = logging.getLogger("ai_provider_service")
 # politica (`blocked_by`) lo puso la empresa y sale tal cual.
 
 def _idioma_del_gobernado(db: Session, usuario) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     try:
         return idioma_de_salida(db, user_id=getattr(usuario, "id", None),
                                 org_id=getattr(usuario, "organization_id", None))
-    except Exception:  # noqa: BLE001 - un bloqueo nunca deja de salir por el idioma
+    except Exception:  # un bloqueo nunca deja de salir por el idioma
         _logger.debug("gobernanza: idioma no legible", exc_info=True)
         from app.services.textos_de_salida import IDIOMA_DE_RESPALDO
         return IDIOMA_DE_RESPALDO
 
 
 def _prefijos_de_bloqueo_de_entrada() -> tuple[str, ...]:
-    from app.services.textos_de_salida import TEXTOS
     return tuple(v.split("{", 1)[0] for v in TEXTOS["gobernanza.mensaje_bloqueado"].values())
 
 
@@ -112,7 +113,6 @@ def _aplicar_guardrail_de_entrada(db: Session, messages: list, governance_user,
         return None
 
     if not gr.allowed:
-        from app.services.textos_de_salida import texto
         return texto("gobernanza.mensaje_bloqueado", _idioma_del_gobernado(db, governance_user),
                      politica=gr.blocked_by or "policy")
     if gr.redacted_text:

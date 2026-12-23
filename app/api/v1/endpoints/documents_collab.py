@@ -15,19 +15,19 @@ from app.services.documents_collab_service import (
     get_collab_history as svc_get_history,
 )
 from app.core.codigos_de_error import error_http
+from app.core.async_db import run_db
+from app.models.documents import DocumentAccessLevel
+from app.services.documents_service import check_document_access, get_document_or_404 as _doc
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
 def _puede_leer(db, doc_id, usuario) -> None:
-    from app.services.documents_service import check_document_access, get_document_or_404 as _doc
     check_document_access(_doc(db, doc_id, usuario), usuario)
 
 
 def _puede_escribir(db, doc_id, usuario) -> None:
-    from app.models.documents import DocumentAccessLevel
     from app.services import reserva_de_documentos
-    from app.services.documents_service import check_document_access, get_document_or_404 as _doc
     doc = _doc(db, doc_id, usuario)
     check_document_access(doc, usuario, DocumentAccessLevel.editor)
     reserva_de_documentos.exigir_libre(doc, usuario)
@@ -44,7 +44,6 @@ async def save_collab_snapshot(
 ):
     # Audit #C7: async is required to read the raw body without blocking; DB
     # work is delegated to the threadpool via `run_db`.
-    from app.core.async_db import run_db
     # Revisión 2026-11: antes no se miraba el permiso del documento (cualquier
     # interno de la empresa podía escribir en cualquiera) ni la reserva.
     await run_db(_puede_escribir, db, doc_id, current_user)

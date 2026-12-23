@@ -10,6 +10,12 @@ from sqlalchemy.orm import Session
 from app.models.settings import AppSetting
 from app.models.user import User
 import logging
+import json as _json
+from app.core.capacidades import capacidades_de
+from app.core.network import extract_client_ip
+from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
+from app.models.enterprise import AuditLog
+from app.services.analitica.catalogo.repositorio import editar_columna
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +24,9 @@ LINEAGE_KEY = "bi.governance.data_lineage"
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _setting_row(db: Session, key: str, organization_id: Optional[str]) -> Optional[AppSetting]:
@@ -81,6 +89,7 @@ def log_bi_access(
     (con su cadena a prueba de manipulación) desde los accesos reales: ejecutar
     y exportar informes, y el Data Explorer.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     try:
         fila = audit_log(db, current_user, action, f"bi:{entity_type}", resource_id=str(entity_id)[:36],
@@ -100,7 +109,6 @@ def registrar_acceso(db: Session, request, usuario: User, entity_type: str, enti
                      action: str = "view", extra: Optional[dict[str, Any]] = None,
                      etiqueta: Optional[str] = None) -> None:
     """Atajo para los endpoints que leen datos de BI: IP real y navegador de la petición."""
-    from app.core.network import extract_client_ip
     log_bi_access(db, organization_id=getattr(usuario, "organization_id", None), current_user=usuario,
                   entity_type=entity_type, entity_id=entity_id, action=action,
                   ip_address=extract_client_ip(request) if request is not None else None,
@@ -109,7 +117,6 @@ def registrar_acceso(db: Session, request, usuario: User, entity_type: str, enti
 
 
 def _fila_de_acceso(f) -> dict[str, Any]:
-    import json as _json
 
     def _j(v):
         try:
@@ -144,7 +151,6 @@ def get_access_history(
 
     Periodo libre (16-11-2026): con `desde`/`hasta` la ventana es `[desde, hasta)`.
     """
-    from app.models.enterprise import AuditLog
     desde = desde or datetime.now(timezone.utc) - timedelta(days=max(1, days))
     q = db.query(AuditLog).filter(AuditLog.resource.like("bi:%"), AuditLog.created_at >= desde)
     if hasta is not None:
@@ -217,7 +223,6 @@ CATALOGO_A_NIVEL = {v: k for k, v in NIVEL_A_CATALOGO.items()}
 def _columnas_del_catalogo(db: Session, organization_id: Optional[str]) -> dict[tuple[str, str], Any]:
     if not organization_id:
         return {}
-    from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
     filas = (db.query(AnaliticaEntidad.clave, AnaliticaColumna)
              .join(AnaliticaColumna, AnaliticaColumna.entidad_id == AnaliticaEntidad.id)
              .filter(AnaliticaEntidad.organization_id == organization_id,
@@ -255,6 +260,7 @@ def delete_field_sensitivity(db: Session, *, organization_id: Optional[str], sen
     fila = next((r for r in rows if r.get("id") == sensitivity_id), None)
     if fila is None:
         return False
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "DELETE", "bi_field_sensitivity", sensitivity_id, f"{fila.get('dataset_id')}.{fila.get('field_name')}",
               old_values={"sensitivity_level": fila.get("sensitivity_level"), "pii_fields": fila.get("pii_fields")})
@@ -281,8 +287,6 @@ def upsert_field_sensitivity(
     if columna is not None:
         # F5: campo del catálogo → la sensibilidad la gobierna la capa semántica (bajarla exige
         # `analitica.certificar`; queda auditado como cambio del catálogo).
-        from app.core.capacidades import capacidades_de
-        from app.services.analitica.catalogo.repositorio import editar_columna
         editar_columna(db, current_user, organization_id, dataset_id, field_name,
                        {"sensibilidad": NIVEL_A_CATALOGO[sensitivity_level]}, set(capacidades_de(db, current_user)))
         db.refresh(columna)

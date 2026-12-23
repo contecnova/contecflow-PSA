@@ -29,7 +29,7 @@ router = APIRouter()
 # ── Schemas ──────────────────────────────────────────────────────────────
 
 # D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/nps.py`.
-from app.schemas.nps import HealthSnapshotCreate, NPSCreate  # noqa: E402,F401
+from app.schemas.nps import HealthSnapshotCreate, NPSCreate
 
 
 # ── NPS Routes ───────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ def auto_compute_health(
 @router.get("/{client_id}/health")
 def client_health_history(
     client_id: str,
-    limit: int = Query(30, le=120),
+    limit: int = Query(30, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):

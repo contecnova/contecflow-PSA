@@ -18,6 +18,8 @@ from typing import Optional
 
 from app.core import timeutil
 from app.services.politicas.registro import Campo, Dominio, Opcion, registrar
+from app.models.service_desk import ServiceCategory, ServiceItem, Ticket
+from app.models.user import User
 
 _PRIORIDADES = (Opcion("p1_critical", "P1"), Opcion("p2_high", "P2"), Opcion("p3_medium", "P3"), Opcion("p4_low", "P4"))
 _TIPOS = (Opcion("service_request", "Petición de servicio"), Opcion("incident", "Incidencia"),
@@ -41,8 +43,6 @@ def _v(x):
 
 
 def contexto(db, ticket) -> dict:
-    from app.models.service_desk import ServiceItem
-    from app.models.user import User
     item = db.get(ServiceItem, ticket.service_item_id) if ticket.service_item_id else None
     pide = db.get(User, ticket.requester_user_id or ticket.created_by_user_id) \
         if (ticket.requester_user_id or ticket.created_by_user_id) else None
@@ -59,13 +59,11 @@ def contexto(db, ticket) -> dict:
 
 
 def cargar(db, entidad_id: str):
-    from app.models.service_desk import Ticket
     return db.query(Ticket).filter(Ticket.id == entidad_id, Ticket.service_item_id.isnot(None)).first()
 
 
 def historicos(db, desde: Optional[date], hasta: Optional[date], limite: int) -> list:
     """Peticiones del catálogo, las más recientes primero (para el simulador)."""
-    from app.models.service_desk import Ticket
     q = db.query(Ticket).filter(Ticket.service_item_id.isnot(None))
     if desde:
         q = q.filter(Ticket.created_at >= desde)
@@ -79,7 +77,6 @@ def resumen(t) -> str:
 
 
 def opciones_dinamicas(db) -> dict:
-    from app.models.service_desk import ServiceCategory, ServiceItem
     return {
         "servicio": [Opcion(s.id, s.name) for s in db.query(ServiceItem).order_by(ServiceItem.name).all()],
         "categoria": [Opcion(c.id, c.name) for c in db.query(ServiceCategory).order_by(ServiceCategory.name).all()],

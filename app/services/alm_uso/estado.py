@@ -40,6 +40,9 @@ from app.services.alm_uso._comun import (
     umbrales,
 )
 from app.services.textos_de_salida import texto
+from app.core.config import settings
+from app.models.alm import ALMAsset
+from app.models.resources import Absence, AbsenceStatus
 
 _TITULAR_DE_ASIGNACION = {"user": TITULAR_PERSONA, "asset": TITULAR_DISPOSITIVO}
 
@@ -50,7 +53,6 @@ def _iso(v):
 
 def ausencias_aprobadas(db: Session, org: str, user_ids: Iterable[str], desde: date) -> dict:
     """{user_id: [(inicio, fin)]} de ausencias aprobadas que terminan desde `desde`."""
-    from app.models.resources import Absence, AbsenceStatus
     ids = [u for u in set(user_ids) if u]
     if not ids:
         return {}
@@ -166,7 +168,7 @@ class Lector:
             if e.ultimo_uso_at:
                 primera = min(primera, aware(e.ultimo_uso_at).date())
         self._usuarios = usuarios
-        self._desde = max(primera, self.hoy - timedelta(days=730))
+        self._desde = max(primera, self.hoy - timedelta(days=settings.ALM_USO_HISTORIAL_DIAS))
         self._ausencias: Optional[dict] = None
 
     def ausencias(self, user_id: Optional[str]) -> list:
@@ -284,7 +286,7 @@ def uso_de_licencia(db: Session, license_id: str, organization_id: Optional[str]
 
 def uso_de_equipos(db: Session, organization_id: str) -> list[dict]:
     """Último contacto de cada activo según el inventario: quién usa (o dejó de usar) cada equipo."""
-    from app.models.alm import ALMAsset
+    # import tardío: ciclo con app.services.alm_uso.conciliacion
     from app.services.alm_uso.conciliacion import PRODUCTO_EQUIPO
     org = exigir_org(organization_id)
     u = umbrales(db, org)

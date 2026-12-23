@@ -35,6 +35,9 @@ from app.models.user import UserStatus
 from datetime import timezone
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
+import json as _json
+from app.services.formato_regional import idiomas_de_salida
+from app.services.textos_de_salida import rotulo, texto as _texto, texto_para
 
 if TYPE_CHECKING:
     pass   # avoid circular imports at runtime
@@ -197,7 +200,6 @@ def compute_retro_insights(sprint: Sprint, db: Session) -> dict:
     necesita para poder discutirse.
     """
     m = _metricas_de_sprint(sprint, db)
-    from app.services.textos_de_salida import texto_para
     org_id = db.query(Project.organization_id).filter(Project.id == sprint.project_id).scalar()
 
     def _t(clave: str, **p) -> str:
@@ -325,7 +327,6 @@ def compute_user_burnout_risk(user: User, db: Session, today: date, *, horas_por
             break
         racha += 1
 
-    from app.services.textos_de_salida import texto, texto_para
     m = {"current": actual, "media_4s": media_4s, "racha": racha}
     puntos = 0.0
     factores = []
@@ -336,7 +337,7 @@ def compute_user_burnout_risk(user: User, db: Session, today: date, *, horas_por
             puntos += racha * 10
         elif peso:
             puntos += peso
-        factores.append(texto(clave, idioma, **m) if idioma else texto_para(db, clave, user_id=user.id, **m))
+        factores.append(_texto(clave, idioma, **m) if idioma else texto_para(db, clave, user_id=user.id, **m))
 
     puntos = min(puntos, 100)
     nivel = next(n for umbral, n in _NIVELES_DE_AGOTAMIENTO if puntos >= umbral)
@@ -454,7 +455,6 @@ def delete_raci_entry(project_id: str, entry_id: str, db: Session) -> None:
 # ── Sprint Retrospective ──────────────────────────────────────────────────────
 
 def get_sprint_retrospective(project_id: str, sprint_id: str, db: Session) -> dict:
-    import json as _json
     sprint = db.query(_Sprint).filter(
         _Sprint.id == sprint_id, _Sprint.project_id == project_id
     ).first()
@@ -481,7 +481,6 @@ def get_sprint_retrospective(project_id: str, sprint_id: str, db: Session) -> di
 def save_sprint_retrospective(
     project_id: str, sprint_id: str, payload, current_user_id: str, db: Session
 ) -> dict:
-    import json as _json
     sprint = db.query(_Sprint).filter(
         _Sprint.id == sprint_id, _Sprint.project_id == project_id
     ).first()
@@ -529,7 +528,6 @@ def get_burnout_risk(department: "Optional[str]", min_risk_level: "Optional[str]
     from app.services import rgpd_tratamiento as rt
     users = rt.quitar_personas(db, None, rt.ANALITICA, q.all(), "raci/burnout-risk")
     # PENDIENTE 55: horas e idioma de todas las personas de una vez (antes, unas 15 consultas por persona).
-    from app.services.formato_regional import idiomas_de_salida
     horas = _horas_por_semana(db, [u.id for u in users], today)
     idiomas = idiomas_de_salida(db, users)
     results = [compute_user_burnout_risk(u, db, today, horas_por_semana=horas, idioma=idiomas.get(u.id))
@@ -541,7 +539,7 @@ def get_burnout_risk(department: "Optional[str]", min_risk_level: "Optional[str]
             min_idx = order.index(min_risk_level)
             results = [r for r in results if order.index(r["risk_level"]) >= min_idx]
         # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except ValueError:
+        except ValueError:  # motivo: valor no valido: se ignora
             pass
     results.sort(key=lambda r: r["risk_score"], reverse=True)
     level_counts = {v.value: 0 for v in BurnoutRiskLevel}
@@ -557,7 +555,6 @@ def get_burnout_risk(department: "Optional[str]", min_risk_level: "Optional[str]
 
 
 def compute_and_save_burnout_snapshots(db: Session) -> dict:
-    import json as _json
     today = timeutil.today()
     week_start = today - timedelta(days=today.weekday())
     from app.services import rgpd_tratamiento as rt
@@ -609,6 +606,7 @@ def _foto_nota(e) -> dict:
 
 
 def _auditar_nota(db: Session, actor_id: "Optional[str]", accion: str, e, antes=None, despues=None) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     actor = db.get(User, actor_id) if actor_id else None
     audit_log(db, actor, accion, RECURSO_NOTA, e.id, (e.title or "")[:255], old_values=antes, new_values=despues,
@@ -628,7 +626,7 @@ def get_project_changelog(
         try:
             q = q.filter(PCE.entry_type == ChangelogEntryType(entry_type))
         # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except ValueError:
+        except ValueError:  # motivo: valor no valido: se ignora
             pass
     if since:
         q = q.filter(PCE.entry_date >= since)
@@ -671,8 +669,6 @@ def create_changelog_entry(project_id: str, payload, author_id: str, db: Session
 def generate_changelog(
     project_id: str, weeks: int, version_tag: "Optional[str]", author_id: str, db: Session
 ) -> dict:
-    import json as _json
-    from app.services.textos_de_salida import texto_para
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise ErrorConCodigo("no_encontrado", detail="Proyecto no encontrado", que="proyecto")
@@ -797,7 +793,7 @@ def list_uat_cases(
         try:
             q = q.filter(UATCase.status == UATStatus(status))
         # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except ValueError:
+        except ValueError:  # motivo: valor no valido: se ignora
             pass
     if task_id:
         q = q.filter(UATCase.task_id == task_id)
@@ -839,7 +835,7 @@ def _uat_case_activo(project_id: str, case_id: str, db: Session):
     """
     return db.query(UATCase).filter(
         UATCase.id == case_id, UATCase.project_id == project_id,
-        UATCase.is_active == True,  # noqa: E712
+        UATCase.is_active == True,
     ).first()
 
 
@@ -877,8 +873,8 @@ def export_uat_report(project_id: str, db: Session, idioma: Optional[str] = None
     empresa del proyecto) y con la hora en la zona de la empresa y su etiqueta
     (antes «UTC» fijo y castellano).
     """
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, sello_de_hora
-    from app.services.textos_de_salida import rotulo, texto
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise ErrorConCodigo("no_encontrado", detail="Proyecto no encontrado", que="proyecto")
@@ -893,7 +889,7 @@ def export_uat_report(project_id: str, db: Session, idioma: Optional[str] = None
     idioma = idioma_de_salida(db, org_id=org_id, preferido=idioma)
 
     def t(clave, **datos):
-        return texto(clave, idioma, **datos)
+        return _texto(clave, idioma, **datos)
     lines = [
         f"# {t('uat.titulo', proyecto=project.name)}",
         t("raci.generado", cuando=sello_de_hora(db, org_id, idioma)),

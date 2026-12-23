@@ -29,6 +29,10 @@ import logging
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from app.db.cadena_auditoria import verificar
+from app.models.enterprise import AuditLog
+from app.models.user import User
+from app.services.audit import metadatos
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +46,6 @@ class EventoDeColaboracion:
                  "entity_id", "payload", "ip_address", "user_agent", "created_at")
 
     def __init__(self, entrada):
-        from app.services.audit import metadatos
         meta = metadatos(entrada)
         self.id = entrada.id
         self.organization_id = entrada.organization_id
@@ -59,7 +62,6 @@ class EventoDeColaboracion:
 
 def eventos(db: Session, organization_id: str):
     """Consulta base de los eventos del chat de la empresa (más recientes primero)."""
-    from app.models.enterprise import AuditLog
     return (db.query(AuditLog)
             .filter(AuditLog.organization_id == organization_id, AuditLog.resource == RECURSO)
             .order_by(AuditLog.created_at.desc(), AuditLog.seq.desc()))
@@ -79,7 +81,7 @@ def write(
     user_agent: Optional[str] = None,
 ) -> EventoDeColaboracion:
     """Escribe el evento en la auditoría común (misma firma de siempre)."""
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     usuario = db.get(User, actor_user_id) if actor_user_id else None
     eid = str(entity_id) if entity_id is not None else None
@@ -100,7 +102,6 @@ def write(
 
 def verify_chain(db: Session, organization_id: str) -> dict:
     """Verifica la cadena común de la empresa (incluye el chat) con la forma de respuesta de siempre."""
-    from app.db.cadena_auditoria import verificar
     r = verificar(db, organization_id)
     return {"total": r["rows_checked"], "chains": 1 if r["rows_checked"] else 0, "breaks": r["breaks"],
             "unverifiable": [], "is_valid": r["ok"], "head": r["head"], "checked_at": r["checked_at"]}

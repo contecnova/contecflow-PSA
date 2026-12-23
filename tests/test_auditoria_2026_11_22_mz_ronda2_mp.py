@@ -183,7 +183,9 @@ def test_el_traspaso_no_confirma_antes_de_abrir_el_flujo():
 def test_el_empujon_por_websocket_sale_al_confirmar_y_no_si_se_deshace(db, monkeypatch):
     from app.services import notifications as n
     enviados = []
-    monkeypatch.setattr(n, "_push_ws_notification", lambda uid, p: enviados.append(uid))
+    # Solo los avisos: con PENDIENTE 139 el mismo commit también empuja los contadores de la barra superior.
+    monkeypatch.setattr(n, "_push_ws_notification",
+                        lambda uid, p: p.get("type") != "contadores" and enviados.append(uid))
     n.notify_user(db, "pm-test-id", "system", "Hola")
     assert enviados == []
     db.commit()

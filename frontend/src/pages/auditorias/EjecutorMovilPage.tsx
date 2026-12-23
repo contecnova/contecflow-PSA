@@ -22,7 +22,7 @@ import {
   Send,
 } from 'lucide-react'
 import {
-  Aviso, Button, Card, Cargando, EmptyState, EnlaceBoton, KpiCard, Page, Segmentado, StatusBadge, ZonaDeBotones,
+  Aviso, Button, Card, Cargando, EmptyState, EnlaceBoton, KpiCard, Page, Segmentado, StatusBadge, ZonaDeBotones, hasta,
 } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -116,7 +116,7 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
   const politica = paquete.politica
   const [trabajo, setTrabajo] = useState<TrabajoLocal>(inicial)
   const [pendientes, setPendientes] = useState<Set<string>>(new Set())
-  const [modo, setModo] = useState<string>(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 'una' : 'todas'))
+  const [modo, setModo] = useState<string>(() => (typeof window !== 'undefined' && window.matchMedia?.(hasta('movilGrande')).matches ? 'una' : 'todas'))
   const [indice, setIndice] = useState(0)
   const [firmaDe, setFirmaDe] = useState<string | null>(null)
   const [leyendoQr, setLeyendoQr] = useState(false)

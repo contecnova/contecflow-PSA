@@ -58,6 +58,9 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error_http
 from app.core.grc_catalog import action_for, module_for_path
 from app.db.session import get_db
+from app.core.security import decode_token_de_peticion
+from app.db.contexto_de_tenant import contexto_de_sistema
+from app.models.user import User
 
 logger = logging.getLogger("contecflow.grc.enforce")
 
@@ -78,7 +81,6 @@ def _resolve_user(request: Request, credentials, db: Session):
     token = credentials.credentials if credentials else request.cookies.get("access_token")
     if not token:
         return None
-    from app.core.security import decode_token_de_peticion
 
     payload = decode_token_de_peticion(request, token)
     if not payload or payload.get("type") != "access":
@@ -86,7 +88,6 @@ def _resolve_user(request: Request, credentials, db: Session):
     user_id = payload.get("sub")
     if not user_id:
         return None
-    from app.models.user import User
 
     user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
     if user is not None:
@@ -148,7 +149,6 @@ def enforce_grc_matrix(
         # activa (`aplicar_a_principal`).
         return
 
-    from app.db.contexto_de_tenant import contexto_de_sistema
     with contexto_de_sistema(db, "identidad"):
         user = _resolve_user(request, credentials, db)
     if user is None:

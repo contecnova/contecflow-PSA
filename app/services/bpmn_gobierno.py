@@ -21,6 +21,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.bpmn_process import BPMNInstance, BPMNInstanceStep, BPMNProcess
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.services.bpmn_engine import ESPERAS_HUMANAS, ESPERA_INCIDENTE, _de_la_organizacion, _json, esquema
 
 #: Lo que sustituye a un dato personal suprimido (el mismo marcador que `supresion_service`).
 SUPRIMIDO = "[ERASED]"
@@ -28,7 +30,9 @@ _MAX_FILAS = 5000
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _aware(dt):
@@ -44,7 +48,7 @@ def _percentil(valores: list[float], p: float) -> Optional[float]:
 
 
 def metricas(db: Session, user, process_id: Optional[str] = None, dias: int = 30) -> dict:
-    from app.services.bpmn_engine import ESPERA_INCIDENTE, ESPERAS_HUMANAS, _de_la_organizacion
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     desde = _ahora() - timedelta(days=max(1, min(dias, 365)))
@@ -114,7 +118,6 @@ def metricas(db: Session, user, process_id: Optional[str] = None, dias: int = 30
 
 def _personales(db: Session, process_ids: set) -> dict[str, set]:
     """Variables marcadas como dato personal, por proceso (`variables_schema`)."""
-    from app.services.bpmn_engine import esquema
     out: dict[str, set] = {}
     for pid, texto in db.query(BPMNProcess.id, BPMNProcess.variables_schema).filter(
             BPMNProcess.id.in_(process_ids or {""})).all():
@@ -124,7 +127,6 @@ def _personales(db: Session, process_ids: set) -> dict[str, set]:
 
 def copia(db: Session, user_id: str) -> dict:
     """Las instancias que arranco y los pasos que completo, con lo que aporto."""
-    from app.services.bpmn_engine import _json
     propias = db.query(BPMNInstance).filter(BPMNInstance.started_by_user_id == user_id) \
         .order_by(BPMNInstance.started_at).limit(_MAX_FILAS).all()
     pasos = db.query(BPMNInstanceStep).filter(BPMNInstanceStep.completed_by_user_id == user_id) \
@@ -155,8 +157,6 @@ def _tachar(datos: dict, nombres: set, identidad: set) -> bool:
 
 def _tachar_instancias(db: Session, user, identidad: set, informe: dict) -> set:
     """Tacha las variables de las instancias no retenidas; devuelve los ids de las retenidas por bloqueo legal."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.services.bpmn_engine import _json
     bloqueos: dict = {}
     candidatas = db.query(BPMNInstance).filter(
         (BPMNInstance.started_by_user_id == user.id) | BPMNInstance.variables.isnot(None)).limit(_MAX_FILAS * 4).all()
@@ -179,7 +179,6 @@ def _tachar_instancias(db: Session, user, identidad: set, informe: dict) -> set:
 
 def _tachar_pasos(db: Session, identidad: set, retenidas: set, informe: dict) -> None:
     """Tacha lo aportado en los pasos (salvo los de instancias retenidas)."""
-    from app.services.bpmn_engine import _json
     for paso in db.query(BPMNInstanceStep).filter(BPMNInstanceStep.result.isnot(None)).limit(_MAX_FILAS * 4).all():
         if paso.instance_id in retenidas:
             continue

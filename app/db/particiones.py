@@ -30,9 +30,20 @@ borrada deja una entrada `RETENTION_PARTITION_DROP` en la cadena de auditoría d
 Las operaciones de esquema necesitan al dueño de las tablas: se conecta con `DATABASE_MIGRATIONS_URL` (o
 `DATABASE_URL` si no hay rol aparte), como `app/db/estadisticas.py`.
 
-`audit_logs` NO se particiona (decisión medida, docs/RENDIMIENTO.md): no tiene retención (es la evidencia), la
-cabeza de la cadena se busca por `(organization_id, seq)` en cada escritura y no se puede podar por fecha, y el
-disparador de sentencia que niega `TRUNCATE` no se hereda a las particiones.
+PENDIENTE 148 (migración 386, 22-12-2026): también `audit_logs` (por `created_at`), `notifications` (por `created_at`)
+e `imputations` (por `date`), con copia por periodos (no `ATTACH` de la tabla vieja) y sin `_historico` salvo para
+lo anterior a `PARTICIONADO_ANIOS_ATRAS`. Lo que impedía particionarlas (docs/RENDIMIENTO.md) se resuelve así:
+
+- `audit_logs`: la cabeza de cada cadena ya no se busca recorriendo las particiones: la lleva
+  `audit_log_chain_heads` (una fila por empresa, la mantiene un disparador en la misma transacción), y ese mismo
+  disparador exige que `seq` crezca (sustituye al índice único `ux_audit_logs_cadena`, que PostgreSQL no admite en
+  una tabla particionada sin la fecha). El disparador de sentencia que niega `TRUNCATE` se pone también en cada
+  partición (`_proteger`). Sin retención: nunca se separa ni se borra una partición de la cadena.
+- `notifications`: la clave única de deduplicación `(organization_id, canal, clave_unica)` la comprueba un
+  disparador con un candado por clave (mismo error `unique_violation` que la restricción). Retención por particiones,
+  como las de la 372.
+- `imputations`: las dos claves ajenas que apuntaban a ella (`timer_sessions`, `sd_ticket_time_logs`) pasan a
+  disparadores con la misma semántica (comprobación con `FOR KEY SHARE` y `ON DELETE SET NULL`). Sin retención.
 """
 from __future__ import annotations
 
@@ -51,13 +62,18 @@ logger = logging.getLogger(__name__)
 class Particionada:
     tabla: str
     clave: str                 # columna de partición (la fecha que cuenta para la retención o la más cercana)
-    tipo_de_retencion: str     # clave de `bloqueo_legal.TIPOS`
+    tipo_de_retencion: Optional[str] = None  # clave de `bloqueo_legal.TIPOS`; None = nunca se borra por particiones
 
 
-#: Las tablas particionadas (las que crea la migración 372). Añadir una aquí no la particiona: hace falta migración.
+#: Las tablas particionadas (migraciones 372 y 386). Añadir una aquí no la particiona: hace falta migración.
 TABLAS: tuple[Particionada, ...] = (
     Particionada("security_events", "occurred_at", "security_events"),
     Particionada("ai_usage_logs", "created_at", "ai_usage_logs"),
+    # PENDIENTE 148 (migración 386). `audit_logs` e `imputations` sin retención: la cadena es la evidencia y las
+    # imputaciones son registro contable; sus particiones solo se crean, nunca se separan.
+    Particionada("audit_logs", "created_at"),
+    Particionada("notifications", "created_at", "notifications"),
+    Particionada("imputations", "date"),
 )
 PERIODOS = ("anual", "mensual")
 #: Lo que puede ser un nombre de tabla, partición o columna aquí (todos salen de `TABLAS` o del catálogo).
@@ -178,17 +194,32 @@ def _crear_particion(conexion, t: Particionada, desde: date, hasta: date, cada: 
             f"SELECT 1 FROM {_id(defecto)} WHERE {_id(t.clave)} >= :d AND {_id(t.clave)} < :h LIMIT 1"),  # noqa: S608
             {"d": desde, "h": hasta}).first() is not None
     if hay_en_defecto:
-        # Lo que cayó en la partición por defecto se mueve a la suya (si no, PostgreSQL no deja crearla).
+        # Lo que cayó en la partición por defecto se mueve a la suya (si no, PostgreSQL no deja crearla). La de por
+        # defecto se separa mientras tanto (PENDIENTE 148): separada pierde los disparadores heredados de la madre
+        # (en `audit_logs` niegan el DELETE) y la partición nueva no choca con ella; después vuelve a engancharse.
+        conexion.execute(text(f"ALTER TABLE {_id(t.tabla)} DETACH PARTITION {_id(defecto)}"))
         conexion.execute(text(f'CREATE TABLE "{nombre}" (LIKE "{t.tabla}" INCLUDING DEFAULTS INCLUDING CONSTRAINTS)'))
         # S608: identificadores validados con `_id` (de `TABLAS`); los valores van por parámetro.
         conexion.execute(text(
             f"WITH m AS (DELETE FROM {_id(defecto)} WHERE {_id(t.clave)} >= :d AND {_id(t.clave)} < :h RETURNING *) "  # noqa: S608
             f"INSERT INTO {_id(nombre)} SELECT * FROM m"), {"d": desde, "h": hasta})
         conexion.execute(text(f'ALTER TABLE "{t.tabla}" ATTACH PARTITION "{nombre}" FOR VALUES {rango}'))
+        conexion.execute(text(f"ALTER TABLE {_id(t.tabla)} ATTACH PARTITION {_id(defecto)} DEFAULT"))
     else:
         conexion.execute(text(f'CREATE TABLE "{nombre}" PARTITION OF "{t.tabla}" FOR VALUES {rango}'))
     copiar_rls(conexion, t.tabla, nombre)
+    _proteger(conexion, t, nombre)
     return nombre
+
+
+def _proteger(conexion, t: Particionada, nombre: str) -> None:
+    """Lo que la madre no hereda a una partición nueva, según la tabla (PENDIENTE 148).
+
+    `audit_logs`: el disparador de sentencia que niega `TRUNCATE` (los de sentencia no se heredan) y, al rol de la
+    aplicación, sin DELETE ni TRUNCATE en la partición (los privilegios por defecto se los darían)."""
+    if t.tabla == "audit_logs":
+        from app.db.auditoria_inmutable import proteger_particion
+        proteger_particion(conexion, nombre)
 
 
 def asegurar_futuras(conexion, hoy: Optional[date] = None, cada: Optional[str] = None,
@@ -211,6 +242,7 @@ def asegurar_futuras(conexion, hoy: Optional[date] = None, cada: Optional[str] =
         if not any(p["defecto"] for p in todas):
             conexion.execute(text(f'CREATE TABLE "{t.tabla}_default" PARTITION OF "{t.tabla}" DEFAULT'))
             copiar_rls(conexion, t.tabla, f"{t.tabla}_default")
+            _proteger(conexion, t, f"{t.tabla}_default")
             creadas.append(f"{t.tabla}_default")
     return creadas
 
@@ -274,6 +306,8 @@ def purgar_particiones_vencidas(conexion, ahora: Optional[datetime] = None) -> d
         # Nadie crea un bloqueo legal entre la comprobación y el borrado.
         conexion.execute(text("LOCK TABLE legal_holds IN SHARE MODE"))
         for t in TABLAS:
+            if t.tipo_de_retencion is None:  # `audit_logs`, `imputations`: sin retención (PENDIENTE 148)
+                continue
             # Sin ninguna política activa del tipo no hay nada que mirar; con ellas, solo las particiones que acaban
             # antes del corte más generoso (así no se recorre cada noche una partición que aún no puede vencer).
             minimo = conexion.execute(text("SELECT min(keep_days) FROM retention_policies WHERE entity = :e "
@@ -320,7 +354,7 @@ def mantener(url: Optional[str] = None) -> dict:
             salida["created"] = asegurar_futuras(conexion)
         with motor.begin() as conexion:
             salida["dropped"] = purgar_particiones_vencidas(conexion)
-    except Exception as exc:  # noqa: BLE001 - la retención fila a fila sigue después
+    except Exception as exc:  # la retención fila a fila sigue después
         logger.warning("particiones: mantenimiento no completado: %s", exc, exc_info=True)
         salida["error"] = str(exc)[:300]
     finally:

@@ -17,6 +17,12 @@ from app.models.mfa import Organization
 from app.models.user import User, UserRole, UserStatus
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error, ErrorConCodigo
+import json as _json
+from app.core.entorno import ejecutando_pytest, en_pruebas
+from app.models.enterprise import AuditLog
+from app.services.alm_integracion import personas as alm_personas
+from app.services.organizations_service import exigir_cupo
+from app.services.user_service import guardar_usuario
 
 
 def registrar_borrado_en_auditoria(
@@ -28,9 +34,7 @@ def registrar_borrado_en_auditoria(
     endpoint. `user_id` va a `None` a proposito: quien borra es un token de
     servicio SCIM, no una persona.
     """
-    import json as _json
 
-    from app.models.enterprise import AuditLog
 
     db.add(AuditLog(
         user_id=None,
@@ -102,9 +106,7 @@ def rotar_token_scim(db: Session, org_id: str, actor_id: Optional[str]) -> str:
     token global. Lo usa `POST /organizations/{org_id}/scim-token`. El token se
     devuelve una sola vez; la auditoria no lo guarda.
     """
-    import json as _json
 
-    from app.models.enterprise import AuditLog
 
     token = generate_scim_token(db, org_id)
     db.add(AuditLog(
@@ -117,7 +119,6 @@ def rotar_token_scim(db: Session, org_id: str, actor_id: Optional[str]) -> str:
 
 
 def _is_dev_or_test() -> bool:
-    from app.core.entorno import ejecutando_pytest, en_pruebas
     if en_pruebas() or ejecutando_pytest():
         return True
     env = (settings.ENVIRONMENT or "").lower()
@@ -280,7 +281,6 @@ def create_scim_user(org_id: str, payload: dict, db: Session) -> User:
     if existing:
         raise error(409, "usuario_ya_existe", detail="Usuario ya existe")
     # Revisión 2026-11: el cupo del plan también por SCIM (antes se saltaba).
-    from app.services.organizations_service import exigir_cupo
     exigir_cupo(db, org_id, "users")
 
     role = parse_role(((payload.get("roles") or [{}])[0] or {}).get("value"))
@@ -300,11 +300,9 @@ def create_scim_user(org_id: str, payload: dict, db: Session) -> User:
         scim_external_id=payload.get("externalId"),
         scim_last_synced_at=datetime.now(timezone.utc),
     )
-    from app.services.user_service import guardar_usuario
     guardar_usuario(db, user)
     if user.is_active:
         # Fase 4 de licencias y hardware: el kit de alta, para que su responsable lo confirme.
-        from app.services.alm_integracion import personas as alm_personas
         alm_personas.al_crear(db, user)
     db.commit()
     db.refresh(user)
@@ -436,7 +434,6 @@ def update_scim_user(user: User, payload: dict, method: str, db: Optional[Sessio
     if aplicar:
         aplicar(user, payload)
     if db is not None and estaba_activo and not user.is_active:
-        from app.services.alm_integracion import personas as alm_personas
         alm_personas.al_desactivar(db, user, "scim", tolerante=True)
     # La marca de sincronizacion se pone incluso si el metodo no se reconoce:
     # el proveedor ha contactado, y eso es lo que este campo registra.
@@ -453,7 +450,6 @@ def deactivate_scim_user(user: User, db: Session) -> None:
     user.status = UserStatus.inactive
     user.scim_last_synced_at = datetime.now(timezone.utc)
     if estaba_activo:
-        from app.services.alm_integracion import personas as alm_personas
         alm_personas.al_desactivar(db, user, "scim", tolerante=True)
 
 
@@ -492,7 +488,6 @@ def process_bulk_operation(
         ).first()
         if existing:
             raise ErrorConCodigo("usuario_ya_existe", detail=f"User '{user_name}' already exists")
-        from app.services.organizations_service import exigir_cupo
         _en_el_lote(exigir_cupo, db, org_id, "users")
         role = parse_role(((data.get("roles") or [{}])[0] or {}).get("value"))
         new_user = User(
@@ -506,10 +501,8 @@ def process_bulk_operation(
             scim_external_id=data.get("externalId"),
             scim_last_synced_at=datetime.now(timezone.utc),
         )
-        from app.services.user_service import guardar_usuario
         _en_el_lote(guardar_usuario, db, new_user)  # correo de otra empresa → error del lote, no 500 (PENDIENTE 99)
         if new_user.is_active:
-            from app.services.alm_integracion import personas as alm_personas
             alm_personas.al_crear(db, new_user)
         return {
             "method": "POST",

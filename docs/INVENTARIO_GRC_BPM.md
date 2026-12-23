@@ -1,5 +1,10 @@
 # Inventario GRC y BPM de todos los módulos (30-11-2026)
 
+> **Diario y registro (PENDIENTE 145, 22-12-2026).** Este inventario es el **diario por cambio**: qué se midió y qué se
+> tocó en cada punto, con su fecha. El **registro auditable de controles** (control, riesgo, tipo, dueño, frecuencia y
+> evidencia, una fila por control y sin duplicados) es [grc/REGISTRO_DE_CONTROLES.md](grc/REGISTRO_DE_CONTROLES.md); cada
+> control cita aquí las secciones que lo describen. Al tocar un control, se anota en este diario y se corrige el registro.
+
 Encargo del usuario (literal): «todo siempre ha de estar en GRC y BPM, además de la documentación». Se había visto
 que «Del ticket al PR» estaba documentado pero sin proceso BPM (lo añadió otro agente: `ticket_to_pr`). Aquí se mide
 **todo**, nuevo y antiguo, se arregla lo que falta y se deja un vigilante para que no vuelva a pasar.
@@ -503,7 +508,7 @@ Detalle: [ALMACENAMIENTO.md](ALMACENAMIENTO.md).
   (`bloqueo_legal.documento_retenido`). **Cifrado en reposo:** SSE-S3 o SSE-KMS por empresa (y de la plataforma).
 - **BPM:** proceso nuevo `storage_destination_change` (capacidad `org`).
 
-## 7.6 La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
+## 7.6.1 La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
 
 Detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.9 y [PIR.md](PIR.md) §11.
 
@@ -524,24 +529,7 @@ Detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.9 y [PIR.md](PIR.md) §11.
 - **Multitenant:** `pir_configuracion` ya tenía `organization_id` y RLS; las fichas se cargan por la empresa activa.
 - **BPM:** proceso nuevo `form_ai_answers` (módulos `pir` y `auditorias`).
 
-## 7.7 Rendimiento con volumen real: auditoría y listados (PENDIENTE 60, 09-12-2026; migración 287)
-
-Detalle: [propuestas/RENDIMIENTO.md](propuestas/RENDIMIENTO.md) («Resultado del punto 60»).
-
-- **Auditoría:** sin cambios de lo que se escribe. La verificación de la cadena sigue recorriéndola entera (mismo orden
-  y mismas roturas que antes: primero las filas sin encadenar, luego por `seq`); la exportación firmada verifica y
-  exporta en la misma pasada (mismas filas y mismo `truncated`). Las estadísticas cuentan en SQL; los empates del top
-  10 salen por nombre. Índice nuevo `ix_audit_logs_org_resource_created` (migración 287, ida y vuelta probada en
-  PostgreSQL y SQLite).
-- **Multitenant:** las consultas nuevas van por la sesión de la petición (filtro de empresa y RLS), igual que las que
-  sustituyen (línea base de `audit_tenant_isolation.py` con su motivo); la verificación y la exportación siguen
-  acotadas a la empresa de quien las pide. Medido con tres empresas: cada una solo cuenta lo suyo.
-- **RGPD y retención:** sin datos personales nuevos ni cambios de retención o bloqueo legal. El script de volumen
-  (`scripts/datos_de_volumen.py`) solo siembra datos inventados y se niega con `ENVIRONMENT=production`.
-- **Privilegios:** sin rutas nuevas ni cambios de guardas.
-- **BPM:** sin procesos nuevos (no cambia ningún flujo).
-
-## 7.6 Certificar contecflow (PENDIENTE 54, 09-12-2026; migraciones 288-289)
+## 7.6.2 Certificar contecflow (PENDIENTE 54, 09-12-2026; migraciones 288-289)
 
 Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
 
@@ -586,6 +574,23 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
   (se encontró uno de 22 h), la siguiente lo borra con sus volúmenes al pasar `DR_RESTOS_TRAS_HORAS` (6 h): la copia
   con datos personales ya no se queda indefinidamente. **Privilegios:** lo ejecuta el operador del servidor (acceso a Docker y a las
   copias); no hay ruta de API. **Multitenant:** la cadena se verifica empresa a empresa. **BPM:** `dr_drill`.
+
+## 7.7 Rendimiento con volumen real: auditoría y listados (PENDIENTE 60, 09-12-2026; migración 287)
+
+Detalle: [propuestas/RENDIMIENTO.md](propuestas/RENDIMIENTO.md) («Resultado del punto 60»).
+
+- **Auditoría:** sin cambios de lo que se escribe. La verificación de la cadena sigue recorriéndola entera (mismo orden
+  y mismas roturas que antes: primero las filas sin encadenar, luego por `seq`); la exportación firmada verifica y
+  exporta en la misma pasada (mismas filas y mismo `truncated`). Las estadísticas cuentan en SQL; los empates del top
+  10 salen por nombre. Índice nuevo `ix_audit_logs_org_resource_created` (migración 287, ida y vuelta probada en
+  PostgreSQL y SQLite).
+- **Multitenant:** las consultas nuevas van por la sesión de la petición (filtro de empresa y RLS), igual que las que
+  sustituyen (línea base de `audit_tenant_isolation.py` con su motivo); la verificación y la exportación siguen
+  acotadas a la empresa de quien las pide. Medido con tres empresas: cada una solo cuenta lo suyo.
+- **RGPD y retención:** sin datos personales nuevos ni cambios de retención o bloqueo legal. El script de volumen
+  (`scripts/datos_de_volumen.py`) solo siembra datos inventados y se niega con `ENVIRONMENT=production`.
+- **Privilegios:** sin rutas nuevas ni cambios de guardas.
+- **BPM:** sin procesos nuevos (no cambia ningún flujo).
 
 ## 7.8 «Del ticket al PR» con GitLab y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 
@@ -659,6 +664,26 @@ retención:** sin cambios. **BPM:** `ticket_to_pr` no cambia de pasos. Mismo dí
 inspección TLS: el agente real confía en la CA montada; sin ella, su mensaje no se reconocía y ahora da
 `ticket_pr_tls_no_confiable` (el fallo queda en la cadena HMAC como `TICKET_PR_FAILED` con ese código, como antes).
 
+## 7.10.1 Rendimiento a fondo (PENDIENTE 55 [A1], 09-12-2026; migración 304)
+
+Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
+
+- **Auditoría y alertas de seguridad:** la migración 304 añade al enum `notificationtype` los siete tipos de aviso que
+  el código ya mandaba (`security_alert`, `alm_onboarding`, `alm_offboarding`, `aviso_seguridad`, `cierre_reapertura`,
+  `info`, `pam_elevacion`). En PostgreSQL la alerta de seguridad de «IP nueva» fallaba y tumbaba el login (500): el
+  control de alertas de seguridad no funcionaba en producción. Vigilante `tests/test_tipos_de_aviso_en_el_enum.py`.
+  Las listas en lote no escriben nada (no cambia lo que va a la cadena HMAC). La verificación completa de la cadena en
+  el informe de cumplimiento se mantiene (evidencia «verificada ahora»); su coste lineal queda medido y la alternativa,
+  propuesta a decisión del usuario (decidida y aplicada el 10-12-2026: PENDIENTE 71, §7.16).
+- **Multitenant:** las consultas agrupadas van por la sesión de la petición (filtro de empresa y RLS), como las que
+  sustituyen; el riesgo de proyectos en lote valida la empresa de cada proyecto igual que de uno en uno (un proyecto
+  ajeno sale como «no se puede predecir», con test). `application_name` por servicio no lleva datos de empresa.
+- **RGPD y retención:** sin datos personales nuevos ni cambios de retención o bloqueo legal.
+- **Privilegios:** sin rutas nuevas (el lote usa la misma ruta y la misma capacidad `analitica.usar`). Los routers de
+  dominio pasan a ser agregadores (`RouterAgregado`): mismas 3.241 rutas con las mismas guardas globales y en el mismo
+  orden, OpenAPI idéntica byte a byte; `test_rutas_tapadas` y `test_guardas_deniegan` en verde sin recontar.
+- **BPM:** sin procesos nuevos ni cambiados.
+
 ## 7.11 Pruebas de extremo a extremo y lo que sacaron (PENDIENTE 48, 09-12-2026; sin migración)
 
 Los E2E (`tests_e2e/`, Playwright) se pasaron contra `./setup.sh demo` en Docker con un vigilante de consola y de
@@ -713,26 +738,6 @@ GRC, RGPD o privilegios:
 - **RGPD.** Sin datos personales nuevos fuera de la cadena; el enlace solo lleva la huella del correo actual; los logs
   de correo no llevan direcciones (también el modo simulado del CAB). Retención y bloqueo legal sin cambios.
 - **Proveedores.** SMTP de la empresa (respaldo de plataforma) en informes, BI, resumen del chat y CAB.
-
-## 7.10 Rendimiento a fondo (PENDIENTE 55 [A1], 09-12-2026; migración 304)
-
-Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
-
-- **Auditoría y alertas de seguridad:** la migración 304 añade al enum `notificationtype` los siete tipos de aviso que
-  el código ya mandaba (`security_alert`, `alm_onboarding`, `alm_offboarding`, `aviso_seguridad`, `cierre_reapertura`,
-  `info`, `pam_elevacion`). En PostgreSQL la alerta de seguridad de «IP nueva» fallaba y tumbaba el login (500): el
-  control de alertas de seguridad no funcionaba en producción. Vigilante `tests/test_tipos_de_aviso_en_el_enum.py`.
-  Las listas en lote no escriben nada (no cambia lo que va a la cadena HMAC). La verificación completa de la cadena en
-  el informe de cumplimiento se mantiene (evidencia «verificada ahora»); su coste lineal queda medido y la alternativa,
-  propuesta a decisión del usuario (decidida y aplicada el 10-12-2026: PENDIENTE 71, §7.16).
-- **Multitenant:** las consultas agrupadas van por la sesión de la petición (filtro de empresa y RLS), como las que
-  sustituyen; el riesgo de proyectos en lote valida la empresa de cada proyecto igual que de uno en uno (un proyecto
-  ajeno sale como «no se puede predecir», con test). `application_name` por servicio no lleva datos de empresa.
-- **RGPD y retención:** sin datos personales nuevos ni cambios de retención o bloqueo legal.
-- **Privilegios:** sin rutas nuevas (el lote usa la misma ruta y la misma capacidad `analitica.usar`). Los routers de
-  dominio pasan a ser agregadores (`RouterAgregado`): mismas 3.241 rutas con las mismas guardas globales y en el mismo
-  orden, OpenAPI idéntica byte a byte; `test_rutas_tapadas` y `test_guardas_deniegan` en verde sin recontar.
-- **BPM:** sin procesos nuevos ni cambiados.
 
 ## 7.14 Entrada con Entra ID en la aplicación y el portal (PENDIENTE 63 [M4], 09-12-2026; migración 308)
 
@@ -1271,19 +1276,6 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **Mi departamento, reuniones, lecciones y avisos:** mismos datos, permisos y cifras con menos consultas.
 - **RGPD y retención:** sin datos personales nuevos ni plazos distintos.
 
-## 7.39 Pantallas lentas con 10 años de datos (PENDIENTE 86, 16-12-2026; sin migración)
-
-- **Cifras:** las mismas, comprobadas respuesta a respuesta; en el desglose del margen, hasta 1 céntimo en importes acabados en
-  medio céntimo exacto. **Riesgo tratado:** decisiones sin datos porque la pantalla no llegaba a abrirse.
-- **Datos guardados un rato:** las listas de presupuestos y la rentabilidad de la cartera van a la caché común con la
-  empresa en la clave y 60 s de vida (`PANEL_CACHE_TTL_S`); no salen de la empresa. Sin datos personales nuevos; la
-  retención no cambia.
-- **Privilegios:** las mismas guardas, antes de mirar la caché. `GET /skills/users` (lectura nueva) pide
-  `competencias.usar` y da, de cada persona, habilidad y nivel: lo que la pantalla ya pedía persona a persona.
-  `GET /budgets/names` pide `presupuestos.gestionar`, como la lista, y da menos campos.
-- **Multitenant:** las lecturas en lote siguen con el filtro de empresa y RLS; el vigilante, en verde.
-- **Auditoría y BPM:** solo lectura, sin escrituras ni pasos nuevos ([BPM.md](BPM.md) §31).
-
 ## 7.38 Manual de usuario y formularios con campos en blanco (PENDIENTE 82, 16-12-2026; sin migración)
 
 - **Manual (`/ayuda`):** contenido estático del frontend; sin rutas de API, tablas ni escrituras, así que no añade
@@ -1313,6 +1305,19 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
   de las llamadas, como antes (registro propio del chat). El aviso de llamada respeta el silencio de cada persona.
 - **Segregación y control:** `/meet` se saltaba la cuota de llamadas y el permiso de llamar a clientes; ya no.
 - **BPM:** [BPM.md](BPM.md) §30.
+
+## 7.39 Pantallas lentas con 10 años de datos (PENDIENTE 86, 16-12-2026; sin migración)
+
+- **Cifras:** las mismas, comprobadas respuesta a respuesta; en el desglose del margen, hasta 1 céntimo en importes acabados en
+  medio céntimo exacto. **Riesgo tratado:** decisiones sin datos porque la pantalla no llegaba a abrirse.
+- **Datos guardados un rato:** las listas de presupuestos y la rentabilidad de la cartera van a la caché común con la
+  empresa en la clave y 60 s de vida (`PANEL_CACHE_TTL_S`); no salen de la empresa. Sin datos personales nuevos; la
+  retención no cambia.
+- **Privilegios:** las mismas guardas, antes de mirar la caché. `GET /skills/users` (lectura nueva) pide
+  `competencias.usar` y da, de cada persona, habilidad y nivel: lo que la pantalla ya pedía persona a persona.
+  `GET /budgets/names` pide `presupuestos.gestionar`, como la lista, y da menos campos.
+- **Multitenant:** las lecturas en lote siguen con el filtro de empresa y RLS; el vigilante, en verde.
+- **Auditoría y BPM:** solo lectura, sin escrituras ni pasos nuevos ([BPM.md](BPM.md) §31).
 
 ## 7.40 Todo se abre, se edita y se enlaza (PENDIENTE 88, 17-12-2026; sin migración)
 
@@ -1686,6 +1691,379 @@ del portal y audio de reuniones se quedaban en los almacenes de una empresa ya b
   declaraba y la 340 no creaba; sin datos.
 - **Pruebas:** `tests/test_correo_de_otra_empresa_99.py`.
 
+## 7.54 Vulnerabilidades de dependencias aceptadas con motivo (PENDIENTE 103, 22-12-2026; sin migración)
+
+- **Control:** ninguna versión sale con una vulnerabilidad conocida de una dependencia salvo que esté **aceptada**
+  en `docs/seguridad/vulnerabilidades_aceptadas.json` con motivo, código vulnerable que no se usa (`sin_uso`), versión
+  del lock y caducidad (`revisar_antes`, máx. 90 días). Dueño: quien publica la versión (`scripts/release.py`).
+  Frecuencia: en cada versión y en `scripts/ci_local.sh`; la caducidad obliga a revisarla como mucho cada 90 días.
+- **Evidencia:** el informe de la versión (`auditoria-pip.json` y el resumen con `aceptadas`/`detalle_aceptadas`) y
+  `tests/test_vulnerabilidades_aceptadas_103.py` (falla si se usa el código vulnerable, si cambia la versión del lock
+  o si la caducidad pasa de 90 días).
+- **Primera aceptada:** CVE-2026-137940 (Pillow 13.0.0, `ImageMath` con INT32_MIN/-1 → SIGFPE). contecflow no usa
+  `ImageMath`; sin versión corregida publicada el 22-12-2026. Caduca el 22-03-2027.
+- **Sin cambios** de datos, auditoría de la aplicación, RGPD ni privilegios.
+
+## 7.55 Tiempos límite en la base y control de admisión (PENDIENTE 100 y 101, 22-12-2026; sin migración)
+
+- **Control (disponibilidad, ISO 27001 A.8.6 gestión de la capacidad):** ninguna consulta ni transacción retiene una
+  conexión sin límite (`statement_timeout` e `idle_in_transaction_session_timeout` por conexión: API 30 s y 5 min,
+  worker 15 min y 1 h; `app/db/tiempos_limite.py`) y, bajo carga, cada proceso de la API admite como mucho tantas
+  peticiones como conexiones tiene; el resto recibe 503 `servidor_ocupado` con `Retry-After` (`app/core/admision.py`).
+  Dueño: operación de la plataforma. Frecuencia: continua (en cada conexión y petición); los valores se revisan con
+  cada prueba de carga (docs/RENDIMIENTO.md §8).
+- **Evidencia:** la métrica `contecflow_peticiones_rechazadas_por_carga_total{motivo=admision|pool|tiempo_limite}`, el
+  aviso agrupado en el log de la API, `SHOW statement_timeout` en una conexión de la aplicación
+  (`pg_stat_activity.application_name`) y `tests/test_tiempos_y_admision_100_101.py`.
+- **Auditoría:** sin cambios. Una petición rechazada con 503 no llegó a ejecutarse (nada que auditar); una consulta
+  cortada por `statement_timeout` revierte su transacción entera, así que no deja datos ni rastro a medias en
+  `audit_logs`.
+- **RGPD:** sin datos personales nuevos. El aviso del log lleva la ruta (sin parámetros ni usuario) y el 503 no
+  incluye el texto de la base de datos.
+- **Privilegios:** sin cambios: el control actúa antes de la autenticación y no la sustituye; `/health`, `/ready`,
+  `/metrics` y estáticos quedan fuera (siguen con sus propias protecciones).
+- **BPM:** sin proceso de negocio nuevo; afecta a todos como degradación controlada (docs/uat/02_seguridad.md).
+
+## 7.56 Certificación de las métricas de serie por el producto (PENDIENTE 102, 22-12-2026; sin migración)
+
+- **Hallazgo:** todas las métricas de serie se sembraban en borrador y quien no gestiona el catálogo (empleado, RR. HH.)
+  recibía 403 «no certificada» en su panel (25×403 en el e2e; 8 bloques de `exec_kpi_summary` sin servir).
+- **Control:** una métrica de serie con la **definición de fábrica tal cual** (misma huella) y servible (compila con
+  todas sus dimensiones o su cálculo está registrado) la certifica **el producto**, sin persona
+  (`certificada_por` vacío). Lo que define la empresa (creada o editada, `origen='empresa'`) sigue con D9: ensayo y
+  certificación por un administrador **distinto** de quien la creó (separación de funciones). Una versión nueva de la
+  semilla que cambia la definición hace caducar la certificación anterior y certifica la nueva; las retiradas no se
+  tocan. Dueño: el producto (la revisión de cada versión y el vigilante); la empresa, para las suyas. Frecuencia: en
+  cada arranque y en la primera siembra de cada empresa (`analitica/catalogo/semilla.py`).
+- **Evidencia:** cadena HMAC `audit_logs`: un `APPROVE` por empresa y sincronización con `evento:
+  analitica.certificar.sistema`, motivo y la lista de claves y huellas; la caducidad, `UPDATE` con
+  `analitica.descertificar.semilla`. Informe de cumplimiento, control `analytics_metric_certification_sod`: nueva
+  evidencia `certified_by_product` (las de la empresa sin certificador siguen dando «atención»). Vigilante:
+  `tests/test_metricas_de_serie_certificadas_102.py` (las 287 de serie compilan o tienen su cálculo; la propia nace en
+  borrador; la editada vuelve a borrador y la siembra no la toca; la retirada se respeta; el empleado consulta con 200).
+- **Privilegios:** sin capacidades nuevas. El 403 «no certificada» sigue para las métricas en borrador de la empresa;
+  en el panel, quien no tiene `analitica.catalogo` ve solo «Dato del panel» y quien la tiene, el motivo y el enlace a
+  la ficha. «Preguntar a los datos» ya no ofrece al modelo métricas con una `capacidad_requerida` que quien pregunta
+  no tiene (salariales, personales, auditorías).
+- **RGPD y retención:** sin datos personales nuevos (el evento no lleva persona); retención de `audit_logs` la de
+  siempre. Bloqueo legal: no aplica.
+- **BPM:** `metric_certification` sin cambio de pasos: se aplica a las métricas de la empresa; las de serie llegan
+  certificadas por el producto (docs/BPM.md).
+- **Decisión del usuario (22-12-2026, DECISIONES §15):** las de serie, sin autor, las certifica el producto; D9 («solo
+  un administrador certifica, nunca quien la creó») rige para las métricas creadas o editadas por la empresa
+  (docs/MOTOR_ANALITICO.md §22).
+
+## 7.57 Dinero exacto y moneda de la empresa (PENDIENTE 105 y 114, 22-12-2026; sin migración)
+
+- **Hallazgo:** facturas, IVA, cobros, rectificativas y pasarela calculaban en `float` con `round(…, 2)` (al par y con
+  error binario: el IVA del 21 % de 12,50 € salía 2,62; ¥1234,50 se cobraba en Stripe como ¥1234); cuatro `or "EUR"` (y tres en la demo)
+  ponían euros a cobros y pagos de facturas sin moneda; doce `datetime.now()` sin zona tomaban el año, el mes o la
+  hora del servidor.
+- **Control:** todo importe de facturación se calcula con `app/core/dinero.py` (`Decimal`, mitad hacia arriba, un
+  redondeo por importe) y las columnas de importe de `invoices`/`invoice_lines` se leen como `Decimal`
+  (`MoneyExact`), así que mezclar con `float` falla en vez de perder céntimos. La moneda que falta es la de la empresa
+  (`moneda_de_empresa`); las fechas «de hoy», de `app/core/timeutil`. Dueño: desarrollo. Frecuencia: en cada cambio.
+- **Evidencia:** `tests/test_dinero_decimal_105.py` (céntimos, API en número, servicios de facturación y cobro sin
+  `float(` sobre importes, cuota en el resto de `app/`), `tests/test_sin_hardcode.py`
+  (`test_sin_moneda_eur_de_respaldo`, `test_sin_datetime_now_sin_zona`), `tests/test_dinero_sin_float.py`.
+- **Auditoría:** la cadena HMAC sigue recibiendo los importes como número (`dinero.a_float`), no como texto; sin
+  eventos nuevos.
+- **RGPD y retención:** sin datos personales nuevos; la conservación fiscal y el bloqueo legal de las facturas, los
+  de siempre.
+- **Privilegios:** sin rutas ni capacidades nuevas.
+- **BPM:** `invoice_workflow` sin cambio de pasos (cambia cómo se calcula el importe, no el flujo).
+- **Queda:** el resto de columnas `Money` (gastos, presupuestos, contratos, hitos, subcontratas, proveedores,
+  rentabilidad, EVM) se leen aún como `float` (fila 105 de PENDIENTE).
+
+## 7.58 Rutas con sesión de sistema, auditoría inmutable y proyectos del cliente (PENDIENTE 106-108, 22-12-2026; migración 383)
+
+- **Hallazgo:** 88 rutas sin usuario abrían la base sin empresa y algunas no la publicaban al resolver la credencial
+  (filtraban a mano); el token de BI embebido no se cruzaba con la empresa pedida; el rol de la aplicación podía
+  abrirse un permiso de purga y borrar el registro de auditoría de cualquier empresa; `client_user_projects` sin
+  empresa ni RLS y con alta proyecto a proyecto sin mirar la empresa.
+- **Control:** cada ruta publica la empresa de su credencial y busca los ids dentro de ella (tabla
+  `docs/seguridad/rutas_con_sesion_de_sistema.md`, vigilante que exige fila por uso); la purga del registro solo por
+  la función del dueño `purgar_auditoria_de_empresa` (cuarentena vencida, sin bloqueo legal); el rol de la aplicación
+  sin DELETE/TRUNCATE en `audit_logs` ni escritura en `audit_log_purge_permits`; `client_user_projects` con empresa,
+  FK, índice y política. Dueño: seguridad de plataforma. Frecuencia: en cada cambio (vigilantes) y en cada despliegue
+  (`python -m app.db.rls` aplica los REVOKE).
+- **Evidencia:** vigilantes `tests/test_rutas_con_sesion_de_sistema_106.py` y `tests/test_auditoria_sin_borrado_107.py`;
+  la purga sigue registrando lo borrado en el resultado de `purgar_caducadas`; la migración 383 deja en su registro
+  cuántos enlaces del portal a proyectos ajenos borra.
+- **Privilegios:** el rol de la aplicación pierde DELETE/TRUNCATE en `audit_logs` y INSERT/UPDATE/DELETE/TRUNCATE en
+  `audit_log_purge_permits`; gana EXECUTE sobre la función de purga. Sin capacidades nuevas.
+- **RGPD y retención:** la purga RGPD de una empresa (supresión al darse de baja) no cambia de plazo: tras la
+  cuarentena y sin bloqueo legal. `purgar_registro_de_empresa` en `bloqueo_legal.RETENCIONES`. Los enlaces del portal
+  a proyectos de otra empresa eran accesos indebidos: se borran.
+- **BPM:** la baja de empresa (`baja_de_empresa_service`, sin diagrama propio) no cambia de pasos: la purga final la
+  hace ahora la función del dueño; alta de
+  usuarios del portal: un proyecto de otra empresa se rechaza en vez de ignorarse.
+
+## 7.59 Pantallas: avisos que no se tragan, contraste vigilado y peticiones al entrar (PENDIENTE 109-111, 131, 132, 152, 153, 22-12-2026; sin migración)
+
+- **Control (153):** la subida de auditorías hechas sin conexión que falla avisa a la persona («N auditorías … siguen
+  guardadas en este navegador») y queda en la consola; antes el error se tragaba y la evidencia parecía subida. Lo
+  accesorio que falla queda registrado (`utils/registrarFallo`). Dueño: desarrollo. Frecuencia: en cada cambio
+  (vigilante `src/__tests__/sinCatchVacios153.test.ts`: ningún `.catch(() => {})` en `src`).
+- **Control (111, accesibilidad WCAG 2.x AA):** contraste ≥ 4,5:1 de los pares de texto de los 6 temas, calculado desde
+  `index.css` en cada cambio (`src/__tests__/contrasteDeTemas111.test.ts`), y `--text-4` prohibido como color de texto.
+- **Mínimo privilegio (132):** el superadmin sin empresa elegida no pide datos de empresa de fondo; el 409
+  `empresa_requerida` de las rutas de datos no cambia (multitenant §5.1). Quien no tiene `demanda.config` no pide el
+  catálogo del configurador. Sin rutas ni permisos nuevos.
+- **Gestión de proyectos (109):** un solo riesgo por proyecto (el declarado, que dispara las reglas de BPM «riesgo
+  alto»); la previsión del modelo es informativa y va en la ficha. Las cifras de cartera solo cuentan proyectos en marcha.
+- **Auditoría y RGPD:** sin cambios en la cadena ni en datos personales. «Eliminar» una persona (152) pide la misma
+  confirmación y deja el mismo rastro; solo cambia de sitio (menú «…» de la fila).
+
+## 7.60 Errores sin texto interno (PENDIENTE 112, 22-12-2026; sin migración)
+
+- **Control:** ningún resultado (API, pantalla, IA, historial de flujos y automatizaciones, registro de conectores)
+  lleva el texto crudo de una excepción; va el del catálogo con `code`/`params` y, de un tercero, como mucho su estado
+  HTTP. Dueño: desarrollo. Frecuencia: en cada cambio (vigilante `test_sin_error_con_texto_de_excepcion`).
+- **Riesgo que cubre:** fuga de información interna (URLs, cuerpos de terceros con tokens, mensajes de la base) y
+  textos sin traducir. **Evidencia:** `tests/test_resumen_de_error_112.py`, vigilante en `tests/test_sin_hardcode.py`.
+- **Auditoría y RGPD:** sin cambios en la cadena; el detalle técnico queda solo en el registro de la aplicación.
+
+## 7.61 Antivirus en todas las subidas, SSRF único, conectores que no prometen y WebSocket con plazo (PENDIENTE 121, 133, 134 y 135, 22-12-2026; sin migración)
+
+- **Control (121):** todo fichero subido (documentos, portal de clientes y de proveedores, gastos y recibos, base de
+  conocimiento, cuaderno, auditorías, importaciones, adjuntos de chat y de canales) pasa por el antivirus
+  (`app/core/antivirus.py`, clamd; servicio `clamav` del compose con perfil `antivirus`). Infectado → 422
+  `antivirus_bloqueado`; clamd sin veredicto → `CLAMAV_SI_NO_RESPONDE` (por defecto rechazar, 503
+  `antivirus_no_disponible`). Dueño: seguridad y operación. Frecuencia: en cada subida; vigilante AST en cada cambio
+  (`tests/test_antivirus_en_subidas_121.py`: las 59 rutas con `UploadFile` medidas llegan al escáner, sin excepciones).
+- **Control (134):** toda salida HTTP pasa por el validador SSRF único (`app/core/outbound_url.py`) salvo 18 ficheros
+  revisados, cada uno con su motivo (host fijo de la plataforma o acotado). Los conectores de reuniones seguían URLs de
+  las respuestas de Graph y Zoom sin validar: ahora por `cliente_httpx`. Vigilante `tests/test_ssrf_validador_unico.py`.
+- **Control (133):** el catálogo del marketplace no ofrece HubSpot, Zendesk ni ServiceNow (sin código detrás: ni se
+  listan ni se instalan); se retira la ruta `POST /m365/teams/webhooks/incoming`, que se presentaba como bot de Teams
+  y solo contestaba textos fijos con sesión de usuario (el bot real es `/integrations/teams/commands`).
+- **Control (135):** el WebSocket de avisos envía con plazo (`WS_ENVIO_PLAZO_S`) y desconecta al cliente lento; el
+  suscriptor de Redis se reinicia solo con espera creciente acotada. Test `tests/test_ws_manager_plazo_y_suscriptor_135.py`.
+- **Riesgo que cubre:** malware almacenado y redistribuido a otros usuarios o clientes; SSRF hacia la red interna o
+  metadatos de nube con URLs de terceros; integraciones que se pueden «instalar» y no hacen nada (falsa sensación de
+  control); avisos perdidos o retenidos por un cliente lento o una caída de Redis.
+- **Auditoría:** el bloqueo del antivirus queda en la cadena `audit_logs` (`UPLOAD_BLOCKED`, recurso `upload`, con la
+  ruta, el veredicto y la firma; sin el contenido) desde la auditoría común de la API; los módulos que ya auditaban su
+  bloqueo con el recurso concreto (ausencias, demanda, proveedores, adjuntos de canal) siguen igual.
+- **RGPD:** el contenido de los ficheros se envía al clamd propio del despliegue (red local, sin terceros); no se
+  guarda nada del fichero bloqueado. Sin cambios en retención. **Privilegios:** sin rutas nuevas; una ruta menos
+  (la del falso bot, `integraciones.administrar`).
+
+## 7.62 Límites de peticiones, plazos de negocio y topes de listas en ajustes (PENDIENTE 122, 123 y 141, 22-12-2026; sin migración)
+
+- **Control:** los límites de peticiones por tipo de operación (21 `RATE_LIMIT_*`), 37 plazos y ventanas de negocio y los
+  topes de las consultas grandes salen de ajustes y constantes con nombre, no de números escritos en el código.
+  Los listados simples que llegan a su tope lo dejan en el registro (`avisar_si_tope`). Dueño: desarrollo y
+  seguridad. Frecuencia: en cada cambio (vigilantes `test_sin_limite_de_peticiones_literal`, `test_sin_limit_grande_literal`
+  y `test_sin_timedelta_de_negocio_literal`, con cuota medida).
+- **Riesgo que cubre:** fuerza bruta y abuso sin poder ajustar el límite de cada tipo de ruta sin tocar código; plazos
+  de caducidad y ventanas de detección que no se podían adaptar a la política de cada despliegue; listas que se cortan
+  en silencio.
+- **Auditoría y RGPD:** sin cambios en la cadena `audit_logs`; los defectos son los de antes, por lo que ni la
+  retención ni los plazos legales cambian. Los límites de RGPD (`RATE_LIMIT_RGPD_*`) y de acceso (`RATE_LIMIT_LOGIN`,
+  `_VERIFICACION`, `_PASSKEY`, `_ENVIO_CODIGO`) son privilegios de seguridad: bajarlos endurece, subirlos los relaja.
+  **Evidencia:** `docs/REFERENCIA_DE_AJUSTES.md`, `.env.example` y los tres vigilantes de `tests/test_sin_hardcode.py`.
+
+## 7.63 Listas por páginas en el servidor, cifras agregadas y contadores en vivo (PENDIENTE 138, 139 y 154, 22-12-2026; sin migración)
+
+- **Control (138):** las listas de tareas y proyectos piden página a página con filtros, orden (lista cerrada de claves,
+  `sort` con patrón) y búsqueda en el servidor; las cifras de cabecera (total, activos, en riesgo, sobre presupuesto,
+  recuento por estado y vencidas) salen de `GET /projects/summary` y `GET /tasks/summary`, agregadas en SQL sobre TODAS
+  las filas con esos filtros. Los selectores de proyecto usan `GET /projects/opciones` (lista ligera). Fuera
+  `todasLasPaginas` de tareas y proyectos. Dueño: desarrollo. Frecuencia: en cada cambio.
+- **Control (154):** la tabla de tareas y la de proyectos están virtualizadas (`VirtualList` del kit, solo lo visible);
+  los saldos por persona (`GET /absences/balances?page_size=`) calculan solo los de la página (antes, hasta 500
+  personas con un tope fijo en el código).
+- **Control (139):** avisos, alertas, aprobaciones pendientes y menciones llegan por el WebSocket de avisos (mensaje
+  `contadores`, oyente `after_flush` en `app/services/contadores_en_vivo.py`, enviado al confirmar); el chat recupera su
+  contador al reconectar. El sondeo queda de respaldo, cada `POLL_CONTADORES_RESPALDO_MS`, solo con el socket caído.
+- **Riesgo que cubre:** cifras que no cuadraban con la realidad (contaban lo cargado), listas que tardaban o se
+  cortaban, orden inestable entre páginas (sin `ORDER BY`), carga continua del servidor por sondeos sin cambios.
+- **Privilegios:** sin rutas de escritura nuevas. Las tres nuevas son de lectura con la misma visibilidad que su lista
+  (`scope_projects_query`, `build_task_list_query` con ABAC `task.read`); `/absences/balances` sigue con
+  `ausencias.responsables` y la política de visibilidad de personas. El mensaje `contadores` solo lleva nombres de
+  claves, nunca datos: cada navegador vuelve a pedir su contador con su sesión y sus permisos. Las alertas de empresa
+  avisan a admin, pm y rr. hh. (los de `alertas.ver`); a quien no ve alertas no le llega el aviso.
+- **Auditoría y RGPD:** sin cambios en la cadena `audit_logs` (solo lecturas y avisos de transporte). Sin datos
+  personales nuevos ni cambios de retención; el WebSocket no transporta contenido.
+  **Evidencia:** `tests/test_listas_paginadas_138.py`, `tests/test_contadores_en_vivo_139.py`,
+  `frontend/src/__tests__/listasPaginadas138.test.tsx`, `listasVirtualizadas154.test.tsx` y `contadoresEnVivo139.test.tsx`.
+
+## 7.64 Plataforma bajo carga: tareas, conexiones, enrutado y cachés (PENDIENTE 117-120 y 130, 22-12-2026; sin migración)
+
+- **Control:** toda tarea en segundo plano tiene tope de tiempo y no se pierde si el worker muere (`acks_late`); lo
+  pesado va en su cola y su worker. Las conexiones de la API a PostgreSQL pueden pasar por PgBouncer (modo
+  transaction) sin estado de sesión. El enrutado prueba solo las rutas candidatas y los middlewares de cada petición
+  son ASGI puros. La caché tiene su Redis (puede expulsar) y el broker no comparte memoria con ella. El exportador de
+  métricas de PostgreSQL usa un rol `pg_monitor` con topes, no el superusuario. Dueño: desarrollo y operación.
+  Frecuencia: en cada cambio (vigilantes) y en cada prueba de carga (`make carga`).
+- **Riesgo que cubre:** caída por saturación (tareas colgadas, conexiones agotadas, CPU en el enrutado), pérdida de
+  tareas en Redis lleno, privilegio excesivo del exportador (leía con superusuario).
+- **Evidencia:** `tests/test_celery_fiable_117.py`, `tests/test_pgbouncer_y_preload_118_119.py`,
+  `tests/test_indice_de_rutas_120.py`, `tests/test_redis_cache_y_exportador_130.py`, `tests/test_presupuesto_de_conexiones.py`;
+  prueba de PgBouncer con contenedores desechables (DESPLIEGUE §H).
+- **Auditoría, RGPD y privilegios:** el rol de monitorización solo lee estadísticas (`pg_monitor`), sin datos de
+  negocio; la entrega de tareas pasa a «al menos una vez» (un correo o webhook a medias puede repetirse tras una
+  caída). Sin cambios en retención ni en la cadena de auditoría.
+- **Cadena de auditoría (PENDIENTE 128):** la fila se encadena justo antes del commit (`AUDITORIA_ENCADENAR`);
+  mismas garantías (HMAC, `seq` sin huecos, disparador de solo añadir), candado por empresa solo en ese instante.
+  Evidencia: `tests/test_auditoria_al_confirmar_128.py`.
+- **Cifrado de campos (PENDIENTE 140):** llavero propio `FIELD_ENCRYPTION_KEYS`, separado de `SECRET_KEY` (separación
+  de funciones de las claves); recifrado con `scripts/recifrar_campos.py`. Evidencia: `tests/test_llavero_de_campos_140.py`.
+- **Endurecimiento web (PENDIENTE 150):** HSTS sobre HTTPS, sin datos personales del portal en `localStorage`
+  (minimización, RGPD art. 5.1.c), sin documentación de la API en staging. Evidencia: `tests/test_endurecimiento_150.py`.
+- **Métricas que ve el modelo (PENDIENTE 157):** a cada pregunta solo van las métricas certificadas pertinentes (tope
+  `ANALITICA_METRICAS_AL_MODELO`), nunca las que exigen una capacidad que la persona no tiene; menos texto enviado al
+  proveedor de IA (minimización). Evidencia: `tests/test_metricas_pertinentes_157.py`.
+- **Calidad verificable (PENDIENTE 146):** tipos estrictos del frontend y mypy gradual en la prueba final; un único
+  reloj (`app/core/timeutil.py`), lo que permite fijar la hora en las pruebas en un solo punto. Evidencia:
+  `tests/test_tipos_graduales_146.py`, `mypy.ini`.
+
+## 7.65 Excepciones que no se tragan, `noqa` vigilados y código muerto fuera (PENDIENTE 124 y 137, 22-12-2026; sin migración)
+
+- **Control:** un `except` que solo registra en debug o hace `pass` debe llevar `# motivo: …`; en módulos críticos
+  (cobro y facturas, cadena de auditoría, seguridad, ABAC, credenciales, ticket→PR, CSRF, antivirus) no puede haber
+  ninguno: se registra en `warning`/`exception` o se propaga. Dueño: desarrollo y seguridad. Frecuencia: en cada cambio
+  (vigilante `tests/test_excepciones_no_silenciadas_124.py`, cuota medida de 4, solo puede bajar). `ruff check app`
+  limpio sin `noqa` inútiles (`--extend-select RUF100`).
+- **Riesgo que cubre:** fallos de auditoría, de invalidación de cachés de credenciales, de desbloqueo de cuentas o de
+  borrado de ficheros con secretos que pasaban sin dejar rastro a operación; directivas `noqa` que ocultaban avisos
+  futuros; funciones muertas con lógica de seguridad o dinero sin dueño.
+- **Auditoría y RGPD:** sin cambios en la cadena `audit_logs`; los avisos nuevos no llevan datos personales ni
+  identificadores sensibles (solo el nombre de la operación; el detalle técnico va en `exc_info`). No cambian plazos de
+  retención ni privilegios. **Evidencia:** el vigilante citado y `docs/auditoria/PENDIENTE.md` (filas 124 y 137, con las
+  13 funciones dudosas pendientes de decisión).
+
+## 7.66 Menú por rol más corto y puntos de corte como escala única (PENDIENTE 143 y 144, 22-12-2026; sin migración)
+
+- **Control (144):** el menú lateral de fábrica de cada rol (`frontend/src/permisos/menuPorRol.ts`) enseña a primer
+  nivel como mucho 15 entradas: «Lo esencial» del rol (≤ 10 pantallas), sus 1-3 categorías principales y «Más» con el
+  resto de categorías. Medido con el catálogo de capacidades: admin 94 pestañas en 10 categorías → 14 entradas a primer
+  nivel; pm 91/10 → 14; jefe de equipo 52/10 → 14; RR. HH. 56/10 → 13; empleado 41/8 → 13; externo 13/4 → 7. Dueño:
+  producto y desarrollo. Frecuencia: en cada cambio del menú (vigilante `frontend/src/__tests__/menuPorRol144.test.ts`:
+  tope por rol, esenciales que existen y que el rol puede abrir, ninguna pantalla permitida inalcanzable).
+- **Control (143):** los anchos a los que cambia la maquetación son una escala de 6 (480, 640, 768, 900, 1024, 1280;
+  `frontend/src/components/ui/puntosDeCorte.ts`, GUIA_DE_DISENO §5.6). Antes, 19 distintos. Vigilante
+  `frontend/src/__tests__/puntosDeCorte143.test.ts`. El e2e admite pasada en teléfono (`python scripts/e2e.py --movil`,
+  360×740 táctil) con los mismos flujos.
+- **Privilegios:** sin cambios. El menú solo ordena lo que la matriz de permisos ya deja ver (`navegacion.ts`): no da
+  ni quita capacidades; lo que queda en «Más» se sigue abriendo por la búsqueda (⌘K), los atajos y su dirección. El
+  menú por defecto que fija el administrador por rol y el propio de cada persona (orden y pestañas ocultas) se
+  respetan: lo oculto tampoco sale en «Lo esencial».
+- **Auditoría y RGPD:** sin datos nuevos ni cambios de retención; no se guarda nada nuevo (el reparto en niveles se
+  calcula en el navegador). Los cambios del menú por defecto de un rol siguen en `audit_log` (`menu_por_defecto`).
+  **Evidencia:** los dos vigilantes citados, `docs/uat/03_transversales.md` (UAT-TRV-080 a 082) y `docs/auditoria/PENDIENTE.md` (filas 143 y 144).
+
+## 7.67 Una sola implementación en los módulos es/en: tipos de cambio, caché de analítica, ausencias (PENDIENTE 129, 22-12-2026; sin migración)
+
+- **Control:** los tipos de cambio salen de un solo resolutor (`currency_rates_service.tipo_exacto`, `Decimal`;
+  `tipo_de_cambio` en `float` para agregados), con la misma regla en todos los cálculos (último tipo ≤ fecha, propio de
+  la empresa antes que el global, directo → inverso → cruzado por EUR). La caché de analítica es la común
+  (`app.core.cache_compartida`, con tope en memoria y clave por empresa). Dueño: desarrollo y finanzas. Frecuencia: en
+  cada cambio (vigilante `tests/test_modulos_unicos_129.py`).
+- **Riesgo que cubre:** el mismo importe convertido con reglas distintas según la pantalla (facturas y política de
+  gastos no cruzaban por EUR y daban «sin tipo» donde el resto convertía); cifras de dinero en `float` donde el resto
+  usa `Decimal`; una caché en memoria sin tope que crecía con cada consulta; funciones muertas que repetían otras.
+- **Auditoría y RGPD:** sin cambios en la cadena `audit_logs` ni en retención. La caché de analítica sigue llevando la
+  empresa y el idioma en la clave (aislamiento multitenant intacto) y sin datos fuera de lo que ya devolvía la API.
+- **Privilegios:** sin cambios (no cambian rutas, guardas ni capacidades). **Evidencia:** el vigilante citado,
+  `CHANGELOG.md` (22-12-2026, PENDIENTE 129, con avisos) y `docs/auditoria/PENDIENTE.md` (fila 129).
+
+## 7.68 Esquemas de respuesta y forma única de paginar (PENDIENTE 149, 22-12-2026; sin migración)
+
+- **Control:** las rutas GET más usadas (tickets, clientes, gastos, aprobaciones, personas, proyectos, cobros, kanban,
+  avisos) declaran `response_model` con esquemas `Salida` (`app/schemas/salida.py`, `app/schemas/salidas.py`): la
+  forma queda documentada en OpenAPI y validada (si un servicio deja de dar un campo obligatorio, la respuesta falla en
+  vez de llegar incompleta), sin cambiar el JSON. Medido con `app.routes`: 273 → 336 de 3.490 rutas por método. Toda
+  ruta nueva pagina con `page`/`page_size` (`Depends(paginacion)`), responde con `APIListResponse` y `X-Total-Count`;
+  `paginacion_compatible` traduce `skip`/`offset`/`limit`/`per_page` para migrar rutas antiguas sin romper clientes.
+  Dueño: desarrollo. Frecuencia: en cada cambio (vigilante `tests/test_response_model_149.py`: cuota AST de rutas sin
+  esquema 3.071, solo baja; parámetros de paginación antiguos congelados en las 9 rutas que ya los tenían).
+- **Riesgo que cubre:** respuestas sin contrato que cambian en silencio y rompen al frontend o a integraciones; formas
+  de paginar distintas por ruta (totales que mienten, clientes que repiten páginas).
+- **Privilegios:** sin cambios; los esquemas no añaden ni quitan campos (lo que recorta `politica_de_visibilidad` sigue
+  recortado: el esquema deja pasar exactamente lo que da el servicio).
+- **Auditoría y RGPD:** sin datos nuevos, sin cambios de retención ni en `audit_logs`; no hay escrituras.
+  **Evidencia:** el vigilante citado, `README.md` §16.3 y `docs/auditoria/PENDIENTE.md` (fila 149).
+
+## 7.69 Resúmenes precalculados de presupuestos, rentabilidad y cumplimiento (PENDIENTE 147, 22-12-2026; migración 385)
+
+- **Control:** la lista, el resumen y el cuadro de presupuestos, la rentabilidad de la cartera y el informe de
+  cumplimiento en pantalla salen de `resumenes_precalculados` (respuesta ya calculada por empresa, tipo y parámetros,
+  con `calculado_en`) mientras valga: mismo día, misma versión del cálculo, menos de
+  `RESUMENES_PRECALCULADOS_MAX_EDAD_S` y sin escrituras en las tablas que leyó (marcas de Redis). Si no, se calcula en
+  vivo como antes. La hora del cálculo va en `X-Calculado-En` y en `calculado_en`. El **informe de cumplimiento
+  firmado** (`/grc/compliance-report?signed=true`, el que se entrega al auditor) se mide siempre en el momento; el de
+  pantalla dice en `generated_at` cuándo se midió. Dueño: desarrollo (código) y finanzas/GRC (lectura). Frecuencia:
+  tarea `app.worker.resumenes_precalculados_recalcular` cada `RESUMENES_PRECALCULADOS_CADA_MIN` (cola pesada).
+- **Riesgo que cubre:** pantallas de 1-9 s que agotan conexiones del pool con varias personas a la vez. **Riesgo que
+  introduce:** cifras con retraso. Acotado: un cambio en presupuestos, partidas, gastos, facturas, proyectos, hitos,
+  tarifas, ajustes, usuarios… invalida al confirmar; las imputaciones, tareas, partes y la auditoría (continuas) se ven
+  como mucho a `MAX_EDAD_S` (30 min por defecto) y la pantalla tiene la hora. Para el control de cumplimiento, un
+  cambio en MFA, SSO, claves de API, SoD o RGPD invalida al confirmar; la verificación de la cadena de auditoría del
+  informe de pantalla puede ir hasta `MAX_EDAD_S` por detrás (la nocturna y el informe firmado no).
+- **Privilegios:** sin cambios. Las rutas mantienen sus guardas (`presupuestos.gestionar`, `finanzas.gestionar`,
+  `gobierno.administrar`); el resumen es por empresa (la de la sesión) y solo se usa si coincide con la empresa que
+  pediría el cálculo; los cálculos no dependen de la persona (los acotan el filtro de empresa y RLS). La vista de
+  plataforma del superadministrador (sin empresa elegida) no usa resúmenes.
+- **Multitenant:** `organization_id` obligatorio (clave primaria con la empresa), política RLS de `env.py` como el
+  resto; la tarea trabaja empresa a empresa con `en_cada_organizacion` (contexto, zona y `app.tenant` de cada una).
+- **Auditoría:** no es un cambio de datos de negocio: la tabla es derivada (se puede vaciar y se recalcula). No deja
+  entrada en `audit_logs`, como `resumen_imputaciones_*`.
+- **RGPD y retención:** sin columnas de persona; `datos` repite lo que la pantalla enseña a quien tiene el permiso
+  (nombres de proyectos, presupuestos, responsables, y en cumplimiento recuentos y la cabeza de la cadena), copia
+  derivada de datos que ya están en sus tablas de origen. **Retención:** se rehace cada `REFRESCO_S`; lo que no lee
+  nadie en `RESUMENES_PRECALCULADOS_SIN_USO_DIAS` (7) lo borra la tarea; la baja de una empresa lo borra en cascada.
+  No entra en la copia RGPD genérica (no es dato de la persona: el origen sí entra) ni en el bloqueo legal (un
+  resumen borrado se recalcula del origen, que es lo que se conserva). La demo no lo siembra (`EXENTAS`).
+  **Evidencia:** `tests/test_resumenes_precalculados_147.py`, `docs/RENDIMIENTO.md` §11 y `docs/auditoria/PENDIENTE.md`
+  (fila 147).
+
+## 7.70 Particionado de la cadena de auditoría, los avisos y las imputaciones (PENDIENTE 148, 22-12-2026; migración 386)
+
+`audit_logs`, `notifications` e `imputations` pasan a tablas particionadas por año en PostgreSQL (`app/db/particiones.py`,
+docs/RENDIMIENTO.md). Lo que toca a GRC:
+
+- **Integridad de la cadena (control de auditoría).** Nada cambia en la huella ni en la verificación: las filas se
+  copian tal cual (comprobado: recuento, suma de `id`, suma de `seq` y `md5` de las huellas idénticos antes y después).
+  El índice único `ux_audit_logs_cadena`, que PostgreSQL no admite en una particionada, se sustituye por
+  `audit_log_chain_heads` y su disparador (`SECURITY DEFINER`, mismo candado por empresa que la aplicación): un `seq`
+  que no sea mayor que la cabeza de su cadena se rechaza, así que tampoco puede repetirse. Los disparadores de solo
+  añadir siguen en la madre (PostgreSQL los copia a cada partición) y el de `TRUNCATE` se pone en cada partición. El
+  rol de la aplicación no tiene DELETE ni TRUNCATE en ninguna partición, ni escritura en `audit_log_chain_heads` (solo
+  lectura; la tabla no tiene datos personales: empresa, número y huella).
+- **Retención por partición.** Solo `notifications` (tipo `notifications` de `bloqueo_legal.TIPOS`): una partición
+  anual se separa y se borra entera solo si la retención fila a fila borraría todas sus filas (política activa de cada
+  empresa con filas en ella, fecha vencida, **ningún bloqueo legal** que retenga alguna; `legal_holds` bloqueada durante
+  la comprobación y el borrado). Cada partición borrada deja `RETENTION_PARTITION_DROP` en la cadena de cada empresa
+  afectada. `audit_logs` (la evidencia) e `imputations` (registro contable y fiscal) **no tienen retención**: sus
+  particiones nunca se separan ni se borran.
+- **RGPD.** Supresión y purga de empresa sin cambios: `purgar_auditoria_de_empresa` (dueño) borra el registro de la
+  empresa en todas las particiones y también su cabeza; la retención fila a fila y los borrados por persona siguen
+  igual. RLS: la política de la madre está en cada partición (leer una partición directamente tampoco se salta el
+  aislamiento; probado con el rol de la aplicación). La migración borra la tabla anterior tras comprobar la copia; con
+  `PARTICIONES_CONSERVAR_TABLA_ANTERIOR=1` queda una copia (`<tabla>_antes_386`) **fuera de la retención y de la
+  purga**: debe borrarse a mano en cuanto se compruebe.
+- **Privilegios.** Sin permisos ni pantallas nuevas. Las funciones de los disparadores son del dueño del esquema
+  (`SECURITY DEFINER`, `search_path` fijo) y no se pueden ejecutar directamente.
+- **Continuidad.** La migración necesita ventana de mantenimiento (escrituras bloqueadas; 15-25 s por millón de filas
+  medido) y hace copia previa automática (`scripts/migrar.py`, destructiva). Vuelta atrás sin pérdida
+  (`downgrade`, probado).
+- **BPM / UAT:** sin cambio visible ni de proceso (mismo comportamiento y mismos errores); sin casos UAT nuevos.
+
+## 7.71 Mantenibilidad: ficheros más cortos e imports en la cabecera (PENDIENTE 156, 22-12-2026; sin migración)
+
+- **Qué cambia:** solo la organización del código. `bpmn_engine.py` se parte en `app/services/bpmn_motor/` (reexportado
+  entero desde la ruta antigua) y 7.360 imports pasan de dentro de las funciones a la cabecera; los que deben seguir
+  dentro llevan `# import tardío: <motivo>`.
+- **Auditoría, RGPD y retención:** sin cambios: ninguna ruta, permiso, dato ni registro en la cadena cambia. Los
+  registros (`logger`) del motor BPMN conservan el nombre `app.services.bpmn_engine`.
+- **Privilegios:** sin cambios (guardas y permisos intactos; `app.main` arranca con sus 3.501 rutas).
+- **BPM:** sin procesos nuevos ni cambiados; los códigos de problema del motor siguen vigilados (`test_bpm_i18n_codigos`
+  lee también `bpmn_motor/`).
+- **Vigilante:** `tests/test_ficheros_y_imports_156.py` (tope de líneas y cuota de imports tardíos sin motivo).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
@@ -1847,3 +2225,4 @@ entrada común si nadie más audita.
 | `voice` | 2 | `voice_agent_ivr` | sí | **hueco** → auditoría común |
 | `webhooks` | 7 | `integration_connection` | **no** (nuevo) | en la ruta (+ común) |
 | `ws` | 0 | — (sin proceso: WebSocket: transporte en tiempo real) | — | sin escrituras |
+

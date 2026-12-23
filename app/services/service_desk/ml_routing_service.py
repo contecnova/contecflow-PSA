@@ -36,6 +36,8 @@ from sqlalchemy.orm import Session
 
 from app.models.service_desk import RoutingFeedback, Ticket, TicketStatus
 from app.models.user import User, UserStatus
+from app.core.resumen_de_error import resumen_de_error
+from app.models.service_desk import ServiceCategory
 
 _logger = logging.getLogger(__name__)
 
@@ -71,14 +73,6 @@ def _global_avg_resolution_minutes(
     avg = q.scalar()
     # Fallback: 480 minutes (8h) if no data
     return float(avg) if avg is not None else 480.0
-
-
-def score_agent_for_ticket_ml(db: Session, user: User, ticket: Ticket) -> dict[str, Any]:
-    """Compute the full ML composite score for assigning *ticket* to *user*.
-
-    Returns a dict with component breakdown and final composite score.
-    """
-    return _Lote(db, [user], ticket).puntuar(user)
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -190,7 +184,7 @@ def _cubo_del_ticket(db: Session, ticket: Ticket) -> tuple:
             if si:
                 category_id = si.category_id
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
+    except Exception:  # motivo: dato opcional del enrutado: se usa el valor por defecto
         _logger.debug("_cubo_del_ticket: fallo best-effort ignorado", exc_info=True)
     return (str(tipo) if ticket.ticket_type else None), category_id
 
@@ -199,7 +193,6 @@ def _palabras_de_categoria(db: Session, category_id: str | None):
     """Las palabras del nombre de la categoría; None si no hay categoría (encaje neutro)."""
     if not category_id:
         return None
-    from app.models.service_desk import ServiceCategory
     cat = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
     return set(((cat.name if cat else "") or "").lower().split())
 
@@ -242,6 +235,7 @@ def predict_best_agent(db: Session, ticket: Ticket, members: list) -> str | None
     Prefers available agents (availability > 0). Falls back to lowest-load
     if everyone is unavailable.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.asignacion import mejor_del_ranking
     return mejor_del_ranking(get_routing_candidates(db, ticket, members))
 
@@ -278,7 +272,7 @@ def record_routing_event(db: Session, ticket: Ticket) -> None:
                 if si:
                     category_id = si.category_id
         # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except Exception:
+        except Exception:  # motivo: dato opcional del enrutado: se usa el valor por defecto
             _logger.debug("_enum_val: fallo best-effort ignorado", exc_info=True)
 
         row = RoutingFeedback(
@@ -422,4 +416,4 @@ def get_routing_stats(db: Session) -> dict:
         }
     except Exception as exc:
         _logger.error("get_routing_stats failed: %s", exc)
-        return {"error": str(exc)}
+        return {**resumen_de_error(exc)}

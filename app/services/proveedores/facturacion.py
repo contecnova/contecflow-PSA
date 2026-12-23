@@ -33,6 +33,22 @@ from app.services.audit import audit_log
 from app.services.proveedores import consumo
 from app.services.proveedores import serializar as ser
 from app.services.proveedores.tipos import MESES_DEL_PERIODO, TIPO_DE_APROBACION
+import calendar
+from app.models.billing_reports import ApprovalRequest
+from app.models.enterprise import SubcontractorInvoice
+from app.models.proveedores import (
+    SupplierContract,
+    SupplierPricingLine,
+    SupplierService,
+    SupplierStatement,
+    SupplierUsageRecord,
+    SupplierWorkPackage,
+)
+from app.services.approval_engine._base import elegir_flujo
+from app.services.profitability_service import get_fx_rate
+from app.services.proveedores import servicios as srv
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from sqlalchemy import func
 
 _R = 2
 
@@ -98,7 +114,6 @@ def _lineas_por_consumo(db: Session, contrato, linea, desde: date, hasta: date, 
 
 
 def _lineas_de_precio_cerrado(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
-    from app.models.proveedores import SupplierWorkPackage
     q = db.query(SupplierWorkPackage).filter(SupplierWorkPackage.status == "accepted",
                                              SupplierWorkPackage.accepted_at >= desde,
                                              SupplierWorkPackage.accepted_at <= hasta)
@@ -160,8 +175,6 @@ def _lineas_de(db: Session, contrato, linea, desde: date, hasta: date, avisos: l
 
 def _creditos_y_bonus(db: Session, contrato, lineas: list, desde: date, hasta: date) -> list[dict]:
     """Por cada servicio del contrato con reglas: credito (negativo) o bonus segun su SLA del periodo."""
-    from app.models.proveedores import SupplierPricingLine, SupplierService
-    from app.services.proveedores import servicios as srv
     salida = []
     servicios = db.query(SupplierService).filter(SupplierService.contract_id == contrato.id).all()
     for s in servicios:
@@ -200,9 +213,7 @@ def _creditos_y_bonus(db: Session, contrato, lineas: list, desde: date, hasta: d
 
 
 def _gastado_antes(db: Session, contrato, excluir: Optional[str] = None) -> float:
-    from sqlalchemy import func
 
-    from app.models.proveedores import SupplierStatement
     # Auditoria 2026-11-22 (03, medios m-p): un estado de cuenta disputado no
     # es gasto reconocido; antes contaba para el tope y recortaba el siguiente.
     q = db.query(func.coalesce(func.sum(SupplierStatement.expected_amount), 0.0)).filter(
@@ -259,7 +270,6 @@ def prever(db: Session, contrato, desde: date, hasta: date) -> dict:
 # ── Estados de cuenta ────────────────────────────────────────────────────────
 
 def exigir_estado(db: Session, estado_id: str):
-    from app.models.proveedores import SupplierStatement
     s = db.query(SupplierStatement).filter(SupplierStatement.id == estado_id).first()
     if s is None:
         raise error(404, "no_encontrado", detail="Estado de cuenta no encontrado", que="estado_de_cuenta")
@@ -267,13 +277,11 @@ def exigir_estado(db: Session, estado_id: str):
 
 
 def listar(db: Session, sub_id: str) -> list:
-    from app.models.proveedores import SupplierStatement
     return [ser.estado_de_cuenta(s) for s in db.query(SupplierStatement).filter(
         SupplierStatement.subcontractor_id == sub_id).order_by(SupplierStatement.period_end.desc()).all()]
 
 
 def cerrar_periodo(db: Session, contrato, desde: date, hasta: date, actor) -> dict:
-    from app.models.proveedores import SupplierStatement, SupplierUsageRecord
     if contrato.status not in ("active", "suspended", "terminated", "expired"):
         raise error(409, "proveedor_contrato_no_activo")
     solapa = db.query(SupplierStatement.id).filter(SupplierStatement.contract_id == contrato.id,
@@ -301,14 +309,13 @@ def cerrar_periodo(db: Session, contrato, desde: date, hasta: date, actor) -> di
 
 
 def _tolerancia(db: Session) -> float:
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     v = get_runtime_float(db, "PROVEEDORES_TOLERANCIA_CONCILIACION_PCT", db.info.get("organization_id"))
     return float(v if v is not None else 2.0)
 
 
 def conciliar(db: Session, st, factura_id: str, actor) -> dict:
-    from app.models.enterprise import SubcontractorInvoice
-    from app.services.profitability_service import get_fx_rate
     if st.status == "approved":
         raise error(409, "proveedor_estado_aprobado")
     if st.status == "pending_approval":
@@ -319,7 +326,6 @@ def conciliar(db: Session, st, factura_id: str, actor) -> dict:
         raise error(404, "no_encontrado", detail="Factura no encontrada", que="factura")
     # Auditoria 2026-11-22 (03, medios m-p): una factura concilia un solo estado
     # de cuenta; antes la misma se podia conciliar con varios (pago doble).
-    from app.models.proveedores import SupplierStatement
     if db.query(SupplierStatement.id).filter(SupplierStatement.invoice_id == f.id,
                                              SupplierStatement.id != st.id).first():
         raise error(409, "proveedor_factura_ya_conciliada")
@@ -344,7 +350,6 @@ def conciliar(db: Session, st, factura_id: str, actor) -> dict:
 
 
 def _factura(db: Session, st):
-    from app.models.enterprise import SubcontractorInvoice
     return db.get(SubcontractorInvoice, st.invoice_id) if st.invoice_id else None
 
 
@@ -357,8 +362,6 @@ def _segregacion(db: Session, st, actor) -> None:
 
 def contexto_de_aprobacion(db: Session, st) -> dict:
     """Lo que ven las condiciones del flujo: importe en la moneda de la empresa, proyecto y proveedor."""
-    from app.services.profitability_service import get_fx_rate
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     propio = float(st.invoice_amount if st.invoice_amount is not None else st.expected_amount or 0)
     importe = propio
     moneda = moneda_de_empresa(db)
@@ -373,7 +376,6 @@ def contexto_de_aprobacion(db: Session, st) -> dict:
 
 def hay_flujo(db: Session, actor, contexto: dict) -> bool:
     """¿Tiene la empresa un flujo activo de `supplier_statement` que encaje con este importe?"""
-    from app.services.approval_engine._base import elegir_flujo
     return elegir_flujo(db, TIPO_DE_APROBACION,
                         {**contexto, "department": getattr(actor, "department", None)}) is not None
 
@@ -413,7 +415,7 @@ def enviar_a_aprobacion(db: Session, st, actor, contexto: Optional[dict] = None)
     motor la aprueba solo (politica de aprobacion automatica), el estado queda
     aprobado aqui mismo por `aplicar_desde_bandeja`.
     """
-    from app.models.billing_reports import ApprovalRequest
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     contexto = contexto or contexto_de_aprobacion(db, st)
     sub = st.contract.subcontractor if st.contract is not None else None
@@ -445,7 +447,6 @@ def enviar_a_aprobacion(db: Session, st, actor, contexto: Optional[dict] = None)
 
 def comprobar_en_bandeja(req, actor, db: Session, decision: str = "approved") -> None:
     """Antes de anotar una aprobacion en la bandeja: la segregacion del estado de cuenta."""
-    from app.models.proveedores import SupplierStatement
     if decision != "approved":
         return
     st = db.query(SupplierStatement).filter(SupplierStatement.id == req.entity_id).first()
@@ -455,7 +456,6 @@ def comprobar_en_bandeja(req, actor, db: Session, decision: str = "approved") ->
 
 def aplicar_desde_bandeja(db: Session, estado_id: str, aprobado: bool, actor, nota: Optional[str] = None) -> None:
     """Decision final de la bandeja: aprobado -> `approved`; rechazado -> `disputed` con la nota."""
-    from app.models.proveedores import SupplierStatement
     st = db.query(SupplierStatement).filter(SupplierStatement.id == estado_id).first()
     if st is None or st.status not in ("pending_approval", "reconciled"):
         return
@@ -476,6 +476,7 @@ def disputar(db: Session, st, motivo: Optional[str], actor) -> dict:
         raise error(422, "campo_obligatorio", campo="reason")
     if st.status == "pending_approval":
         # Disputarlo lo saca de la bandeja: su solicitud pendiente se cancela.
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         fuentes.cerrar(db, TIPO_DE_APROBACION, st.id, "cancelled", motivo)
     st.status = "disputed"
@@ -490,7 +491,6 @@ def disputar(db: Session, st, motivo: Optional[str], actor) -> dict:
 
 def partidas(db: Session, project_ids: list, moneda: str, desde=None, hasta=None, convertir=None) -> list[tuple]:
     """[(project_id, fecha, "subcontrata", importe)] de las lineas aprobadas que no son horas."""
-    from app.models.proveedores import SupplierStatement
     if not project_ids:
         return []
     q = db.query(SupplierStatement).filter(SupplierStatement.status == "approved")
@@ -513,17 +513,13 @@ def partidas(db: Session, project_ids: list, moneda: str, desde=None, hasta=None
 
 def prevision_del_mes(db: Session) -> float:
     """Suma de la prevision del mes en curso de los contratos activos, en la moneda de la empresa."""
-    from app.models.proveedores import SupplierContract
-    from app.services.profitability_service import get_fx_rate
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     hoy = timeutil.today()
     desde = hoy.replace(day=1)
-    import calendar
     hasta = hoy.replace(day=calendar.monthrange(hoy.year, hoy.month)[1])
     moneda = moneda_de_empresa(db)
     total = 0.0
     for c in db.query(SupplierContract).filter(SupplierContract.status == "active",
-                                               SupplierContract.is_template == False).all():  # noqa: E712
+                                               SupplierContract.is_template == False).all():
         try:
             importe = prever(db, c, desde, hasta)["expected_amount"]
         except Exception:  # una prevision rota no tumba el cuadro global

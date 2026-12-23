@@ -67,6 +67,22 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.codigos_de_error import error
+from app.core.encryption import decrypt_value
+from app.core.errores import ErrorDeDominio as _Error
+from app.db.session import publicar_contexto_de_tenant, sin_filtro_de_tenant
+from app.models.client_portal import ClientUser
+from app.models.service_desk import ChannelConversation, ChannelMessage, Ticket, TicketComment
+from app.models.settings import AppSetting, IntegrationCredential
+from app.models.user import User
+from app.schemas.service_desk import TicketUpdateIn
+from app.services.service_desk.comment_service import add_internal_comment
+from app.services.service_desk.scoping import get_scoped_ticket_or_404, scope_ticket_query
+from app.services.service_desk.ticket_update_service import apply_ticket_update
+from app.services.settings_service import outbound_http_timeout
+from app.services.textos_de_salida import texto as _texto, texto_para
+from app.services.webhooks_entrantes.firma import verificar_hmac
+from datetime import datetime, timezone
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -97,11 +113,11 @@ def firma_valida(secreto: Optional[str], marca: str, cuerpo: bytes, firma: str, 
         return False
     base = f"v0:{marca}:{cuerpo.decode(errors='replace')}"
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import verificar_hmac
     return verificar_hmac(secreto, base, firma, prefijo="v0=")
 
 
 def _idioma(db: Session, usuario=None, org_id: Optional[str] = None) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=getattr(usuario, "id", None),
                             org_id=getattr(usuario, "organization_id", None) or org_id)
@@ -109,7 +125,6 @@ def _idioma(db: Session, usuario=None, org_id: Optional[str] = None) -> str:
 
 def _t(db: Session, clave: str, usuario=None, org_id: Optional[str] = None, **datos) -> str:
     """Texto de Slack en el idioma de `usuario` (o de la empresa `org_id`)."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, clave, user_id=getattr(usuario, "id", None),
                       org_id=getattr(usuario, "organization_id", None) or org_id, **datos)
 
@@ -120,7 +135,6 @@ def tarjeta(ticket, texto: Optional[str] = None, idioma: Optional[str] = None) -
     asignado = ticket.assigned_to.full_name if getattr(ticket, "assigned_to", None) else "—"
 
     def _txt(clave: str) -> str:
-        from app.services.textos_de_salida import texto as _texto
         return _texto(clave, idioma)
     return {
         "response_type": "in_channel",
@@ -142,8 +156,6 @@ def tarjeta(ticket, texto: Optional[str] = None, idioma: Optional[str] = None) -
 
 
 def _ticket_por_numero(db: Session, usuario, numero: str):
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.scoping import scope_ticket_query
     t = scope_ticket_query(db.query(Ticket), db, usuario).filter(Ticket.number == numero.strip().upper()).first()
     if t is None:
         raise error(404, "no_encontrado", detail=f"No encuentro el ticket {numero}", que="ticket")
@@ -151,8 +163,6 @@ def _ticket_por_numero(db: Session, usuario, numero: str):
 
 
 def _actualizar(db: Session, ticket, usuario, **cambios) -> None:
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.service_desk.ticket_update_service import apply_ticket_update
     apply_ticket_update(db, ticket, ticket.id, TicketUpdateIn(**cambios), current_user_id=usuario.id,
                         old_assigned_to=ticket.assigned_to_user_id, old_support_level=ticket.support_level)
     db.commit()
@@ -160,6 +170,7 @@ def _actualizar(db: Session, ticket, usuario, **cambios) -> None:
 
 
 def crear(db: Session, texto: str, usuario) -> dict:
+    # import tardío: los tests sustituyen `build_channel_ticket`
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
     asunto = (texto or "").strip()
     if not asunto:
@@ -188,7 +199,6 @@ def comentar(db: Session, texto: str, usuario) -> dict:
     if len(partes) < 2:
         return {"response_type": "ephemeral", "text": _t(db, "slack.uso_comentar", usuario)}
     t = _ticket_por_numero(db, usuario, partes[0])
-    from app.services.service_desk.comment_service import add_internal_comment
     add_internal_comment(db, t, t.id, partes[1], True, usuario)
     db.commit()
     return {"response_type": "ephemeral", "text": _t(db, "slack.comentario_anadido", usuario, numero=t.number)}
@@ -220,6 +230,7 @@ def resolver(db: Session, texto: str, usuario) -> dict:
 
 def leer_interaccion(db: Session, cuerpo: bytes, marca: str, firma: str) -> tuple[dict, object]:
     """Verifica la peticion de Slack y devuelve (payload, usuario de Contecflow)."""
+    # import tardío: los tests sustituyen `organizacion_del_workspace_de_slack`
     from app.services.integrations import (
         VinculoAmbiguo, organizacion_del_workspace_de_slack, secreto_de_firma_de_slack,
     )
@@ -258,11 +269,9 @@ def usuario_de_slack(db: Session, org_id: Optional[str], slack_user_id: str):
 
 def procesar_interaccion(db: Session, payload: dict, usuario) -> dict:
     """Aplica el boton pulsado y devuelve la tarjeta nueva (o un aviso)."""
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     if usuario is None:
         return {"response_type": "ephemeral", "replace_original": False,
                 "text": _t(db, "slack.sin_usuario", None, getattr(db, "info", {}).get("organization_id"))}
-    from app.db.session import publicar_contexto_de_tenant
     publicar_contexto_de_tenant(db, usuario)
     # PENDIENTE 57 (09-12-2026): el usuario es de la empresa del workspace (`_quien` lo busca en ella);
     # un superadmin quedaba en `libre` y el botón abría tickets de cualquier empresa.
@@ -282,7 +291,6 @@ def procesar_interaccion(db: Session, payload: dict, usuario) -> dict:
 
 def responder_por_url(db: Session, response_url: Optional[str], mensaje: dict) -> bool:
     """Manda la tarjeta nueva al `response_url` de Slack (solo hooks.slack.com)."""
-    from app.services.settings_service import outbound_http_timeout
     if not response_url or not mensaje:
         return False
     destino = urlparse(response_url)
@@ -303,17 +311,18 @@ def token_del_bot(db: Session, org_id: Optional[str]) -> Optional[str]:
     """El token del bot de ESA empresa (credencial cifrada); sin respaldo global."""
     if not org_id:
         return None
+    # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
     return secreto_propio_de_la_organizacion(db, "slack", "bot_token", "SLACK_BOT_TOKEN", org_id)
 
 
 def _cliente(timeout: float):
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
     return cliente_httpx(timeout=timeout, follow_redirects=False)
 
 
 def _espera(db: Session) -> float:
-    from app.services.settings_service import outbound_http_timeout
     return outbound_http_timeout(db, default=10)
 
 
@@ -363,7 +372,6 @@ def clave_de_hilo(canal: str, ts: str) -> str:
 
 
 def conversacion_del_hilo(db: Session, org_id: str, canal: str, ts: str):
-    from app.models.service_desk import ChannelConversation
     return db.query(ChannelConversation).filter(
         ChannelConversation.organization_id == org_id, ChannelConversation.channel == "slack",
         ChannelConversation.external_id == clave_de_hilo(canal, ts)).first()
@@ -371,7 +379,6 @@ def conversacion_del_hilo(db: Session, org_id: str, canal: str, ts: str):
 
 def vincular_hilo(db: Session, ticket, canal: str, ts: str, visitante: Optional[str] = None):
     """Ata el hilo (`canal`, `ts`) al ticket: una conversacion del canal `slack`."""
-    from app.models.service_desk import ChannelConversation
     conv = conversacion_del_hilo(db, ticket.organization_id, canal, ts)
     if conv is None:
         conv = ChannelConversation(organization_id=ticket.organization_id, channel="slack",
@@ -385,6 +392,7 @@ def vincular_hilo(db: Session, ticket, canal: str, ts: str, visitante: Optional[
 def publicar_tarjeta_en_hilo(db: Session, ticket, canal: str, *, visitante: Optional[str] = None,
                              thread_ts: Optional[str] = None) -> bool:
     """Publica la tarjeta del ticket (o la cuelga del mensaje `thread_ts`) y ata el hilo."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     datos = tarjeta(ticket, idioma=idioma_de_salida(db, org_id=ticket.organization_id))
     ts = publicar(db, ticket.organization_id, canal, datos["text"], blocks=datos["blocks"], thread_ts=thread_ts)
@@ -398,7 +406,7 @@ def publicar_tarjeta_en_hilo(db: Session, ticket, canal: str, *, visitante: Opti
 def publicar_aviso_de_ticket(db: Session, ticket) -> bool:
     """Ticket nuevo: su tarjeta al canal de avisos de la empresa (`SD_SLACK_TICKET_CHANNEL`)
     y su hilo atado. Nada si no hay canal, no hay token o el ticket ya tiene hilo."""
-    from app.models.service_desk import ChannelConversation
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     canal = (get_runtime_str(db, "SD_SLACK_TICKET_CHANNEL", ticket.organization_id) or "").strip()
     if not canal or not token_del_bot(db, ticket.organization_id):
@@ -455,9 +463,6 @@ def subir_al_hilo(db: Session, conv, fichero, comentario: str = "") -> Optional[
 def _secretos_de_firma(db: Session) -> list[str]:
     """Todos los signing secrets (empresas y global): solo para `url_verification`,
     que Slack firma pero no dice de que workspace es."""
-    from app.core.encryption import decrypt_value
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import AppSetting, IntegrationCredential
     secretos = [settings.SLACK_SIGNING_SECRET] if settings.SLACK_SIGNING_SECRET else []
     with sin_filtro_de_tenant(db):
         for f in db.query(IntegrationCredential).filter(IntegrationCredential.provider == "slack",
@@ -476,6 +481,7 @@ def leer_evento(db: Session, cuerpo: bytes, marca: str, firma: str) -> tuple[dic
     `url_verification` no trae workspace: vale cualquier signing secret conocido
     (sigue haciendo falta conocer uno). El resto, el de la empresa del `team_id`.
     """
+    # import tardío: los tests sustituyen `organizacion_del_workspace_de_slack`
     from app.services.integrations import (
         VinculoAmbiguo, organizacion_del_workspace_de_slack, secreto_de_firma_de_slack,
     )
@@ -524,17 +530,14 @@ def _persona(db: Session, org_id: str, slack_user: str) -> tuple[Optional[str], 
 
 def _quien(db: Session, org_id: str, slack_user: str):
     """(usuario interno, contacto del portal, nombre a mostrar) por el correo de Slack."""
-    from sqlalchemy import func
-    from app.models.client_portal import ClientUser
-    from app.models.user import User
     correo, nombre = _persona(db, org_id, slack_user)
     if correo:
-        usuarios = db.query(User).filter(User.organization_id == org_id, User.is_active == True,  # noqa: E712
+        usuarios = db.query(User).filter(User.organization_id == org_id, User.is_active == True,
                                          func.lower(User.email) == correo).limit(2).all()
         if len(usuarios) == 1:
             return usuarios[0], None, usuarios[0].full_name
         contactos = db.query(ClientUser).filter(ClientUser.organization_id == org_id,
-                                                ClientUser.is_active == True,  # noqa: E712
+                                                ClientUser.is_active == True,
                                                 func.lower(ClientUser.email) == correo).limit(2).all()
         if len(contactos) == 1:
             return None, contactos[0], contactos[0].full_name
@@ -546,7 +549,6 @@ def _quien(db: Session, org_id: str, slack_user: str):
 
 def _ficheros(db: Session, org_id: str, evento: dict) -> tuple[list, list[str]]:
     """Los ficheros del mensaje bajados con el token del bot, y las notas de los que no."""
-    from app.core.errores import ErrorDeDominio as _Error
     from app.services.service_desk import adjuntos_de_canal
     token = token_del_bot(db, org_id)
     tope = adjuntos_de_canal.tope_en_bytes(db, org_id)
@@ -578,6 +580,7 @@ def _ficheros(db: Session, org_id: str, evento: dict) -> tuple[list, list[str]]:
 
 
 def _canales_de_entrada(db: Session, org_id: str) -> set[str]:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     crudo = get_runtime_str(db, "SD_SLACK_INTAKE_CHANNELS", org_id) or ""
     return {c.strip() for c in crudo.split(",") if c.strip()}
@@ -590,7 +593,6 @@ SUBTIPOS_DE_CAMBIO = ("message_changed", "message_deleted")
 def _comentario_del_mensaje(db: Session, org: str, canal: Optional[str], raiz: Optional[str],
                             ts: Optional[str]):
     """(mensaje del canal, comentario) de una respuesta de hilo que entro al ticket."""
-    from app.models.service_desk import ChannelMessage, TicketComment
     if not canal or not raiz or not ts or raiz == ts:
         return None, None
     conv = conversacion_del_hilo(db, org, canal, raiz)
@@ -608,7 +610,7 @@ def _comentario_del_mensaje(db: Session, org: str, canal: Optional[str], raiz: O
 
 def procesar_cambio(db: Session, payload: dict) -> dict:
     """`message_changed` / `message_deleted` de una respuesta de hilo vinculada."""
-    from datetime import datetime, timezone
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = db.info.get("organization_id")
     evento = payload.get("event") or {}
@@ -649,7 +651,6 @@ def procesar_cambio(db: Session, payload: dict) -> dict:
 
 def _respuesta_en_hilo(db: Session, org: str, evento: dict, canal: str, ts: str, raiz: str, texto: str) -> dict:
     """Un mensaje en el hilo de un ticket: comentario del cliente (sin duplicados)."""
-    from app.models.service_desk import ChannelMessage
     from app.services.service_desk import conversaciones
     # Primero el vinculo: un hilo sin ticket no gasta llamadas a Slack.
     conv = conversacion_del_hilo(db, org, canal, raiz)
@@ -675,6 +676,7 @@ def _ticket_desde_mensaje(db: Session, org: str, canal: str, ts: str, texto: str
                           adjuntos: list, notas: list):
     """Abre el ticket de un mensaje nuevo del canal de entrada, con sus adjuntos, y lo confirma."""
     from app.services.service_desk import adjuntos_de_canal, conversaciones
+    # import tardío: los tests sustituyen `build_channel_ticket`
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
     sin_texto = _t(db, "slack.adjunto", org_id=org)   # 12d: «[adjunto]» en el idioma de la empresa
     quien = usuario or contacto

@@ -21,6 +21,10 @@ from sqlalchemy import select, update
 from app.db.buscar_texto import termina_en
 from app.db.seed_parts.historia._contexto import hoy_menos_anios
 from app.db.seed_parts.historia._util_b import M, Recuento, festivos_nacionales, ipc, js, utc
+import uuid
+from app.db.seed_parts.core import get_password_hash
+from app.models.mfa import Organization
+from app.models.user import User
 
 ORDEN = 10
 
@@ -153,7 +157,6 @@ def _grado_en(p: dict, anio: int) -> str:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.models.user import User
     if db.execute(select(User.id).where(termina_en(User.email, f"@{DOMINIO_CORREO}")).limit(1)).first():
         return {}
     r = Recuento(db, ctx)
@@ -173,7 +176,6 @@ def sembrar(db, ctx) -> dict[str, int]:
 # ── Empresas del grupo y sedes ────────────────────────────────────────────────
 
 def _empresas_del_grupo(db, ctx, r: Recuento) -> None:
-    from app.models.mfa import Organization
     filas = []
     for nombre, slug in EMPRESAS_DEL_GRUPO:
         if db.execute(select(Organization.id).where(Organization.slug == slug)).first() is None:
@@ -347,9 +349,7 @@ class _Plantilla:
 
     def _usuarios(self) -> None:
         """Usuarios (ids puestos aquí para enlazar `manager_id`; primero los jefes por la clave foránea)."""
-        import uuid
         from app.core.config import settings
-        from app.db.seed_parts.core import get_password_hash
         clave = get_password_hash(settings.DEFAULT_USER_PASSWORD)
         for p in self.personas:
             p["id"] = str(uuid.uuid4())

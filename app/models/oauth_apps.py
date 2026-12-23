@@ -1,6 +1,6 @@
 """SQLAlchemy models for the Developer Portal (OAuth2 apps)."""
 import uuid
-from datetime import datetime, timezone
+from app.core.timeutil import utcnow_aware as _utcnow_aware
 from sqlalchemy import Column, String, Text, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from app.db.base import Base
@@ -10,8 +10,8 @@ def _uuid():
     return str(uuid.uuid4())
 
 
-def _utcnow():
-    return datetime.now(timezone.utc)
+# PENDIENTE 146: un único reloj (app/core/timeutil.py); el nombre local se conserva por compatibilidad.
+_utcnow = _utcnow_aware
 
 
 class OAuthApp(Base):

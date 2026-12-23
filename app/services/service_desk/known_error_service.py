@@ -30,6 +30,10 @@ from app.models.service_desk import (
 )
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto_para
+from app.core.errores import ErrorDeDominio
+from app.models.service_desk import Ticket
+from app.models.user import User
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 _logger = logging.getLogger(__name__)
 
@@ -58,17 +62,14 @@ def tickets_de_un_error_conocido(db, current_user, known_error_id: str) -> list[
     parte de un Known Error ya verificado como propio, y los enlaces cuelgan de
     el, asi que el ambito llega por la clave padre.
     """
-    from app.models.service_desk import KnownErrorTicket, Ticket
-    from app.services.service_desk.problem_service import (
-        get_scoped_problem_or_404,
-    )
 
     # Auditoria 2026-11: antes se pasaba `known_error_id` como id de `Problem`
     # y la ruta devolvia 404 siempre (la interfaz manda `KnownError.id`, que es
     # lo que sirve `/sd/known-errors`). Se resuelve el Known Error y la guarda
     # de ambito sigue siendo la de su problema padre.
-    from app.core.errores import ErrorDeDominio
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.problem_service import get_scoped_problem_or_404
     known_error = db.query(KnownError).filter(KnownError.id == known_error_id).first()
     if not known_error:
         raise ErrorDeDominio(404)
@@ -326,8 +327,6 @@ def approve_rca(
     Returns updated problem summary.
     """
     # PENDIENTE 59 (09-12-2026, decisión del usuario): el responsable del problema no aprueba su propio análisis.
-    from app.models.user import User
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     aprobador = db.get(User, approver_user_id)
     if aprobador is not None:
         exigir_que_no_sea_suyo(db, problem.owner_user_id, aprobador, "problem_rca", problem.id)
@@ -337,6 +336,7 @@ def approve_rca(
     if evidence is not None:
         problem.rca_evidence = evidence
     db.flush()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, aprobador, "APPROVE", "problem_rca", problem.id, problem.number,
               new_values={"rca_approved_at": now.isoformat(), "evidence": evidence is not None})

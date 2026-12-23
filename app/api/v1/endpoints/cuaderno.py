@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import requiere_capacidad
 from app.core.network import ip_del_cliente
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -31,6 +32,9 @@ from app.services.cuaderno import (acciones, adjuntos, compartir, config, export
                                    rgpd, servicio)
 from app.services.cuaderno.acceso import DUENO
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo
+from app.services.cuaderno import acceso, colaboracion
+from app.services.cuaderno.servicio import idioma_de_pantalla
+from urllib.parse import quote
 
 router = APIRouter()
 
@@ -46,7 +50,6 @@ def _ok(db: Session, data: Any = None):
 
 
 def _descarga(contenido: bytes, nombre: str, mime: str, en_linea: bool = False) -> Response:
-    from urllib.parse import quote
     disp = "inline" if en_linea else "attachment"
     return Response(content=contenido, media_type=mime, headers={
         "Content-Disposition": f"{disp}; filename*=UTF-8''{quote(nombre)}",
@@ -58,7 +61,6 @@ def _descarga(contenido: bytes, nombre: str, mime: str, en_linea: bool = False) 
 
 def _idioma(db: Session, u: User) -> str:
     """Lo que se pinta en pantalla, en el idioma de la pantalla (15-12-2026)."""
-    from app.services.cuaderno.servicio import idioma_de_pantalla
     return idioma_de_pantalla(db, u)
 
 
@@ -294,7 +296,7 @@ def pagina(page_id: str, db: Session = Depends(get_db),
 
 
 @router.put("/pages/{page_id}/content", summary="Guardado automático del contenido")
-@limiter.limit("240/minute")
+@limiter.limit(settings.RATE_LIMIT_GUARDADO_AUTOMATICO)
 def guardar_contenido(request: Request, page_id: str, body: ContenidoIn, db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     return _ok(db, servicio.guardar_contenido(db, current_user, page_id, body.model_dump(exclude_unset=True)))
@@ -303,7 +305,6 @@ def guardar_contenido(request: Request, page_id: str, body: ContenidoIn, db: Ses
 @router.get("/pages/{page_id}/collab", summary="Estado de colaboración (Yjs) de la página")
 def estado_colaborativo(page_id: str, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
-    from app.services.cuaderno import acceso, colaboracion
     acceso.pagina(db, current_user, page_id)
     return APIResponse.ok(data={"state": colaboracion.cargar(db, page_id)})
 
@@ -424,7 +425,7 @@ def plantillas_activas(db: Session = Depends(get_db), current_user: User = Depen
 # ── Enlaces vivos y de nota a acción ─────────────────────────────────────────
 
 @router.get("/refs", summary="Buscar para un chip: # (tareas, tickets, proyectos, clientes) o @ (personas)")
-@limiter.limit("120/minute")
+@limiter.limit(settings.RATE_LIMIT_INTERACTIVO)
 def referencias(request: Request, q: str = Query("", max_length=100), types: Optional[str] = Query(None, max_length=60),
                 db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     tipos = [t for t in (types or "").split(",") if t] or None
@@ -432,14 +433,14 @@ def referencias(request: Request, q: str = Query("", max_length=100), types: Opt
 
 
 @router.post("/chips/resolve", summary="Estado actual de los chips (solo lo que el lector puede ver)")
-@limiter.limit("240/minute")
+@limiter.limit(settings.RATE_LIMIT_GUARDADO_AUTOMATICO)
 def resolver_chips(request: Request, body: RefsIn, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     return APIResponse.ok(data=acciones.resolver(db, current_user, body.refs))
 
 
 @router.post("/pages/{page_id}/actions", summary="De nota a acción: tarea, ticket, demanda, idea o recordatorio")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_FRECUENTE)
 def convertir(request: Request, page_id: str, body: AccionIn, db: Session = Depends(get_db),
               current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     return _ok(db, acciones.convertir(db, current_user, page_id, body.model_dump(exclude_none=True)))
@@ -455,7 +456,7 @@ def vinculos(type: str = Query(..., pattern=r"^(task|ticket|project|client|deman
 # ── Adjuntos, dibujos y voz ──────────────────────────────────────────────────
 
 @router.post("/pages/{page_id}/attachments", summary="Adjuntar un fichero o una imagen (validador de subidas)")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_SUBIDA)
 def subir(request: Request, page_id: str, file: UploadFile = File(...), db: Session = Depends(get_db),
           current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     return _ok(db, adjuntos.subir(db, current_user, page_id, file))
@@ -476,7 +477,7 @@ def borrar_adjunto(att_id: str, db: Session = Depends(get_db),
 
 
 @router.post("/pages/{page_id}/drawings", summary="Guardar un dibujo nuevo (SVG generado en el servidor)")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_SUBIDA)
 def nuevo_dibujo(request: Request, page_id: str, body: DibujoIn, db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     return _ok(db, adjuntos.dibujo(db, current_user, page_id, body.model_dump()))
@@ -489,7 +490,7 @@ def leer_dibujo(att_id: str, db: Session = Depends(get_db),
 
 
 @router.put("/drawings/{att_id}", summary="Cambiar un dibujo")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_SUBIDA)
 def cambiar_dibujo(request: Request, att_id: str, body: DibujoIn, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     pagina = adjuntos.pagina_del_dibujo(db, att_id)
@@ -497,7 +498,7 @@ def cambiar_dibujo(request: Request, att_id: str, body: DibujoIn, db: Session = 
 
 
 @router.post("/pages/{page_id}/transcribe", summary="Grabar y transcribir una nota de voz")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_PREGUNTA)
 def transcribir(request: Request, page_id: str, file: UploadFile = File(...),
                 language: Optional[str] = Form(None), keep_audio: bool = Form(False), db: Session = Depends(get_db),
                 current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
@@ -505,7 +506,7 @@ def transcribir(request: Request, page_id: str, file: UploadFile = File(...),
 
 
 @router.post("/pages/{page_id}/ai", summary="IA: resumir, extraer tareas u ordenar ideas")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_PREGUNTA)
 def inteligencia(request: Request, page_id: str, body: IaIn, db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     return _ok(db, ia.ejecutar(db, current_user, page_id, body.action))
@@ -514,7 +515,7 @@ def inteligencia(request: Request, page_id: str, body: IaIn, db: Session = Depen
 # ── Exportar y volcar reuniones ──────────────────────────────────────────────
 
 @router.get("/export/{kind}/{oid}", summary="Exportar página, sección o cuaderno a Markdown o PDF (auditado)")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_EXPORTACION)
 def exportar_(request: Request, kind: str, oid: str, format: str = Query("md", pattern=r"^(md|pdf)$"),
               db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     datos, nombre, mime = exportar.exportar(db, current_user, kind, oid, format)
@@ -536,7 +537,7 @@ def leer_config(db: Session = Depends(get_db), current_user: User = Depends(requ
 
 
 @router.put("/config", summary="Guardar la configuración (auditada)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def guardar_config(request: Request, body: dict = Body(...), db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("cuaderno.config"))):
     return _ok(db, config.guardar(db, _org(current_user), current_user, body))
@@ -565,7 +566,7 @@ def borrar_plantilla(key: str, db: Session = Depends(get_db),
 
 @router.post("/admin/exceptional-access/{user_id}",
              summary="Leer los cuadernos de una persona con bloqueo legal o solicitud RGPD (auditado)")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def acceso_excepcional(request: Request, user_id: str, body: AccesoExcepcionalIn, db: Session = Depends(get_db),
                        current_user: User = Depends(requiere_capacidad("cuaderno.acceso_excepcional"))):
     datos, nombre, mime = rgpd.acceso_excepcional(db, current_user, user_id, body.model_dump(),

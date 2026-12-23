@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -23,6 +24,7 @@ from app.services import bi_forecasting_service as svc
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo, desde_valor
 from app.core.topes_de_texto import TextoCodigo, TextoNombre
+from app.core.resumen_de_error import resumen_de_error
 
 router = APIRouter()
 
@@ -45,7 +47,7 @@ class MultiForecastIn(BaseModel):
 
 
 @router.get("/bi/forecast/metrics", summary="Métricas y métodos de forecasting soportados")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_forecast_metrics(
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -59,7 +61,7 @@ def get_forecast_metrics(
 
 
 @router.post("/bi/forecast", summary="Ejecutar forecast para una serie de métricas")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_ANALISIS)
 def run_forecast(
     request: Request,
     body: ForecastIn,
@@ -96,6 +98,7 @@ def _pronosticar(body: ForecastIn, db: Session, current_user: User) -> dict:
 
     values = list(body.values or [])
     if not values:
+        # import tardío: los tests sustituyen `_fetch_metric_series`
         from app.services.bi_smart_alerts_service import _fetch_metric_series
 
         org_id = getattr(current_user, "organization_id", None)
@@ -130,7 +133,7 @@ def _pronosticar(body: ForecastIn, db: Session, current_user: User) -> dict:
 
 
 @router.post("/bi/forecast/multi", summary="Batch forecast para múltiples métricas")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_PREGUNTA)
 def run_multi_forecast(
     request: Request,
     body: MultiForecastIn,
@@ -151,5 +154,5 @@ def run_multi_forecast(
         try:
             results.append(_pronosticar(item, db, current_user))
         except ValueError as exc:
-            errors.append({"metric": item.metric, "error": str(exc)})
+            errors.append({"metric": item.metric, **resumen_de_error(exc)})
     return APIResponse.ok(data={"results": results, "forecasts": results, "errors": errors, "total": len(results)})

@@ -35,6 +35,13 @@ from app.services.certificaciones import catalogo, expresiones, traduccion
 from app.services.certificaciones import programas as prog
 from app.services.certificaciones.comun import auditar, config, fecha, hoy, org_de
 from app.services.formato_regional import idioma_en_curso
+from app.models.advanced_config import ProjectTemplate
+from app.models.documents import ApprovalStatus, Document
+from app.models.project import ProjectPhase
+from app.models.task import Task
+from app.services.documentos import enlaces as enlaces_doc
+from app.services.documentos.tipos import tipo_de_clave
+from app.services.textos_de_salida import texto
 
 _PROBABILIDAD = {"baja": "low", "media": "medium", "alta": "high"}
 _IMPACTO = {"bajo": "minor", "medio": "moderate", "alto": "major", "critico": "critical"}
@@ -144,7 +151,6 @@ def tareas_que_aplican(plantilla: dict, params: dict) -> tuple[list[dict], dict[
 
 
 def _txt(clave: str, idioma: str, **datos) -> str:
-    from app.services.textos_de_salida import texto
     return texto(f"cert.generacion.{clave}", idioma, **datos)
 
 
@@ -205,8 +211,6 @@ def _rellenar(texto: str, valores: dict) -> str:
 def _enlazar_tareas(db: Session, org: str, p: dict, params: dict, project_id: str, filas: dict,
                     por_clave: dict) -> int:
     """Enlaza cada tarea creada con los controles que cubre. Devuelve cuántos enlaces."""
-    from app.models.project import ProjectPhase
-    from app.models.task import Task
     creadas = {}
     for t, fase in db.query(Task, ProjectPhase.name).join(ProjectPhase, ProjectPhase.id == Task.phase_id).filter(
             Task.project_id == project_id).all():
@@ -231,9 +235,6 @@ def _crear_documentos(db: Session, usuario, org: str, p: dict, datos: dict, nomb
                       project_id: str, programa, filas: dict, por_clave: dict) -> int:
     """Documentos de la plantilla (pendientes de aprobar, enlazados al proyecto) como evidencia de sus
     controles. Devuelve cuántos documentos."""
-    from app.models.documents import ApprovalStatus, Document
-    from app.services.documentos import enlaces as enlaces_doc
-    from app.services.documentos.tipos import tipo_de_clave
     textos = catalogo.cargar()["documentos"]
     cfg = config(db, org)
     valores = {"empresa": datos.get("empresa") or "", "alcance": nombre, "version": "0.1",
@@ -270,7 +271,6 @@ def generar(db: Session, usuario, datos: dict, idioma: Optional[str] = None) -> 
     de quien genera (catálogo `app/data/certificaciones/i18n/`; castellano si falta).
     """
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.models.advanced_config import ProjectTemplate
     from app.services import plantillas_de_proyecto
 
     org = org_de(usuario)

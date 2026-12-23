@@ -34,6 +34,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
+from app.services.analitica.ajustes import cargar, texto
+from app.services.analitica.catalogo.esquema import desde_semilla
+from app.services.analitica.catalogo.vistas import nombre_de_vista, semilla
+from app.services.analitica.metricas.compilador import fecha_del_limite
+from app.services.analitica.motor.ejecutar import dialecto_principal
+from app.services.analitica.pregunta.aclarar import MAX_OPCIONES
+from app.services.analitica.sql.politica import aplicar
+from app.services.analitica.sql.sesion import ejecutar_principal
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -173,7 +181,6 @@ def _humanizar(nombre: str) -> str:
 
 def catalogo(db, org: str, idioma: str, esquema=None, metricas: Optional[list] = None) -> Catalogo:
     """El catálogo de etiquetas de la empresa. Nunca lanza: sin catálogo, se humanizan los nombres."""
-    from app.services.analitica.ajustes import cargar, texto
     cat = Catalogo(idioma=idioma, esquema=esquema)
     try:
         from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
@@ -199,7 +206,7 @@ def catalogo(db, org: str, idioma: str, esquema=None, metricas: Optional[list] =
         for e in semilla("entidades").get("entidades") or []:
             if e.get("tabla"):
                 cat.tablas[str(e["tabla"]).lower()] = e["clave"]
-    except Exception:  # noqa: BLE001  sin catálogo se sigue: los nombres se humanizan
+    except Exception:  # sin catálogo se sigue: los nombres se humanizan
         logger.warning("analitica: no se pudo leer el catálogo de etiquetas", exc_info=True)
     for m in metricas or []:
         cat.metricas[m.clave] = {"etiqueta": texto(m.etiqueta_i18n, idioma) or _humanizar(m.clave),
@@ -210,9 +217,6 @@ def catalogo(db, org: str, idioma: str, esquema=None, metricas: Optional[list] =
 def catalogo_desde_semilla(idioma: Optional[str] = None, metricas: Optional[list] = None) -> Catalogo:
     """El catálogo de la semilla de producto tal cual (sin base de datos: ensayo y pruebas)."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.ajustes import texto
-    from app.services.analitica.catalogo.esquema import desde_semilla
-    from app.services.analitica.catalogo.vistas import nombre_de_vista, semilla
     datos = semilla("entidades")
     cat = Catalogo(idioma=idioma, esquema=desde_semilla(datos))
     for e in datos.get("entidades") or []:
@@ -306,9 +310,7 @@ def _resolver(db, ctx, destino, ids: list) -> tuple[dict, bool]:
     seguros = [i for i in dict.fromkeys(str(x) for x in ids) if _ID_SEGURO.match(i)][:_MAX_IDS]
     if not legibles or not seguros or "id" not in visibles:
         return {}, bool(legibles)
-    from app.services.analitica.motor.ejecutar import dialecto_principal
-    from app.services.analitica.sql.politica import aplicar
-    from app.services.analitica.sql.sesion import ejecutar_principal
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     # Identificadores del catálogo y valores como literales (`exp.convert`): nada concatenado.
     sql = (exp.select(exp.column("id"), *(exp.column(c) for c in legibles)).from_(destino.vista)
@@ -318,7 +320,7 @@ def _resolver(db, ctx, destino, ids: list) -> tuple[dict, bool]:
         lim = ctx.limites
         res = ejecutar_principal(db, seguro.sql, ctx.org, limite=len(seguros) + 1,
                                  tiempo_max_ms=lim.tiempo_max_ms, coste_max=lim.coste_max)
-    except Exception:  # noqa: BLE001  sin etiquetas: seudónimos (nunca el id)
+    except Exception:  # sin etiquetas: seudónimos (nunca el id
         logger.info("analitica: no se pudieron leer las etiquetas de %s", destino.clave, exc_info=True)
         return {}, True
     salida = {}
@@ -426,7 +428,7 @@ def presentar(db, ctx, cat: Catalogo, columnas: list, filas: list, *, base: Opti
     pres = Presentacion(columnas=list(columnas), filas=filas)
     try:
         _presentar(db, ctx, cat, pres, base)
-    except Exception:  # noqa: BLE001  la vigilancia no deja sin respuesta: se esconde lo técnico
+    except Exception:  # la vigilancia no deja sin respuesta: se esconde lo técnico
         logger.warning("analitica: fallo al presentar el resultado", exc_info=True)
         indices = [i for i, c in enumerate(pres.columnas)
                    if destino_de_columna(cat, c, base)[0] or _parece_uuid([f[i] for f in pres.filas])]
@@ -586,11 +588,10 @@ def periodo(idioma: str, *, consulta: Optional[dict] = None, sql: Optional[str] 
     inicio = fin = None
     tiempo = (consulta or {}).get("time") if isinstance(consulta, dict) else None
     if isinstance(tiempo, dict) and (tiempo.get("start") or tiempo.get("end")):
-        from app.services.analitica.metricas.compilador import fecha_del_limite
         try:
             inicio = fecha_del_limite(tiempo["start"], "inicio")[:10] if tiempo.get("start") else None
             fin = fecha_del_limite(tiempo["end"], "fin")[:10] if tiempo.get("end") else None
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("periodo: excepcion ignorada", exc_info=True)
             inicio = fin = None
     elif sql:
@@ -712,7 +713,6 @@ def _opciones_del_catalogo(cat: Catalogo, texto: str) -> list[str]:
 
 def vigilar_aclaracion(veredicto, cat: Catalogo):
     """La aclaración en lenguaje de negocio y con opciones reales. Modifica y devuelve `veredicto`."""
-    from app.services.analitica.pregunta.aclarar import MAX_OPCIONES
     veredicto.motivo = limpiar(veredicto.motivo or "", cat)[0]
     dudas = []
     for d in veredicto.preguntas or []:

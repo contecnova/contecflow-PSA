@@ -7,6 +7,7 @@ Todo en SQL plano (se ejecuta con la conexión dueña, sin RLS) y acotado a la e
 from __future__ import annotations
 
 from sqlalchemy import text
+from app.models.automations import TriggerType
 
 #: Lo que ve una persona al entrar: nombre → SQL que cuenta sus filas (`:u` persona, `:o` empresa).
 LO_QUE_VE: dict[str, str] = {
@@ -103,10 +104,10 @@ def clientes_con_vacios(conexion, org: str) -> tuple[int, dict[str, list[str]]]:
 
 def flujos_sin_instancias(conexion, org: str) -> dict[str, list[str]]:
     """Tipos registrados en el código sin ninguna instancia en la empresa."""
-    from app.models.automations import TriggerType
-    from app.services.approval_engine.fuentes import TIPOS as TIPOS_DE_APROBACION
-    from app.services.bpm.flujos.adaptadores import TIPOS as TIPOS_DE_FLUJO
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine.fuentes import TIPOS as TIPOS_DE_APROBACION
+    from app.services.bpm.flujos.adaptadores import TIPOS as TIPOS_DE_FLUJO  # import tardío: ídem
     aprob = [t for t in TIPOS_DE_APROBACION if not _contar(
         conexion, "SELECT count(*) FROM approval_requests WHERE organization_id = :o AND entity_type = :t", o=org, t=t)]
     bpm = [t for t in TIPOS_DE_FLUJO
@@ -135,9 +136,12 @@ def definiciones_sin_instancias(conexion, org: str) -> list[str]:
     del BPM (`flujo_<tipo>_<id>`, el que crea la sincronización al arrancar o cada noche) no existe o no tiene
     instancias. Sin esto el medidor daba 0 justo tras sembrar y la demo, al arrancar la API, enseñaba procesos
     vacíos (13-12-2026: «Cambio con aprobación del CAB» de `p61`)."""
-    from sqlalchemy.orm import Session
-    from app.services.bpm.flujos.adaptadores import ADAPTADORES
+    # import tardío: los tests sustituyen `Session`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpm.flujos.registro import clave_de_proceso
+    from sqlalchemy.orm import Session  # import tardío: ídem
+    # import tardío: los tests sustituyen `ADAPTADORES`
+    from app.services.bpm.flujos.adaptadores import ADAPTADORES
 
     con_instancias = {k for (k,) in conexion.execute(text(
         "SELECT p.key FROM bpmn_processes p WHERE p.organization_id = :o AND EXISTS "

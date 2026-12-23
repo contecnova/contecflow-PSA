@@ -12,6 +12,9 @@ from app.services.security_observability import SecurityEventService
 
 from app.services.auth_service._comun import logger
 from app.core.codigos_de_error import error
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
+from app.services.externos.ciclo import acceso_vigente
 
 
 def soc_svc(db, user) -> "SecurityEventService | None":
@@ -47,7 +50,6 @@ def _con_acceso(db: Session, user):
     (ni para pedir cambio de contrasena): ver `externos.ciclo.acceso_vigente`."""
     if user is None:
         return None
-    from app.services.externos.ciclo import acceso_vigente
     return user if acceso_vigente(db, user) else None
 
 
@@ -125,14 +127,12 @@ def revoke_all_user_sessions_except_current(db: Session, user_id: str, current_j
 
 def organizacion_desactivada(db: Session, organization_id) -> bool:
     """Si la organizacion del usuario existe y esta desactivada (acceso con passkey)."""
-    from app.models.mfa import Organization
     org = db.query(Organization).filter(Organization.id == organization_id).first()
     return org is not None and not org.is_active
 
 
 def correo_de_usuario(db: Session, user_id: str) -> Optional[str]:
     """El correo de cualquier usuario (sin filtro de tenant): quien suplanta."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         fila = db.query(User.email).filter(User.id == user_id).first()
     return fila[0] if fila else None

@@ -86,12 +86,13 @@ class LegalHold(Base):
 
 
 # El bloqueo legal también frena el borrado manual (ver app/db/bloqueo_legal.py).
-from sqlalchemy import event as _sa_event  # noqa: E402
-from sqlalchemy.orm import Session as _SesionBase  # noqa: E402
+from sqlalchemy import event as _sa_event
+from sqlalchemy.orm import Session as _SesionBase
 
 
 @_sa_event.listens_for(_SesionBase, "before_flush")
 def _bloqueo_legal_antes_de_borrar(session, flush_context, instances) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.bloqueo_legal import comprobar_borrados
     if session.deleted:
-        from app.db.bloqueo_legal import comprobar_borrados
         comprobar_borrados(session)

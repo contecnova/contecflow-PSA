@@ -2,7 +2,7 @@
 
 Norma (18-12-2026, CLAUDE.md §Pruebas):
   nivel 1 (siempre):  pytest de los tests que usan lo cambiado + vigilantes de su ámbito, `vitest related` de lo
-                      cambiado + vigilantes del frontend de su ámbito, tsc y eslint de lo cambiado.
+                      cambiado + vigilantes del frontend de su ámbito, tsc estricto y eslint de lo cambiado.
   nivel 2 (--e2e):    lo anterior + scripts/e2e.py. Para encargos grandes, migraciones, entrada, permisos o navegación.
 
 Nunca corre dos baterías a la vez (vitest y pytest juntos dan tiempos agotados falsos). Lo que falla se repite una
@@ -164,24 +164,45 @@ def workers() -> int:
     return n
 
 
+#: Ficheros de test por tanda de pytest y tiempo máximo de cada una. 22-12-2026: con 538 ficheros de una vez se agotó
+#: la hora y se perdió toda la salida; por tandas cada una informa al acabar y un cuelgue solo cuesta la suya.
+TANDA_PYTEST = 40
+TIEMPO_TANDA_PYTEST = 1500
+
+
 def pasar_pytest(tests: list[str]) -> str:
     if not tests:
         return "pytest: nada que pasar"
     n = workers()
-    base = [PY, "-m", "pytest", "-q", "--tb=short", "-rfE"] + (["-n", str(n)] if n > 1 else [])
-    rc, out = sh(base + tests, timeout=3600)
-    # El resumen es la última línea «N passed/failed … in Xs»; los logs pueden ir detrás.
-    resumenes = re.findall(r"^=*\s*(\d+ (?:passed|failed|error).*? in [\d.]+s.*?)\s*=*$", out, re.M)
-    resumen = resumenes[-1] if resumenes else (out.strip().splitlines() or ["?"])[-1]
-    if rc in (0, 5):
-        return f"pytest: {resumen}"
-    fallados = sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", out, re.M)))
-    print(out[-4000:])
-    if not fallados:
-        return f"pytest: FALLA — {resumen}"
-    rc2, out2 = sh([PY, "-m", "pytest", "-q", "--tb=short", "-rfE"] + fallados, timeout=1800)
+    base = [PY, "-m", "pytest", "-q", "--tb=short", "-rfE", "-p", "no:cacheprovider"] + (["-n", str(n)] if n > 1 else [])
+    tandas = [tests[i:i + TANDA_PYTEST] for i in range(0, len(tests), TANDA_PYTEST)]
+    fallados: set[str] = set()
+    sin_resultado: list[str] = []
+    totales = {"passed": 0, "failed": 0, "skipped": 0, "error": 0}
+    for k, tanda in enumerate(tandas, 1):
+        t = time.time()
+        rc, out = sh(base + tanda, timeout=TIEMPO_TANDA_PYTEST)
+        resumenes = re.findall(r"^=*\s*(\d+ (?:passed|failed|error).*? in [\d.]+s.*?)\s*=*$", out, re.M)
+        resumen = resumenes[-1] if resumenes else (out.strip().splitlines() or ["?"])[-1]
+        for cifra, clase in re.findall(r"(\d+) (passed|failed|skipped|errors?)", resumen):
+            totales["error" if clase.startswith("error") else clase] += int(cifra)
+        print(f"  pytest tanda {k}/{len(tandas)} ({time.time() - t:.0f} s): {resumen}")
+        if rc in (0, 5):
+            continue
+        propios = set(re.findall(r"^(?:FAILED|ERROR) (\S+)", out, re.M))
+        if propios:
+            fallados |= propios
+            print(out[-3000:])
+        else:
+            sin_resultado += tanda
+            print(out[-3000:])
+    cifras = ", ".join(f"{v} {k}" for k, v in totales.items() if v)
+    if not fallados and not sin_resultado:
+        return f"pytest: {cifras}"
+    repetir = sorted(fallados) + sin_resultado
+    rc2, out2 = sh([PY, "-m", "pytest", "-q", "--tb=short", "-rfE", "-p", "no:cacheprovider"] + repetir, timeout=1800)
     if rc2 == 0:
-        return f"pytest: {resumen} → los {len(fallados)} fallados pasan solos (inestables por carga)"
+        return f"pytest: {cifras} → los {len(repetir)} fallados pasan solos (inestables por carga)"
     print(out2[-4000:])
     return f"pytest: FALLA — {(out2.strip().splitlines() or ['?'])[-1]}"
 
@@ -204,6 +225,7 @@ def pasar_vitest(fuente: list[str], tests: list[str]) -> str:
             continue
         rc, out = sh(cmd, cwd=FRONT, timeout=1800)
         lineas = [x.strip() for x in out.splitlines() if re.match(r"\s*(Test Files|Tests)\s", x)]
+        print(f"  vitest {nombre}: {' · '.join(lineas) or ('rc=' + str(rc))}")
         if rc == 0:
             partes.append(f"{nombre}: {' · '.join(lineas)}")
             continue
@@ -219,6 +241,15 @@ def pasar_vitest(fuente: list[str], tests: list[str]) -> str:
     return "vitest: " + " | ".join(partes)
 
 
+def _modulos_con_tipos() -> list[str]:
+    """Los ficheros de `files` en mypy.ini (PENDIENTE 146)."""
+    import configparser
+    ini = configparser.ConfigParser()
+    if not ini.read(RAIZ / "mypy.ini", encoding="utf-8"):
+        return []
+    return [f.strip() for f in ini.get("mypy", "files", fallback="").replace("\n", ",").split(",") if f.strip()]
+
+
 def pasar_tipos_y_estilo(fich: list[str]) -> list[str]:
     # Solo `frontend/src`: los scripts de Node (`frontend/scripts`) no están en el ámbito de eslint del proyecto.
     front = [f[len("frontend/"):] for f in fich if f.startswith("frontend/src/") and re.search(r"\.(ts|tsx|mjs)$", f)
@@ -226,11 +257,22 @@ def pasar_tipos_y_estilo(fich: list[str]) -> list[str]:
     py = [f for f in fich if f.endswith(".py") and f.startswith(("app/", "scripts/", "tests/", "alembic/"))]
     salida = []
     if py:
-        rc, out = sh([PY, "-m", "ruff", "check", *py], timeout=300)
-        salida.append("ruff: limpio" if rc == 0 else f"ruff: FALLA\n{out[-2000:]}")
+        # Por tandas, como eslint: con más de ~600 rutas Windows corta la línea (WinError 206, 22-12-2026).
+        errores_ruff = []
+        for i in range(0, len(py), TANDA_ESLINT * 4):
+            rc, out = sh([PY, "-m", "ruff", "check", *py[i:i + TANDA_ESLINT * 4]], timeout=300)
+            if rc != 0:
+                errores_ruff.append(out[-2000:])
+        salida.append("ruff: limpio" if not errores_ruff else "ruff: FALLA\n" + "\n".join(errores_ruff)[-4000:])
+        # PENDIENTE 146: mypy gradual; los módulos de `mypy.ini` se pasan si se ha tocado alguno o el propio mypy.ini.
+        lista = _modulos_con_tipos()
+        if lista and (set(py) & set(lista) or "mypy.ini" in fich):
+            rc, out = sh([PY, "-m", "mypy"], timeout=600)
+            salida.append("mypy: limpio" if rc == 0 else f"mypy: FALLA\n{out[-2000:]}")
     if front:
-        rc, out = sh([NPX, "tsc", "--noEmit"], cwd=FRONT, timeout=900)
-        salida.append("tsc: sin errores" if rc == 0 else f"tsc: FALLA\n{out[-3000:]}")
+        # PENDIENTE 146: el modo estricto (tsconfig.strict.json cubre todo src/, tests incluidos) es superconjunto del base.
+        rc, out = sh([NPX, "tsc", "--noEmit", "-p", "tsconfig.strict.json"], cwd=FRONT, timeout=900)
+        salida.append("tsc estricto: sin errores" if rc == 0 else f"tsc estricto: FALLA\n{out[-3000:]}")
         # 21-12-2026: por tandas; con cientos de ficheros Windows corta la línea («demasiado larga», ~8 000 caracteres).
         fallos = []
         for i in range(0, len(front), TANDA_ESLINT):
@@ -244,7 +286,8 @@ def pasar_tipos_y_estilo(fich: list[str]) -> list[str]:
 def main() -> int:
     for flujo in (sys.stdout, sys.stderr):  # la consola de Windows no es UTF-8
         if hasattr(flujo, "reconfigure"):
-            flujo.reconfigure(encoding="utf-8", errors="replace")
+            # line_buffering: redirigido a un fichero, sin él no se ve nada hasta el final (22-12-2026).
+            flujo.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--desde", help="referencia de git desde la que contar lo tocado (p. ej. origin/main)")
     ap.add_argument("--ver", action="store_true", help="solo decir qué se pasaría")

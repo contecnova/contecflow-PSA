@@ -26,9 +26,13 @@ logger = logging.getLogger(__name__)
 # La guarda vive en `scoping.py`, junto a `scope_ticket_query`, de la que
 # depende. Se reexporta con el mismo nombre para que ningun sitio de llamada
 # cambie: estaba copiada literalmente en este modulo y en dos mas.
-from app.services.service_desk.scoping import (  # noqa: E402,F401
+from app.services.service_desk.scoping import (  # noqa: F401
     get_scoped_ticket_or_404,
 )
+from app.models.alm import ALMContract
+from app.services.service_desk.ciclos_de_vida import resolver_estado
+from app.services.service_desk.semantic_feedback_service import registrar_cierre_semantico
+from app.services.sla_service import vencimiento_efectivo
 
 
 # ── Actualizacion de un ticket ───────────────────────────────────────────────
@@ -78,7 +82,6 @@ def _vencido(due, ticket, now, db=None) -> bool:
     se respetó. Auditoria 2026-11-22 (A-SD2): se suman en el calendario del SLA
     del ticket, el mismo en que se acumulan.
     """
-    from app.services.sla_service import vencimiento_efectivo
     cal = None
     if db is not None and ticket.sla_pause_minutes:
         try:
@@ -182,7 +185,6 @@ def _estado_del_ciclo(db: Session, ticket: Ticket, changes: dict, normalized_sta
     y un estado base elige el estado propio que le toca. Devuelve el estado (base) que queda."""
     if "lifecycle_state" not in changes and "status" not in changes:
         return normalized_status
-    from app.services.service_desk.ciclos_de_vida import resolver_estado
     propio, base = resolver_estado(db, ticket, changes.get("lifecycle_state"),
                                    normalized_status if "status" in changes else None)
     changes["lifecycle_state"] = propio
@@ -241,6 +243,7 @@ def apply_ticket_update(
     dynamic_fields = changes.pop("dynamic_fields", None)
     normalized_status = normalize_ticket_status(payload.status)
     normalized_status = _estado_del_ciclo(db, ticket, changes, normalized_status)
+    # import tardío: ciclo con app.services.service_desk.catalog_approval_service
     from app.services.service_desk.catalog_approval_service import exigir_aprobado
     exigir_aprobado(ticket, normalized_status)
     if "status" in changes:
@@ -275,7 +278,7 @@ def cambiar_estado_por_automatismo(db: Session, ticket: Ticket, estado: str, *, 
     (la misma via que el PATCH) y dejan una entrada de auditoria con su
     `origen`. Devuelve False si el ticket ya estaba en ese estado.
     """
-    from app.schemas.service_desk import TicketUpdateIn
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     antes = _norm_enum(ticket.status)
@@ -293,7 +296,6 @@ def cambiar_estado_por_automatismo(db: Session, ticket: Ticket, estado: str, *, 
               metadata={"origen": origen, **(metadatos or {})})
     # 23-11-2026: historial del nivel 3 (texto y quien lo resolvio), como el PATCH.
     if destino in ESTADOS_DE_TICKET_RESUELTOS:
-        from app.services.service_desk.semantic_feedback_service import registrar_cierre_semantico
         registrar_cierre_semantico(db, ticket)
     return True
 
@@ -314,7 +316,6 @@ def reactivar_por_respuesta_del_cliente(db: Session, ticket: Ticket) -> bool:
 
 def _exigir_contrato_uc(db: Session, contrato_id: str, org_id) -> None:
     """Un UC es un contrato de ALM activo, con plazo del proveedor y de la organizacion del ticket."""
-    from app.models.alm import ALMContract
 
     c = db.get(ALMContract, contrato_id)
     ajeno = c is not None and c.organization_id not in (None, org_id)

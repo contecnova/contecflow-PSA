@@ -13,12 +13,13 @@ import logging
 import json
 import math
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
 from app.models.settings import AppSetting
+from app.models.service_desk import CIRelation, ConfigurationItem
+from app.services.service_desk.cmdb_relation_service import get_ci_impact_payload
 
 _KEY_3D_LAYOUT = "sd.cmdb.3d_layout"
 _KEY_ASSET_LINKS = "sd.cmdb.asset_links"
@@ -32,7 +33,9 @@ LAYER_LABELS = {
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _get(db: Session, key: str, org_id: Optional[str], default: Any) -> Any:
@@ -85,7 +88,6 @@ def get_3d_graph(
     # inventados como si fueran reales. Ahora se filtra por la organizacion y
     # un CMDB vacio es un grafo vacio: estado honesto, que la pantalla pinta
     # como "sin datos". Un error de base de datos ya no se disfraza.
-    from app.models.service_desk import ConfigurationItem, CIRelation
     q_cis = db.query(ConfigurationItem)
     q_rels = db.query(CIRelation)
     if org_id:
@@ -147,8 +149,6 @@ def calculate_blast_radius(
     mayor los CIs de mas alla del 200 no salian nunca. Aqui solo se da la forma
     que espera la pantalla 3D (`impacted_cis` con `impact_depth`).
     """
-    from app.services.service_desk.cmdb_relation_service import get_ci_impact_payload
-    from app.models.service_desk import ConfigurationItem
 
     impacto = get_ci_impact_payload(db, current_user, ci_id, max_depth=max_depth)
     raiz = db.get(ConfigurationItem, ci_id)

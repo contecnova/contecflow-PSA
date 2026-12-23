@@ -41,7 +41,6 @@ import sys
 import tarfile
 import time
 import urllib.request
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping, Optional
 
@@ -63,7 +62,9 @@ class PasoFallido(Exception):
 
 
 def ahora() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().replace(microsecond=0).isoformat()
 
 
 # ── Carpeta de trabajo, versión instalada y órdenes ───────────────────────────
@@ -80,7 +81,7 @@ def leer_instalada(raiz: Path, ajustes: Mapping) -> dict:
         datos = json.loads(ruta.read_text(encoding="utf-8"))
         if ver.analizar(datos.get("version", "")):
             return datos
-    except (OSError, ValueError):
+    except (OSError, ValueError):  # motivo: dato opcional ilegible: se ignora
         pass
     return {"version": ver.normalizar(str(ajustes.get("VERSION") or "0.0.0")), "ficheros": None, "historial": []}
 
@@ -208,7 +209,7 @@ def _protegidos(ajustes: Mapping, raiz: Path, trabajo: Path) -> list[str]:
     lista = [p.strip().strip("/") for p in str(ajustes.get("ACTUALIZACIONES_CONSERVAR") or "").split(",") if p.strip()]
     try:
         lista.append(trabajo.resolve().relative_to(Path(raiz).resolve()).as_posix())
-    except ValueError:
+    except ValueError:  # motivo: dato opcional ilegible: se ignora
         pass
     return lista
 
@@ -316,8 +317,10 @@ def _modulo_de_copias(modo: str):
     if str(CODIGO_SCRIPTS) not in sys.path:
         sys.path.insert(0, str(CODIGO_SCRIPTS))
     if modo == "docker":
+        # import tardío: copia_docker no se carga al arrancar
         import copia_docker
         return copia_docker
+    # import tardío: copia_local no se carga al arrancar
     import copia_local
     return copia_local
 
@@ -398,7 +401,7 @@ def reiniciar(ajustes: Mapping, raiz: Path, trabajo: Path) -> str:
                          raiz, timeout, "reinicio del stack Docker")
     lanzador = _lanzador(raiz)
     _ejecutar([*lanzador, "dev", "stop"], raiz, timeout, "parar los servicios")
-    registro = open(trabajo / "reinicio.log", "a", encoding="utf-8")  # noqa: SIM115 - lo hereda el proceso hijo
+    registro = open(trabajo / "reinicio.log", "a", encoding="utf-8")  # lo hereda el proceso hijo
     opciones = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen([*lanzador, "dev", "start"], cwd=raiz, stdout=registro, stderr=subprocess.STDOUT,
                      stdin=subprocess.DEVNULL, **opciones)
@@ -422,7 +425,7 @@ def comprobar_salud(ajustes: Mapping) -> str:
                 if r.status == 200 and estado == "ok":
                     return f"responde bien al intento {intento}"
                 ultimo = f"HTTP {r.status}, estado {estado}"
-        except Exception as e:  # noqa: BLE001 - cualquier fallo de red cuenta como «aún no»
+        except Exception as e:  # cualquier fallo de red cuenta como «aún no»
             logging.getLogger(__name__).debug("actualizar: la salud aún no responde (intento %s)", intento, exc_info=True)
             ultimo = f"{type(e).__name__}: {e}"
         if intento < intentos:
@@ -509,7 +512,7 @@ def _volver_atras(diario: Diario, ajustes: Mapping, raiz: Path, trabajo: Path, c
         try:
             detalle = accion()
             diario.apuntar(paso, "ok", detalle if isinstance(detalle, str) else "")
-        except Exception as e:  # noqa: BLE001 - se sigue deshaciendo lo que se pueda
+        except Exception as e:  # se sigue deshaciendo lo que se pueda
             logging.getLogger(__name__).warning("actualizar: fallo al volver atrás en %s", paso, exc_info=True)
             bien = False
             diario.apuntar(paso, "fallo", f"{e}")
@@ -542,7 +545,7 @@ def aplicar(raiz: Path, ajustes: Mapping, orden: Mapping) -> dict:
         nuevos = extraer_paquete(rutas[ori.paquete_de(destino)], carpeta / "extraido", destino)
         diario.apuntar(paso, "ok", f"firmado por {firmante}; {len(nuevos)} ficheros", firmante=firmante)
         _modulo_de_copias(modo)  # se carga ya: después el código de la instalación cambia
-    except Exception as e:  # noqa: BLE001 - nada tocado todavía: termina sin volver atrás
+    except Exception as e:  # nada tocado todavía: termina sin volver atrás
         logging.getLogger(__name__).warning("actualizar: paso %s fallido", paso, exc_info=True)
         diario.apuntar(paso, "fallo", str(e))
         return diario.terminar("fallida", paso=paso, motivo=str(e), **datos)
@@ -571,7 +574,7 @@ def aplicar(raiz: Path, ajustes: Mapping, orden: Mapping) -> dict:
                              ("salud", lambda: comprobar_salud(ajustes))):
             diario.apuntar(paso, "inicio")
             diario.apuntar(paso, "ok", accion())
-    except Exception as e:  # noqa: BLE001 - vuelta atrás automática
+    except Exception as e:  # vuelta atrás automática
         logging.getLogger(__name__).warning("actualizar: paso %s fallido", paso, exc_info=True)
         diario.apuntar(paso, "fallo", str(e))
         bien = _volver_atras(diario, ajustes, raiz, trabajo, copia) if parada else True

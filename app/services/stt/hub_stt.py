@@ -16,6 +16,12 @@ import logging
 from typing import Optional
 
 from app.services.stt.base import STTError, STTProvider, STTResult, cuerpo_de_transcripcion
+import httpx
+from app.core.encryption import decrypt_value
+from app.core.reintentos_http import con_reintentos
+from app.models.ai_providers import AIProvider
+from app.services.conocimiento.proveedores import es_local
+from sqlalchemy import or_
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +30,7 @@ def _ajuste(db, nombre: str, org_id) -> str:
     try:
         from app.services.settings_service import get_runtime_str
         return (get_runtime_str(db, nombre, org_id) or "").strip()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("hub_stt: ajuste %s no leído", nombre, exc_info=True)
         return ""
 
@@ -37,9 +43,7 @@ def proveedor_de_stt(db, org_id):
     """El proveedor del centro de IA que transcribe para la empresa, o None."""
     if db is None:
         return None
-    from sqlalchemy import or_
 
-    from app.models.ai_providers import AIProvider
     from app.services.ai_provider_service.catalogo import tiene_capacidad
     from app.services.ai_provider_service.resolucion import _disponible
     q = db.query(AIProvider).filter(AIProvider.is_active.is_(True), _disponible(db))
@@ -53,7 +57,6 @@ def proveedor_de_stt(db, org_id):
                   if tiene_capacidad(_tipo(p), "stt")]
     if not candidatos:
         return None
-    from app.services.conocimiento.proveedores import es_local
     locales = [p for p in candidatos if es_local(db, org_id, p)]
     return (locales or candidatos)[0]
 
@@ -70,7 +73,7 @@ class HubSTTProvider(STTProvider):
         self._modelo = ""
         try:
             self._proveedor = proveedor_de_stt(db, org_id)
-        except Exception:  # noqa: BLE001  sin base o sin tabla: no disponible
+        except Exception:  # sin base o sin tabla: no disponible
             logger.debug("hub_stt: sin proveedor", exc_info=True)
         if self._proveedor is not None:
             # Sin `STT_MODELO`, el modelo por defecto del proveedor solo si es de voz a texto y nada más (el de
@@ -86,15 +89,12 @@ class HubSTTProvider(STTProvider):
         """Si el audio se queda en la propia red (para las reuniones sin STT externo permitido)."""
         if self._proveedor is None:
             return False
-        from app.services.conocimiento.proveedores import es_local
         return es_local(self._db, self._org, self._proveedor)
 
     def transcribe(self, audio_bytes, filename, content_type, language=None):
         if not self.is_available():
             raise STTError(self.name, "sin proveedor de IA con voz a texto o sin modelo (STT_MODELO)")
-        import httpx
 
-        from app.core.encryption import decrypt_value
         from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG, _normalize_openai_base
         from app.services.ai_provider_service.clientes import _http, espera_de_ia
         p = self._proveedor
@@ -106,7 +106,6 @@ class HubSTTProvider(STTProvider):
         datos = {"model": self._modelo}
         if language:
             datos["language"] = language
-        from app.core.reintentos_http import con_reintentos
         try:
             # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (reintentos comunes de los conectores).
             resp = con_reintentos(lambda: _http(
@@ -116,7 +115,7 @@ class HubSTTProvider(STTProvider):
                 timeout=espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS")), que=f"STT {tipo}")
         except httpx.TimeoutException as exc:
             raise STTError(self.name, "Timeout esperando respuesta", status_code=504) from exc
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise STTError(self.name, f"Error de red: {type(exc).__name__}") from exc
         texto = (cuerpo_de_transcripcion(self.name, resp, tipo).get("text") or "").strip()
         if not texto:

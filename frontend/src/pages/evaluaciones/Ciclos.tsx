@@ -11,7 +11,7 @@ import { Pencil, Plus, ChevronRight, ChevronDown, Clock, CheckCircle2, UserPlus,
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
-import { extractErr, fmtDate } from '../../utils/helpers'
+import { extractErr, fmtDate, fmtFijo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import DateInput from '../../components/ui/DateInput'
 import { type Cycle, type CycleKpis, type OrgKpis, type Review, ScoreBar, STATUS_CFG, TYPE_BY_ID } from './compartido'
@@ -41,7 +41,7 @@ export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEv
   const statusCfg = STATUS_CFG[cycle.status as keyof typeof STATUS_CFG] || STATUS_CFG.draft
   const submittedReviews = reviews.filter(r => r.score_overall != null)
   const avgScore = submittedReviews.length > 0
-    ? (submittedReviews.reduce((s, r) => s + (r.score_overall || 0), 0) / submittedReviews.length).toFixed(1)
+    ? fmtFijo(submittedReviews.reduce((s, r) => s + (r.score_overall || 0), 0) / submittedReviews.length, 1)
     : null
 
   const ChevronIcon = expanded ? ChevronDown : ChevronRight

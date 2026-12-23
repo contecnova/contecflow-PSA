@@ -63,6 +63,7 @@ from app.services.collaboration import portal as svc
 from app.services.collaboration import portal_chat as chat
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.topes_de_texto import TextoCodigo, largo_de_columna
+from app.services.portal_conversation_service import ajustes
 
 router = APIRouter()
 
@@ -84,6 +85,7 @@ def list_messages(
     current_client: ClientUser = Depends(get_current_client),
     db: Session = Depends(get_db),
 ):
+    # import tardío: los tests sustituyen `_serialize_message`
     from app.services.collaboration.messages import _serialize_message
 
     filas = svc.list_messages(
@@ -98,6 +100,7 @@ def send_message(
     current_client: ClientUser = Depends(get_current_client),
     db: Session = Depends(get_db),
 ):
+    # import tardío: los tests sustituyen `_serialize_message`
     from app.services.collaboration.messages import _serialize_message
 
     msg = svc.send_message(db, current_client, payload)
@@ -129,7 +132,7 @@ def mark_read(
 @router.get("/notifications", response_model=APIListResponse[dict], summary="Notificaciones del cliente")
 def list_notifs(
     unread_only: bool = False,
-    limit: Optional[int] = Query(None, ge=1, le=100),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     current_client: ClientUser = Depends(get_current_client),
     db: Session = Depends(get_db),
 ):
@@ -189,6 +192,7 @@ class _LlamadaIn(BaseModel):
 
 
 def _serializar(db: Session, msg) -> MessageOut:
+    # import tardío: los tests sustituyen `_serialize_message`
     from app.services.collaboration.messages import _serialize_message
     return MessageOut(**_serialize_message(db, msg))
 
@@ -198,7 +202,6 @@ def chat_settings(
     current_client: ClientUser = Depends(get_current_client),
     db: Session = Depends(get_db),
 ):
-    from app.services.portal_conversation_service import ajustes
     datos = ajustes.leer(db, current_client.organization_id).salida()
     datos["can_call"] = False  # el cliente nunca inicia llamadas
     return APIResponse.ok(data=datos)

@@ -27,6 +27,10 @@ from app.models.certificaciones import CertAplicabilidad, CertControl, CertEvide
 from app.services.certificaciones.comun import (
     auditar, config, fecha, hoy, iso, json_de, org_de, propio,
 )
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
+from app.core.paginacion import avisar_si_tope
+from app.models.documents import Document
+from app.models.task import Task
 
 TIPOS = ("documento", "informe_sistema", "tarea", "registro", "enlace")
 ORIGENES = ("manual", "sistema", "tarea", "grc", "plantilla")
@@ -46,8 +50,6 @@ def _valor(v):
 def estados_de_lo_enlazado(db: Session, evidencias: list[CertEvidencia]) -> dict:
     """La `cache` de `estado` para muchas evidencias: la aprobación de sus documentos y el estado de sus tareas,
     en una consulta de cada (PENDIENTE 86, 16-12-2026; antes, cinco por documento al traerlo entero)."""
-    from app.models.documents import Document
-    from app.models.task import Task
     cache: dict = {}
     for clave, columna, ids in (
             ("doc", Document.approval_status, {e.document_id for e in evidencias if e.document_id}),
@@ -62,8 +64,6 @@ def estados_de_lo_enlazado(db: Session, evidencias: list[CertEvidencia]) -> dict
 def _fichas_de(db: Session, evidencias: list[CertEvidencia]) -> dict:
     """La `cache` de `serializar` para una lista: estados, títulos de documentos, códigos de tareas y controles, en
     una consulta de cada (PENDIENTE 89: la lista tardaba 34 s con 2.787 consultas)."""
-    from app.models.documents import Document
-    from app.models.task import Task
     cache = estados_de_lo_enlazado(db, evidencias)
     documentos = {e.document_id for e in evidencias if e.document_id}
     tareas = {e.task_id for e in evidencias if e.task_id}
@@ -84,7 +84,6 @@ def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) ->
     if ev.document_id:
         clave = ("doc", ev.document_id)
         if clave not in cache:
-            from app.models.documents import Document
             d = db.get(Document, ev.document_id)
             cache[clave] = _valor(getattr(d, "approval_status", None))
         if cfg.exigir_evidencia_aprobada and cache[clave] != "approved":
@@ -92,7 +91,6 @@ def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) ->
     if ev.task_id and ev.origen == "tarea":
         clave = ("task", ev.task_id)
         if clave not in cache:
-            from app.models.task import Task
             t = db.get(Task, ev.task_id)
             cache[clave] = _valor(getattr(t, "status", None))
         if cache[clave] != "done":
@@ -108,7 +106,6 @@ def _nombre_de_documento(db: Session, document_id: Optional[str], cache: dict) -
         return None
     clave = ("titulo", document_id)
     if clave not in cache:
-        from app.models.documents import Document
         cache[clave] = getattr(db.get(Document, document_id), "title", None)
     return cache[clave]
 
@@ -118,7 +115,6 @@ def _tarea(db: Session, task_id: Optional[str], cache: dict) -> Optional[dict]:
         return None
     clave = ("codigo", task_id)
     if clave not in cache:
-        from app.models.task import Task
         t = db.get(Task, task_id)
         cache[clave] = {"id": t.id, "code": t.code} if t is not None else None
     return cache[clave]
@@ -168,7 +164,7 @@ def listar(db: Session, usuario, *, programa_id: Optional[str] = None, control_i
         q = q.filter(or_(CertEvidencia.programa_id == programa_id, CertEvidencia.programa_id.is_(None)))
     if control_id:
         q = q.filter(CertEvidencia.control_id == control_id)
-    evidencias = q.order_by(CertEvidencia.created_at.desc()).limit(2000).all()
+    evidencias = avisar_si_tope(q.order_by(CertEvidencia.created_at.desc()).limit(MAX_LISTA_SIN_PAGINAR).all(), MAX_LISTA_SIN_PAGINAR, "evidencias.evidencias")
     filas = serializar_varias(db, evidencias, cfg)
     if estado_filtro:
         filas = [f for f in filas if f["estado"] == estado_filtro]
@@ -191,7 +187,6 @@ def crear(db: Session, usuario, datos: dict, *, origen: str = "manual", confirma
     if tipo not in TIPOS:
         raise error(422, "cert_campo_no_valido", campo="tipo")
     if datos.get("document_id"):
-        from app.models.documents import Document
         d = db.get(Document, datos["document_id"])
         # D-27: una evidencia es un documento del gestor de la empresa (no uno propiedad de otro módulo).
         if d is None or d.organization_id != org or getattr(d, "modulo", None):

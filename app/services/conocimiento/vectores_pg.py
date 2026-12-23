@@ -24,6 +24,7 @@ from typing import Optional
 
 from sqlalchemy import inspect, text
 from sqlalchemy.types import UserDefinedType
+from sqlalchemy import create_engine
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def _columnas_de(db) -> set:
         try:
             _columnas[clave] = ({c["name"] for c in inspect(bind).get_columns(TABLA)}
                                 if bind.dialect.name == "postgresql" else set())
-        except Exception:  # noqa: BLE001  tabla aún sin crear
+        except Exception:  # tabla aún sin crear
             logger.debug("_columnas_de: excepcion ignorada", exc_info=True)
             return set()
     return _columnas[clave]
@@ -102,7 +103,7 @@ def guardar_texto_por_idioma(db, filas: list[tuple[str, str]]) -> int:
                 f"coalesce(titulo, '') || ' ' || coalesce(texto, '')) WHERE id = :id"),
                 [{"cfg": cfg, "id": i} for i, cfg in filas])
         return len(filas)
-    except Exception:  # noqa: BLE001  configuración inexistente en esta base: se queda con `simple`
+    except Exception:  # configuración inexistente en esta base: se queda con `simple`
         logger.warning("conocimiento: no se pudo rellenar tsv_idioma (¿configuración de texto inexistente?)",
                        exc_info=True)
         return 0
@@ -175,7 +176,7 @@ def _asegurar_indice(db, dimension: int) -> None:
     try:
         with db.begin_nested():
             db.execute(text(_sql_indice(dimension)))
-    except Exception:  # noqa: BLE001  rol sin privilegios: lo crea el dueño (app.db.rls)
+    except Exception:  # rol sin privilegios: lo crea el dueño (app.db.rls
         logger.warning("conocimiento: no se pudo crear el índice HNSW (¿rol sin privilegios?); "
                        "lo crea `python -m app.db.rls`", exc_info=True)
     _indices.add(clave)
@@ -195,7 +196,6 @@ def guardar(db, filas: list[tuple[str, Optional[list]]]) -> None:
 
 def main() -> int:
     """Activa pgvector en una base ya migrada (tras cambiar a la imagen con la extensión)."""
-    from sqlalchemy import create_engine
 
     from app.core.config import settings
     url = getattr(settings, "DATABASE_MIGRATIONS_URL", None) or settings.DATABASE_URL

@@ -70,9 +70,11 @@ export function PortalSpark({ values = [], width = 110, height = 32, color = 'va
     .map((v: number, i: number) => {
       const x = i * stepX
       const y = height - ((v - min) / span) * height
+      // eslint-disable-next-line contec/sin-tofixed-en-pantalla -- coordenadas del trazado SVG, no se ven
       return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`
     })
     .join(' ')
+  // eslint-disable-next-line contec/sin-tofixed-en-pantalla -- coordenadas del trazado SVG, no se ven
   const areaPath = `${path} L ${(stepX * (values.length - 1)).toFixed(1)} ${height} L 0 ${height} Z`
   return (
     <svg width={width} height={height} role="img" aria-label={traducir('portalui.tendencia')}>

@@ -13,6 +13,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.mfa import Organization
 
 
 def organizacion_existe(db, org_id) -> bool:
@@ -28,7 +29,6 @@ def organizacion_existe(db, org_id) -> bool:
     Vive aqui, junto a `assert_org_id_is_own`, porque es la misma familia: lo
     que se puede y no se puede saber sobre una organizacion ajena.
     """
-    from app.models.mfa import Organization
 
     if not org_id:
         return False

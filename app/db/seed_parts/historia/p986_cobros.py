@@ -18,6 +18,8 @@ from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import text
 
+from app.core.config import settings
+
 ORDEN = 986
 SIEMPRE = True
 DIAS_PARA_CONCILIAR = 5
@@ -35,7 +37,7 @@ def sembrar(db, ctx) -> dict[str, int]:
             f"f.{numero} AS numero FROM {origen} f WHERE f.status = 'paid' AND coalesce(f.total, 0) > 0 "
             f"AND NOT EXISTS (SELECT 1 FROM {tabla} c WHERE c.{fk} = f.id)")).all()
         filas = [{"id": str(uuid.uuid4()), "o": f.organization_id, "f": f.id, "fecha": min(f.fecha, hoy),
-                  "imp": f.total, "m": (f.currency or "EUR")[:3], "ref": f"TRF {min(f.fecha, hoy):%Y%m%d} {f.numero}"[:120],
+                  "imp": f.total, "m": (f.currency or settings.DEFAULT_CURRENCY)[:3], "ref": f"TRF {min(f.fecha, hoy):%Y%m%d} {f.numero}"[:120],
                   "c": f.fecha < conciliar,
                   "ce": datetime.combine(f.fecha + timedelta(days=2), time(9), timezone.utc) if f.fecha < conciliar
                   else None} for f in faltan]

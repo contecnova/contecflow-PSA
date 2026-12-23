@@ -21,6 +21,7 @@ from typing import Optional
 logger = logging.getLogger("contecflow.analitica.proyeccion")
 
 from app.core.perezoso import instalado, modulo
+from app.core.codigos_de_error import ErrorConCodigo
 
 # PENDIENTE 72: se sabe si están sin importarlos (prophet arrastra pandas y matplotlib: ≈4 s y su memoria en cada
 # worker); se importan la primera vez que se usan (`app/core/perezoso.py`).
@@ -78,7 +79,7 @@ def arima(valores: list[float], horizonte: int) -> tuple[list[float], str]:
         return holt(valores, horizonte), "holt"
     try:
         return [float(v) for v in mod.ARIMA(valores, order=(1, 1, 1)).fit().forecast(steps=horizonte)], "arima"
-    except Exception:  # noqa: BLE001  el ajuste puede no converger: Holt
+    except Exception:  # el ajuste puede no converger: Holt
         logger.debug("proyeccion: ARIMA no ajustó", exc_info=True)
         return holt(valores, horizonte), "holt"
 
@@ -100,7 +101,7 @@ def prophet(fechas: list[str], valores: list[float], horizonte: int, freq: str =
         modelo.fit(pd.DataFrame({"ds": pd.to_datetime(fechas), "y": valores}), **AJUSTE_DE_PROPHET)
         futuro = modelo.make_future_dataframe(periods=horizonte, freq=freq)
         return list(modelo.predict(futuro)["yhat"].tail(horizonte)), "prophet"
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("proyeccion: Prophet no ajustó", exc_info=True)
         return holt(valores, horizonte), "holt"
 
@@ -119,11 +120,9 @@ def proyectar_serie(valores: list[float], horizonte: int = 6, metodo: str = "hol
     """
     pedido = ALIAS.get(metodo, metodo)
     if pedido not in METODOS:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("metodo_no_soportado", detail=f"Unsupported method '{metodo}'", metodo=metodo,
                              opciones=list(METODOS))
     if len(valores) < 2:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("prevision_pocos_datos", detail="At least 2 historical values required")
     horizonte = max(1, min(int(horizonte), HORIZONTE_MAX))
     valores = [float(v or 0) for v in valores]

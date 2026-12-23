@@ -27,6 +27,11 @@ from app.schemas import DashboardKPIs
 from app.schemas import ProjectHealthItem
 from app.schemas import ResourceLoadItem
 from app.core import timeutil
+from app.core.umbrales import cortes as _cortes, tono_con
+from app.db.rls import tenant_de
+from app.services.margen_de_proyectos import costes_en_bloque, costes_y_equipos_en_bloque
+from app.services.resumen_de_imputaciones import eficiencia_sql, empresa_con_resumen
+from datetime import datetime, time, timezone
 
 
 def _org_id(current_user: Optional[User]) -> Optional[str]:
@@ -61,7 +66,6 @@ def _ambito(db: Session, org: Optional[str]) -> tuple:
     elegida ve esa empresa y comparte su entrada; sin elegir (libre), la de plataforma. El filtro `org` del cálculo
     va también en las partes (un usuario sin empresa calcula con `_SIN_EMPRESA`).
     """
-    from app.db.rls import tenant_de
     vista = tenant_de(db.info) or None
     return vista, {"dia": timeutil.today().isoformat(), "filtro": org, "plataforma": vista is None}
 
@@ -151,7 +155,6 @@ def _calcular_kpis(db: Session, org: Optional[str]) -> DashboardKPIs:
         _contar(and_(Task.due_date < today, Task.status.not_in([TaskStatus.done, TaskStatus.cancelled])))
         .label("vencidas"),
     ).where(*([Task.project_id.in_(active_project_ids)] if org else [])).subquery()
-    from app.services.resumen_de_imputaciones import empresa_con_resumen, eficiencia_sql
     org_resumen = empresa_con_resumen(db, [org])
     if org_resumen is not None:
         eficiencia = eficiencia_sql(db, active_project_ids, org_resumen)
@@ -183,7 +186,6 @@ def _calcular_kpis(db: Session, org: Optional[str]) -> DashboardKPIs:
     # bloque (personal convertido + gastos + subcontrata + ALM; antes una
     # consulta por proyecto con borradas y sin convertir).
     # PENDIENTE 78 (13-12-2026): solo el coste (`costes_en_bloque`), sin calcular el ingreso que aquí no se usa.
-    from app.services.margen_de_proyectos import costes_en_bloque
     costes = costes_en_bloque(db, active_projects_list)
     total_spent = round(sum(costes.values()), 2)
     budget_used_pct = round((total_spent / total_budget) * 100, 1) if total_budget > 0 else 0
@@ -260,13 +262,11 @@ def _calcular_salud(db: Session, org: Optional[str]) -> list:
 
     project_ids = [p.id for p in projects]
     today = timeutil.today()
-    from app.core.umbrales import cortes as _cortes, tono_con
     cortes_presupuesto = _cortes("presupuesto", db, org)
 
     # Auditoría 22-11-2026 (§7.2): el coste del cálculo único en bloque.
     # PENDIENTE 78 (13-12-2026): solo el coste (`costes_en_bloque`), sin calcular el ingreso que aquí no se usa.
     # El equipo (personas distintas con imputaciones activas) sale de la misma pasada que el coste de personal.
-    from app.services.margen_de_proyectos import costes_y_equipos_en_bloque
     cost_by_pid, team_by_pid = costes_y_equipos_en_bloque(db, projects)
 
     # PENDIENTE 79 (13-12-2026): tareas, tareas hechas y alertas abiertas en una sola consulta (antes, tres).
@@ -420,6 +420,7 @@ def get_profitability(
     hitos. Las mismas que rentabilidad, la evolución del margen, el EVM y el BI,
     con un número fijo de consultas sea cual sea el número de proyectos.
     """
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     org = _org_id(current_user)
     proj_q = db.query(Project).filter(
@@ -469,7 +470,6 @@ def get_team_productivity(
     """Horas y tareas terminadas por persona EN EL PERIODO (auditoría 22-11-2026,
     M8: antes las tareas contaban de siempre y las horas incluían borradas; dos
     consultas por persona → dos agregadas)."""
-    from datetime import datetime, time, timezone
     if not date_from:
         date_from = timeutil.today().replace(day=1)
     if not date_to:

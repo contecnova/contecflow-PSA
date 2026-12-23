@@ -19,6 +19,8 @@ from app.services.alert_service import (
     run_alert_engine as svc_run_alert_engine,
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.services.alert_service import unidades_por_tipo
+from app.services.textos_guardados import idioma_del_lector, pintar_campo
 
 router = APIRouter()
 
@@ -40,9 +42,7 @@ def list_alerts(
     items, total = _pagina.items, _pagina.total
     # Revisión 2026-11: la unidad de cada tipo sale de su configuración (antes la pantalla
     # ponía € a los presupuestos, que son %, y % a los plazos, que son días).
-    from app.services.alert_service import unidades_por_tipo
     unidades = unidades_por_tipo(db)
-    from app.services.textos_guardados import pintar_campo, idioma_del_lector
     idioma = idioma_del_lector(db)   # migracion 200: titulo y descripcion en el idioma de quien mira
     salida = [{**AlertOut.model_validate(a, from_attributes=True).model_dump(),
                "title": pintar_campo(a, "title", idioma=idioma),

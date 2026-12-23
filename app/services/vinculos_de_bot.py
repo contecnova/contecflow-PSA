@@ -30,6 +30,12 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.db.session import con_empresa, sin_filtro_de_tenant
+from app.models.cierres_multitenant import VinculoDeBot
+from app.models.user import User
+from app.services.entrada_service import fijar_empresa_fuera_de_peticion, pertenece, pertenece_a_activa
+from app.services.identificadores_reclamables import MINUTOS_DE_VALIDEZ, _huella, codigo_vigente, crear_codigo
+from app.services.integrations import VinculoAmbiguo, _organizacion_vinculada
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +45,6 @@ CANAL = "teams"
 @contextmanager
 def _entre_empresas(db):
     """El vínculo se busca antes de saber la empresa: la dice el vínculo."""
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         yield
 
@@ -49,13 +54,13 @@ def _tenant(v: Optional[str]) -> str:
 
 
 def _auditar(db, usuario, accion: str, vinculo_id: Optional[str], **datos) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, "vinculo_de_bot", vinculo_id, CANAL, new_values=datos or None)
 
 
 def generar_codigo(db, usuario) -> dict:
     """Código de un solo uso para escribir `vincular <código>` al bot."""
-    from app.services.identificadores_reclamables import MINUTOS_DE_VALIDEZ, crear_codigo
     if not getattr(usuario, "organization_id", None):
         raise error(409, "empresa_requerida")
     codigo = crear_codigo(db, usuario, "vincular_bot", clave=CANAL)
@@ -65,6 +70,7 @@ def generar_codigo(db, usuario) -> dict:
 
 
 def _tenant_de_la_empresa(db, org_id: str) -> str:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     return _tenant(get_runtime_str(db, "TEAMS_TENANT_ID", org_id))
 
@@ -72,11 +78,6 @@ def _tenant_de_la_empresa(db, org_id: str) -> str:
 def vincular_desde_teams(db, tenant_id: Optional[str], aad_object_id: Optional[str],
                          nombre_visible: Optional[str], codigo: str) -> tuple[bool, str]:
     """`vincular <código>` escrito al bot. Devuelve (hecho, código del mensaje)."""
-    from app.db.session import con_empresa
-    from app.models.cierres_multitenant import VinculoDeBot
-    from app.models.user import User
-    from app.services.entrada_service import pertenece, pertenece_a_activa
-    from app.services.identificadores_reclamables import _huella, codigo_vigente
 
     tenant, externo = _tenant(tenant_id), (aad_object_id or "").strip()
     if not tenant or not externo:
@@ -119,10 +120,6 @@ def usuario_de_teams(db, tenant_id: Optional[str], aad_object_id: Optional[str])
     - La persona tiene que seguir activa y en la empresa (activa) del vínculo.
     - Vinculada en varias empresas sin tenant declarado: nadie (no se adivina).
     """
-    from app.models.cierres_multitenant import VinculoDeBot
-    from app.models.user import User
-    from app.services.entrada_service import fijar_empresa_fuera_de_peticion, pertenece, pertenece_a_activa
-    from app.services.integrations import VinculoAmbiguo, _organizacion_vinculada
 
     tenant, externo = _tenant(tenant_id), (aad_object_id or "").strip()
     if not tenant or not externo:
@@ -162,19 +159,16 @@ def _a_dict(v) -> dict:
 
 
 def mis_vinculos(db, usuario) -> list[dict]:
-    from app.models.cierres_multitenant import VinculoDeBot
     return [_a_dict(v) for v in db.query(VinculoDeBot).filter(
         VinculoDeBot.user_id == usuario.id, VinculoDeBot.organization_id == usuario.organization_id).all()]
 
 
 def vinculos_de_la_empresa(db, usuario) -> list[dict]:
-    from app.models.cierres_multitenant import VinculoDeBot
     return [_a_dict(v) for v in db.query(VinculoDeBot).filter(
         VinculoDeBot.organization_id == usuario.organization_id).order_by(VinculoDeBot.created_at.desc()).all()]
 
 
 def quitar(db, usuario, vinculo_id: str, *, como_administrador: bool = False) -> None:
-    from app.models.cierres_multitenant import VinculoDeBot
     q = db.query(VinculoDeBot).filter(VinculoDeBot.id == vinculo_id,
                                       VinculoDeBot.organization_id == usuario.organization_id)
     if not como_administrador:

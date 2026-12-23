@@ -15,6 +15,14 @@ import time
 from datetime import datetime, timezone
 
 from app.core.config import settings
+import httpx
+from app.core.encryption import decrypt_value
+from app.core.outbound_url import ConexionBloqueada
+from app.db import session as _sesion
+from app.models.enterprise import Webhook, WebhookDelivery
+from app.services.enterprise_service import _validate_webhook_url
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.webhooks import _sign_payload
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +68,6 @@ def aplicar_cortacircuitos(hook) -> None:
 
 
 def _anotar_bloqueo(db, hook, event: str, body: str, exc: Exception) -> dict:
-    from app.models.enterprise import WebhookDelivery
     logger.warning("Webhook delivery blocked by SSRF guard: hook_id=%s url=%r reason=%s",
                    hook.id, hook.url, exc)
     db.add(WebhookDelivery(
@@ -77,10 +84,7 @@ def _anotar_bloqueo(db, hook, event: str, body: str, exc: Exception) -> dict:
 
 
 def _cabeceras(hook, event: str, body: str) -> dict:
-    import httpx
 
-    from app.core.encryption import decrypt_value
-    from app.services.webhooks import _sign_payload
 
     headers = {
         "Content-Type": "application/json",
@@ -109,9 +113,7 @@ def _cabeceras(hook, event: str, body: str) -> dict:
 
 def _enviar(db, hook, webhook_id, event: str, body: str) -> dict:
     """Un POST al destino. Devuelve status_code, response, error, duration_ms, success y la excepción HTTP."""
-    import httpx
 
-    from app.core.outbound_url import ConexionBloqueada
 
     r = {"status_code": None, "response": None, "error": None, "duration_ms": None, "success": False,
          "http_exc": None}
@@ -173,13 +175,9 @@ def entregar_webhook(webhook_id, body: str, event: str, intento: int = 0) -> dic
     Devuelve el resultado; si el fallo es transitorio, el webhook sigue activo y
     quedan intentos, trae `reintentar_en` (segundos) y `motivo` (la excepcion).
     """
-    from app.db import session as _sesion
-    from app.models.enterprise import Webhook, WebhookDelivery
-    from app.services.enterprise_service import _validate_webhook_url
-    from app.services.service_desk.ticket_events import como_organizacion
 
     with _sesion.worker_db_session() as db:
-        hook = db.query(Webhook).filter(Webhook.id == webhook_id, Webhook.is_active == True).first()  # noqa: E712
+        hook = db.query(Webhook).filter(Webhook.id == webhook_id, Webhook.is_active == True).first()
         if not hook:
             return {"skipped": True, "reason": "webhook not found or inactive"}
 

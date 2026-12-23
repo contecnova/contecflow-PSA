@@ -20,13 +20,16 @@ from app.models.portal_formacion import (EVENTOS_DE_REGLA, NIVELES_DE_ASIGNACION
                                          ReglaDeFormacion)
 from app.models.training import Course, CourseEnrollment, CourseStatus
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION, MAX_LISTA_COMPLETA
+from app.core.paginacion import avisar_si_tope
+from app.models.client_portal import ClientUser
+from app.services.portal_servicio.alertas_destinos import clientes_afectados, resolver
 
 
 # ── A quién llega ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 def usuarios(db, org: str, a: AsignacionDeFormacion) -> dict[str, str]:
     """`{client_user_id: client_id}` de quien encaja ahora en la asignación."""
-    from app.services.portal_servicio.alertas_destinos import resolver
     if a.nivel == "todos":
         return resolver(db, org, {"modo": "todos"})
     if a.nivel == "cliente":
@@ -91,7 +94,6 @@ def materializar(db, org: str, a: AsignacionDeFormacion, avisar: bool = True) ->
 
 
 def _avisar(db, org: str, c: Course, usuarios_: list[str], a: AsignacionDeFormacion, plazo: Optional[date]) -> None:
-    from app.models.client_portal import ClientUser
     for i in range(0, len(usuarios_), 500):
         for cu in db.query(ClientUser).filter(ClientUser.id.in_(usuarios_[i:i + 500])):
             if a.obligatoria and plazo:
@@ -110,7 +112,7 @@ def materializar_curso(db, org: str, c: Course) -> int:
 def materializar_todas(db, org: str) -> int:
     """Trabajo diario: quien entró después (altas, nuevos papeles) recibe lo que le toca."""
     return sum(materializar(db, org, a) for a in db.query(AsignacionDeFormacion).filter(
-        AsignacionDeFormacion.organization_id == org, AsignacionDeFormacion.activa.is_(True)).limit(5000).all())
+        AsignacionDeFormacion.organization_id == org, AsignacionDeFormacion.activa.is_(True)).limit(MAX_EXPORTACION_POR_PETICION).all())
 
 
 # ── Asignaciones (back) ────────────────────────────────────────────────────────────────────────────────────────────
@@ -124,14 +126,13 @@ def _publica(db, org: str, a: AsignacionDeFormacion, cursos: dict, refs: dict, p
 
 
 def listar(db, org: str, curso_codigo: Optional[str] = None, client_id: Optional[str] = None) -> list[dict]:
-    from app.models.client_portal import ClientUser
     q = db.query(AsignacionDeFormacion).filter(AsignacionDeFormacion.organization_id == org,
                                                AsignacionDeFormacion.activa.is_(True))
     if curso_codigo:
         q = q.filter(AsignacionDeFormacion.course_id == comun.curso_del_portal(db, org, curso_codigo).id)
     if client_id:
         q = q.filter(AsignacionDeFormacion.client_id == client_id)
-    filas = q.order_by(AsignacionDeFormacion.created_at.desc()).limit(1000).all()
+    filas = avisar_si_tope(q.order_by(AsignacionDeFormacion.created_at.desc()).limit(MAX_LISTA_COMPLETA).all(), MAX_LISTA_COMPLETA, "formacion_asignar.filas")
     cursos = {c.id: c for c in db.query(Course).filter(Course.id.in_({a.course_id for a in filas} or {""}))}
     refs = comun.refs_clientes(db, org, {a.client_id for a in filas})
     personas = {u.id: comun.ref_persona_portal(u) for u in db.query(ClientUser).filter(
@@ -279,7 +280,6 @@ def por_alerta(db, user, alerta, clientes: list[str]) -> int:
 
 def por_altas(db, org: str) -> int:
     """Reglas `alta_usuario`: cada usuario del portal sin la asignación de bienvenida la recibe (una vez)."""
-    from app.services.portal_servicio.alertas_destinos import resolver
     reglas = db.query(ReglaDeFormacion).filter(ReglaDeFormacion.organization_id == org,
                                                ReglaDeFormacion.evento == "alta_usuario",
                                                ReglaDeFormacion.activa.is_(True)).all()
@@ -307,7 +307,6 @@ def al_dar_de_alta(db, org: str, client_user_id: str) -> int:
 
 def por_despliegues(db, org: str) -> int:
     """Reglas `despliegue`: cada cliente con un despliegue activo del FDE recibe la formación de uso (una vez)."""
-    from app.services.portal_servicio.alertas_destinos import clientes_afectados
     reglas = db.query(ReglaDeFormacion).filter(ReglaDeFormacion.organization_id == org,
                                                ReglaDeFormacion.evento == "despliegue",
                                                ReglaDeFormacion.activa.is_(True)).all()

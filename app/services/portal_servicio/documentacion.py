@@ -21,13 +21,19 @@ from app.core.codigos_de_error import error
 from app.core.errores import ErrorDeDominio
 from app.models.portal_autoservicio import ComentarioDeDocumento
 from app.services.portal_servicio import comun
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.ai_chat import AIMeeting
+from app.models.client_portal import ClientUser
+from app.models.documents import Document, DocumentVersion
+from app.models.user import User
+from app.services.client_portal_service.documentos import documentos_de_proyectos
+from app.services.conocimiento import buscar as _buscar
+from app.services.conocimiento.portal import FUENTES_DEL_PORTAL, _para_el_cliente, alcance_de
+from app.services.portal_servicio.agenda import _reuniones_q
 
 
 def _visibles(db, cliente) -> dict:
     """`{doc_id: ficha}` de lo que el cliente puede ver: documentos del portal y actas de su empresa."""
-    from app.models.ai_chat import AIMeeting
-    from app.models.documents import Document
-    from app.services.client_portal_service.documentos import documentos_de_proyectos
     salida: dict[str, dict] = {}
     for d in documentos_de_proyectos(db, list(cliente.get_project_ids() or [])):
         if d.is_visible_to_client is True:
@@ -39,7 +45,6 @@ def _visibles(db, cliente) -> dict:
     except ErrorDeDominio:  # 403 portal_sin_cliente: sin empresa cliente, solo lo de sus proyectos
         client_id = None
     if client_id:
-        from app.services.portal_servicio.agenda import _reuniones_q
         actas = [m.minutes_document_id for m in _reuniones_q(db, cliente.organization_id, client_id).filter(
             AIMeeting.minutes_document_id.isnot(None)).limit(300)]
         for doc in db.query(Document).filter(Document.organization_id == cliente.organization_id,
@@ -50,7 +55,6 @@ def _visibles(db, cliente) -> dict:
 
 
 def listar(db, cliente) -> list[dict]:
-    from app.models.documents import Document, DocumentVersion
     vis = _visibles(db, cliente)
     ids = list(vis)
     if not ids:
@@ -77,8 +81,6 @@ def _exigir(db, cliente, doc_id: str) -> dict:
 
 
 def detalle(db, cliente, doc_id: str) -> dict:
-    from app.models.documents import DocumentVersion
-    from app.models.user import User
     ficha = _exigir(db, cliente, doc_id)
     versiones = db.query(DocumentVersion).filter(DocumentVersion.document_id == doc_id).order_by(
         DocumentVersion.version_num.desc()).limit(50).all()
@@ -127,8 +129,6 @@ def comentar(db, cliente, doc_id: str, texto: str) -> dict:
 
 def buscar(db, cliente, consulta: str) -> dict:
     """Búsqueda semántica (híbrida si hay vectores) sobre lo que el cliente ya puede leer."""
-    from app.services.conocimiento import buscar as _buscar
-    from app.services.conocimiento.portal import FUENTES_DEL_PORTAL, _para_el_cliente, alcance_de
     texto = (consulta or "").strip()[:500]
     if not texto:
         return {"resultados": [], "modo": None}
@@ -144,9 +144,6 @@ def buscar(db, cliente, consulta: str) -> dict:
 # ── Equipo (back) ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 def comentarios_recientes(db, org: str) -> list[dict]:
-    from app.models.client_portal import ClientUser
-    from app.models.documents import Document
-    from app.models.user import User
     filas = db.query(ComentarioDeDocumento).filter(ComentarioDeDocumento.organization_id == org).order_by(
         ComentarioDeDocumento.created_at.desc()).limit(200).all()
     docs = {d.id: d.title for d in db.query(Document).filter(Document.id.in_({c.document_id for c in filas} or {""}))}
@@ -159,7 +156,6 @@ def comentarios_recientes(db, org: str) -> list[dict]:
 
 
 def responder(db, user, doc_id: str, texto: str) -> dict:
-    from app.models.client_portal import ClientUser
     previo = db.query(ComentarioDeDocumento).filter(ComentarioDeDocumento.organization_id == user.organization_id,
                                                     ComentarioDeDocumento.document_id == doc_id).first()
     if previo is None:
@@ -177,7 +173,6 @@ def responder(db, user, doc_id: str, texto: str) -> dict:
 
 
 def purgar_comentarios(db, org: str) -> int:
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     dias = int(comun.ajustes(db, org).PORTAL_COMENTARIOS_RETENCION_DIAS or 0)
     if dias <= 0:
         return 0

@@ -17,6 +17,9 @@ from sqlalchemy.orm import Session
 
 from app.models.enterprise import AuditLog
 from app.services import historiales as H
+from app.models.service_desk import ConfigurationItem
+from app.services.textos_de_salida import texto
+from app.services.textos_guardados import idioma_del_lector, pintar
 
 RECURSO = H.RECURSO_CI
 
@@ -31,13 +34,11 @@ def anotar(db: Session, ci, accion: str, campo: Optional[str], antes: Any, despu
            actor_id: Optional[str] = None, clave: Optional[str] = None, params: Optional[dict] = None,
            resumen: Optional[str] = None, largo: int = 4000) -> Optional[AuditLog]:
     """Una entrada del historial del CI (`ci`: el objeto o su id). No confirma."""
-    from app.services.textos_de_salida import texto
     if ci is None:
         return None
     ci_id = ci if isinstance(ci, str) else ci.id
     org = None if isinstance(ci, str) else getattr(ci, "organization_id", None)
     if org is None:
-        from app.models.service_desk import ConfigurationItem
         with db.no_autoflush:
             fila = db.get(ConfigurationItem, ci_id)
         org = getattr(fila, "organization_id", None) or (getattr(db, "info", None) or {}).get("organization_id")
@@ -75,7 +76,6 @@ class EntradaDeCI:
         self.created_at = entrada.created_at
 
     def resumen(self, idioma: Optional[str]) -> Optional[str]:
-        from app.services.textos_guardados import pintar
         return pintar(self.summary_key, self.summary_params, self.summary, idioma)
 
 
@@ -100,7 +100,6 @@ def entradas(db: Session, ci_id: str, *, limite: Optional[int] = None, organizat
 
 def serializar(db: Session, filas: list[EntradaDeCI], *, con_usuario: bool = True, iso: bool = True) -> list[dict]:
     """La forma de `GET /cmdb/{id}/changelog` (con `id`, `action` y `user_name`)."""
-    from app.services.textos_guardados import idioma_del_lector
     idioma = idioma_del_lector(db)
     personas = H.usuarios(db, (f.user_id for f in filas)) if con_usuario else {}
     salida = []

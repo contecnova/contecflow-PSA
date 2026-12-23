@@ -20,6 +20,10 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
+from app.core.umbrales import tono_de
+from app.models.enterprise import SubcontractorAssignment
+from app.models.proveedores import SupplierService, SupplierStatement, SupplierWorkPackage
+from app.services.proveedores import grc, servicios
 
 PESOS = {"sla": 0.30, "on_time": 0.20, "acceptance": 0.15, "billing": 0.15, "compliance": 0.10, "hours": 0.10}
 
@@ -29,10 +33,6 @@ def _pct(a: float, b: float) -> Optional[float]:
 
 
 def cuadro(db: Session, sub, desde: Optional[date] = None, hasta: Optional[date] = None) -> dict:
-    from app.core.umbrales import tono_de
-    from app.models.enterprise import SubcontractorAssignment
-    from app.models.proveedores import SupplierService, SupplierStatement, SupplierWorkPackage
-    from app.services.proveedores import grc, servicios
     hasta = hasta or timeutil.today()
     desde = desde or hasta - timedelta(days=90)
     valores: dict = {}

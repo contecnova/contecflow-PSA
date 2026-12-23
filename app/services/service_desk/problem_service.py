@@ -16,6 +16,11 @@ from app.services.sla_service import next_problem_number as _next_problem_number
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import ErrorConCodigo, desde_valor, error
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+import json as _json
+from app.models.service_desk import IncidentToProblem
+from app.services.service_desk.change_service import build_change_request, next_change_number
+from app.services.sla_service import next_problem_number
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +46,6 @@ def cerrar_problema(db, current_user, problem_id: str) -> dict:
     ya_estaba = problema.status == ProblemStatus.closed
     if not ya_estaba:
         problema.status = ProblemStatus.closed
-        from datetime import datetime, timezone
 
         problema.resolved_at = (
             problema.resolved_at or datetime.now(timezone.utc))
@@ -133,7 +137,9 @@ def create_problem_record(db: Session, current_user: User, payload: ProblemIn) -
 
 def _publicar_error_conocido(db: Session, current_user: User, problem: Problem) -> None:
     """Un problema en «error conocido» tiene que estar en la base de errores conocidos: las dos cosas a la vez."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.service_desk.known_error_service
     from app.services.service_desk.known_error_service import promote_to_known_error
     db.flush()
     db.refresh(problem)   # los enumerados del alta llegan como texto
@@ -173,6 +179,7 @@ def apply_problem_update(db: Session, current_user: User, problem: Problem, payl
     if publicar:
         _publicar_error_conocido(db, current_user, problem)
     else:
+        # import tardío: ciclo con app.services.service_desk.known_error_service
         from app.services.service_desk.known_error_service import copiar_del_problema
         copiar_del_problema(db, problem)
     if payload.status in ESTADOS_DE_PROBLEMA_RESUELTOS:
@@ -189,7 +196,7 @@ def link_ticket_to_problem_record(db: Session, current_user: User, problem_id: s
 
 def unlink_ticket_from_problem_record(db: Session, current_user: User, problem_id: str, ticket_id: str) -> None:
     """Quita el ticket del problema: la FK del ticket y la fila de `sd_incident_to_problem`."""
-    from app.models.service_desk import IncidentToProblem
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
     ticket = _scope_ticket_query(db.query(Ticket), db, current_user).filter(Ticket.id == ticket_id).first()
@@ -210,7 +217,6 @@ def unlink_ticket_from_problem_record(db: Session, current_user: User, problem_i
 
 def _t(db: Session, clave: str, org_id=None, user_id=None, **datos) -> str:
     """Texto de este servicio en el idioma del usuario o de la empresa."""
-    from app.services.textos_de_salida import texto_para
     return texto_para(db, clave, user_id=user_id, org_id=org_id, **datos)
 
 
@@ -232,7 +238,6 @@ def suggest_rca_from_ai(db: Session, problem: Problem, user_id: str | None = Non
     Saves suggestions to problem.rca_ai_suggestion (JSON) and
     problem.rca_type if not already set. Does NOT commit.
     """
-    import json as _json
     from app.services.ai_provider_service import call_ai
 
     linked_tickets = (
@@ -323,8 +328,6 @@ def create_problem_from_correlation(
     Optionally triggers AI-based RCA suggestion immediately.
     Does NOT commit — caller must commit.
     """
-    import json as _json
-    from app.services.sla_service import next_problem_number
 
     # Build a descriptive title from the most common words in ticket titles
     tickets = db.query(Ticket).filter(Ticket.id.in_(ticket_ids)).all()
@@ -399,8 +402,6 @@ def create_change_from_problem(
 
     Returns a dict with the new change's id, number, and status.
     """
-    import json as _json
-    from app.services.service_desk.change_service import next_change_number, build_change_request
 
     problem = get_scoped_problem_or_404(db, current_user, problem_id)
 
@@ -411,7 +412,7 @@ def create_change_from_problem(
             affected_cis = _json.loads(problem.affected_services_json)
     # intentional: best-effort fallback, log noise outweighs diagnostic value
     except Exception:
-        logger.debug("create_change_from_problem: fallo best-effort ignorado", exc_info=True)
+        logger.warning("create_change_from_problem: no se pudo crear el cambio desde el problema", exc_info=True)
 
     def _u(clave: str, **datos) -> str:
         return _t(db, clave, getattr(problem, "organization_id", None), current_user.id, **datos)

@@ -5,7 +5,7 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Pantalla | Ruta | Casos |
 |---|---|---|
 | Panel de proyectos | `/projects-dashboard` | UAT-PRY-001 a 003, 085 a 090 (9) |
-| Proyectos: lista, tarjetas y plantillas | `/projects` | UAT-PRY-004 a 013, 016, 021, 091 a 105, 357 a 358 (29) |
+| Proyectos: lista, tarjetas y plantillas | `/projects` | UAT-PRY-004 a 013, 016, 021, 091 a 105, 357 a 362 (33) |
 | Ficha de proyecto: cabecera, resumen y edición | `/projects/:id` | UAT-PRY-014 a 015, 017 a 019, 106 a 113 (13) |
 | Ficha de proyecto: tareas, Gantt, planificación, sprints, RACI, UAT e IA | `/projects/:id` | UAT-PRY-022 a 023, 027, 114 a 128 (18) |
 | Ficha de proyecto: presupuesto, valor ganado e hitos | `/projects/:id` | UAT-PRY-024 a 026, 129 a 132 (7) |
@@ -163,8 +163,9 @@ Total: 353 casos.
   2. Leer las tarjetas «Total», «Activos», «En riesgo» y «>90% presupuesto».
   3. Aplicar un filtro de estado y volver a leerlas.
 - **Esperado:**
-  - Los números del subtítulo y las tarjetas coinciden con los proyectos cargados; «En riesgo» cuenta los de riesgo alto o crítico.
-  - Al filtrar por estado en el servidor, las tarjetas se recalculan con los proyectos del filtro.
+  - Los números del subtítulo y las tarjetas son los de TODOS los proyectos con los filtros (los cuenta el servidor,
+    no solo los cargados; PENDIENTE 138); «En riesgo» cuenta los de riesgo alto o crítico que siguen en marcha.
+  - Al filtrar por estado o tipo, las tarjetas se recalculan con los proyectos del filtro.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-005 · Buscar proyectos
@@ -209,10 +210,12 @@ Total: 353 casos.
 - **Ruta:** `/projects` · **Rol:** pm (ana.torres) · **Tipo:** funcional
 - **Precondición:** Vista «Lista» con varios proyectos.
 - **Pasos:**
-  1. Pulsar la cabecera «Proyecto», «Tipo», «PM», «Estado», «Presupuesto», «Progreso» y «Riesgo», una a una y dos veces cada una.
+  1. Pulsar la cabecera «Proyecto», «Tipo», «PM», «Estado» y «Riesgo», una a una y dos veces cada una.
+     «Presupuesto» y «Progreso» no ordenan (se calculan por página; PENDIENTE 138).
   2. Abrir el selector de columnas (junto a «Riesgo»), ocultar «Tipo» y «PM» y recargar.
 - **Esperado:**
-  - Cada cabecera ordena ascendente y, al pulsarla otra vez, descendente; por defecto la lista sale ordenada por nombre.
+  - Cada cabecera ordena ascendente y, al pulsarla otra vez, descendente, en el servidor: el orden vale para todos los
+    proyectos, también los que aún no se han cargado; por defecto la lista sale ordenada por nombre.
   - Las columnas ocultas desaparecen y el resto se reparte el ancho; tras recargar se mantiene la elección.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -4630,4 +4633,52 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - Sale «Fila 3: …límite… de su plan» y no se crea ninguno de los tres (tampoco el primero): todo o nada.
   - Auditoría: no queda ningún «CREATE» ni «IMPORT» de ese intento.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-359 · Un solo indicador de riesgo en la tarjeta, nada en los terminados
+- **Ruta:** `/projects` (vista de tarjetas y de lista) · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** proyectos de la demo en marcha con riesgo alto o crítico y otros cerrados, completados o cancelados. PENDIENTE 109.
+- **Pasos:**
+  1. Abrir `/projects` en tarjetas y mirar un proyecto activo con riesgo alto y uno cerrado.
+  2. Pasar a la vista de lista y mirar la columna «Riesgo» de los mismos.
+- **Esperado:**
+  - Cada tarjeta en marcha enseña **una sola** pastilla de riesgo con su nombre («Riesgo alto», «Riesgo bajo»…; en inglés «High risk», en chino «高风险»), la misma que su columna «Riesgo» de la lista y la que se edita en el formulario. Nunca «BAJA» y «Riesgo crítico» a la vez.
+  - Los proyectos cerrados, completados, cancelados o archivados no enseñan riesgo (tarjeta sin pastilla; lista con «—»).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-360 · «En riesgo» y «>90 % presupuesto» solo cuentan proyectos en marcha
+- **Ruta:** `/projects` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** al menos un proyecto cerrado con más del 90 % del presupuesto gastado y riesgo alto. PENDIENTE 109.
+- **Pasos:**
+  1. Anotar las cifras «En riesgo» y «>90 % presupuesto».
+  2. Pulsar cada cifra (filtra la lista).
+- **Esperado:**
+  - El proyecto cerrado no suma en ninguna de las dos ni sale al filtrar por ellas; un proyecto en planificación, activo, en pausa o en espera sí.
+  - La cifra coincide con el número de proyectos que deja el filtro.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-361 · Previsión de desvío del modelo en la ficha, con su nombre
+- **Ruta:** `/projects` → pulsar un proyecto (ficha en ventana) · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** un proyecto activo con tareas e imputaciones. PENDIENTE 109.
+- **Pasos:**
+  1. Abrir la ficha del proyecto y pasar el ratón por la pastilla que sigue a «Previsión de desvío:».
+- **Esperado:**
+  - Junto al riesgo del proyecto sale «Previsión de desvío:» con el nivel que calcula el modelo (CPI, SPI, presupuesto y avance en el globo, con coma decimal en castellano: «0,95»).
+  - En la lista de tarjetas ya no se pide una previsión por tarjeta (en la pestaña Red del navegador no hay `POST /predictions/overrun-risk` al abrir `/projects`).
+  - En un proyecto cerrado no sale la previsión.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-362 · Lista de proyectos por páginas y cifras exactas (PENDIENTE 138 y 154)
+- **Ruta:** `/projects` · **Rol:** admin (administrador de la demo) · **Tipo:** rendimiento
+- **Precondición:** la demo (más de 300 proyectos). Pestaña «Red» de las herramientas del navegador abierta.
+- **Pasos:**
+  1. Abrir «Proyectos» en vista de tarjetas y bajar hasta el final.
+  2. Pasar a la vista «Lista» y bajar con la rueda hasta el final de la tabla.
+  3. Pulsar la tarjeta «En riesgo» y luego «>90% presupuesto».
+- **Esperado:**
+  - Al abrir sale una sola petición `GET /projects?…page=1&page_size=50` y una `GET /projects/summary`; al llegar al
+    final de las tarjetas aparece «Se muestran 50 de N» y se pide la página 2 sola (o con «Cargar más»).
+  - En la lista solo están en la página las filas visibles; al acercarse al final se pide la página siguiente.
+  - Las tarjetas «En riesgo» y «>90% presupuesto» filtran en el servidor (`cifra=riesgo|presupuesto`) y el número de
+    proyectos que quedan es el mismo de la tarjeta.
 - **Resultado:** ☐ OK ☐ KO — notas:

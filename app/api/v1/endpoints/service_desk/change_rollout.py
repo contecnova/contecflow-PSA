@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -32,6 +33,7 @@ from app.services.service_desk.change_rollout_service import (
     simulate_impact,
 )
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
+from app.services.service_desk.change_rollout_service import _get, _set
 
 router = APIRouter(tags=["Service Desk - Change Rollout"])
 
@@ -82,7 +84,7 @@ class SimulateImpactIn(BaseModel):
 
 
 @router.get("/changes/{cr_id}/rollout-plans", summary="Listar planes de rollout de un CR")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_rollout_plans(
     request: Request,
     cr_id: str,
@@ -95,7 +97,7 @@ def list_rollout_plans(
 
 
 @router.post("/changes/{cr_id}/rollout-plans", summary="Crear plan de rollout para CR", status_code=201)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def create_plan(
     request: Request,
     cr_id: str,
@@ -129,7 +131,7 @@ def create_plan(
 
 
 @router.get("/changes/rollout-plans/{plan_id}", summary="Detalle de un plan de rollout")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_rollout_plan(
     request: Request,
     plan_id: str,
@@ -145,7 +147,7 @@ def get_rollout_plan(
 
 @router.post("/changes/rollout-plans/{plan_id}/approve", summary="Aprobar plan de rollout")
 @router.post("/changes/{cr_id}/rollout-plans/{plan_id}/approve", summary="Aprobar plan de rollout (compat)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def approve_rollout_plan(
     request: Request,
     plan_id: str,
@@ -164,7 +166,7 @@ def approve_rollout_plan(
 
 @router.post("/changes/rollout-plans/{plan_id}/advance-phase", summary="Avanzar al siguiente fase de rollout")
 @router.post("/changes/{cr_id}/rollout-plans/{plan_id}/advance-phase", summary="Avanzar al siguiente fase de rollout (compat)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def advance_rollout_phase(
     request: Request,
     plan_id: str,
@@ -183,7 +185,7 @@ def advance_rollout_phase(
 
 @router.post("/changes/rollout-plans/simulate", summary="Simulación de impacto de rollout (what-if)")
 @router.post("/changes/{cr_id}/rollout-plans/{plan_id}/simulate", summary="Simulación de impacto de rollout (compat)")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def simulate_rollout_impact(
     request: Request,
     body: Optional[SimulateImpactIn] = None,
@@ -203,7 +205,6 @@ def simulate_rollout_impact(
             rollout_phases=plan.get("rollout_phases", []),
         )
         plan["simulation"] = simulation
-        from app.services.service_desk.change_rollout_service import _get, _set
 
         plans = _get(db, org_id)
         plans[plan_id] = plan

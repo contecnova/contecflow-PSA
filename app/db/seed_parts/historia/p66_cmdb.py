@@ -38,6 +38,8 @@ from sqlalchemy import select, text
 
 from app.db.seed_parts.historia._util_b import M, Recuento
 from app.db.seed_parts.historia._util_c import ajustar_numeracion, cargar_base, siguiente_numero
+import uuid
+from app.models.service_desk.cmdb import ConfigurationItem, entorno_de_ci
 
 ORDEN = 66
 
@@ -370,7 +372,6 @@ class Sembrador:
         return None
 
     def nuevo_ci(self, nombre, tipo, clase, alta, zona, entorno="prod", baja=None, **kw) -> CI:
-        import uuid
         ci = CI(str(uuid.uuid4()), f"CI-{self.n_ci:04d}", nombre[:200], tipo, clase, alta, baja, zona, entorno, **kw)
         self.n_ci += 1
         self.cis.append(ci)
@@ -396,7 +397,6 @@ class Sembrador:
     # ── 1. zonas, clases ──────────────────────────────────────────────────────
     def zonas(self) -> None:
         filas, self.zona_id = [], {}
-        import uuid
         for code, nombre, desc, objetivo in ZONAS:
             zid = str(uuid.uuid4())
             self.zona_id[code] = zid
@@ -654,7 +654,6 @@ class Sembrador:
                 d = renov
 
     def volcar_cis(self) -> None:
-        from app.models.service_desk.cmdb import entorno_de_ci
         filas = []
         for ci in self.cis:
             vivo = ci.baja is None
@@ -718,7 +717,6 @@ class Sembrador:
 
     # ── 3. descubrimiento ─────────────────────────────────────────────────────
     def descubrimiento(self) -> None:
-        import uuid
         proveedores = []
         for tipo, nombre, anio, intervalo in (("vsphere", "vCenter Madrid", 2018, 360), ("kubernetes", "Clúster k8s producción", 2020, 60),
                                               ("aws", "AWS Organización", 2019, 240), ("azure", "Azure corporativo", 2021, 240),
@@ -760,7 +758,6 @@ class Sembrador:
 
     # ── 4. software ───────────────────────────────────────────────────────────
     def catalogo_software(self) -> None:
-        import uuid
         self.prod: dict[str, dict] = {}
         self.vers: dict[str, list[dict]] = {}
         filas, versiones = [], []
@@ -852,7 +849,6 @@ class Sembrador:
         self.r.insertar(M("sw_instance_relations"), [dict(r, created_by=None) for r in rel])
 
     def _nueva_inst(self, clave, ci: CI, nombre, entorno=None, extra=None):
-        import uuid
         retraso = self.rng.choices((0, 1, 2), (70, 22, 8))[0]
         v = self.version_en(clave, ci.alta, retraso)
         if not v:
@@ -930,7 +926,6 @@ class Sembrador:
                                 details=f"{destino['name'].split(' en ')[0]} · esquema {i['_ci'].servicio}", created_at=i["created_at"]))
 
     def componentes_y_sbom(self) -> None:
-        import uuid
         sboms, comps = [], []
         for clave, info in self.prod.items():
             if not clave.startswith("propio:") or info.get("pila") == "sap":
@@ -962,7 +957,6 @@ class Sembrador:
         self.r.insertar(M("sw_components"), comps)
 
     def vulnerabilidades(self) -> None:
-        import uuid
         self.vulns: list[dict] = []
         afect = []
         n = 90000
@@ -1048,7 +1042,6 @@ class Sembrador:
         return estado, resolucion, cerrado
 
     def _hallazgo(self, i: dict, v: dict, vistos: set, acc: dict) -> None:
-        import uuid
         ci: CI = i["_ci"]
         if i["version_id"] not in v["_afectadas"]:
             return
@@ -1265,7 +1258,6 @@ class Sembrador:
         self._renovaciones()
 
     def _contratos_y_licencias(self) -> tuple[list, list]:
-        import uuid
         fab_prov = {}
         contratos, licencias = [], []
         for fab in sorted({x[8] for x in LICENCIAS}):
@@ -1322,7 +1314,6 @@ class Sembrador:
 
     def _portatiles_alm(self, n: int, activos: list, asign: list, instal: list) -> int:
         """Portátiles con su asignación y el software OEM instalado; devuelve el último número de etiqueta."""
-        import uuid
         for ci, p, modelo in self.portatiles:
             n += 1
             aid = str(uuid.uuid4())
@@ -1358,7 +1349,6 @@ class Sembrador:
         return n
 
     def _equipos_cpd(self, n: int, activos: list) -> None:
-        import uuid
         for ci in [c for c in self.cis if c.tipo in ("server", "network", "storage")]:
             n += 1
             aid = str(uuid.uuid4())
@@ -1423,7 +1413,6 @@ class Sembrador:
 
     # ── 6. página de estado y versiones ───────────────────────────────────────
     def estado_y_versiones(self) -> None:
-        import uuid
         comps, incs = [], []
         for i, (nombre, grupo, s) in enumerate(COMPONENTES_ESTADO):
             ci = self.servicios.get(s) or self.saas.get(s)
@@ -1501,7 +1490,6 @@ class Sembrador:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.models.service_desk.cmdb import ConfigurationItem
     if db.execute(select(ConfigurationItem.id).where(ConfigurationItem.organization_id == ctx.org_id,
                                                      ConfigurationItem.ci_class == "servicio_negocio").limit(1)).first():
         print("  historia.p66: la CMDB de la historia ya existe; nada que sembrar")

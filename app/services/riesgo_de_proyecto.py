@@ -26,6 +26,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.cab import ProjectRiskScore
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ def _previsiones(db: Session, proyectos: list) -> dict:
     for org, ids in por_empresa.items():
         try:
             crudas = ml_trainer.predict_projects(db, ids, org, is_superadmin=True)
-        except Exception:  # noqa: BLE001 - sin previsión el riesgo sigue teniendo su estado actual
+        except Exception:  # sin previsión el riesgo sigue teniendo su estado actual
             logger.warning("riesgo de proyecto: sin previsión para %s proyectos", len(ids), exc_info=True)
             crudas = {}
         salida.update({pid: _prevision(crudas.get(pid) or {}) for pid in ids})
@@ -77,6 +78,7 @@ def calcular(db: Session, proyecto) -> dict:
 
 def calcular_en_bloque(db: Session, proyectos: list) -> dict:
     """``{project_id: los dos componentes y el semáforo}`` con un número fijo de consultas (no guarda)."""
+    # import tardío: ciclo con app.services.cab_service.riesgo
     from app.services.cab_service.riesgo import compute_risk_score, datos_de_riesgo
     if not proyectos:
         return {}
@@ -129,7 +131,6 @@ def ultima(db: Session, proyecto_id: str) -> Optional[ProjectRiskScore]:
 
 def ultimas(db: Session, proyecto_ids: list) -> dict:
     """``{project_id: fila}`` con la última fila de cada proyecto, en una consulta (PENDIENTE 79)."""
-    from sqlalchemy import func
     if not proyecto_ids:
         return {}
     orden = func.row_number().over(partition_by=ProjectRiskScore.project_id,
@@ -153,6 +154,7 @@ def de_fila(fila: ProjectRiskScore) -> dict:
 
 def vigente(db: Session, proyecto, *, refrescar: bool = False, confirmar: bool = True) -> dict:
     """LA fuente del riesgo de un proyecto: la fila reciente o, si caducó, un cálculo nuevo guardado."""
+    # import tardío: ciclo con app.services.cab_service.riesgo
     from app.services.cab_service.riesgo import _ajustes_de_riesgo
     minutos = _ajustes_de_riesgo(db, proyecto.organization_id).RISK_CACHE_MINUTES
     previa = ultima(db, proyecto.id)
@@ -170,6 +172,7 @@ def vigentes(db: Session, proyectos: list, *, refrescar: bool = False, confirmar
     en una consulta (PENDIENTE 79: la cartera hacía una por proyecto) y recalculando juntos los que no tienen fila
     fresca (15-12-2026; antes, uno a uno). Si el cálculo conjunto falla, uno a uno: el valor del que no se pueda
     calcular es su excepción y quien llama decide."""
+    # import tardío: ciclo con app.services.cab_service.riesgo
     from app.services.cab_service.riesgo import _ajustes_de_riesgo
     previas = ultimas(db, [p.id for p in proyectos])
     minutos: dict = {}
@@ -190,7 +193,7 @@ def _recalcular(db: Session, proyectos: list, confirmar: bool) -> dict:
     """``{project_id: riesgo nuevo}``, guardado."""
     try:
         nuevos = calcular_en_bloque(db, proyectos)
-    except Exception:  # noqa: BLE001 - un proyecto con datos malos no deja a los demás sin riesgo
+    except Exception:  # un proyecto con datos malos no deja a los demás sin riesgo
         logger.warning("riesgo de proyecto: el cálculo conjunto falló; se calcula uno a uno", exc_info=True)
         return _uno_a_uno(db, proyectos, confirmar)
     ahora = datetime.now(timezone.utc).isoformat()[:16]
@@ -206,7 +209,7 @@ def _uno_a_uno(db: Session, proyectos: list, confirmar: bool) -> dict:
     for p in proyectos:
         try:
             salida[p.id] = vigente(db, p, refrescar=True, confirmar=confirmar)
-        except Exception as e:  # noqa: BLE001 - quien llama decide (la cartera cuenta el proyecto sin datos)
+        except Exception as e:  # quien llama decide (la cartera cuenta el proyecto sin datos
             logger.debug("riesgo de proyecto: sin cálculo para %s", p.id, exc_info=True)
             salida[p.id] = e
     return salida

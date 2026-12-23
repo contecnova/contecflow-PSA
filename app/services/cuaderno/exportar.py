@@ -15,6 +15,8 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cuaderno import acceso, contenido
 from app.services.cuaderno.acceso import LEER
+from app.models.cuaderno import Notebook, NotebookPage, NotebookSection
+from app.services.cuaderno.servicio import etiquetas
 
 FORMATOS = {"md": "text/markdown; charset=utf-8", "pdf": "application/pdf"}
 
@@ -47,7 +49,6 @@ def _en_orden(paginas: list) -> list:
 
 def paginas_de(db: Session, usuario, tipo: str, oid: str) -> tuple[str, list]:
     """(título, [(página, nivel)]) legibles de lo pedido."""
-    from app.models.cuaderno import NotebookPage, NotebookSection
     if tipo == "page":
         p, _ = acceso.pagina(db, usuario, oid, LEER)
         return p.title or "—", [(p, 0)]
@@ -56,7 +57,6 @@ def paginas_de(db: Session, usuario, tipo: str, oid: str) -> tuple[str, list]:
         filas = db.query(NotebookPage).filter(NotebookPage.section_id == s.id, NotebookPage.deleted_at.is_(None)).all()
         return s.title, _en_orden(filas)
     if tipo == "notebook":
-        from app.models.cuaderno import Notebook
         if not _es_cuaderno_visible(db, usuario, oid):
             raise error(404, "no_encontrado", que="cuaderno")
         nb = db.get(Notebook, oid)
@@ -75,7 +75,6 @@ def paginas_de(db: Session, usuario, tipo: str, oid: str) -> tuple[str, list]:
 
 
 def _es_cuaderno_visible(db: Session, usuario, oid: str) -> bool:
-    from app.models.cuaderno import Notebook, NotebookSection
     nb = db.get(Notebook, oid)
     if nb is None:
         return False
@@ -87,7 +86,6 @@ def _es_cuaderno_visible(db: Session, usuario, oid: str) -> bool:
 
 
 def _mapa_de_etiquetas(db: Session, usuario) -> dict:
-    from app.services.cuaderno.servicio import etiquetas
     return {e["key"]: e["label"] for e in etiquetas(db, usuario)}
 
 
@@ -111,8 +109,10 @@ def exportar(db: Session, usuario, tipo: str, oid: str, formato: str) -> tuple[b
     if formato not in FORMATOS:
         raise error(422, "cuaderno_formato_no_valido")
     titulo, paginas = paginas_de(db, usuario, tipo, oid)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     idioma = idioma_de_salida(db, user_id=usuario.id, org_id=getattr(usuario, "organization_id", None))
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion
     marca = marca_de_organizacion(db, getattr(usuario, "organization_id", None))
     datos = generar(paginas, titulo, formato, _mapa_de_etiquetas(db, usuario), idioma, marca)

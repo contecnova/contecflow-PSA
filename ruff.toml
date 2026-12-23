@@ -31,7 +31,7 @@ ignore = [
 
 # Los tests usan assert por definición, y credenciales de prueba embebidas.
 [lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "S108"]
+"tests/**" = ["S101", "S105", "S106", "S108", "S608"]  # S608: SQL de prueba con nombres de tabla del propio test
 "e2e/**" = ["S101", "S110", "S105", "S106", "S108"]
 "app/db/seed_parts/**" = ["S105", "S106"]  # datos de demo
 # PENDIENTE 70 (10-12-2026): S608 en módulos que generan DDL o SQL de mantenimiento con
@@ -44,3 +44,11 @@ ignore = [
 "app/services/analitica/catalogo/vistas.py" = ["S608"]
 "app/services/analitica/motor/almacen.py" = ["S608"]
 "app/services/conocimiento/vectores_pg.py" = ["S608"]
+# 23-12-2026: herramientas de desarrollo que manejan Docker local. Llaman a `docker` por su nombre (S607/S606, el
+# ejecutable del PATH de quien lo lanza), comprueban si un puerto se publica en todas las interfaces (S104, es un
+# aviso de seguridad, no un bind) y la copia de volumen arma SQL con nombres de tabla de su propio catálogo (S608) y
+# (también `docker_stack`, con identificadores de su propia lista) y usa `/tmp` DENTRO del contenedor desechable (S108).
+"scripts/docker_stack.py" = ["S104", "S606", "S607", "S608"]
+"scripts/e2e.py" = ["S607"]       # lanza `npx`/`npm` del PATH
+"scripts/release.py" = ["S607"]   # lanza `git` del PATH
+"scripts/datos_de_volumen.py" = ["S108", "S607", "S608"]

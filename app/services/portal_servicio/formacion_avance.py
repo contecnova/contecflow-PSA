@@ -16,6 +16,9 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.models.training import Certification, Course, CourseEnrollment, CourseStatus
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION
+from app.models.client_portal import ClientUser
+from app.services.textos_de_salida import texto
 
 
 def _estado(e: CourseEnrollment) -> str:
@@ -147,7 +150,6 @@ def _cerrar_rutas(db, cliente) -> None:
 
 
 def emitir_certificado(db, cliente, e: CourseEnrollment, c: Course, nota: Optional[int]) -> Certification:
-    from app.services.textos_de_salida import texto
     org = cliente.organization_id
     meses = c.validez_meses if c.validez_meses is not None else int(
         comun.ajustes(db, org).PORTAL_FORMACION_CERTIFICADO_MESES or 0)
@@ -198,7 +200,6 @@ def pdf_certificado(db, cliente, codigo: str) -> tuple[bytes, str]:
 
 def equipo(db, cliente) -> dict:
     """Avance de los usuarios de su empresa (solo el papel `responsable_formacion`)."""
-    from app.models.client_portal import ClientUser
     comun.exigir_papel(db, cliente, comun.PAPEL_FORMACION)
     client_id = comun.cliente_de(db, cliente)
     hoy = comun.hoy()
@@ -206,7 +207,7 @@ def equipo(db, cliente) -> dict:
              .join(ClientUser, ClientUser.id == CourseEnrollment.client_user_id)
              .filter(CourseEnrollment.organization_id == cliente.organization_id,
                      CourseEnrollment.client_id == client_id, Course.estado_publicacion == "publicado")
-             .order_by(ClientUser.full_name, Course.title).limit(5000).all())
+             .order_by(ClientUser.full_name, Course.title).limit(MAX_EXPORTACION_POR_PETICION).all())
     personas: dict[str, dict] = {}
     for e, c, u in filas:
         p = personas.setdefault(u.id, {"nombre": u.full_name, "correo": u.email, "asignadas": 0, "completadas": 0,

@@ -56,7 +56,7 @@ describe('incidencia 5: idioma por defecto', () => {
     expect(idiomaInicialDelPortal()).toBe('en')
     vi.stubGlobal('navigator', { language: 'de-DE', languages: ['de-DE'] })
     expect(idiomaInicialDelPortal()).toBe('de')
-    localStorage.setItem('client_user', JSON.stringify({ language: 'it' }))
+    localStorage.setItem('portal_sesion', JSON.stringify({ language: 'it' }))   // PENDIENTE 150
     expect(idiomaInicialDelPortal()).toBe('it')
   })
 })

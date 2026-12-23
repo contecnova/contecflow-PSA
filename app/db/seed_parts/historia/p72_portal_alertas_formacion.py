@@ -24,6 +24,21 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select, update
+from app.db.seed_parts.historia._util_c import ajustar_numeracion, cargar_base, fichero, ya_hay
+from app.models.billing_reports import ApprovalDecision, ApprovalRequest, ApprovalStep, ApprovalWorkflow
+from app.models.client_portal import ClientUser
+from app.models.portal_alertas import AcuseDeAlerta, AlertaDelPortal
+from app.models.portal_autoservicio import (
+    ComentarioDeDocumento,
+    IntegracionDelCliente,
+    PapelDelPortal,
+    PeticionDelPortal,
+    PrimerAcceso,
+    ReservaDelPortal,
+)
+from app.models.portal_formacion import AsignacionDeFormacion, ReglaDeFormacion
+from app.models.project import Project
+from app.models.training import Certification, Course, CourseEnrollment, CourseStatus
 
 ORDEN = 72
 
@@ -129,7 +144,6 @@ def _dt(d: date, hora: int = 9) -> datetime:
 
 def _cuentas(db, ctx) -> dict[str, list]:
     """{client_id: [(id, nombre, alta)]} de los usuarios del portal activos con empresa cliente."""
-    from app.models.client_portal import ClientUser
     salida: dict[str, list] = {}
     for cu in db.execute(select(ClientUser.id, ClientUser.full_name, ClientUser.client_org_id, ClientUser.created_at)
                          .where(ClientUser.organization_id == ctx.org_id, ClientUser.client_org_id.isnot(None),
@@ -159,7 +173,6 @@ def _papeles(ctx, cuentas) -> tuple[list[dict], dict, dict]:
 
 
 def _alertas(db, ctx, cuentas, equipo, aprobadores, recuento) -> list[str]:
-    from app.models.portal_alertas import AcuseDeAlerta, AlertaDelPortal
     wf = _flujo(db, ctx)
     filas, acuses = [], []
     clientes = list(cuentas)
@@ -254,7 +267,6 @@ def _alertas(db, ctx, cuentas, equipo, aprobadores, recuento) -> list[str]:
                        "decision": "rejected", "decided_at": _dt(ctx.hoy - timedelta(days=4)),
                        "note": rechazada["nota_aprobacion"]})
     pendientes.append(rechazada)
-    from app.models.billing_reports import ApprovalDecision, ApprovalRequest
     recuento["approval_requests"] = len(ctx.insertar_masivo(db, ApprovalRequest, solicitudes))
     recuento["portal_alertas"] += len(ctx.insertar_masivo(db, AlertaDelPortal, pendientes))
     recuento["approval_decisions"] = len(ctx.insertar_masivo(db, ApprovalDecision, decisiones))
@@ -276,7 +288,6 @@ def _solicitud(wf: str, f: dict, solicitante, estado: str, cuando) -> dict:
 
 def _flujo(db, ctx) -> str:
     """El flujo de aprobación de alertas del portal (un paso, rol administrador); lo crea si no hay."""
-    from app.models.billing_reports import ApprovalStep, ApprovalWorkflow
     wf = db.execute(select(ApprovalWorkflow.id).where(ApprovalWorkflow.organization_id == ctx.org_id,
                                                       ApprovalWorkflow.entity_type == "portal_alerta",
                                                       ApprovalWorkflow.is_active.is_(True))).scalar()
@@ -295,7 +306,7 @@ def _flujo(db, ctx) -> str:
 
 def _ficheros_de_cursos(ctx) -> dict[str, tuple[str, str, str, str]]:
     """Ficheros pequeños de los contenidos con fichero (vía `s3_service`): {código: (clave, nombre, mime, sha)}."""
-    from app.db.seed_parts.historia._util_c import fichero
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.portal_servicio import comun
     salida = {}
     for codigo, tipo, titulo, *_ in CURSOS:
@@ -339,7 +350,6 @@ def _filas_de_cursos(ctx, equipo, aprobadores, inicio) -> list[dict]:
 
 
 def _asignaciones_y_reglas(db, ctx, cuentas, curso, equipo, inicio, recuento) -> None:
-    from app.models.portal_formacion import AsignacionDeFormacion, ReglaDeFormacion
     clientes = list(cuentas)
     # Asignaciones en los 4 niveles.
     asig = [
@@ -383,7 +393,6 @@ def _cursos_de(ctx, cu_id, client_id, formacion_resp) -> dict:
 
 def _inscripciones(db, ctx, cuentas, curso, formacion_resp, inicio, recuento) -> None:
     """Inscripciones con avance y certificados (por usuario del portal)."""
-    from app.models.training import Certification, CourseEnrollment, CourseStatus
     inscripciones, certificados = [], []
     n_cert = 0
     for client_id, us in cuentas.items():
@@ -421,7 +430,6 @@ def _inscripciones(db, ctx, cuentas, curso, formacion_resp, inicio, recuento) ->
 
 
 def _formacion(db, ctx, cuentas, formacion_resp, equipo, aprobadores, recuento) -> None:
-    from app.models.training import Course
     inicio = max(ctx.inicio, date(2025, 9, 1))
     filas = _filas_de_cursos(ctx, equipo, aprobadores, inicio)
     ids = ctx.insertar_masivo(db, Course, filas)
@@ -432,7 +440,6 @@ def _formacion(db, ctx, cuentas, formacion_resp, equipo, aprobadores, recuento) 
 
 
 def _peticiones(db, ctx, cuentas, admins, equipo, recuento) -> None:
-    from app.models.portal_autoservicio import PeticionDelPortal
     estados = ("hecha", "hecha", "hecha", "rechazada", "en_curso", "pendiente", "pendiente_cliente", "cancelada")
     peticiones, n = [], 0
     for client_id, us in cuentas.items():
@@ -470,7 +477,6 @@ def _peticiones(db, ctx, cuentas, admins, equipo, recuento) -> None:
 
 def _reservas(db, ctx, cuentas, equipo, recuento) -> None:
     """Reservas (pasadas confirmadas y próximas solicitadas)."""
-    from app.models.portal_autoservicio import ReservaDelPortal
     reservas = []
     for client_id, us in list(cuentas.items())[:12]:
         for k in range(3):
@@ -487,8 +493,7 @@ def _reservas(db, ctx, cuentas, equipo, recuento) -> None:
 
 def _comentarios(db, ctx, cuentas, equipo, recuento) -> None:
     """Comentarios en documentos compartidos (visibles al cliente) de sus proyectos."""
-    from app.models.portal_autoservicio import ComentarioDeDocumento
-    from app.models.project import Project
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.client_portal_service.documentos import documentos_de_proyectos
     proyectos: dict[str, list] = {}
     for pid, cid in db.execute(select(Project.id, Project.client_id).where(
@@ -510,7 +515,6 @@ def _comentarios(db, ctx, cuentas, equipo, recuento) -> None:
 
 def _integraciones_y_primer_acceso(db, ctx, cuentas, admins, recuento) -> None:
     """Integraciones (APAGADAS: la demo no llama a nadie) y primer acceso guiado."""
-    from app.models.portal_autoservicio import IntegracionDelCliente, PrimerAcceso
     integraciones = [{"client_id": c, "tipo": t, "nombre": f"Canal de avisos ({t})",
                       "url": f"https://hooks.example.com/{t}/{i}", "eventos": ["alerta", "peticion"], "activa": False,
                       "creado_por": admins[c]}
@@ -534,9 +538,6 @@ def _autoservicio(db, ctx, cuentas, admins, equipo, recuento) -> None:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.db.seed_parts.historia._util_c import ajustar_numeracion, cargar_base, ya_hay
-    from app.models.portal_alertas import AlertaDelPortal
-    from app.models.portal_autoservicio import PapelDelPortal
     if ya_hay(db, ctx, AlertaDelPortal, AlertaDelPortal.codigo == "ALR-0001"):
         return {}
     cuentas = _cuentas(db, ctx)

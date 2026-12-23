@@ -20,6 +20,11 @@ from sqlalchemy import func
 from app.services.analitica.ajustes import ajuste
 from app.services.formato_regional import resolver_idioma
 from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
+from app.core.codigos_de_error import error
+from app.core.idioma_de_la_peticion import actual
+from app.db.session import sin_filtro_de_tenant
+from app.models.ai_providers import AIUsageLog
+from app.models.analitica import AnaliticaPregunta
 
 #: Módulo de IA del motor (`MODULOS_DE_IA`): ruta de proveedor, interruptor y registro de uso.
 MODULO_IA = "analitica"
@@ -52,12 +57,10 @@ def ajustes_pregunta(db, org: str) -> AjustesPregunta:
 
 def idioma_valido(idioma: Optional[str]) -> str:
     """`idioma` si es de operador; si no, la cadena (petición → instalación), PENDIENTE 64."""
-    from app.core.idioma_de_la_peticion import actual
     return resolver_idioma(idioma, actual(), admitidos=IDIOMAS)
 
 
 def preguntas_ultimo_minuto(db, org: str, user_id: str) -> int:
-    from app.models.analitica import AnaliticaPregunta
     desde = datetime.now(timezone.utc) - timedelta(seconds=60)
     return int(db.query(func.count(AnaliticaPregunta.id)).filter(
         AnaliticaPregunta.organization_id == org, AnaliticaPregunta.user_id == user_id,
@@ -66,25 +69,21 @@ def preguntas_ultimo_minuto(db, org: str, user_id: str) -> int:
 
 def comprobar_ritmo(db, org: str, user_id: str, ajustes: AjustesPregunta) -> None:
     """429 `analitica_limite_por_minuto` si la persona pasó su cuota (0 = sin límite)."""
-    from app.core.codigos_de_error import error
     if ajustes.por_minuto and preguntas_ultimo_minuto(db, org, user_id) >= ajustes.por_minuto:
         raise error(429, "analitica_limite_por_minuto", {"Retry-After": "60"}, n=ajustes.por_minuto)
 
 
 def gasto_de_hoy(db, org: str) -> float:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.ai_providers import AIUsageLog
     inicio = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     with sin_filtro_de_tenant(db):
         return float(db.query(func.sum(AIUsageLog.cost_usd)).filter(
             AIUsageLog.organization_id == org, AIUsageLog.module == MODULO_IA,
-            AIUsageLog.created_at >= inicio, AIUsageLog.success == True,  # noqa: E712  comparación SQL
+            AIUsageLog.created_at >= inicio, AIUsageLog.success == True,  # comparación SQL
         ).scalar() or 0)
 
 
 def comprobar_gasto(db, org: str, ajustes: AjustesPregunta) -> None:
     """429 `analitica_tope_de_gasto` si la empresa llegó a su tope diario del motor (0 = sin tope)."""
-    from app.core.codigos_de_error import error
     if ajustes.gasto_diario > 0 and gasto_de_hoy(db, org) >= ajustes.gasto_diario:
         raise error(429, "analitica_tope_de_gasto", tope=f"{ajustes.gasto_diario:.2f}")
 

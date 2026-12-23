@@ -8,7 +8,7 @@
  */
 import type { AxiosResponse } from 'axios'
 import api from './_core'
-import { todasLasPaginas } from './todasLasPaginas'
+import { FULL_LIST_SIZE } from '../../constants/pagination'
 import type { UserPublic } from './users'
 
 /** `TaskStatus` (app/schemas/common_enums.py). */
@@ -107,11 +107,25 @@ export interface TaskListParams {
   sprint_id?: string
   /** PENDIENTE 79: `activos`, `archivados` o `todos` (`FiltroArchivado` del kit); sin él, el servidor decide. */
   archivo?: 'activos' | 'archivados' | 'todos'
+  /** PENDIENTE 138: orden en el servidor (`title`, `code`, `status`, `priority`, `estimated_hours`, `due_date`,
+   *  `created_at`, `project_id`, `assignee.full_name`; con «-» delante, descendente). */
+  sort?: string
   /** Alias viejo de `page_size`. */
   limit?: number
   page?: number
   page_size?: number
 }
+
+/** `GET /tasks/summary` (PENDIENTE 138): recuentos de TODAS las tareas con los filtros, agregados en el servidor. */
+export interface ResumenDeTareas {
+  total: number
+  por_estado: Record<string, number>
+  vencidas: number
+}
+
+/** Filtros que acepta `GET /tasks/summary` (los de la lista menos orden, fechas y página). */
+export type FiltrosDeResumenDeTareas = Omit<TaskListParams, 'sort' | 'limit' | 'page' | 'page_size' | 'due_date_from'
+  | 'due_date_to' | 'ventana_desde' | 'ventana_hasta' | 'con_fechas'>
 
 /** `TaskCreate` (app/schemas/tasks.py). */
 export interface TaskCreatePayload {
@@ -192,9 +206,17 @@ export interface MovementLogEntry {
 }
 
 export const tasksApi = {
-  list: (params?: TaskListParams): Promise<AxiosResponse<TaskListItem[]>> =>
-    // Auditoría 2026-11: sin `page`, todas las páginas (antes, solo las 50 primeras).
-    todasLasPaginas('/tasks', params as Record<string, unknown> | undefined),
+  /** UNA petición (PENDIENTE 138): la página pedida o, sin `page_size`/`limit`, la primera de `FULL_LIST_SIZE` (el
+   *  máximo de `/tasks`). El total real va en `meta.total` / `X-Total-Count`: quien enseña una lista larga pide por
+   *  páginas (`useListaPaginada`) y los recuentos salen de `resumen`. Antes, sin `page`, se recorrían todas las
+   *  páginas (`todasLasPaginas`: 191 peticiones medidas en `/tasks` con la demo, docs/RENDIMIENTO.md). */
+  list: (params?: TaskListParams): Promise<AxiosResponse<TaskListItem[]> & { meta?: { total?: number } }> =>
+    api.get('/tasks', {
+      params: params?.page_size || params?.limit ? params : { ...params, page: params?.page ?? 1, page_size: FULL_LIST_SIZE },
+    }),
+
+  resumen: (params?: FiltrosDeResumenDeTareas): Promise<ResumenDeTareas> =>
+    api.get('/tasks/summary', { params }).then((r: { data: ResumenDeTareas }) => r.data),
 
   kanban: (projectId: string): Promise<AxiosResponse<KanbanResponse>> =>
     api.get(`/tasks/kanban/${projectId}`),

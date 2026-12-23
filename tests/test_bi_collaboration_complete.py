@@ -439,10 +439,26 @@ class TestBiCollaborationNotifications:
                 assert rows[0].read_at is not None
 
     def test_mark_notification_as_unread(self, client, admin_token, db):
-        """Marking a notification as unread should clear read_at."""
-        # This would require a notification to already exist
-        # Testing the API contract
-        pass
+        """Marking a notification as unread should clear read_at (PENDIENTE 113: antes era un `pass`)."""
+        from datetime import datetime, timezone
+
+        from app.models.user import User
+        from app.services.bi_collaboration_service._comun import RECURSO_PANEL
+
+        admin = db.query(User).filter(User.username == "admin").one()
+        aviso = DashboardNotification(organization_id=admin.organization_id, user_id=admin.id,
+                                      resource=f"{RECURSO_PANEL}.no_leido_113", title="Aviso de panel",
+                                      is_read=True, read_at=datetime.now(timezone.utc))
+        db.add(aviso)
+        db.commit()
+
+        res = client.patch(f"/api/v1/bi/collaboration/notifications/{aviso.id}",
+                           headers=auth(admin_token), json={"is_read": False})
+        assert res.status_code == 200, res.text
+        db.expire_all()
+        fila = db.query(DashboardNotification).filter(DashboardNotification.id == aviso.id).one()
+        assert fila.is_read is False
+        assert fila.read_at is None
 
 
 class TestBiCollaborationSharedViews:

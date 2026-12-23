@@ -36,6 +36,10 @@ from sqlalchemy.orm import Session
 
 from app.models.horas_extra import PeticionDeHorasExtra
 from app.services.horario import tramos as tr
+from app.models.imputation import Imputation
+from app.models.user import User
+from app.services.horario import efectivo as hor
+from app.services.horas_extra import config
 
 VIVOS = ("pendiente", "aprobada")
 EPS = 1e-6
@@ -61,7 +65,6 @@ def clase_de(dia) -> str:
 
 
 def dia(db: Session, user_id: str, fecha: date):
-    from app.services.horario import efectivo as hor
     return hor.dia(db, user_id, fecha)
 
 
@@ -89,7 +92,6 @@ def medir(db: Session, p) -> dict:
 # ── Imputado frente a horario ────────────────────────────────────────────────
 
 def imputado(db: Session, user_id: str, fecha: date, excluir_imputacion: Optional[str] = None) -> float:
-    from app.models.imputation import Imputation
     q = db.query(func.sum(Imputation.hours)).filter(Imputation.user_id == user_id, Imputation.date == fecha,
                                                     Imputation.is_active.is_(True))
     if excluir_imputacion:
@@ -163,7 +165,6 @@ def _fin_y_inicio(d) -> tuple[Optional[int], Optional[int]]:
 
 def descanso(db: Session, user_id: str, fecha: date, franja: Optional[tr.Tramo], horas: float) -> Optional[float]:
     """Menor descanso (horas) alrededor del día con las horas extra; None si no se puede medir."""
-    from app.services.horario import efectivo as hor
     dias = (hor.horarios(db, [user_id], fecha - timedelta(days=1), fecha + timedelta(days=1)) or {}).get(user_id, {})
     ini, fin = _fin_y_inicio(dias.get(fecha))
     if franja is not None:
@@ -198,8 +199,6 @@ def descanso(db: Session, user_id: str, fecha: date, franja: Optional[tr.Tramo],
 
 
 def dias_seguidos(db: Session, user_id: str, fecha: date, ventana: int = 21) -> int:
-    from app.models.imputation import Imputation
-    from app.services.horario import efectivo as hor
     desde, hasta = fecha - timedelta(days=ventana), fecha + timedelta(days=ventana)
     plan = (hor.horarios(db, [user_id], desde, hasta) or {}).get(user_id, {})
     trabaja = {d for d, x in plan.items() if x.horas > 0}
@@ -237,7 +236,6 @@ def aplica(p, usuario, project_id: Optional[str]) -> bool:
 
 
 def consumo_de(db: Session, p, fecha: date, excluir_id: Optional[str] = None) -> float:
-    from app.models.user import User
     a, b = _rango_de(p, fecha)
     q = db.query(PeticionDeHorasExtra).filter(PeticionDeHorasExtra.estado.in_(VIVOS),
                                               PeticionDeHorasExtra.fecha >= a, PeticionDeHorasExtra.fecha <= b)
@@ -253,7 +251,6 @@ def consumo_de(db: Session, p, fecha: date, excluir_id: Optional[str] = None) ->
 
 def consumos_de(db: Session, presupuestos: list, fecha: date) -> dict:
     """{presupuesto: horas consumidas} de muchos presupuestos, con una sola lectura de peticiones (PENDIENTE 89)."""
-    from app.models.user import User
     if not presupuestos:
         return {}
     rangos = {p.id: _rango_de(p, fecha) for p in presupuestos}
@@ -276,7 +273,6 @@ def consumos_de(db: Session, presupuestos: list, fecha: date) -> dict:
 
 def presupuesto_restante(db: Session, usuario, fecha: date, project_id: Optional[str], horas_esta: float,
                          excluir_id: Optional[str] = None) -> tuple[Optional[float], list]:
-    from app.services.horas_extra import config
     detalle = []
     for p in config.presupuestos(db, solo_activos=True):
         if p.anio is not None and p.anio != fecha.year:
@@ -296,8 +292,6 @@ def presupuesto_restante(db: Session, usuario, fecha: date, project_id: Optional
 def excesos(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[str]] = None,
             tolerancia_min: int = 0) -> list[dict]:
     """Días con imputación por encima del horario en [desde, hasta]."""
-    from app.models.imputation import Imputation
-    from app.services.horario import efectivo as hor
     q = db.query(Imputation.user_id, Imputation.date, func.sum(Imputation.hours)).filter(
         Imputation.date >= desde, Imputation.date <= hasta, Imputation.is_active.is_(True))
     ids = set(user_ids) if user_ids is not None else None

@@ -14,7 +14,6 @@ import logging
 
 import json
 import uuid
-from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -25,12 +24,16 @@ from app.core.escalas import (
 
 from app.models.settings import AppSetting
 from app.core.codigos_de_error import error, ErrorConCodigo
+from app.models.user import User
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 _KEY_PLANS = "sd.change_rollout.plans"
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _get(db: Session, org_id: Optional[str]) -> dict:
@@ -159,9 +162,7 @@ def approve_plan(db: Session, *, org_id: Optional[str], plan_id: str, approver_u
     if plan_id not in plans:
         raise ErrorConCodigo("no_encontrado", detail=f"Plan '{plan_id}' not found", que="plan")
     # Segunda auditoría 2026-11: quien crea el plan no lo aprueba (SoD).
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     if approver is None:
-        from app.models.user import User
         approver = db.get(User, approver_user_id)
     if approver is not None:
         exigir_que_no_sea_suyo(db, plans[plan_id].get("created_by"), approver, "rollout_plan", plan_id)

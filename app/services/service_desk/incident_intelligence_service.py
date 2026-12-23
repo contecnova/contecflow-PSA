@@ -32,9 +32,13 @@ logger = logging.getLogger(__name__)
 # Auditoria 2026-09: el mismo accesor estaba escrito aqui y en
 # `alert_correlation_service`. Ahora es uno solo; el alias conserva el nombre
 # local para no tocar los dos sitios de llamada.
-from app.services.service_desk.ticket_category import (  # noqa: E402
+from app.services.service_desk.ticket_category import (
     ticket_category as _ticket_category_value,
 )
+import hashlib
+from app.services.conocimiento.vectores import codificar_uno_o_trigramas, coseno
+from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
+from app.services.textos_guardados import en_idioma, por_clave
 
 
 #: Umbral por defecto si no se puede leer el de la empresa (`threshold_auto`).
@@ -55,14 +59,12 @@ def _cosine_similarity(v1: list[float], v2: list[float]) -> float:
 
     D-31 (DUPLICADOS.md, 30-11-2026): la única, `conocimiento.vectores.coseno`.
     """
-    from app.services.conocimiento.vectores import coseno
     return coseno(v1, v2)
 
 
 def _embed_text(text: str) -> list[float]:
     """Vector del texto: el modelo local del servicio único de vectores o, sin modelo,
     el respaldo de trigramas (D-31: los dos viven en `conocimiento.vectores`)."""
-    from app.services.conocimiento.vectores import codificar_uno_o_trigramas
     return codificar_uno_o_trigramas(text)
 
 
@@ -77,7 +79,6 @@ _CERROJO_DE_EMBEDDINGS = __import__("threading").Lock()
 
 def embedding_de_articulo(article) -> Optional[list[float]]:
     """Vector del articulo (titulo, resumen y cuerpo), de la cache si no ha cambiado."""
-    import hashlib
     text = f"{article.title or ''}\n{article.summary or ''}\n{article.body or ''}".strip()
     if not text:
         return None
@@ -147,6 +148,7 @@ def score_auto_resolution(db: Session, ticket: Ticket) -> dict:
     kb_article_id, kb_similarity, historical_rate, threshold (0-100) y blocked_by
     ('p1' | 'seguridad' | None).
     """
+    # import tardío: ciclo con app.services.service_desk.ai_auto_resolution_service
     from app.services.service_desk.ai_auto_resolution_service import (
         confianza_de_auto_resolucion,
         get_auto_resolution_config,
@@ -267,14 +269,13 @@ def deduplicate_new_ticket(
                 created_by=acting_user_id,
             ))
     except Exception as exc:
-        logger.debug("Could not create TicketLink for dedup: %s", exc)
+        logger.warning("Could not create TicketLink for dedup: %s", exc)
 
     # Migracion 192: antes en ingles fijo; ahora por clave, en el idioma de quien mira.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_guardados import en_idioma, por_clave
     clave_dup, params_dup = por_clave("historial.posible_duplicado", numero=parent.number or "")
     # Migracion 256: la linea va a la auditoria comun encadenada.
-    from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
     anotar_historial(
         db, ticket, "deduplication", "",
         en_idioma(clave_dup, idioma_de_salida(db, org_id=ticket.organization_id), numero=parent.number or "")[:500],

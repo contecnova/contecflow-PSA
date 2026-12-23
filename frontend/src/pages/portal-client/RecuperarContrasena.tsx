@@ -14,9 +14,9 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { KeyRound, Mail } from 'lucide-react'
-import { CLIENT_API, LangContext, TextosDeInterfazDelPortal, codigoDeAccesoDelPortal, useErrorDelPortal, useLang } from './portalClientContext'
+import { CLIENT_API, ProveedorDeIdiomaDelPortal, TextosDeInterfazDelPortal, codigoDeAccesoDelPortal, useErrorDelPortal, useLang } from './portalClientContext'
 import { PortalBanner, PortalButton, PortalCard, PortalField, PortalInput, PortalSection } from './PortalUI'
-import { idiomaInicialDelPortal } from '../../i18n/portalTranslations'
+import { idiomaInicialDelPortal } from '../../i18n/portalIdiomas'
 import { PieDeModal } from '../../components/ui'
 import './CambioDeContrasenaObligatorio.css'
 
@@ -207,12 +207,12 @@ function NuevaContrasena() {
 export default function PortalRestablecerContrasenaPage() {
   const [lang] = useState(idiomaInicial)
   return (
-    <LangContext.Provider value={lang}>
+    <ProveedorDeIdiomaDelPortal lang={lang}>
       <TextosDeInterfazDelPortal>
         <main className="u-stack-12 pcco-marco">
           <NuevaContrasena />
         </main>
       </TextosDeInterfazDelPortal>
-    </LangContext.Provider>
+    </ProveedorDeIdiomaDelPortal>
   )
 }

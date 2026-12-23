@@ -27,6 +27,13 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.core.config import settings
 from app.models.user import User
+from app.services.auth_service.tokens_y_cookies import (
+    create_ephemeral_token,
+    read_ephemeral_token,
+    revocar_sesiones_del_usuario,
+)
+from app.services.textos_de_salida import nombre_de_marca, texto
+from html import escape
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +61,10 @@ def _ttl() -> int:
 
 def _enviar(db: Session, user: User, para: str, clave: str, **params) -> bool:
     """Correo en el idioma de la persona, con el SMTP de su empresa (respaldo: el de la plataforma). No lanza."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
+    # import tardío: los tests sustituyen `enviar_correo`
     from app.services.notification_service import ServidorSmtp, enviar_correo
-    from app.services.textos_de_salida import nombre_de_marca, texto
     org = getattr(user, "organization_id", None)
     try:
         idioma = idioma_de_salida(db, user_id=user.id, org_id=org, preferido=getattr(user, "language", None))
@@ -73,10 +81,9 @@ def _enviar(db: Session, user: User, para: str, clave: str, **params) -> bool:
 
 def solicitar(db: Session, user: User, nuevo: str) -> dict:
     """Pide el cambio: enlace al correo nuevo y aviso al antiguo. No cambia el correo ni confirma la sesión."""
-    from html import escape
 
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.auth_service.tokens_y_cookies import create_ephemeral_token
     nuevo = _normalizar(nuevo)
     if not nuevo or nuevo == _normalizar(user.email):
         return {"pendiente": None, "enviado": False}
@@ -95,8 +102,8 @@ def solicitar(db: Session, user: User, nuevo: str) -> dict:
 
 def confirmar(db: Session, user: User, token: str, salvo_jti: Optional[str] = None) -> User:
     """Aplica el cambio si el token es de esta persona, sigue vigente y su correo no ha cambiado desde entonces."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.auth_service.tokens_y_cookies import read_ephemeral_token, revocar_sesiones_del_usuario
     datos = read_ephemeral_token(token or "", TIPO_DE_TOKEN)
     nuevo, _, huella = str(datos.get("challenge") or "").partition("|")
     if datos.get("sub") != user.id or not nuevo or huella != _huella(user.email):

@@ -17,6 +17,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.models.user import User
 from app.services import bi_anomaly_service as svc
 from sqlalchemy.orm import Session
@@ -54,7 +55,7 @@ class ChurnPredictIn(BaseModel):
 
 
 @router.get("/bi/anomaly/info", summary="Información sobre capacidades de detección de anomalías")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def anomaly_info(
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -68,7 +69,7 @@ def anomaly_info(
 
 
 @router.post("/bi/anomaly/detect", summary="Detectar anomalías en una serie temporal")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_ANALISIS)
 def detect_anomalies(
     request: Request,
     body: AnomalyDetectIn,
@@ -112,7 +113,7 @@ def detect_anomalies(
 
 
 @router.post("/bi/churn/predict", summary="Predicción de churn de clientes con LightGBM")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_PREGUNTA)
 def predict_churn(
     request: Request,
     body: ChurnPredictIn,

@@ -21,6 +21,9 @@ from app.services.auth_service.estado_efimero import (
 from app.services.auth_service._comun import logger
 from app.core.constantes import NOMBRE_COMPLETO_DEL_PRODUCTO
 from app.core.codigos_de_error import error
+from app.models.sessions import UserSession
+from app.services.notification_service import ServidorSmtp, construir_mensaje, entregar
+from app.services.textos_de_salida import texto
 
 
 # ── Base64url helpers ─────────────────────────────────────────────────────────
@@ -118,12 +121,10 @@ def issue_password_reset_token(user: User) -> str:
 
 def send_password_reset_email(recipient: str, reset_link: str, db: Optional[Session] = None, org_id: Optional[str] = None) -> None:
     # 30-11-2026: en el idioma de la petición (`X-Idioma` de la pantalla desde la que se pide).
-    from app.services.textos_de_salida import texto
     subject = texto("correo.restablecer.asunto", producto=NOMBRE_COMPLETO_DEL_PRODUCTO)
     body = texto("correo.restablecer.cuerpo", producto=NOMBRE_COMPLETO_DEL_PRODUCTO,
                  minutos=PASSWORD_RESET_TTL_SECONDS // 60, enlace=reset_link)
 
-    from app.services.notification_service import ServidorSmtp, construir_mensaje, entregar
     servidor = (ServidorSmtp.de_organizacion(db, org_id) if db is not None
                 else ServidorSmtp.del_entorno())
     remitente = servidor.remitente or servidor.user
@@ -147,7 +148,6 @@ def revocar_sesiones_del_usuario(db: Session, user_id: str, motivo: str,
     Auditoria 2026-11 (#22): cambiar o restablecer la contrasena no cerraba
     ninguna sesion: quien la tuviera robada seguia dentro hasta 30 dias.
     """
-    from app.models.sessions import UserSession
 
     ahora = datetime.now(timezone.utc)
     q = db.query(UserSession).filter(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))

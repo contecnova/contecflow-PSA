@@ -23,6 +23,11 @@ from app.services.sla_service import aware
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.service_desk import AgentGroup
+from app.models.user import User, UserOrganizationMembership
+from app.services.service_desk.historial_del_ticket import cambios_de_campo
+from app.services.service_desk.ticket_update_service import cambiar_prioridad
+from app.services.sla_service import log_history
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +105,6 @@ def validate_escalation_rule(payload: EscalationRuleIn) -> None:
 
 def _ids_de_usuarios_de_la_empresa(db: Session, org_id: Optional[str], ids) -> set[str]:
     """De `ids`, los de usuarios de `org_id` (empresa principal o pertenencia)."""
-    from app.models.user import User, UserOrganizationMembership
     ids = [str(i) for i in ids if i]
     if not ids or not org_id:
         return set()
@@ -111,7 +115,6 @@ def _ids_de_usuarios_de_la_empresa(db: Session, org_id: Optional[str], ids) -> s
 
 
 def _cola_de_la_empresa(db: Session, org_id: Optional[str], group_id: Optional[str]) -> bool:
-    from app.models.service_desk import AgentGroup
     if not group_id or not org_id:
         return False
     return db.query(AgentGroup.id).filter(AgentGroup.id == group_id,
@@ -201,7 +204,6 @@ def _fue_reabierto(db: Session, ticket: Ticket) -> bool:
     Migracion 256: los cambios de estado se leen del historial en la cadena
     comun (lineas importadas y eventos de estado marcados con su campo).
     """
-    from app.services.service_desk.historial_del_ticket import cambios_de_campo
     return any(antes in _CERRADOS and despues not in ESTADOS_DE_TICKET_CERRADOS
                for antes, despues in cambios_de_campo(db, ticket.id, "status"))
 
@@ -323,7 +325,7 @@ def _destinatarios_de_la_regla(db: Session, rule: EscalationRule, ticket: Ticket
         if not group_id:
             return []
         return [r[0] for r in db.query(AgentGroupMember.user_id).filter(
-            AgentGroupMember.group_id == group_id, AgentGroupMember.is_lead == True,  # noqa: E712
+            AgentGroupMember.group_id == group_id, AgentGroupMember.is_lead == True,
         ).all()]
     if rule.action == EscalationAction.notify_custom:
         try:
@@ -352,15 +354,12 @@ def _apply_rule_action(db: Session, rule: EscalationRule, ticket: Ticket,
             logger.warning("regla de escalado %s: cola %s ajena a la empresa del ticket; no se mueve",
                            rule.id, rule.target_group_id)
         elif ticket.assigned_group_id != rule.target_group_id:
-            from app.services.sla_service import log_history
             log_history(db, ticket.id, "assigned_group_id", ticket.assigned_group_id, rule.target_group_id)
             ticket.assigned_group_id = rule.target_group_id
             action_desc += f" -> {rule.target_group.name if rule.target_group else rule.target_group_id}"
     elif rule.action == EscalationAction.elevate_priority and rule.target_priority:
         old_priority = _v(ticket.priority)
-        from app.services.service_desk.ticket_update_service import cambiar_prioridad
         if cambiar_prioridad(db, ticket, TicketPriority(rule.target_priority)):
-            from app.services.sla_service import log_history
             log_history(db, ticket.id, "priority", old_priority, rule.target_priority)
         action_desc += f" {old_priority} -> {rule.target_priority}"
     destinatarios = _destinatarios_de_la_regla(db, rule, ticket)
@@ -385,7 +384,7 @@ def run_escalation_rules_engine(db: Session, ahora: Optional[datetime] = None) -
     now = ahora or datetime.now(timezone.utc)
     rules = (
         db.query(EscalationRule)
-        .filter(EscalationRule.is_active == True)  # noqa: E712
+        .filter(EscalationRule.is_active == True)
         .order_by(EscalationRule.sort_order)
         .all()
     )

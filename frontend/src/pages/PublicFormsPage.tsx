@@ -91,7 +91,7 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
   // selector el alta de un formulario de tareas daba siempre 400.
   const { data: proyectos = [] } = useQuery({
     queryKey: ['projects-minimal'],
-    queryFn: () => projectsApi.list().then(r => r.data),
+    queryFn: () => projectsApi.opciones(),
     enabled: f.form_type === 'task',
   })
 

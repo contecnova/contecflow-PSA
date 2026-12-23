@@ -57,7 +57,7 @@ class NatsBus(EventBus):
                         try:
                             q.put_nowait(event)
                         # intentional: best-effort fallback, log noise outweighs diagnostic value
-                        except asyncio.QueueFull:
+                        except asyncio.QueueFull:  # motivo: cola llena: el mensaje en vivo se descarta (no es persistente)
                             pass
                 self._subs_by_channel[ch] = await self._nc.subscribe(ch, cb=cb)
         return sub

@@ -33,7 +33,7 @@ import io
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Callable, Optional
 
 from sqlalchemy.orm import Session
@@ -41,6 +41,15 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import ErrorConCodigo, error
 from app.core.config import settings
 from app.services.audit import audit_log
+from app.core.outbound_url import mismo_origen
+from app.core.reintentos_http import con_reintentos
+from app.models.cmdb_software import SoftwareProduct, Vulnerability, VulnerabilityFinding
+from app.services.cmdb_software import ajustes as base, catalogo as cat
+from app.services.cmdb_software.correlacion import VIVOS, _clave, fuentes_de, poner_fuentes, prioridad, vencimiento
+from app.services.cmdb_software.importacion import _instancia_existente, buscar_ci, comprobar_fichero
+from app.services.cmdb_software.riesgo.controles import _fecha_hora, aplicar_eventos
+from defusedxml import ElementTree as ET
+from urllib.parse import parse_qs, urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +76,9 @@ _SEV_TEXTO = {"critical": "critical", "high": "high", "medium": "medium", "moder
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _sev(v) -> Optional[str]:
@@ -172,7 +183,6 @@ def desde_defender(datos, maquinas: Optional[dict] = None) -> list[dict]:
 def _xml(texto: str):
     # PENDIENTE 70 (ruff S314): sin respaldo al ElementTree de la biblioteca estándar
     # (vulnerable a entidades); defusedxml está en requirements.
-    from defusedxml import ElementTree as ET
     return ET.fromstring(texto)
 
 
@@ -318,7 +328,7 @@ def leer_fichero(fuente: str, contenido: bytes) -> list[dict]:
     except (_NoReconocido, ValueError, KeyError, TypeError, AttributeError) as e:
         logger.info("fichero de %s no reconocido: %s", fuente, e)
         raise error(422, "swr_fichero_no_reconocido", fuente=fuente)
-    except Exception as e:  # noqa: BLE001 - XML mal formado o peligroso (defusedxml)
+    except Exception as e:  # XML mal formado o peligroso (defusedxml
         logger.info("fichero de %s no reconocido: %s", fuente, e)
         raise error(422, "swr_fichero_no_reconocido", fuente=fuente)
 
@@ -326,14 +336,14 @@ def leer_fichero(fuente: str, contenido: bytes) -> list[dict]:
 # ── Aplicar detecciones ──────────────────────────────────────────────────────
 
 def _fecha(v) -> Optional[datetime]:
-    from app.services.cmdb_software.riesgo.controles import _fecha_hora
     return _fecha_hora(v)
 
 
 def _ci(db: Session, org, d: dict, crear: bool, tipo_proveedor: str, proveedor=None):
+    # import tardío: ciclo con app.services.cmdb.models
     from app.services.cmdb.models import reconcile_cis
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import normalize_agent_payload
-    from app.services.cmdb_software.importacion import buscar_ci
     for clave in ("host", "fqdn", "ip"):
         valor = d.get(clave)
         encontrado = buscar_ci(db, org, valor)
@@ -375,7 +385,7 @@ def _completar_aviso(v, a: dict) -> None:
 
 def _guardar_avisos(db: Session, org, detecciones: list[dict], fuente: str) -> dict:
     """Crea los avisos nuevos, completa los existentes y devuelve todos por id."""
-    from app.models.cmdb_software import Vulnerability
+    # import tardío: ciclo con app.services.cmdb_software.avisos
     from app.services.cmdb_software.avisos import guardar_avisos
     avisos = _avisos_de(detecciones, fuente)
     existentes_v = {v.vuln_id: v for v in calc_q(db, Vulnerability, org).filter(
@@ -409,8 +419,6 @@ def _ci_de_deteccion(db: Session, org, d: dict, ctx: dict, r: dict):
 
 def _producto(db: Session, org, d: dict, fuente: str):
     """Producto conciliado por nombre/fabricante o el «sin identificar» de la fuente: (producto, nuevo)."""
-    from app.models.cmdb_software import SoftwareProduct
-    from app.services.cmdb_software import catalogo as cat
     if d.get("product"):
         return cat.buscar_o_crear_producto(db, org, str(d["product"])[:200], None, None, None, None,
                                            "application", "purchased", None,
@@ -428,8 +436,6 @@ def _producto(db: Session, org, d: dict, fuente: str):
 
 def _instancia(db: Session, org, d: dict, prod, ci, ctx: dict, r: dict):
     """Instancia del producto en el CI (la crea o completa su versión)."""
-    from app.services.cmdb_software import catalogo as cat
-    from app.services.cmdb_software.importacion import _instancia_existente
     fuente = ctx["fuente"]
     inst = _instancia_existente(db, org, prod.id, ci.id, None, f"{fuente}:{ci.id}:{prod.id}", None)
     if inst is None:
@@ -447,7 +453,6 @@ def _instancia(db: Session, org, d: dict, prod, ci, ctx: dict, r: dict):
 
 def _quitar_fuente(f, fuente: str, momento: datetime, resolucion: str, r: dict) -> None:
     """Quita la fuente del hallazgo; sin ninguna fuente viva, queda resuelto."""
-    from app.services.cmdb_software.correlacion import fuentes_de, poner_fuentes
     restantes = [x for x in fuentes_de(f) if x != fuente]
     poner_fuentes(f, restantes)
     if not restantes:
@@ -457,8 +462,6 @@ def _quitar_fuente(f, fuente: str, momento: datetime, resolucion: str, r: dict) 
 
 def _registrar_hallazgo(db: Session, org, f, clave_f: str, v, prod, inst, d: dict, ctx: dict, r: dict):
     """Crea el hallazgo o lo reabre y le añade la fuente."""
-    from app.models.cmdb_software import VulnerabilityFinding
-    from app.services.cmdb_software.correlacion import fuentes_de, poner_fuentes
     fuente, momento = ctx["fuente"], ctx["momento"]
     if f is None:
         f = VulnerabilityFinding(organization_id=org, finding_key=clave_f, vulnerability_id=v.id,
@@ -478,12 +481,10 @@ def _registrar_hallazgo(db: Session, org, f, clave_f: str, v, prod, inst, d: dic
 
 def _completar_hallazgo(f, v, prod, inst, d: dict, conf, momento: datetime) -> None:
     """Visto ahora, versión corregida, prioridad (a la mitad si es posible) y plazo del SLA."""
-    from app.services.cmdb_software.correlacion import VIVOS, vencimiento
     f.last_seen_at = momento
     if d.get("fixed_version") and not f.fixed_version:
         f.fixed_version = str(d["fixed_version"])[:100]
     if f.priority_score is None:
-        from app.services.cmdb_software.correlacion import prioridad
         puntos, detalle = prioridad(v, prod.criticality or "medium", inst.exposure or "internal",
                                     inst.environment or "prod")
         if d.get("possible"):
@@ -495,8 +496,6 @@ def _completar_hallazgo(f, v, prod, inst, d: dict, conf, momento: datetime) -> N
 
 def _aplicar_deteccion(db: Session, org, d: dict, ctx: dict, r: dict, vistos: set) -> None:
     """Lleva una detección a CI, producto, instancia y hallazgo."""
-    from app.models.cmdb_software import VulnerabilityFinding
-    from app.services.cmdb_software.correlacion import VIVOS, _clave
     ci = _ci_de_deteccion(db, org, d, ctx, r)
     if ci is None:
         return
@@ -522,9 +521,6 @@ def _aplicar_deteccion(db: Session, org, d: dict, ctx: dict, r: dict, vistos: se
 def aplicar(db: Session, org, fuente: str, detecciones: list[dict], crear_cis: bool = True, completa: bool = False,
             usuario=None, proveedor=None, entorno: Optional[str] = None) -> dict:
     """Lleva las detecciones a CIs, productos, instancias, avisos y hallazgos. No confirma."""
-    from app.models.cmdb_software import VulnerabilityFinding
-    from app.services.cmdb_software import ajustes as base
-    from app.services.cmdb_software.correlacion import VIVOS
     conf = base.leer(db, org)
     momento = _ahora()
     tipo_proveedor = getattr(proveedor, "provider_type", None) or f"sw_import_{fuente}"
@@ -539,7 +535,7 @@ def aplicar(db: Session, org, fuente: str, detecciones: list[dict], crear_cis: b
     for n, d in enumerate(detecciones, start=1):
         try:
             _aplicar_deteccion(db, org, d, ctx, r, vistos)
-        except Exception as e:  # noqa: BLE001 - una detección mala no tumba el resto
+        except Exception as e:  # una detección mala no tumba el resto
             logger.warning("aplicar: excepcion ignorada", exc_info=True)
             r["errors"].append({"row": n, "error": getattr(e, "codigo", None) or getattr(e, "code", None)
                                 or type(e).__name__})
@@ -564,7 +560,6 @@ def calc_q(db, modelo, org):
 
 def importar_fichero(db: Session, org, fuente: str, contenido: bytes, crear_cis: bool = True, completa: bool = False,
                      usuario=None) -> dict:
-    from app.services.cmdb_software.importacion import comprobar_fichero
     comprobar_fichero(contenido)
     detecciones = leer_fichero(fuente, contenido)
     return aplicar(db, org, fuente, detecciones, crear_cis, completa, usuario)
@@ -579,8 +574,8 @@ def _http_real(metodo: str, url: str, *, headers: Optional[dict] = None, params:
     # conectada. Con credenciales (cabeceras que no sean Accept, auth o cuerpo) no se siguen redirecciones.
     # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (Tenable y Defender limitan así; Qualys
     # avisa con `X-RateLimit-*` y responde 409 al pasar su concurrencia, que también se reintenta).
+    # import tardío: los tests sustituyen `peticion`
     from app.core.outbound_url import peticion
-    from app.core.reintentos_http import con_reintentos
     con_credenciales = bool(auth or data or any(k.lower() != "accept" for k in (headers or {})))
 
     def enviar():
@@ -604,7 +599,7 @@ def _llamar(fuente: str, *args, **kwargs):
         return _http(*args, **kwargs)
     except ErrorConCodigo:
         raise
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         raise ErrorConCodigo("swr_api_tercero", fuente=fuente, detalle=str(e)[:200])
 
 
@@ -617,7 +612,6 @@ def _base(conf: dict, tipo: str) -> str:
 
 def _siguiente(base: str, sig, fuente: str):
     """URL de la página siguiente solo si es del mismo origen que la configurada (si no, se corta)."""
-    from app.core.outbound_url import mismo_origen
     if not isinstance(sig, str) or not sig.startswith(("http://", "https://")):
         return None
     if not mismo_origen(base, sig):
@@ -705,7 +699,6 @@ def recoger_qualys(conf: dict) -> list[dict]:
 
 def _id_min_siguiente_qualys(texto: str) -> Optional[str]:
     """El `id_min` de la página siguiente si la respuesta viene truncada (aviso 1980)."""
-    from urllib.parse import parse_qs, urlparse
     raiz = _xml(texto)
     for aviso in raiz.iter("WARNING"):
         url = _t(aviso, "URL")
@@ -831,10 +824,10 @@ RECOGEDORES = {"sw_vm_trendmicro": recoger_trendmicro, "sw_vm_defender": recoger
 
 def ejecutar_conexion(db: Session, c, usuario=None, disparo: str = "manual") -> dict:
     """Lo que llama `escaneos.ejecutar` para los tipos de terceros. No confirma."""
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import load_config
     conf = load_config(c)
     if c.provider_type == "sw_siem":
-        from app.services.cmdb_software.riesgo.controles import aplicar_eventos
         r = aplicar_eventos(db, c.organization_id, recoger_siem(conf), f"siem:{c.name}"[:30], usuario)
         return {"hosts": r["matched"], "errors": r["errors"], "cis_created": 0, "events": r, "trigger": disparo}
     fuente = TIPO_A_FUENTE[c.provider_type]
@@ -874,6 +867,7 @@ _PRUEBAS_LIGERAS = {"sw_vm_qualys": _probar_qualys, "sw_vm_tenable": _probar_ten
 
 
 def probar_conexion(c) -> dict:
+    # import tardío: ciclo con app.services.cmdb.parser
     from app.services.cmdb.parser import load_config
     conf = load_config(c)
     try:
@@ -886,6 +880,6 @@ def probar_conexion(c) -> dict:
             return {"ok": True, "devices": len(recoger_siem({**conf, "max_pages": 1}))}
         n = len(RECOGEDORES[c.provider_type]({**conf, "max_pages": 1}))
         return {"ok": True, "devices": n}
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.debug("probar_conexion: excepcion ignorada", exc_info=True)
         return {"ok": False, "error": getattr(e, "codigo", None) or getattr(e, "code", None) or type(e).__name__}

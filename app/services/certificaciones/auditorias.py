@@ -39,6 +39,9 @@ from app.services.certificaciones.comun import (
     ahora, auditar, avisar, config, dump, elegir, exigir_segregacion, fecha, hoy, iso, json_de, nombre_de, org_de,
     propio, usuario_de_la_empresa,
 )
+from app.models.task import Task, TaskPriority, TaskStatus
+from app.models.user import User
+from app.services.numbering import next_numbered_code
 
 TIPOS = ("interna", "certificacion_f1", "certificacion_f2", "seguimiento", "renovacion", "cliente", "regulatoria")
 ESTADOS = ("planificada", "en_curso", "informe", "cerrada")
@@ -320,7 +323,6 @@ def cerrar_hallazgo(db: Session, usuario, hallazgo_id: str, comentario: Optional
 def serializar_accion(db: Session, x: CertAccion) -> dict:
     task = None
     if x.task_id:
-        from app.models.task import Task
         t = db.get(Task, x.task_id)
         if t is not None:
             task = {"id": t.id, "code": t.code, "status": getattr(t.status, "value", t.status),
@@ -344,8 +346,6 @@ def acciones(db: Session, usuario, *, programa_id: Optional[str] = None, solo_ve
     if solo_vencidas:
         q = q.filter(CertAccion.estado.in_(ESTADOS_SIN_HACER), CertAccion.fecha_limite < hoy())
     filas = q.order_by(CertAccion.fecha_limite.asc().nullslast()).all()
-    from app.models.task import Task
-    from app.models.user import User
     en_sesion = (precargar(db, Task, (x.task_id for x in filas)),  # los `db.get` de cada acción ya no van a la base
                  precargar(db, User, (u for x in filas for u in (x.responsable_id, x.hecho_por, x.verificado_por))))
     salida = [serializar_accion(db, x) for x in filas]
@@ -360,8 +360,6 @@ def acciones(db: Session, usuario, *, programa_id: Optional[str] = None, solo_ve
 
 
 def _crear_tarea(db: Session, usuario, h: CertHallazgo, x: CertAccion) -> Optional[str]:
-    from app.models.task import Task, TaskPriority, TaskStatus
-    from app.services.numbering import next_numbered_code
     programa = db.get(CertPrograma, h.programa_id)
     project_id = (programa.project_id if programa else None) or config(db, h.organization_id).proyecto_capa_id
     if not project_id:
@@ -405,6 +403,8 @@ def crear_accion(db: Session, usuario, hallazgo_id: str, datos: dict) -> dict:
 
 
 def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.auditorias.hallazgos import sincronizar_tarea
     x = propio(db, CertAccion, accion_id, usuario, "accion_correctiva")
     if x.estado in ("verificada",):
         raise error(409, "cert_accion_verificada")
@@ -418,7 +418,6 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
         x.responsable_id = usuario_de_la_empresa(db, x.organization_id, datos["responsable_id"], "responsable_id")
     if "estado" in datos and datos["estado"] in ("abierta", "en_curso"):
         x.estado = datos["estado"]
-    from app.services.auditorias.hallazgos import sincronizar_tarea
     sincronizar_tarea(db, x, con_estado=x.estado != antes["estado"])
     auditar(db, usuario, "UPDATE", "accion", x.id, x.hallazgo_id, antes=antes,
             despues={"estado": x.estado, "plan": x.plan, "responsable_id": x.responsable_id,

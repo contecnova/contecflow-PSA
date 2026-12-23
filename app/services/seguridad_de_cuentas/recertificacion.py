@@ -10,22 +10,31 @@ from __future__ import annotations
 import logging
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.core.capacidades import ETIQUETAS_DE_ROL, capacidades_de
+from app.core.idioma_de_la_peticion import actual
+from app.db.session import _miembros_de
+from app.models.seguridad_de_cuentas import AccessReviewCampaign, AccessReviewItem
+from app.models.user import User
+from app.services.analitica.salida.exportar import csv_texto
+from app.services.seguridad_de_cuentas.politica import CAPACIDADES_SENSIBLES
+from app.services.textos_de_salida import rotulo, texto
+from sqlalchemy import func
 
 DECISIONES = ("keep", "revoke", "modify")
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _foto(db, u) -> dict:
-    from app.core.capacidades import capacidades_de
-    from app.services.seguridad_de_cuentas.politica import CAPACIDADES_SENSIBLES
     try:
         caps = capacidades_de(db, u)
     except Exception:
@@ -39,9 +48,6 @@ def _foto(db, u) -> dict:
 
 
 def abrir(db, org_id: str, actor, nombre: str, vence: Optional[datetime] = None):
-    from app.db.session import _miembros_de
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign, AccessReviewItem
-    from app.models.user import User
     if not (nombre or "").strip():
         raise error(422, "recertificacion_sin_nombre")
     c = AccessReviewCampaign(organization_id=org_id, name=nombre.strip()[:200], due_at=vence,
@@ -60,7 +66,6 @@ def abrir(db, org_id: str, actor, nombre: str, vence: Optional[datetime] = None)
 
 
 def _campana(db, org_id: str, campana_id: str):
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign
     c = db.query(AccessReviewCampaign).filter(AccessReviewCampaign.id == campana_id,
                                               AccessReviewCampaign.organization_id == org_id).first()
     if c is None:
@@ -69,8 +74,6 @@ def _campana(db, org_id: str, campana_id: str):
 
 
 def listar(db, org_id: str) -> list[dict]:
-    from sqlalchemy import func
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign, AccessReviewItem
     filas = (db.query(AccessReviewCampaign).filter(AccessReviewCampaign.organization_id == org_id)
              .order_by(AccessReviewCampaign.created_at.desc()).limit(100).all())
     cuentas = dict(db.query(AccessReviewItem.campaign_id, func.count(AccessReviewItem.id))
@@ -86,8 +89,6 @@ def listar(db, org_id: str) -> list[dict]:
 
 
 def elementos(db, org_id: str, campana_id: str, revisor_id: Optional[str] = None) -> list[dict]:
-    from app.models.seguridad_de_cuentas import AccessReviewItem
-    from app.models.user import User
     _campana(db, org_id, campana_id)
     q = db.query(AccessReviewItem).filter(AccessReviewItem.campaign_id == campana_id)
     if revisor_id:
@@ -108,7 +109,6 @@ def elementos(db, org_id: str, campana_id: str, revisor_id: Optional[str] = None
 
 def decidir(db, org_id: str, campana_id: str, elemento_id: str, actor, decision: str, comentario: str,
             es_admin: bool):
-    from app.models.seguridad_de_cuentas import AccessReviewItem
     c = _campana(db, org_id, campana_id)
     if c.status != "open":
         raise error(409, "recertificacion_cerrada")
@@ -131,8 +131,6 @@ def decidir(db, org_id: str, campana_id: str, elemento_id: str, actor, decision:
 
 
 def cerrar(db, org_id: str, campana_id: str, actor, aplicar_revocaciones: bool) -> dict:
-    from app.models.seguridad_de_cuentas import AccessReviewItem
-    from app.models.user import User
     c = _campana(db, org_id, campana_id)
     if c.status != "open":
         raise error(409, "recertificacion_cerrada")
@@ -162,10 +160,6 @@ def exportar(db, org_id: str, campana_id: str, formato: str) -> tuple[str, str]:
     # 01-12-2026 (barrido de cabeceras técnicas): la cabecera eran claves técnicas en inglés («user»,
     # «sensitive_capabilities») y rol, doble factor y decisión iban en crudo. Ahora en el idioma de quien
     # descarga (el JSON sigue con las claves técnicas: es para máquinas).
-    from app.core.capacidades import ETIQUETAS_DE_ROL
-    from app.core.idioma_de_la_peticion import actual
-    from app.services.analitica.salida.exportar import csv_texto
-    from app.services.textos_de_salida import rotulo, texto
     idioma = actual() or IDIOMA_DE_RESPALDO
     cabecera = [texto(f"export.col.{c}") for c in ("persona", "correo", "rol", "capacidades_sensibles", "mfa",
                                                     "ultimo_acceso", "revisor", "decision", "comentario",
@@ -186,7 +180,6 @@ def exportar(db, org_id: str, campana_id: str, formato: str) -> tuple[str, str]:
 
 
 def pendientes_de(db, revisor_id: str) -> int:
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign, AccessReviewItem
     return (db.query(AccessReviewItem).join(AccessReviewCampaign, AccessReviewCampaign.id == AccessReviewItem.campaign_id)
             .filter(AccessReviewItem.reviewer_id == revisor_id, AccessReviewItem.decision == "pending",
                     AccessReviewCampaign.status == "open").count())

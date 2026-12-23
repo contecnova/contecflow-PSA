@@ -22,6 +22,8 @@ from typing import Any, Callable, Optional
 from app.services.analitica.ajustes import Limites
 from app.services.analitica.motor.enrutador import Decision
 from app.services.analitica.sql.politica import ContextoPolitica, SqlSeguro, aplicar
+from app.services.analitica.motor import almacen
+from app.services.analitica.sql.sesion import ejecutar_principal
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -39,8 +41,6 @@ def dialecto_principal(db) -> str:
 def ejecutar(db, org: str, fuente: Callable[[str], tuple[str, str]], contexto: ContextoPolitica, decision: Decision,
              limites: Limites):
     """`fuente(dialecto) -> (sql, dialecto_de_lectura)`. Devuelve (SqlSeguro, Resultado, Decision)."""
-    from app.services.analitica.motor import almacen
-    from app.services.analitica.sql.sesion import ejecutar_principal
 
     def en_principal(dec: Decision):
         dialecto = dialecto_principal(db)
@@ -59,7 +59,7 @@ def ejecutar(db, org: str, fuente: Callable[[str], tuple[str, str]], contexto: C
         return seguro, res, decision
     except almacen.AlmacenNoDisponible as exc:
         logger.info("analitica: almacén de %s no disponible al ejecutar (%s); PostgreSQL", org, exc)
-    except Exception as exc:  # noqa: BLE001  un fallo del almacén no deja sin respuesta
+    except Exception as exc:  # un fallo del almacén no deja sin respuesta
         from app.core.errores import ErrorDeDominio
         if isinstance(exc, ErrorDeDominio):
             raise

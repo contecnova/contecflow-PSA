@@ -30,11 +30,21 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.services.ausencias import cupos, saldos, turnos
 from app.services.horario import tramos as tr
+import math
+from app.core.memo_de_lectura import guardar, leido, memo
+from app.models.advanced_config import Office
+from app.models.ausencias import DocumentoDeAusencia, TipoDeAusencia
+from app.models.billing_reports import ApprovalGroup
+from app.models.resources import Absence, AbsenceStatus
+from app.models.user import User
+from app.services.ausencias import catalogo
+from app.services.horario import efectivo as hor
+from app.services.horario.efectivo import tramos_de_ausencia
+from app.services.textos_de_salida import texto
+from sqlalchemy.orm import defaultload, joinedload
 
 
 def _tipo(db: Session, a):
-    from app.core.memo_de_lectura import memo
-    from app.services.ausencias import catalogo
     t = getattr(a, "absence_type", None)
     if t is None and a.absence_type_id:
         t = catalogo.tipo(db, a.absence_type_id)
@@ -44,7 +54,6 @@ def _tipo(db: Session, a):
 
 
 def grupos_de(db: Session, user_id: str) -> list[str]:
-    from app.models.billing_reports import ApprovalGroup
     salida = []
     for g in db.query(ApprovalGroup).all():
         try:
@@ -59,7 +68,6 @@ def grupos_de(db: Session, user_id: str) -> list[str]:
 
 def tramos_por_dia(a, dias: list[dict]) -> dict[date, tuple]:
     """Los tramos del horario que la ausencia ocupa cada día que cuenta."""
-    from app.services.horario.efectivo import tramos_de_ausencia
     plan = {d["fecha"]: SimpleNamespace(tramos=tuple(d.get("tramos") or ())) for d in dias}
     return tramos_de_ausencia(a, plan)
 
@@ -109,7 +117,6 @@ def medida(db: Session, a, tipo, dias: list[dict]) -> dict:
 
 def _solapadas(db: Session, a, estados=None) -> list:
     """Ausencias de OTRAS personas que solapan con la petición."""
-    from app.models.resources import Absence, AbsenceStatus
     if estados is None and (pre := _precargadas(db, a)) is not None:
         return [o for o in pre if o.user_id != a.user_id and o.start_date <= a.end_date and o.end_date >= a.start_date]
     estados = estados or [AbsenceStatus.approved, AbsenceStatus.pending]
@@ -134,9 +141,6 @@ def _maximo_por_dia(a, otras: list, mismos: callable) -> int:
 def carga_de_solapadas() -> tuple:
     """Con su persona (los compañeros, sin otra consulta) y sin los requisitos documentales del tipo (`selectin`; no
     se usan y, si alguien los mira, se leen entonces)."""
-    from sqlalchemy.orm import defaultload, joinedload
-    from app.models.ausencias import TipoDeAusencia
-    from app.models.resources import Absence
     return (joinedload(Absence.user), defaultload(Absence.absence_type).lazyload(TipoDeAusencia.requisitos))
 
 
@@ -144,13 +148,11 @@ def precargar_solapadas(db: Session, desde: date, hasta: date, ausencias: list) 
     """PENDIENTE 79 (la bandeja, dentro de `memo_de_lectura.leyendo`): las ausencias vivas (aprobadas o pendientes)
     de todos que tocan [desde, hasta], ya leídas con `carga_de_solapadas`; cada petición filtra las que la solapan
     (antes, una consulta de ausencias y otra de personas por petición)."""
-    from app.core.memo_de_lectura import guardar
     guardar(db, "solapadas", (desde, hasta, ausencias))
 
 
 def _precargadas(db: Session, a) -> Optional[list]:
     """Las ausencias precargadas si cubren el rango de la petición (si no, `None`)."""
-    from app.core.memo_de_lectura import leido
     pre = leido(db, "solapadas")
     return pre[2] if pre is not None and pre[0] <= a.start_date and a.end_date <= pre[1] else None
 
@@ -158,7 +160,6 @@ def _precargadas(db: Session, a) -> Optional[list]:
 def _solapes(db: Session, a, u, mis_turnos: dict, *, solo_equipo: bool = False) -> dict:
     """Compañeros ausentes (aprobadas o pendientes) el peor día, por equipo, turno, rol, sede y departamento.
     `solo_equipo` (la bandeja, PENDIENTE 79): solo `companeros_ausentes`, sin leer el cuadrante."""
-    from app.models.user import User
     otras = _solapadas(db, a)
     if not otras or u is None:
         return {"companeros_ausentes": 0, "ausentes_mismo_turno": 0, "ausentes_mismo_rol": 0,
@@ -207,7 +208,6 @@ def _cobertura_restante(db: Session, a, dias: list[dict], m: dict) -> Optional[i
 
 def _acumulados(db: Session, a, tipo, m: dict) -> dict:
     """Lo pedido del mismo tipo en el mes y el año del primer día, CONTANDO esta petición."""
-    from app.models.resources import Absence, AbsenceStatus
     anio0 = date(a.start_date.year, 1, 1)
     q = db.query(Absence).filter(Absence.user_id == a.user_id, Absence.is_active.is_(True),
                                  Absence.status.in_([AbsenceStatus.approved, AbsenceStatus.pending,
@@ -235,8 +235,6 @@ def _acumulados(db: Session, a, tipo, m: dict) -> dict:
 def _tipos_alrededor(db: Session, a) -> dict:
     """Tipos (claves) de las OTRAS ausencias de la persona: que solapan, que van
     pegadas (el día laborable anterior o siguiente) y las del año."""
-    from app.models.resources import Absence, AbsenceStatus
-    from app.services.horario import efectivo as hor
     vivas = [AbsenceStatus.approved, AbsenceStatus.pending, AbsenceStatus.waitlisted]
     q = db.query(Absence).filter(Absence.user_id == a.user_id, Absence.is_active.is_(True),
                                  Absence.status.in_(vivas),
@@ -274,8 +272,6 @@ def _meses_entre(a: date, b: date) -> int:
 
 
 def contexto(db: Session, a) -> dict:
-    from app.models.advanced_config import Office
-    from app.models.user import User
     u = db.query(User).filter(User.id == a.user_id).first()
     tipo = _tipo(db, a)
     dias = turnos.dias_que_cuentan(db, a.user_id, a.start_date, a.end_date, a.shift_id)
@@ -294,7 +290,6 @@ def contexto(db: Session, a) -> dict:
     saldo, restante, restante_h, disponible = _restantes(db, a, tipo, m)
     documentos = 0
     if a.id:
-        from app.models.ausencias import DocumentoDeAusencia
         documentos = db.query(DocumentoDeAusencia.id).filter(DocumentoDeAusencia.absence_id == a.id,
                                                             DocumentoDeAusencia.estado == "vigente").count()
     grupos = grupos_de(db, a.user_id)
@@ -365,7 +360,6 @@ def contexto_de_bandeja(db: Session, a, cache: Optional[dict] = None) -> dict:
     restante, saldo restante y los días (para el impacto en los turnos), con el mismo cálculo que `contexto` pero
     sin lo que la bandeja no usa (acumulados, tipos alrededor, grupos, documentos, sede): era la mitad de las
     consultas de cada fila. `cache`: el de saldos compartido entre las filas (`{"_personas": [...]}`)."""
-    from app.models.user import User
     u = db.get(User, a.user_id)
     tipo = _tipo(db, a)
     dias = turnos.dias_que_cuentan(db, a.user_id, a.start_date, a.end_date, a.shift_id)
@@ -398,7 +392,6 @@ def resolver_cupo(db: Session, ctx: dict, cupo: dict) -> tuple[list, dict]:
     if not llenos:
         return [], detalle
     if (cupo.get("momento") or "solicitud") == "aprobacion":
-        from app.services.textos_de_salida import texto
         return [{"tipo": "warn", "mensaje": texto("aus.cupo_lleno_ahora", n=len(llenos))}], detalle
     return list(cupo.get("si_lleno") or []), detalle
 
@@ -413,7 +406,6 @@ def resolver_saldo_negativo(ctx: dict, r: dict) -> dict:
 
 def redondear(horas: float, minutos: int, modo: str) -> float:
     """Redondea unas horas a múltiplos de `minutos` (arriba, abajo o al más cercano)."""
-    import math
     if minutos <= 0:
         return horas
     pasos = horas * 60 / minutos

@@ -168,6 +168,38 @@ Editar, borrar, más, copiar, historial o cerrar en una **tarjeta, fila o cabece
 
 **Lo vigilan:** la regla `contec/sin-boton-de-icono-propio` (`<button>`, `<Pulsable>` o `<Button>` con un icono de lucide como único hijo, o `<Button icon>` sin texto) y la comprobación CSS `botonDeIcono` (clases propias `*-icon-btn`, `*-btn-icon`, `*-boton-icono`… o retoques de `.icon-button--caja` fuera del kit). Cupo 0 en `kit-pendientes.json`.
 
+### Más acciones: `MenuDeAcciones` (22-12-2026, PENDIENTE 152)
+
+Las acciones secundarias o irreversibles de una fila (eliminar para siempre, exportar, duplicar…) no van como botón rojo
+al lado de la acción habitual: van en el menú del kit, un `IconButton` (`variante="caja"` en filas y tarjetas) que abre
+una lista en un portal (sobre paneles y modales; si abajo no cabe, se abre hacia arriba; Esc y clic fuera cierran).
+
+```tsx
+<MenuDeAcciones variante="caja" alinear="derecha" icono={<MoreHorizontal aria-hidden />}
+  etiqueta={t('settings_sections.mas_acciones_de', { nombre })}
+  opciones={[{ id: 'eliminar', label: t('common.delete'), icon: <Trash2 aria-hidden />, peligro: true, onSelect: confirmarYBorrar }]} />
+```
+
+- `peligro: true` pinta la opción en `--danger`; la confirmación sigue siendo la de siempre (`openConfirmGlobal`).
+- Primer uso: «Eliminar» de cada persona en Ajustes → Usuarios (antes, botón rojo junto a «Desactivar»). El menú del
+  cuaderno (`components/cuaderno/Menu.tsx`) es este mismo con el color de su barra.
+
+### Listas largas por páginas: `useListaPaginada`, `CargarMas`, `VirtualList` y `useOrdenDeServidor` (22-12-2026, PENDIENTE 138/154)
+
+Una lista que puede pasar de unos cientos de filas NO se pide entera ni se ordena, filtra o cuenta en el navegador:
+
+- **Datos**: `useListaPaginada(clave, pedir)` (`hooks/useListaPaginada.ts`) pide la página 1 con filtros y orden en la
+  clave y las siguientes con `cargarMas()`; `aPagina(r)` saca `items` y el total real (`meta.total`).
+- **Orden**: `useOrdenDeServidor('clave')` da `sort`/`setSort` para `SortableTH` y `param` para el `sort=` de la API. Una
+  columna que el servidor no ordena (calculada por página) lleva `CabeceraSinOrden`, no un orden falso de lo cargado.
+- **Tabla**: `VirtualList` (react-window) con `onFinal={lista.cargarMas}`: solo pinta lo visible y pide la página
+  siguiente al acercarse al final.
+- **Tarjetas, Gantt o pie de la tabla**: `<CargarMas cargadas total hayMas cargando onCargar />` dice «Se muestran N de
+  M» y trae la siguiente sola al llegar al pie (o con su botón «Cargar más»).
+- **Cifras de cabecera**: de un endpoint de resumen agregado en SQL (`/projects/summary`, `/tasks/summary`), nunca de
+  las filas cargadas.
+- **Desplegables**: la lista ligera del servidor (`projectsApi.opciones()`, `useListaDeProyectos`), no `list()`.
+
 ### Botones e iconos: tamaño por zona (24-11-2026, paso 4)
 
 Regla completa: `docs/GUIA_DE_DISENO.md` §8.1.1 y §11.
@@ -662,3 +694,10 @@ Las violaciones son `warn`, no `error` — adopción gradual.
    `contec/sin-boton-nativo` (`<button>`), `contec/sin-tabla-propia` (`<table>`), `contec/sin-select-nativo` (`<select>`),
    `contec/sin-casilla-suelta` (`<input type="checkbox|radio">`), `contec/sin-fieldset-propio` (`<fieldset>` sin `ds-grupo-opciones`).
    Reglas en `scripts/eslint/kit-sin-marcado-propio.mjs`, pruebas en `src/__tests__/reglasDelKit.test.ts`.
+
+## Puntos de corte (PENDIENTE 143, 22-12-2026)
+
+`puntosDeCorte.ts`: la única escala de anchos — `movil` 480, `movilGrande` 640, `tableta` 768, `tabletaAncha` 900,
+`portatil` 1024, `escritorio` 1280. En CSS, `@media (width <= 900px)` con un valor de la escala (sintaxis de rango,
+nunca `max-width:`); en código, `useMediaQuery(hasta('tabletaAncha'))`, `desde()`, `ventanaHasta()` o
+`PUNTOS_DE_CORTE`. Vigilante `src/__tests__/puntosDeCorte143.test.ts`; detalle en `docs/GUIA_DE_DISENO.md` §5.6.

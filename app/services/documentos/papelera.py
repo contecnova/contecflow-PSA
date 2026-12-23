@@ -23,6 +23,12 @@ from datetime import timedelta
 from app.core.codigos_de_error import error
 from app.services.documentos import eventos
 from app.services.documentos.comun import RECURSO, RECURSO_CARPETA, ahora, auditar, tiene_capacidad
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.documents import Document, DocumentoCarpeta
+from app.services.documentos.carpetas import ENTIDADES_PROTEGIDAS, descendientes, raiz
+from app.services.documentos.comun import dias_de_papelera
+from app.services.documentos.permisos import ADMIN, exigir_carpeta, mapa, nivel_en_documento
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +58,6 @@ def restaurar(db, usuario, doc, destino=None) -> None:
     la raíz. Sin decirlo → 409 `documento_carpeta_en_papelera` (la pantalla ofrece las dos). Si la
     carpeta ya no existe, a la raíz.
     """
-    from app.models.documents import DocumentoCarpeta
-    from app.services.documentos.carpetas import raiz
     if doc.eliminado_en is None:
         raise error(409, "documento_no_en_papelera")
     if destino is not None and destino not in DESTINOS:
@@ -89,8 +93,6 @@ def bloqueo_de(db, doc, bloqueos):
     retiene **toda la rama**: los documentos de sus subcarpetas también (la ruta materializada
     lo dice sin más consultas que la de la carpeta del documento).
     """
-    from app.db.bloqueo_legal import _bloqueo_de
-    from app.models.documents import DocumentoCarpeta
     directo = _bloqueo_de("documents", doc, bloqueos)
     if directo is not None or not doc.carpeta_id:
         return directo
@@ -104,7 +106,6 @@ def bloqueo_de(db, doc, bloqueos):
 
 def purgar(db, usuario, docs, *, org) -> dict:
     """Borra de verdad lo que no está bloqueado. Los ficheros, tras confirmar."""
-    from app.db.bloqueo_legal import bloqueos_activos
     bloqueos = bloqueos_activos(db, org)
     claves, borrados, retenidos = [], 0, 0
     for doc in docs:
@@ -140,13 +141,13 @@ def vaciar(db, usuario, *, org) -> dict:
 
     02-12-2026: la consulta vivía en el endpoint (capa API sin acceso a base).
     """
-    from app.models.documents import Document
     # 08-12-2026: además del filtro de la sesión, la empresa explícita (es un borrado definitivo).
     docs = db.query(Document).filter(Document.organization_id == org, Document.eliminado_en.isnot(None)).all()
     return purgar(db, usuario, docs, org=org)
 
 
 def _borrar_ficheros(claves) -> None:
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     for clave in claves:
         try:
@@ -157,8 +158,6 @@ def _borrar_ficheros(claves) -> None:
 
 def listar(db, usuario, *, de_la_empresa: bool = False) -> list[dict]:
     """Lo que hay en la papelera: lo que puedo administrar o, con `documentos.administrar`, todo."""
-    from app.models.documents import Document
-    from app.services.documentos.permisos import ADMIN, mapa, nivel_en_documento
     # D-27: lo de un módulo (p. ej. un adjunto retirado de un chat) no está en la papelera del gestor.
     q = (db.query(Document).filter(Document.eliminado_en.isnot(None), Document.modulo.is_(None))
          .order_by(Document.eliminado_en.desc()))
@@ -173,9 +172,6 @@ def listar(db, usuario, *, de_la_empresa: bool = False) -> list[dict]:
 # ── Carpetas ─────────────────────────────────────────────────────────────────
 
 def tirar_carpeta(db, usuario, carpeta) -> dict:
-    from app.models.documents import Document
-    from app.services.documentos.carpetas import ENTIDADES_PROTEGIDAS, descendientes
-    from app.services.documentos.permisos import exigir_carpeta
     if carpeta.entidad in ENTIDADES_PROTEGIDAS or carpeta.padre_id is None:
         raise error(409, "carpeta_protegida")
     if not tiene_capacidad(db, usuario, "documentos.administrar"):
@@ -202,7 +198,6 @@ def tirar_carpeta(db, usuario, carpeta) -> dict:
 def carpeta_a_restaurar(db, carpeta):
     """La carpeta más alta de la papelera en el camino de `carpeta` (una carpeta cuyo padre sigue
     en la papelera no se restaura sola: se restaura desde arriba)."""
-    from app.models.documents import DocumentoCarpeta
     actual = carpeta
     while actual.padre_id:
         padre = db.get(DocumentoCarpeta, actual.padre_id)
@@ -218,8 +213,6 @@ def listar_carpetas(db, usuario, *, de_la_empresa: bool = False) -> list[dict]:
     Cada una dice si es la raíz de lo que se tiró junto (`es_raiz_del_lote`), lo que volvería al
     restaurarla (`carpetas`, `documentos` del lote) y si su padre sigue en la papelera.
     """
-    from sqlalchemy import func
-    from app.models.documents import Document, DocumentoCarpeta
     q = db.query(DocumentoCarpeta).filter(DocumentoCarpeta.eliminado_en.isnot(None))
     if not de_la_empresa:
         q = q.filter(DocumentoCarpeta.eliminado_por == usuario.id)
@@ -247,7 +240,6 @@ def listar_carpetas(db, usuario, *, de_la_empresa: bool = False) -> list[dict]:
 
 
 def restaurar_carpeta(db, usuario, carpeta, *, confirmar: bool = True) -> dict:
-    from app.models.documents import Document, DocumentoCarpeta
     if carpeta.eliminado_en is None:
         raise error(409, "documento_no_en_papelera")
     padre = db.get(DocumentoCarpeta, carpeta.padre_id) if carpeta.padre_id else None
@@ -274,8 +266,6 @@ def restaurar_carpeta(db, usuario, carpeta, *, confirmar: bool = True) -> dict:
 
 def purgar_vencidos(db, org) -> dict:
     """La tarea diaria: lo que lleva más de `DOCUMENTOS_PAPELERA_DIAS` en la papelera."""
-    from app.models.documents import Document, DocumentoCarpeta
-    from app.services.documentos.comun import dias_de_papelera
     corte = ahora() - timedelta(days=dias_de_papelera(db, org))
     # D-27: los documentos de un módulo siguen la retención de su tipo, no la papelera del gestor.
     vencidos = db.query(Document).filter(Document.eliminado_en.isnot(None), Document.eliminado_en < corte,

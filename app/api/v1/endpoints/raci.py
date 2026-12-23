@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.schemas.raci import RACIBatchIn, RetroNotesIn, ChangelogEntryIn, ChangelogEntryPatch, UATCaseIn
 
 from app.core.abac_enforce import enforce_abac
@@ -25,12 +26,12 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.models.user import User
 import app.services.raci_service as _svc
 from app.core.codigos_de_error import desde_valor
+from app.core.codigos_de_error import error_http
 
 
 def _http(e: ValueError) -> HTTPException:
     msg = str(e)
     if msg.startswith("422:"):
-        from app.core.codigos_de_error import error_http
         return error_http(422, getattr(e, "codigo", "valor_no_valido"), detail=msg[4:],
                           **(getattr(e, "params", None) or {"valor": msg[4:]}))
     if "no encontrado" in msg.lower() or "not found" in msg.lower():
@@ -155,7 +156,7 @@ def get_burnout_risk(
 
 @router.post("/resources/burnout-risk/compute", summary="Recalcular y persistir snapshots de burnout",
              tags=["v25 — Burnout Monitor"])
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_PROCESO_PESADO)
 def compute_and_save_burnout_snapshots(
     request: Request,
     db: Session = Depends(get_db),

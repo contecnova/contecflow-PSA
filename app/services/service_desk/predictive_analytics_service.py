@@ -34,6 +34,9 @@ from app.models.service_desk import (
     TicketStatus,
 )
 from app.models.user import User
+from app.core.config import settings
+from app.core.escalas import nivel_por_probabilidad
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -350,7 +353,6 @@ def predict_severity_label(db: Session, ticket: Ticket, memo: Optional[dict] = N
 
     Uses escalation risk score thresholded against severity buckets.
     """
-    from app.core.escalas import nivel_por_probabilidad
     risk = predict_escalation_risk(db, ticket, memo)
     org_id = getattr(ticket, "organization_id", None)
     return _una_vez(memo, ("nivel", org_id, risk), lambda: nivel_por_probabilidad(risk, db=db, org_id=org_id))
@@ -546,9 +548,8 @@ def run_predictive_scan(db: Session) -> dict:
     Returns:
         {"scanned": N, "updated": N}
     """
-    from datetime import timedelta
 
-    cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=1)
+    cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=settings.SD_PREDICTIVO_VENTANA_HORAS)
 
     open_tickets = (
         db.query(Ticket)

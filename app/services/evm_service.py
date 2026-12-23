@@ -42,6 +42,10 @@ from app.core import timeutil
 from app.models.marketplace import GanttBaseline, GanttBaselineTask
 from app.models.project import Project, ProjectStatus
 from app.models.task import Task, TaskStatus
+from app.models.imputation import Imputation
+from app.models.planificacion import EvmSnapshot
+from app.services.planificador.calendario import calendario_de_empresa
+from app.services.planificador.servicio import proyecto_visible
 
 
 @dataclass(slots=True)
@@ -99,6 +103,7 @@ def coste_real(db: Session, project_id: str, proyecto: Optional[Project] = None)
     con el tipo de su fecha (y horas × tarifa congelada si no tiene coste).
     Antes sumaba borradas y monedas mezcladas, y no coincidía con rentabilidad.
     """
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     proyecto = proyecto or db.get(Project, project_id)
     if proyecto is None:
@@ -188,7 +193,6 @@ def _bac_de_respaldo(db: Session, proyecto: Project, horas: float) -> float:
 
 def _tarifas_medias(db: Session, ids: list[str]) -> dict[str, float]:
     """``{proyecto: tarifa media imputada}``."""
-    from app.models.imputation import Imputation
     tarifas: dict = {}
     for trozo in _en_trozos(ids):
         tarifas.update(dict(db.query(Imputation.project_id, func.avg(Imputation.hourly_rate_snapshot)).filter(
@@ -245,7 +249,6 @@ class PrecargaEVM:
     calendarios: dict
 
     def calendario(self, db: Session, org_id: Optional[str]):
-        from app.services.planificador.calendario import calendario_de_empresa
         if org_id not in self.calendarios:
             self.calendarios[org_id] = calendario_de_empresa(db, org_id)
         return self.calendarios[org_id]
@@ -373,7 +376,6 @@ def evm_de_proyecto(db: Session, proyecto: Project, *, dia: Optional[date] = Non
 
 def guardar_punto(db: Session, proyecto: Project, dia: Optional[date] = None) -> None:
     """Un punto de la curva S (uno por proyecto y día: si ya existe, se pisa)."""
-    from app.models.planificacion import EvmSnapshot
 
     dia = dia or timeutil.today()
     d = evm_de_proyecto(db, proyecto, dia=dia)
@@ -393,6 +395,7 @@ def guardar_punto(db: Session, proyecto: Project, dia: Optional[date] = None) ->
 
 def guardar_puntos_de_la_organizacion(db: Session, org_id: Optional[str]) -> dict:
     """Trabajo diario del worker: un punto por proyecto activo o en pausa."""
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
     if not get_runtime_bool(db, "EVM_SNAPSHOTS_ENABLED", org_id):
         return {"skipped": "EVM_SNAPSHOTS_ENABLED desactivado"}
@@ -409,9 +412,7 @@ def guardar_puntos_de_la_organizacion(db: Session, org_id: Optional[str]) -> dic
 def curva_s(db: Session, user, project_id: str) -> dict:
     """Histórico (PV, EV, AC reales de cada día guardado) y el PV previsto de la
     línea base hasta su fin, semana a semana, para dibujar la curva completa."""
-    from app.models.planificacion import EvmSnapshot
-    from app.services.planificador.calendario import calendario_de_empresa
-    from app.services.planificador.servicio import proyecto_visible
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     proyecto = proyecto_visible(db, user, project_id)

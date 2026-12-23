@@ -24,6 +24,9 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.demanda import definicion as D
+from app.models.enterprise import Notification, NotificationType
+from app.services.demanda.acceso import DINAMICOS, usuarios_dinamicos, usuarios_responsables
+from app.services.textos_de_salida import rotulo, texto
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +39,8 @@ _TITULOS = ("submitted", "enter", "decision", "info_requested", "sla_warning", "
 
 
 def _titulo(db: Session, req, evento: str, f: Optional[dict], uid: str) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import rotulo, texto
     idioma = idioma_de_salida(db, user_id=uid, org_id=req.organization_id)
     clave = f"demanda.aviso.{evento if evento in _TITULOS else 'otro'}"
     return texto(clave, idioma, code=req.code, fase=D.nombre((f or {}).get("name"), idioma),
@@ -46,7 +49,6 @@ def _titulo(db: Session, req, evento: str, f: Optional[dict], uid: str) -> str:
 
 def _destinatarios(db: Session, req, f: Optional[dict], destino: dict) -> tuple[set, bool]:
     """(ids de usuarios internos, ¿avisar al cliente del portal?)."""
-    from app.services.demanda.acceso import DINAMICOS, usuarios_dinamicos, usuarios_responsables
     tipo = destino.get("type")
     if tipo == "requester":
         return ({req.requester_user_id} if req.requester_user_id else set()), bool(req.client_user_id)
@@ -70,7 +72,6 @@ def emitir(db: Session, req, evento: str, f: Optional[dict], extra: Optional[dic
 
 
 def _emitir(db: Session, req, evento: str, f: Optional[dict], extra: dict) -> int:
-    from app.models.enterprise import Notification, NotificationType
     defn = D.cargar(req.flow_snapshot)
     reglas = [n for n in (defn.get("notify") or []) + ((f or {}).get("notify") or []) if n.get("event") == evento]
     usuarios: set = set()
@@ -98,6 +99,6 @@ def _emitir(db: Session, req, evento: str, f: Optional[dict], extra: dict) -> in
                 "type": "demand_event", "event": evento, "request_id": req.id, "code": req.code,
                 "status": req.status, "phase": req.current_phase_key, "title": req.title,
                 "ts": datetime.now(timezone.utc).isoformat()}), name="demanda-portal")
-        except Exception:
+        except Exception:  # motivo: aviso en vivo opcional: queda en la bandeja
             logger.debug("demanda: sin WebSocket para el cliente", exc_info=True)
     return len(usuarios)

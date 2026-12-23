@@ -30,6 +30,7 @@ from app.services.ai_provider_service import (
 from app.services import ai_provider_service as _ia
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
+from app.core.resumen_de_error import resumen_de_error
 
 _logger = logging.getLogger("ai_providers")
 
@@ -237,6 +238,7 @@ def discover_unsaved(data: dict = Body(...), _=Depends(requiere_capacidad("ia.ad
 @router.get("/spend-today", summary="Gasto en IA de hoy frente al tope diario de la empresa")
 def gasto_de_hoy(db: Session = Depends(get_db), cu=Depends(requiere_capacidad("ia.administrar"))):
     from app.services.ai_provider_service import gasto_de_hoy as _gasto, presupuesto_diario
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     org = cu.organization_id
     tope = presupuesto_diario(db, org)
@@ -358,7 +360,7 @@ def sync_all_provider_models(db: Session = Depends(get_db), _=Depends(requiere_c
                 "name": p.name,
                 "provider": p.provider,
                 "ok": False,
-                "error": str(e),
+                **resumen_de_error(e),
             })
 
     return APIResponse.ok(data={

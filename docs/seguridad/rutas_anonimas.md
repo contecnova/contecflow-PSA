@@ -33,6 +33,10 @@ sin empresa, sin superadmin y sin contexto de sistema declarado lanza
 Una ruta que no abre sesión ORM queda exenta, con su motivo escrito en
 `SIN_BASE` del test.
 
+Cada uso de `sesion_de_sistema` en `app/api`, con cómo resuelve la empresa y por
+qué es seguro, está en [rutas_con_sesion_de_sistema.md](rutas_con_sesion_de_sistema.md)
+(PENDIENTE 106; vigilante `tests/test_rutas_con_sesion_de_sistema_106.py`).
+
 ## 2. Recuento (medido el 23-11-2026)
 
 Medido importando `app.main` y recorriendo `app.routes` y su grafo

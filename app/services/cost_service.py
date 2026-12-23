@@ -25,6 +25,11 @@ from app.models.user_cost import CountryEmployerCost, UserCostProfile
 from app.core.asignacion import es_asignable
 from app.core.config import settings as _settings
 from app.core.codigos_de_error import error
+from app.models.user import UserRole
+from app.services.externos.tarifas import tarifa_vigente
+from app.services.profitability_service import get_fx_rate
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from datetime import timedelta
 
 
 # ── Default presets seeded on first run ──────────────────────────────────────
@@ -98,7 +103,6 @@ def con_perfil_vigente(db: Session, user_ids: Iterable[str], on_date: Date) -> s
 def _tarifa_de_externo(db: Session, user: User, on_date: Optional[Date], project_id: Optional[str]):
     """(coste/h, moneda) del proveedor si `user` es externo (ver `externos.tarifas`)."""
     from app.core import timeutil
-    from app.services.externos.tarifas import tarifa_vigente
     return tarifa_vigente(db, user, project_id, on_date or timeutil.today())
 
 
@@ -149,10 +153,8 @@ def cost_amount(db: Session, user: User, hours: float, on_date: Optional[Date] =
     amount = rate * (hours or 0)
 
     # 18-11-2026: la moneda de la empresa del usuario, no la global del entorno.
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     org_currency = moneda_de_empresa(db, registro=user)
     if src_currency and src_currency != org_currency:
-        from app.services.profitability_service import get_fx_rate
         fx = get_fx_rate(db, src_currency, org_currency, on_date)
         amount *= fx
 
@@ -182,7 +184,6 @@ def create_profile(db: Session, *, user_id: str, valid_from: Date,
     """Create a new cost profile and close any open profile that overlaps."""
     if not currency:
         # 18-11-2026: la moneda de la empresa del perfil, no la global del entorno.
-        from app.services.settings_service.por_empresa import moneda_de_empresa
         currency = moneda_de_empresa(db, organization_id)
     if productive_hours_year is None:
         productive_hours_year = costes_por_defecto(db, organization_id)[1]
@@ -190,7 +191,6 @@ def create_profile(db: Session, *, user_id: str, valid_from: Date,
                                   extra_annual_costs, productive_hours_year)
 
     # Close any open profile that would overlap (set valid_to = day before new valid_from)
-    from datetime import timedelta
     prev = (db.query(UserCostProfile)
               .filter(UserCostProfile.user_id == user_id,
                       UserCostProfile.valid_to.is_(None))
@@ -203,7 +203,6 @@ def create_profile(db: Session, *, user_id: str, valid_from: Date,
         UserCostProfile.valid_from <= valid_from,
         UserCostProfile.valid_to.isnot(None), UserCostProfile.valid_to >= valid_from).first()
     if solapado is not None or (prev is not None and prev.valid_from >= valid_from):
-        from app.core.codigos_de_error import error
         raise error(409, "perfil_de_coste_solapado", desde=str(valid_from))
     if prev and prev.valid_from < valid_from:
         prev.valid_to = valid_from - timedelta(days=1)
@@ -236,7 +235,6 @@ def _de_la_empresa(db: Session, q):
 
 def _version_anterior(db: Session, p: UserCostProfile) -> Optional[UserCostProfile]:
     """La versión que termina justo el día antes de que empiece `p`."""
-    from datetime import timedelta
     return db.query(UserCostProfile).filter(
         UserCostProfile.user_id == p.user_id, UserCostProfile.id != p.id,
         UserCostProfile.valid_to == p.valid_from - timedelta(days=1)).first()
@@ -244,6 +242,7 @@ def _version_anterior(db: Session, p: UserCostProfile) -> Optional[UserCostProfi
 
 def _auditar_perfil(db: Session, actor, accion: str, p: UserCostProfile, campos: Iterable[str] = ()) -> None:
     """Quién tocó el coste de quién y qué campos; los importes no se copian a la auditoría (son salarios)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     nombre = db.query(User.full_name).filter(User.id == p.user_id).scalar()
     audit_log(db, actor, accion, "user_cost_profile", p.id, nombre,
@@ -256,7 +255,6 @@ def update_profile(db: Session, profile_id: str, *, actor: Optional[User] = None
         return None
     desde, hasta = fields.get("valid_from") or p.valid_from, fields.get("valid_to") or p.valid_to
     if (desde, hasta) != (p.valid_from, p.valid_to):
-        from datetime import timedelta
         if hasta and hasta < desde:
             raise error(422, "fecha_fin_anterior_a_inicio")
         anterior = _version_anterior(db, p)
@@ -321,7 +319,6 @@ def cost_per_hour_bulk(db: Session, user_ids: Iterable[str],
     user_ids = list(user_ids)
     if not user_ids:
         return {}
-    from app.models.user import UserRole
     externos = {}
     for u in db.query(User).filter(User.id.in_(user_ids), User.role == UserRole.subcontractor).all():
         t = _tarifa_de_externo(db, u, on_date, None)

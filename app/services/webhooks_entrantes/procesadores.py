@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.models.webhooks_entrantes import WebhookEntrante, WebhookEntranteRecepcion
 from app.services.webhooks_entrantes.registro import procesador
+from app.models.bookings import WorkflowQueueItem
+from app.services.collaboration.webhooks import publicar_mensaje_del_webhook
 
 
 def _cuerpo(rec: WebhookEntranteRecepcion) -> dict:
@@ -33,7 +35,6 @@ def _webhook(db: Session, rec: WebhookEntranteRecepcion) -> WebhookEntrante:
 @procesador("disparador")
 def encolar_flujo(db: Session, rec: WebhookEntranteRecepcion) -> None:
     """Encola el flujo multipaso del disparador con el cuerpo recibido como contexto."""
-    from app.models.bookings import WorkflowQueueItem
     w = _webhook(db, rec)
     if not w.workflow_id:
         return
@@ -47,5 +48,4 @@ def encolar_flujo(db: Session, rec: WebhookEntranteRecepcion) -> None:
 @procesador("chat")
 def publicar_en_canal(db: Session, rec: WebhookEntranteRecepcion) -> None:
     """Publica en el canal destino el mensaje empujado por el sistema externo."""
-    from app.services.collaboration.webhooks import publicar_mensaje_del_webhook
     publicar_mensaje_del_webhook(db, _webhook(db, rec), _cuerpo(rec))

@@ -24,6 +24,25 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.services.portal_valor import comun
 from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO
+import json
+import jwt
+from app.core.security import ALGORITHM, get_jwt_signing_key
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.db.contexto_de_tenant import con_empresa
+from app.models.clients import Client
+from app.models.financial import ProjectMilestone as H
+from app.models.imputation import Imputation
+from app.models.portal_valor import DestinatarioDeInforme as D, InformeEjecutivo as I
+from app.models.project import Project
+from app.models.service_desk import ESTADOS_DE_TICKET_ABIERTOS, Ticket, TicketType
+from app.models.task import Task, TaskStatus
+from app.services.fde.comun import clientes_visibles
+from app.services.fde.valor import publicados
+from app.services.formato_regional import zona_horaria
+from app.services.notification_service import NotificationService
+from app.services.textos_de_salida import texto
+from html import escape
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +80,6 @@ def _dt(d: date) -> datetime:
 
 # ── Cifras del mes ──────────────────────────────────────────────────────────────────────────────────────────────────
 def _servicio(db, org: str, client_id: str, inicio: date, fin: date) -> dict:
-    from app.models.service_desk import ESTADOS_DE_TICKET_ABIERTOS, Ticket, TicketType
     base = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.client_id == client_id,
                                    Ticket.ticket_type == TicketType.incident)
     resueltas = base.filter(Ticket.resolved_at >= _dt(inicio), Ticket.resolved_at < _dt(fin)) \
@@ -73,11 +91,6 @@ def _servicio(db, org: str, client_id: str, inicio: date, fin: date) -> dict:
 
 
 def _proyecto(db, org: str, client_id: str, inicio: date, fin: date) -> dict:
-    from sqlalchemy import func
-    from app.models.financial import ProjectMilestone as H
-    from app.models.imputation import Imputation
-    from app.models.project import Project
-    from app.models.task import Task, TaskStatus
     pids = [p for (p,) in db.query(Project.id).filter(Project.organization_id == org, Project.client_id == client_id)]
     if not pids:
         return {"avance_pct": 0, "horas_mes": 0.0, "proximos_hitos": [], "hitos_cumplidos": 0}
@@ -97,8 +110,6 @@ def _proyecto(db, org: str, client_id: str, inicio: date, fin: date) -> dict:
 
 def datos_del_mes(db, org: str, client_id: str, periodo: str) -> dict:
     """La foto de las cifras del mes `periodo` (AAAA-MM) del cliente."""
-    from app.models.clients import Client
-    from app.services.fde.valor import publicados
     inicio, fin = _rango(periodo)
     cliente = db.query(Client).filter(Client.organization_id == org, Client.id == client_id).first()
     valor = publicados(db, org, client_id)
@@ -115,7 +126,6 @@ def datos_del_mes(db, org: str, client_id: str, periodo: str) -> dict:
 # ── Redacción ───────────────────────────────────────────────────────────────────────────────────────────────────────
 def plantilla(datos: dict, idioma: Optional[str]) -> str:
     """El resumen sin IA, con las cifras del mes en el idioma del cliente."""
-    from app.services.textos_de_salida import texto
     v, s, p = datos["valor"], datos["servicio"], datos["proyecto"]
     lineas = [texto("pv.informe.valor", idioma, **{k: v[k] for k in ("conseguidos", "resultados", "pct")}),
               texto("pv.informe.servicio", idioma, resueltas=s["resueltas"], sla=s["sla_pct"], abiertas=s["abiertas"]),
@@ -127,7 +137,6 @@ def plantilla(datos: dict, idioma: Optional[str]) -> str:
 
 def redactar(db, org: str, datos: dict, idioma: Optional[str]) -> tuple[str, str]:
     """(texto, motor): la IA de la función `portal_valor` si la hay y se puede usar; si no, la plantilla."""
-    import json
     from app.services import rgpd_tratamiento as rt
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
     tope = int(comun.ajustes(db, org).PORTAL_INFORME_MAX_TOKENS or 900)
@@ -146,13 +155,18 @@ def redactar(db, org: str, datos: dict, idioma: Optional[str]) -> tuple[str, str
 # ── PDF ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 def pdf(db, inf) -> bytes:
     """PDF del informe con la marca de la empresa y la fuente del idioma (CJK incluida)."""
+    # import tardío: reportlab.lib.pagesizes no se carga al arrancar
     from reportlab.lib.pagesizes import A4
+    # import tardío: reportlab.lib.styles no se carga al arrancar
     from reportlab.lib.styles import ParagraphStyle
+    # import tardío: reportlab.lib.units no se carga al arrancar
     from reportlab.lib.units import cm
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
+    # import tardío: app.services.invoice_pdf carga reportlab.lib, que no se carga al arrancar
     from app.services.invoice_pdf import _esc, _fuentes
-    from app.services.textos_de_salida import texto
     idioma, datos = inf.idioma, inf.datos or {}
     normal, negrita = _fuentes(idioma)
     marca = marca_de_organizacion(db, inf.organization_id)
@@ -180,6 +194,7 @@ def pdf(db, inf) -> bytes:
 
 
 def _guardar_pdf(db, inf) -> None:
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     contenido = pdf(db, inf)
     clave = f"portal_valor/{inf.organization_id}/informes/{inf.id}.pdf"
@@ -188,6 +203,7 @@ def _guardar_pdf(db, inf) -> None:
 
 
 def bytes_del_pdf(db, inf) -> bytes:
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     if not inf.pdf_clave:
         _guardar_pdf(db, inf)
@@ -206,7 +222,6 @@ def ver(inf, con_texto: bool = True) -> dict:
 
 
 def _informe(db, org: str, codigo: str):
-    from app.models.portal_valor import InformeEjecutivo as I
     inf = db.query(I).filter(I.organization_id == org, I.codigo == codigo).first()
     if inf is None:
         raise error(404, "no_encontrado", que="informe")
@@ -216,8 +231,9 @@ def _informe(db, org: str, codigo: str):
 def generar(db, org: str, client_id: str, periodo: str, user_id: Optional[str] = None, *,
             confirmar: bool = True):
     """Crea (o rehace, si está en borrador o retirado: vuelve a borrador) el informe del mes del cliente."""
-    from app.models.portal_valor import InformeEjecutivo as I
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     inf = db.query(I).filter(I.organization_id == org, I.client_id == client_id, I.periodo == periodo).first()
     if inf is not None and inf.estado == "publicado":
@@ -244,6 +260,7 @@ def generar(db, org: str, client_id: str, periodo: str, user_id: Optional[str] =
 
 
 def editar(db, user, codigo: str, texto: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     inf = _informe(db, user.organization_id, codigo)
     if inf.estado != "borrador":
@@ -256,7 +273,6 @@ def editar(db, user, codigo: str, texto: str) -> dict:
 
 
 def _proxima_hora_de_envio(db, org: str) -> datetime:
-    from app.services.formato_regional import zona_horaria
     zona = zona_horaria(db, org)
     hora = int(comun.ajustes(db, org).PORTAL_INFORME_HORA_ENVIO or 8)
     local = comun.ahora().astimezone(zona)
@@ -268,6 +284,7 @@ def _proxima_hora_de_envio(db, org: str) -> datetime:
 
 def publicar(db, user, codigo: str) -> dict:
     """Borrador → publicado: lo ve el portal ya y sale por correo a la próxima hora de envío."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     inf = _informe(db, user.organization_id, codigo)
     if inf.estado == "publicado":
@@ -283,6 +300,7 @@ def publicar(db, user, codigo: str) -> dict:
 
 
 def retirar(db, user, codigo: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     inf = _informe(db, user.organization_id, codigo)
     inf.estado = "retirado"
@@ -293,9 +311,6 @@ def retirar(db, user, codigo: str) -> dict:
 
 def listar_del_equipo(db, user, client_id: Optional[str] = None, estado: Optional[str] = None) -> list[dict]:
     """Los informes de las cuentas que la persona ve (las asignadas; con `fde.gestionar`, todas)."""
-    from app.models.clients import Client
-    from app.models.portal_valor import InformeEjecutivo as I
-    from app.services.fde.comun import clientes_visibles
     org = user.organization_id
     q = db.query(I, Client.name).join(Client, Client.id == I.client_id).filter(I.organization_id == org)
     visibles = clientes_visibles(db, user)
@@ -309,13 +324,8 @@ def listar_del_equipo(db, user, client_id: Optional[str] = None, estado: Optiona
             for i, n in q.order_by(I.periodo.desc(), Client.name).limit(500)]
 
 
-def detalle_del_equipo(db, org: str, codigo: str) -> dict:
-    return ver(_informe(db, org, codigo))
-
-
 # ── Lado del cliente ────────────────────────────────────────────────────────────────────────────────────────────────
 def listar_del_cliente(db, cliente) -> list[dict]:
-    from app.models.portal_valor import InformeEjecutivo as I
     client_id = comun.cliente_de(db, cliente)
     filas = db.query(I).filter(I.organization_id == cliente.organization_id, I.client_id == client_id,
                                I.estado == "publicado").order_by(I.periodo.desc()).limit(36).all()
@@ -332,9 +342,7 @@ def del_cliente(db, cliente, codigo: str):
 # ── Enlace firmado ──────────────────────────────────────────────────────────────────────────────────────────────────
 def enlace(db, inf) -> str:
     """URL pública del PDF con un token firmado que caduca a los `PORTAL_INFORME_ENLACE_DIAS` días."""
-    import jwt
     from app.core.config import settings
-    from app.core.security import ALGORITHM, get_jwt_signing_key
     dias = max(1, int(comun.ajustes(db, inf.organization_id).PORTAL_INFORME_ENLACE_DIAS or 30))
     kid, clave = get_jwt_signing_key()
     token = jwt.encode({"type": _TIPO_DE_ENLACE, "sub": inf.id, "org": inf.organization_id,
@@ -345,9 +353,8 @@ def enlace(db, inf) -> str:
 
 def leer_enlace(db, token: str):
     """(informe, bytes) del enlace; 410 si caducó, se retiró o el PDF cambió desde que se firmó."""
+    # import tardío: los tests sustituyen `decode_token`
     from app.core.security import decode_token
-    from app.db.contexto_de_tenant import con_empresa
-    from app.models.portal_valor import InformeEjecutivo as I
     datos = decode_token(token or "")
     if not datos or datos.get("type") != _TIPO_DE_ENLACE or not datos.get("org"):
         raise error(410, "portal_enlace_caducado")
@@ -356,13 +363,13 @@ def leer_enlace(db, token: str):
         inf = db.query(I).filter(I.id == datos.get("sub"), I.organization_id == datos["org"]).first()
     if inf is None or inf.estado != "publicado" or inf.pdf_sha256 != datos.get("sha"):
         raise error(410, "portal_enlace_caducado")
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     return inf, file_storage.get_file_bytes(inf.pdf_clave, organization_id=inf.organization_id)
 
 
 # ── Destinatarios (los elige el cliente) ────────────────────────────────────────────────────────────────────────────
 def destinatarios(db, cliente) -> list[dict]:
-    from app.models.portal_valor import DestinatarioDeInforme as D
     client_id = comun.cliente_de(db, cliente)
     filas = db.query(D).filter(D.organization_id == cliente.organization_id, D.client_id == client_id,
                                D.activo.isnot(False)).order_by(D.email).all()
@@ -370,7 +377,6 @@ def destinatarios(db, cliente) -> list[dict]:
 
 
 def anadir_destinatario(db, cliente, email: str, nombre: Optional[str]) -> list[dict]:
-    from app.models.portal_valor import DestinatarioDeInforme as D
     comun.exigir(cliente, "can_approve_deliverables")
     client_id = comun.cliente_de(db, cliente)
     email = email.strip().lower()
@@ -388,7 +394,6 @@ def anadir_destinatario(db, cliente, email: str, nombre: Optional[str]) -> list[
 
 
 def quitar_destinatario(db, cliente, email: str) -> list[dict]:
-    from app.models.portal_valor import DestinatarioDeInforme as D
     comun.exigir(cliente, "can_approve_deliverables")
     fila = db.query(D).filter(D.organization_id == cliente.organization_id, D.email == (email or "").strip().lower(),
                               D.client_id == comun.cliente_de(db, cliente)).first()
@@ -405,8 +410,6 @@ def quitar_destinatario(db, cliente, email: str) -> list[dict]:
 def purgar_destinatarios(db, org: str) -> int:
     """Retención: borra los destinatarios dados de baja más antiguos que `PORTAL_DESTINATARIOS_RETENCION_DIAS`,
     salvo bloqueo legal (tipo `portal_informe_destinatarios`). No confirma."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from app.models.portal_valor import DestinatarioDeInforme as D
     dias = int(comun.ajustes(db, org).PORTAL_DESTINATARIOS_RETENCION_DIAS or 0)
     if dias <= 0:
         return 0
@@ -418,11 +421,8 @@ def purgar_destinatarios(db, org: str) -> int:
 
 # ── Tarea programada ────────────────────────────────────────────────────────────────────────────────────────────────
 def _enviar(db, inf) -> int:
-    from app.models.portal_valor import DestinatarioDeInforme as D
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.notification_service import NotificationService
-    from app.services.textos_de_salida import texto
-    from html import escape
     dias = int(comun.ajustes(db, inf.organization_id).PORTAL_INFORME_ENLACE_DIAS or 30)
     url = enlace(db, inf)
     enviados = 0
@@ -440,9 +440,6 @@ def _enviar(db, inf) -> int:
 
 def tarea_mensual(db, org) -> dict:
     """Una pasada por empresa: prepara los borradores del mes anterior y envía lo publicado pendiente."""
-    from app.models.clients import Client
-    from app.models.portal_valor import InformeEjecutivo as I
-    from app.models.project import Project
     org_id = getattr(org, "id", org)
     aj = comun.ajustes(db, org_id)
     hoy = comun.hoy()

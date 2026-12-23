@@ -78,8 +78,12 @@ if [[ "$MODE" != "--info" ]]; then
   run_gate bloqueante "árbol de dependencias"       "$PY_BIN" -m pip check
   # Segunda auditoría 2026-11: sin excepciones. setuptools 84.2.1 (torch >= 2.13
   # ya no exige <82) y python-jose/ecdsa retirados (JWT solo con PyJWT).
+  # PENDIENTE 103: solo se ignoran las aceptadas con motivo y sin caducar
+  # (docs/seguridad/vulnerabilidades_aceptadas.json).
+  # shellcheck disable=SC2046
   run_gate bloqueante "pip-audit" \
-    "$PY_BIN" -m pip_audit --require-hashes --disable-pip -r requirements.lock
+    "$PY_BIN" -m pip_audit --require-hashes --disable-pip -r requirements.lock \
+    $("$PY_BIN" scripts/vulnerabilidades_aceptadas.py)
 
   if [[ "$MODE" != "--fast" ]]; then
     run_gate bloqueante "pytest (suite completa)" \

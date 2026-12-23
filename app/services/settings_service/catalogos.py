@@ -13,6 +13,9 @@ from app.models.settings import CustomProjectType, CustomProjectStatus, Departme
 from app.models.custom_fields import WorkflowState
 from app.core.codigos_de_error import ErrorConCodigo, error as error_con_codigo
 from app.services.textos_de_salida import texto
+from app.models.advanced_config import Office
+from app.models.alm import ALMAsset, ALMCostCenter
+from app.models.settings import Area
 
 
 DEFAULT_PROJECT_TYPES = [
@@ -63,6 +66,7 @@ def _sellar(db: Session, datos: dict) -> dict:
 
 def get_project_types(db: Session) -> list:
     # 30-11-2026 (multitenant.md §7.5): los valores de fábrica son globales, nunca de la empresa que abre.
+    # import tardío: ciclo con app.services.catalogos_de_fabrica
     from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
     sembrar_globales_si_faltan(db, CustomProjectType, (
         {"value": value, "label": label, "color": color, "sort_order": i}
@@ -116,13 +120,14 @@ def _con_los_de_la_empresa(filas: list) -> list:
 def _ya_es_propio(db: Session, consulta, modelo, valor: str) -> bool:
     """¿Hay ya un valor activo con esa clave en el mismo ámbito? Uno del sistema no estorba: se personaliza."""
     org = None if db.info.get("is_superadmin") else db.info.get("organization_id")
-    return consulta.filter(modelo.value == valor, modelo.is_active == True,  # noqa: E712
+    return consulta.filter(modelo.value == valor, modelo.is_active == True,
                            modelo.organization_id == org).first() is not None
 
 
 # ── Project statuses ──────────────────────────────────────────────────────────
 
 def get_project_statuses(db: Session) -> list:
+    # import tardío: ciclo con app.services.catalogos_de_fabrica
     from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
     sembrar_globales_si_faltan(db, CustomProjectStatus, (
         {"value": value, "label": label, "color": color, "is_default": is_default, "sort_order": i}
@@ -169,6 +174,7 @@ def _catalogo_de_estados(db: Session):
 
 
 def get_task_statuses(db: Session) -> list:
+    # import tardío: ciclo con app.services.catalogos_de_fabrica
     from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
     sembrar_globales_si_faltan(db, WorkflowState, (
         {"value": value, "label": label, "color": color, "is_default": is_default, "sort_order": i}
@@ -212,18 +218,16 @@ def delete_task_status(item_id: str, db: Session) -> dict:
 
 def get_areas(db: Session) -> list[dict]:
     """Áreas activas con los nombres de sus departamentos (revisión 2026-11)."""
-    from app.models.settings import Area
     salida = []
     for a in db.query(Area).filter(Area.is_active.isnot(False)).order_by(Area.name).all():
         deps = [n for (n,) in db.query(Department.name).filter(Department.area_id == a.id,
-                                                              Department.is_active == True).order_by(Department.name).all()]  # noqa: E712
+                                                              Department.is_active == True).order_by(Department.name).all()]
         salida.append({"id": a.id, "name": a.name, "description": a.description, "manager_id": a.manager_id,
                        "is_active": True, "departamentos": deps})
     return salida
 
 
 def guardar_area(db: Session, payload: dict, org_id, area_id: Optional[str] = None) -> dict:
-    from app.models.settings import Area
     if area_id:
         a = db.query(Area).filter(Area.id == area_id).first()
         if a is None:
@@ -239,7 +243,6 @@ def guardar_area(db: Session, payload: dict, org_id, area_id: Optional[str] = No
 
 
 def borrar_area(db: Session, area_id: str) -> dict:
-    from app.models.settings import Area
     a = db.query(Area).filter(Area.id == area_id).first()
     if a is None:
         raise ValueError("not_found")
@@ -298,8 +301,6 @@ def get_holidays(db: Session) -> list:
 
 def _sede_valida(db: Session, payload_dict: dict) -> None:
     """Rev. 180: un festivo de sede apunta a una sede de la empresa."""
-    from app.core.codigos_de_error import error as error_con_codigo
-    from app.models.advanced_config import Office
     oid = payload_dict.get("office_id")
     if oid and db.query(Office.id).filter(Office.id == oid).first() is None:
         raise error_con_codigo(422, "sede_no_existe")
@@ -340,7 +341,6 @@ def _check_department_dependencies(department_id: str, db: Session) -> list[str]
     Dependencies are automatically SET NULL per FK config, but we validate
     for informational purposes.
     """
-    from app.models.alm import ALMCostCenter, ALMAsset
 
     dependencies = []
 

@@ -29,6 +29,12 @@ from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.models.expenses import Expense
 from app.services import politicas
+from app.models.billing_reports import ApprovalRequest, ApprovalRequestStep
+from app.models.user import User
+from app.services.approval_engine._base import elegir_flujo
+from app.services.approval_engine.pasos import es_informativo, nivel_de_responsable_del_flujo
+from app.services.gastos_avanzados import _gasto
+from app.services.textos_de_salida import texto
 
 DOMINIO = "gastos"
 
@@ -60,9 +66,6 @@ def avisos_guardados(e: Expense) -> list[dict]:
 
 def _pasos_previstos(db: Session, e: Expense, ev: dict) -> dict:
     """El flujo que se elegiría y los pasos que añadirían las políticas (como `pasos.anadir_por_politicas`)."""
-    from app.models.user import User
-    from app.services.approval_engine._base import elegir_flujo
-    from app.services.approval_engine.pasos import es_informativo, nivel_de_responsable_del_flujo
     r = ev["resultado"]
     u = db.query(User).filter(User.id == e.user_id).first()
     wf = elegir_flujo(db, "expense", {"amount": e.amount, "category": str(getattr(e.category, "value", e.category)),
@@ -100,7 +103,6 @@ def _excesos(ev: dict) -> list[dict]:
 
 def previsualizar(db: Session, usuario, expense_id: str) -> dict:
     """Qué pasará al enviar el gasto, sin efectos."""
-    from app.services.gastos_avanzados import _gasto
     e = _gasto(db, usuario, expense_id)
     ev = politicas.evaluar(db, DOMINIO, e)
     r = ev["resultado"]
@@ -136,7 +138,6 @@ def al_enviar(db: Session, e: Expense, usuario_id: str) -> dict:
     r = ev["resultado"]
     if ev["decision"] == "block":
         mensajes = [b.get("mensaje") for b in r.get("bloqueos") or []]
-        from app.services.textos_de_salida import texto
         raise ErrorDeDominio(422, {"message": texto("gastos.no_se_puede_enviar", motivos="; ".join(m for m in mensajes if m)),
                                    "bloqueos": mensajes})
     pendientes = politicas.requisitos_pendientes(db, DOMINIO, e, r)
@@ -152,7 +153,7 @@ def al_enviar(db: Session, e: Expense, usuario_id: str) -> dict:
 
 def tras_enviar(db: Session, e: Expense, ev: dict, usuario_id: str) -> None:
     """Pasos 6-7: la explicación y la solicitud de aprobación con lo que piden las políticas."""
-    from app.models.billing_reports import ApprovalRequest
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     fila = politicas.registrar_evaluacion(db, DOMINIO, e.id, ev, usuario_id=usuario_id,
                                           organization_id=e.organization_id)
@@ -175,7 +176,6 @@ def tras_enviar(db: Session, e: Expense, ev: dict, usuario_id: str) -> None:
 
 def pendiente_con_pasos_de_politica(db: Session, expense_id: str) -> bool:
     """Si el gasto tiene una solicitud pendiente con pasos de aprobación que pidió una política."""
-    from app.models.billing_reports import ApprovalRequest, ApprovalRequestStep
     return db.query(ApprovalRequestStep.id).join(ApprovalRequest, ApprovalRequest.id == ApprovalRequestStep.request_id) \
         .filter(ApprovalRequest.entity_type == "expense", ApprovalRequest.entity_id == expense_id,
                 ApprovalRequest.status == "pending", ApprovalRequestStep.kind == "approve").first() is not None

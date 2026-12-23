@@ -42,6 +42,21 @@ from app.services.certificaciones.comun import (
     siguiente_codigo, usuario_de_la_empresa,
 )
 from app.services.textos_de_salida import texto_para
+from app.core.config import settings
+from app.core.procesos_de_modulo import PROCESOS_DE_MODULO, SIN_PROCESO
+from app.models.bpmn_process import BPMNProcess
+from app.models.cmdb_software import VulnerabilityFinding as V
+from app.models.project import Project
+from app.models.proveedores import SupplierRiskAssessment as R
+from app.models.seguridad_de_cuentas import AccessReviewCampaign as C
+from app.models.service_desk.changes import ITSMChangeRequest as Ch
+from app.models.service_desk.cmdb import ConfigurationItem as CI
+from app.models.service_desk.tickets import Ticket
+from app.models.task import Task
+from app.models.user import User
+from app.services.bpm.flujos import resumen_de_procesos
+from app.services.informe_de_cumplimiento import generar
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +103,6 @@ def _proyecto(db: Session, project_id: Optional[str]) -> Optional[dict]:
     """Código y nombre del proyecto que generó el programa."""
     if not project_id:
         return None
-    from app.models.project import Project
     pr = db.get(Project, project_id)
     return {"id": pr.id, "code": pr.code, "name": pr.name} if pr is not None else None
 
@@ -103,7 +117,6 @@ def serializar(db: Session, p: CertPrograma, detalle: bool = False) -> dict:
          "plantilla_clave": p.plantilla_clave, "parametros": json_de(p.parametros, {}),
          "created_at": iso(p.created_at)}
     if detalle:
-        from sqlalchemy import func
         d["filas"] = db.query(func.count(CertAplicabilidad.id)).filter(
             CertAplicabilidad.programa_id == p.id).scalar() or 0
     return d
@@ -114,8 +127,6 @@ def listar(db: Session, usuario) -> list[dict]:
     catalogo.asegurar_sembrado(db, org)
     filas = db.query(CertPrograma).filter(CertPrograma.organization_id == org).order_by(
         CertPrograma.created_at.desc()).all()
-    from app.models.project import Project
-    from app.models.user import User
     en_sesion = (precargar(db, Project, (p.project_id for p in filas)),
                  precargar(db, User, (u for p in filas for u in (p.responsable_id, p.patrocinador_id))))
     salida = [serializar(db, p) for p in filas]
@@ -385,7 +396,6 @@ def dividir_por_sede(db: Session, usuario, fila_id: str, sede: str) -> dict:
 
 def enlazar_tarea(db: Session, usuario, fila_id: str, task_id: str) -> dict:
     f = propio(db, CertAplicabilidad, fila_id, usuario, "fila_de_aplicabilidad")
-    from app.models.task import Task
     t = db.get(Task, task_id)
     if t is None or t.organization_id != f.organization_id:
         raise error(422, "cert_campo_no_valido", campo="task_id")
@@ -400,7 +410,6 @@ def enlazar_tarea(db: Session, usuario, fila_id: str, task_id: str) -> dict:
 
 def tareas_de_fila(db: Session, usuario, fila_id: str) -> list[dict]:
     f = propio(db, CertAplicabilidad, fila_id, usuario, "fila_de_aplicabilidad")
-    from app.models.task import Task
     salida = []
     for enlace in db.query(CertControlTarea).filter(CertControlTarea.aplicabilidad_id == f.id).all():
         t = db.get(Task, enlace.task_id)
@@ -514,7 +523,6 @@ _MEDIDAS_DE_AUDITORIAS = {"programa_auditoria_interna": "audit_programme_execute
 def _procesos_documentados(db: Session, org: str) -> tuple[str, dict]:
     # 30-11-2026 (migración 227, docs/BPM.md §12.6): los procesos del BPM (propios, del catálogo y los
     # flujos de los editores, siempre sincronizados) con su responsable y sus versiones como evidencia.
-    from app.services.bpm.flujos import resumen_de_procesos
     r = resumen_de_procesos(db, org)
     # 30-11-2026 (inventario GRC/BPM, app/core/procesos_de_modulo.py): cada módulo de la herramienta
     # tiene su proceso; aquí se mide cuántos de esos procesos tiene la empresa en su BPM.
@@ -534,7 +542,6 @@ def _retencion(por_id: dict) -> tuple[str, dict]:
 
 
 def _recertificacion_accesos(db: Session, org: str, desde) -> tuple[str, dict]:
-    from app.models.seguridad_de_cuentas import AccessReviewCampaign as C
     cerradas = db.query(C).filter(C.organization_id == org, C.status == "closed", C.closed_at >= desde).count()
     vencidas = db.query(C).filter(C.organization_id == org, C.status == "open", C.due_at < ahora()).count()
     return ("pass" if cerradas and not vencidas else "attention"), {"cerradas_12_meses": cerradas,
@@ -542,7 +549,6 @@ def _recertificacion_accesos(db: Session, org: str, desde) -> tuple[str, dict]:
 
 
 def _revision_proveedores(db: Session, org: str, desde) -> tuple[str, dict]:
-    from app.models.proveedores import SupplierRiskAssessment as R
     n = db.query(R).filter(R.organization_id == org, R.assessed_at >= desde.date()).count()
     vencidas = db.query(R).filter(R.organization_id == org, R.next_review_date < hoy()).count()
     return ("pass" if n and not vencidas else "attention"), {"evaluaciones_12_meses": n,
@@ -550,20 +556,17 @@ def _revision_proveedores(db: Session, org: str, desde) -> tuple[str, dict]:
 
 
 def _inventario_cmdb(db: Session, org: str, desde) -> tuple[str, dict]:
-    from app.models.service_desk.cmdb import ConfigurationItem as CI
     n = db.query(CI).filter(CI.organization_id == org).count()
     return ("pass" if n else "attention"), {"elementos": n}
 
 
 def _vulnerabilidades(db: Session, org: str, desde) -> tuple[str, dict]:
-    from app.models.cmdb_software import VulnerabilityFinding as V
     criticas = db.query(V).filter(V.organization_id == org, V.status == "open",
                                   V.severity.in_(("critical", "high"))).count()
     return ("pass" if criticas == 0 else "attention"), {"criticas_o_altas_abiertas": criticas}
 
 
 def _cambios_cab(db: Session, org: str, desde) -> tuple[str, dict]:
-    from app.models.service_desk.changes import ITSMChangeRequest as Ch
     n = db.query(Ch).filter(Ch.organization_id == org, Ch.created_at >= desde).count()
     sin_aprobar = db.query(Ch).filter(Ch.organization_id == org, Ch.created_at >= desde,
                                       Ch.status.in_(("implemented", "closed_success")),
@@ -573,7 +576,6 @@ def _cambios_cab(db: Session, org: str, desde) -> tuple[str, dict]:
 
 
 def _incidentes(db: Session, org: str, desde) -> tuple[str, dict]:
-    from app.models.service_desk.tickets import Ticket
     n = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.created_at >= desde).count()
     resueltos = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.resolved_at >= desde).count()
     return ("pass" if n and resueltos else "info"), {"tickets_12_meses": n, "resueltos": resueltos}
@@ -610,8 +612,6 @@ def _medida(db: Session, org: str, medida: str, informe: dict) -> tuple[str, dic
 
 def medir(db: Session, usuario, programa_id: str) -> dict:
     """Mide los controles medibles, aporta su evidencia del sistema (una por control y día) y la de las tareas hechas."""
-    from app.services.informe_de_cumplimiento import generar
-    from app.models.task import Task
     p = propio(db, CertPrograma, programa_id, usuario, "programa_de_certificacion")
     org = p.organization_id
     catalogo.importar_evidencias_grc(db, org)
@@ -646,7 +646,7 @@ def medir(db: Session, usuario, programa_id: str) -> dict:
             db.add(CertEvidencia(organization_id=org, control_id=c.id, titulo=texto_para(db, "cert.medida_automatica", org_id=org, medida=c.medible_por_plataforma),
                                  tipo="informe_sistema", origen="sistema", contenido=texto,
                                  sha256=hashlib.sha256(texto.encode()).hexdigest(), valida_desde=hoy_,
-                                 caduca_el=hoy_ + timedelta(days=31) if estado == "pass" else hoy_,
+                                 caduca_el=hoy_ + timedelta(days=settings.CERT_EVIDENCIA_SISTEMA_VALIDEZ_DIAS) if estado == "pass" else hoy_,
                                  creado_por=None))
             evidencias_sistema += 1
     for enlace in db.query(CertControlTarea).filter(CertControlTarea.organization_id == org).all():
@@ -674,8 +674,6 @@ def medir(db: Session, usuario, programa_id: str) -> dict:
 
 def _cobertura_de_modulos(db, org) -> dict:
     """Procesos que los módulos exigen (registro `procesos_de_modulo`) y cuáles no están en el BPM de la empresa."""
-    from app.core.procesos_de_modulo import PROCESOS_DE_MODULO, SIN_PROCESO
-    from app.models.bpmn_process import BPMNProcess
     exigidos = {p for v in PROCESOS_DE_MODULO.values() for p in v if not p.startswith("flujo:")}
     presentes = {k for (k,) in db.query(BPMNProcess.key).filter(BPMNProcess.organization_id == org,
                                                                 BPMNProcess.is_active.is_(True))}

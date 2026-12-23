@@ -30,6 +30,11 @@ from app.core.config import settings
 from app.models.mfa import Organization
 from app.models.user import UserOrganizationMembership
 from app.core.codigos_de_error import error
+import jwt
+from app.core.network import extract_host
+from app.core.security import ALGORITHM, create_access_token, create_refresh_token, get_jwt_signing_key
+from app.db.contexto_de_tenant import con_empresa
+from app.db.session import sin_filtro_de_tenant
 
 MODOS = ("email_selector", "subdomain", "org_field")
 _MENSAJE_CREDENCIALES = "Credenciales incorrectas"
@@ -55,7 +60,6 @@ def _de_ficha(user):
 
 def organizaciones_del_usuario(db: Session, user) -> list:
     """Empresas ACTIVAS a las que pertenece: la de su ficha y las de sus pertenencias."""
-    from app.db.session import sin_filtro_de_tenant
     ids = {_de_ficha(user)} if _de_ficha(user) else set()
     # Segunda auditoria 2026-11 (#26): en una sesion ya abierta el filtro de
     # tenant dejaba ver solo la pertenencia de la empresa activa, y cambiar a
@@ -65,7 +69,7 @@ def organizaciones_del_usuario(db: Session, user) -> list:
             UserOrganizationMembership.user_id == user.id).all() if o}
     if not ids:
         return []
-    return (db.query(Organization).filter(Organization.id.in_(ids), Organization.is_active == True)  # noqa: E712
+    return (db.query(Organization).filter(Organization.id.in_(ids), Organization.is_active == True)
             .order_by(Organization.name).all())
 
 
@@ -80,7 +84,6 @@ def pertenece(db: Session, user, organization_id: str) -> bool:
 
 def organizacion_por_host(db: Session, request) -> Optional[Organization]:
     """La empresa del host: su dominio propio o `<slug>.TENANT_ROOT_DOMAIN`."""
-    from app.core.network import extract_host
     host = extract_host(request)
     if not host:
         return None
@@ -180,8 +183,6 @@ def resumen(org) -> dict:
 # ── Token de elección: prueba de que la contraseña ya se comprobó ────────────
 
 def token_de_eleccion(user) -> str:
-    import jwt
-    from app.core.security import ALGORITHM, get_jwt_signing_key
     minutos = int(settings.TENANT_SELECTION_TOKEN_MINUTES or 5)
     kid, key = get_jwt_signing_key()
     return jwt.encode({"sub": user.id, "type": "org_selection",
@@ -190,6 +191,7 @@ def token_de_eleccion(user) -> str:
 
 
 def leer_token_de_eleccion(token: str) -> str:
+    # import tardío: los tests sustituyen `decode_token`
     from app.core.security import decode_token
     datos = decode_token(token or "")
     if not datos or datos.get("type") != "org_selection" or not datos.get("sub"):
@@ -222,6 +224,7 @@ def organizacion_de_la_peticion(db: Session, user, payload: dict, request) -> Op
 
 def _fijar_en_memoria(user, org: Optional[str]) -> Optional[str]:
     if org != user.organization_id:
+        # import tardío: sqlalchemy.orm.attributes no se carga al arrancar
         from sqlalchemy.orm.attributes import set_committed_value
         user._organizacion_de_ficha = _de_ficha(user)
         set_committed_value(user, "organization_id", org)
@@ -253,6 +256,7 @@ def fijar_empresa_fuera_de_peticion(db: Session, user, org: Optional[str]) -> Op
     elección vigente o ninguna (estado `empresa` sin filas).
     """
     if getattr(user, "is_superadmin", False):
+        # import tardío: ciclo con app.services.acceso_de_superadmin
         from app.services.acceso_de_superadmin import aplicar_a_la_conexion
         return aplicar_a_la_conexion(db, user, org)
     return fijar_organizacion_activa(db, user, org)
@@ -265,7 +269,6 @@ def emitir_tokens(user, org: Optional[str], sid: Optional[str] = None) -> tuple[
     (`user_sessions.session_key`): en una sesion nueva es el jti de su primer
     refresco; al rotar, el que ya tenia. Ver `seguridad_de_cuentas/sesiones.py`.
     """
-    from app.core.security import create_access_token, create_refresh_token
     refresco, jti = create_refresh_token(subject=user.id, org=org)
     extra = {"role": user.role, "sid": sid or jti, **({"org": org} if org else {})}
     acceso = create_access_token(subject=user.id, extra=extra)
@@ -299,8 +302,9 @@ RUTAS_VEDADAS_AL_SUPLANTAR = (
 
 def entrar_como(db: Session, superadmin, org: Organization, usuario, motivo: str) -> str:
     """Token de acceso corto de `usuario` en `org`, marcado con quien lo usa de verdad."""
-    from app.core.security import create_access_token
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool, get_runtime_int
     if not get_runtime_bool(db, "IMPERSONATION_ENABLED"):
         raise error(403, "entrar_como_desactivado")
@@ -343,9 +347,9 @@ def auditar_cambio_de_empresa(db, usuario, destino) -> None:
     ella (`con_empresa` + flush); desde la de origen la rechazaban la RLS (WITH CHECK) y la guarda
     de escrituras entre empresas. 02-12-2026: sacado de la capa API (sin acceso a base).
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if destino:
-        from app.db.contexto_de_tenant import con_empresa
         with con_empresa(db, destino):
             entrada = audit_log(db, usuario, "ORG_SWITCH", "users", usuario.id, usuario.email,
                                 new_values={"organization_id": destino})

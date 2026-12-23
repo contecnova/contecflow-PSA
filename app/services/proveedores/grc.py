@@ -30,11 +30,16 @@ from app.services.documentos.adjuntos import Campo, Vista
 from app.services.proveedores import serializar as ser
 # Vive en `serializar` (que la usa al pintar un documento) para no cerrar un ciclo
 # con un import diferido (23-11-2026); se reexporta aquí con el mismo nombre.
-from app.services.proveedores.serializar import estado_de_documento  # noqa: F401
+from app.services.proveedores.serializar import estado_de_documento
 from app.services.proveedores.tipos import (
     CERTIFICACIONES_DE_SEGURIDAD, DOCUMENT_TYPES, RISK_CRITERIA, SEGUROS,
 )
 from app.services.textos_de_salida import texto_para
+import calendar
+from app.models.documents import Document
+from app.models.enterprise import Subcontractor, SubcontractorWorker
+from app.models.proveedores import SupplierAccessGrant, SupplierRiskAssessment
+from datetime import datetime, timezone
 
 #: Grupos de requisitos (se informan como estas claves cuando falta cualquiera del grupo).
 GRUPO_SEGURIDAD = "security_certification"
@@ -64,7 +69,6 @@ class DocumentoDeProveedor(Vista):
 
 def _de_proveedores(db: Session, sub_ids, *, con_caducidad: bool = False) -> list:
     """Los documentos activos de esos proveedores (por caducidad; los que no caducan, al final)."""
-    from app.models.documents import Document
     ids = [i for i in (sub_ids or []) if i]
     if not ids:
         return []
@@ -76,12 +80,14 @@ def _de_proveedores(db: Session, sub_ids, *, con_caducidad: bool = False) -> lis
 
 
 def _dias_aviso(db: Session) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     v = get_runtime_int(db, "PROVEEDORES_AVISO_DOCUMENTO_DIAS", db.info.get("organization_id"))
     return int(v if v is not None else 30)
 
 
 def _meses_revision(db: Session) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     v = get_runtime_int(db, "PROVEEDORES_REVISION_RIESGO_MESES", db.info.get("organization_id"))
     return int(v if v is not None else 12)
@@ -120,7 +126,6 @@ def faltan(sub, docs: list, hoy: date) -> list[str]:
 
 
 def cumplimiento(db: Session, sub) -> dict:
-    from app.models.proveedores import SupplierAccessGrant, SupplierRiskAssessment
     hoy = timeutil.today()
     dias = _dias_aviso(db)
     docs = _documentos(db, sub.id)
@@ -154,7 +159,6 @@ def exigir_documento(db: Session, doc_id: str):
 
 
 def _aplicar_documento(d, datos: dict, actor) -> None:
-    from datetime import datetime, timezone
     verificado = datos.pop("verified", None)
     for k, v in datos.items():
         setattr(d, k, v)
@@ -236,20 +240,17 @@ def puntuar(criterios: dict) -> tuple[float, str]:
 
 
 def _sumar_meses(d: date, meses: int) -> date:
-    import calendar
     m = d.month - 1 + meses
     anio, mes = d.year + m // 12, m % 12 + 1
     return date(anio, mes, min(d.day, calendar.monthrange(anio, mes)[1]))
 
 
 def listar_evaluaciones(db: Session, sub_id: str) -> list:
-    from app.models.proveedores import SupplierRiskAssessment
     return [ser.evaluacion(a) for a in db.query(SupplierRiskAssessment).filter(
         SupplierRiskAssessment.subcontractor_id == sub_id).order_by(SupplierRiskAssessment.assessed_at.desc()).all()]
 
 
 def evaluar(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierRiskAssessment
     score, nivel = puntuar(datos["criteria"])
     cuando = datos.get("assessed_at") or timeutil.today()
     meses = _meses_revision(db)
@@ -274,8 +275,7 @@ def evaluar(db: Session, sub, datos: dict, actor) -> dict:
 # ── Registro de accesos ──────────────────────────────────────────────────────
 
 def conceder_acceso(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.enterprise import SubcontractorWorker
-    from app.models.proveedores import SupplierAccessGrant
+    # import tardío: ciclo con app.services.proveedores.ficha
     from app.services.proveedores import ficha
     ficha.exigir_activo(sub)
     if datos.get("worker_id") and not db.query(SubcontractorWorker.id).filter(
@@ -297,7 +297,6 @@ def conceder_acceso(db: Session, sub, datos: dict, actor) -> dict:
 
 
 def revocar_acceso(db: Session, acceso_id: str, motivo: Optional[str], actor) -> dict:
-    from app.models.proveedores import SupplierAccessGrant
     g = db.query(SupplierAccessGrant).filter(SupplierAccessGrant.id == acceso_id).first()
     if g is None:
         raise error(404, "no_encontrado", detail="Acceso no encontrado", que="acceso")
@@ -316,7 +315,6 @@ def revocar_acceso(db: Session, acceso_id: str, motivo: Optional[str], actor) ->
 # ── Cifras, avisos diarios y controles ──────────────────────────────────────
 
 def resumen(db: Session) -> dict:
-    from app.models.enterprise import Subcontractor
     hoy = timeutil.today()
     dias = _dias_aviso(db)
     activos = [s.id for s in db.query(Subcontractor.id).filter(
@@ -334,9 +332,7 @@ def resumen(db: Session) -> dict:
 def avisos_diarios(db: Session, org_id: Optional[str] = None, hoy: Optional[date] = None) -> dict:
     """Trabajo diario (con `externos-caducidad`): documentos por caducar, revisiones
     vencidas al responsable interno, y accesos caducados se revocan solos."""
-    from app.models.enterprise import Subcontractor
-    from app.models.documents import Document
-    from app.models.proveedores import SupplierAccessGrant
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     hoy = hoy or timeutil.today()
     dias = _dias_aviso(db)
@@ -377,8 +373,6 @@ def avisos_diarios(db: Session, org_id: Optional[str] = None, hoy: Optional[date
 
 def controles(db: Session, org: str) -> list[tuple]:
     """Controles de terceros para `informe_de_cumplimiento`: [(id, estado, medido, fuente, marcos)]."""
-    from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierAccessGrant
     hoy = timeutil.today()
     vivos = db.query(Subcontractor).filter(Subcontractor.organization_id == org,
                                            Subcontractor.lifecycle_status.in_(("onboarding", "active", "suspended"))).all()
@@ -414,8 +408,6 @@ def controles(db: Session, org: str) -> list[tuple]:
 
 def datos_personales(db: Session, user) -> Optional[dict]:
     """Su ficha de proveedor y accesos (copia de datos, art. 15/20). None si no es externo."""
-    from app.models.enterprise import Subcontractor, SubcontractorWorker
-    from app.models.proveedores import SupplierAccessGrant
     w = db.query(SubcontractorWorker).filter(SubcontractorWorker.user_id == user.id).first()
     if w is None:
         return None
@@ -441,7 +433,6 @@ def datos_personales(db: Session, user) -> Optional[dict]:
 def suprimir(db: Session, user) -> dict:
     """Supresion (art. 17): limpia su ficha de persona externa y, si es freelance, la del proveedor.
     Los importes, contratos y facturas se conservan (obligacion legal, art. 17.3.b)."""
-    from app.models.enterprise import Subcontractor, SubcontractorWorker
     tocado = {"workers": 0, "freelance_supplier": 0}
     for w in db.query(SubcontractorWorker).filter(SubcontractorWorker.user_id == user.id).all():
         w.phone = None

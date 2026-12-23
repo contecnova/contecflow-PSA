@@ -24,6 +24,8 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.services.documentos import eventos
 from app.services.documentos.comun import RECURSO, ahora, auditar, hoy
+from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow
+from app.models.documents import ApprovalStatus
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +55,7 @@ def requiere_aprobacion(doc) -> bool:
 
 def flujo_para(db, doc):
     """El flujo de aprobación del documento: el del tipo; si no, el de su clave (la categoría)."""
-    from app.models.billing_reports import ApprovalWorkflow
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine import find_document_workflow
     tipo = getattr(doc, "tipo", None)
     if tipo is not None and tipo.flujo_aprobacion_id:
@@ -117,7 +119,6 @@ def al_subir(db, doc, version, usuario) -> None:
 
 def abrir_solicitud(db, doc, version, wf) -> Optional[str]:
     """Abre la solicitud del motor de aprobaciones (solicitante: quien subió la versión)."""
-    from app.models.billing_reports import ApprovalRequest
     pasos = sorted(wf.steps or [], key=lambda s: s.step_order)
     if not pasos:
         return None
@@ -138,7 +139,6 @@ def abrir_solicitud(db, doc, version, wf) -> Optional[str]:
 
 def enviar(db, doc, version, usuario, *, automatico: bool = False) -> None:
     """Borrador → en aprobación. Con flujo, abre la solicitud; sin él, queda para `decidir`."""
-    from app.models.documents import ApprovalStatus
     if version.estado != "borrador":
         raise error(409, "version_estado_no_valido", estado=version.estado)
     otra = en_aprobacion(doc)
@@ -169,7 +169,7 @@ def marcar_enviada(db, doc, usuario) -> None:
 
 def decidir(db, doc, version, usuario, decision: str, nota: Optional[str] = None) -> None:
     """Decisión sin flujo (la del flujo va por la bandeja de aprobaciones)."""
-    from app.models.billing_reports import ApprovalRequest
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine._base import exigir_que_no_sea_suyo
     if decision not in ("approved", "rejected"):
         raise error(422, "valor_no_valido", valor=str(decision))
@@ -187,7 +187,6 @@ def decidir(db, doc, version, usuario, decision: str, nota: Optional[str] = None
 
 def aplicar_decision(db, doc, decision: str, actor, *, nota: Optional[str] = None) -> None:
     """Lleva la decisión final a la versión en aprobación (también la llama el motor de aprobaciones)."""
-    from app.models.documents import ApprovalStatus
     version = pendiente_de_decision(doc)
     if decision == "approved":
         doc.approval_status = ApprovalStatus.approved

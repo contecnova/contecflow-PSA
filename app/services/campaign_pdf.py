@@ -11,7 +11,7 @@ el formato del idioma y hora en la zona de la empresa (`generado_el`).
 from __future__ import annotations
 import io
 import logging
-from datetime import datetime
+from app.core import timeutil
 
 from reportlab.lib import colors
 
@@ -25,6 +25,8 @@ from reportlab.lib.units import cm
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, PageBreak,
 )
+from app.services.formato_regional import formatear_fecha
+from app.services.invoice_pdf import _fuentes
 
 # Auditoria 2026-08 (hallazgo 32). Los colores estaban en duro como constantes
 # de MODULO, asi que ni siquiera se podian sustituir por llamada: el informe de
@@ -73,8 +75,8 @@ _GRUPOS_360 = (
 # DejaVu Sans, y STSong-Light para chino; antes Helvetica, sin chino) y todo
 # texto que viene de personas escapado (`_e`): un «<» o un «<img src=…>» en un
 # comentario rompía el PDF o metía marcado de ReportLab.
-import contextvars as _cv  # noqa: E402
-from xml.sax.saxutils import escape as _escape  # noqa: E402
+import contextvars as _cv
+from xml.sax.saxutils import escape as _escape
 
 _FUENTES: _cv.ContextVar = _cv.ContextVar("fuentes_campana", default=("Helvetica", "Helvetica-Bold"))
 
@@ -199,10 +201,9 @@ def generate_campaign_pdf(dashboard: dict, paleta=None, idioma=None, generado_el
     """Recibe el dict producido por `aggregate_campaign` y genera el PDF.
 
     `idioma` y `generado_el` (hora ya en la zona de la empresa) los resuelve
-    quien llama; sin ellos, castellano y la hora del servidor.
+    quien llama; sin ellos, castellano y la hora de la zona del contexto (`timeutil.now_local`, PENDIENTE 114).
     """
-    from app.services.formato_regional import formatear_fecha
-    generado_el = generado_el or formatear_fecha(datetime.now(), idioma, con_hora=True)
+    generado_el = generado_el or formatear_fecha(timeutil.now_local(), idioma, con_hora=True)
     ACCENT, TEXT_MAIN, TEXT_GREY, HEADER_BG, ROW_ALT = _colores(paleta)
     colores_ = (HEADER_BG, ROW_ALT, TEXT_GREY)
 
@@ -215,7 +216,6 @@ def generate_campaign_pdf(dashboard: dict, paleta=None, idioma=None, generado_el
         title=texto("camp.titulo", idioma, persona=camp.get('subject_name', '')),
     )
 
-    from app.services.invoice_pdf import _fuentes
     normal, negrita = _fuentes(idioma)
     _FUENTES.set((normal, negrita))
     styles = getSampleStyleSheet()

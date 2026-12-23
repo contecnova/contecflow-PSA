@@ -19,7 +19,7 @@ import { demandaApi, ESTADOS_DE_DEMANDA, type FiltrosDeDemanda, type MetricasDeD
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
-import { extractErr, fmtDate } from '../utils/helpers'
+import { extractErr, fmtDate, fmtFijo } from '../utils/helpers'
 import '../components/planificador/planificador.css'
 import '../components/demanda/demanda.css'
 
@@ -79,7 +79,7 @@ function Metricas({ onFiltrar }: { onFiltrar: (f: FiltrosDeDemanda) => void }) {
               pares.length === 0 ? <span className="dem-metrica__valor">0</span>
                 : pares.map(p => <Cifra key={p.clave} className="dem-metrica__sub" filtro={filtroDe(k, p.clave)} onFiltrar={onFiltrar}>{etiquetaDe(t, 'estado', p.nombre)}: {p.valor}</Cifra>)
             ) : (
-              <Cifra className="dem-metrica__valor" filtro={filtroDe(k)} onFiltrar={onFiltrar}>{typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(1)) : String(v ?? '—')}</Cifra>
+              <Cifra className="dem-metrica__valor" filtro={filtroDe(k)} onFiltrar={onFiltrar}>{typeof v === 'number' ? (Number.isInteger(v) ? v : fmtFijo(v, 1)) : String(v ?? '—')}</Cifra>
             )}
           </div>
         )

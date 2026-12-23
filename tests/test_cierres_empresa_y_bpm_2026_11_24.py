@@ -49,7 +49,9 @@ def test_el_arranque_sincroniza_el_catalogo_bpm():
     import inspect
     import app.main as m
 
-    assert "_sincronizar_catalogo_bpm(_is_testing)" in inspect.getsource(m.lifespan)
+    # Un solo proceso de los que arrancan a la vez (`solo_uno`): lifespan -> _sembrar_una_vez -> la sincronización.
+    assert "_sembrar_una_vez(_is_testing)" in inspect.getsource(m.lifespan)
+    assert "_sincronizar_catalogo_bpm(_is_testing)" in inspect.getsource(m._sembrar_una_vez)
 
 
 def test_el_arranque_siembra_los_roles_de_sistema_de_todas_las_empresas():

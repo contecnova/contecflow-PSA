@@ -65,10 +65,20 @@ except ImportError:
 #
 # Barrido 2026-11: los valores viven ahora en `_pdf_marca` (PALETA_DE_INFORME y
 # los colores de estado), con los mismos hex; aqui solo quedan los nombres.
-from app.services._pdf_marca import (  # noqa: E402
+from app.services._pdf_marca import (
     COLOR_DE_AVISO, COLOR_DE_EXITO, COLOR_DE_PAPEL, COLOR_DE_PELIGRO, PALETA_DE_INFORME, PALETA_POR_DEFECTO,
     logotipo_de_cabecera,
 )
+import json
+import re
+from app.core.codigos_de_error import error
+from app.core.idioma_de_la_peticion import en_idioma
+from app.services._pdf_marca import marca_de_organizacion
+from app.services.analitica.catalogo.fichas import etiquetas_i18n
+from app.services.analytics_service import parse_date_range
+from app.services.formato_regional import ahora_local, formatear_fecha
+from app.services.textos_de_salida import nombre_de_marca
+from app.services.traduccion.idiomas import normalizar
 
 ACCENT    = PALETA_DE_INFORME.acento
 SUCCESS   = COLOR_DE_EXITO
@@ -305,7 +315,6 @@ def generate_report_pdf(
 
     `idioma`, `marca` y `generado_el` los resuelve quien llama (tiene el `db`).
     """
-    from app.services.formato_regional import formatear_fecha
     # Igual que en la factura: la resuelve el llamador, que tiene el `db`.
     paleta = paleta or PALETA_POR_DEFECTO
     est = _estilos_de_informe(paleta)
@@ -337,7 +346,6 @@ def generate_report_pdf(
 def _ahora_local():
     """La hora en la zona por defecto de la empresa (ronda 2 auditoria
     2026-11-22: antes `datetime.now()`, la hora del servidor y sin zona)."""
-    from app.services.formato_regional import ahora_local
     return ahora_local()
 
 
@@ -348,7 +356,6 @@ def _sin_datos_olap(que: str, exc: Exception):
     no hubiera datos: error 503 con codigo (el informe programado queda en
     error y se reintenta). «Sin datos» (lista vacia) sigue siendo un PDF valido."""
     logger.warning("%s data fetch failed: %s", que, exc)
-    from app.core.codigos_de_error import error
     raise error(503, "informe_bi_sin_datos", que=que) from exc
 
 
@@ -420,7 +427,6 @@ def _make_styles(paleta=None):
     Las tres claves con guion bajo son los colores de marca de la organizacion;
     van aqui porque `styles` ya llega a todos los ayudantes.
     """
-    from app.services._pdf_marca import PALETA_POR_DEFECTO
 
     p = paleta or PALETA_POR_DEFECTO
     styles = getSampleStyleSheet()
@@ -462,8 +468,6 @@ def _header_block(title: str, subtitle: str, styles: dict) -> list:
     if styles.get("_cuando"):
         now_str = styles["_cuando"]
     else:
-        from app.services.formato_regional import formatear_fecha
-        from app.services.formato_regional import ahora_local
         now_str = formatear_fecha(ahora_local(), styles.get("_idioma"), con_hora=True)   # con zona (ronda 2)
     return [
         Paragraph(title, styles["title"]),
@@ -474,6 +478,7 @@ def _header_block(title: str, subtitle: str, styles: dict) -> list:
 
 
 def _kpi_table(kpis: dict, styles: dict, simbolo: Optional[str] = None) -> list:
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import formatear_importe, simbolo_de_moneda
     simbolo = simbolo or simbolo_de_moneda()
 
@@ -549,6 +554,7 @@ def _utilization_table(rows_data: list, styles: dict) -> list:
 
 
 def _pipeline_table(rows_data: list, styles: dict, simbolo: Optional[str] = None) -> list:
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import formatear_importe, simbolo_de_moneda
     simbolo = simbolo or simbolo_de_moneda()
     if not rows_data:
@@ -625,7 +631,6 @@ def _narrative_block(narrative_text: str, styles: dict) -> list:
     if not narrative_text:
         return []
     # Strip markdown bold markers for plain PDF text
-    import re
     clean = re.sub(r"\*\*(.+?)\*\*", r"\1", narrative_text)
     clean = re.sub(r"\*(.+?)\*", r"\1", clean)
     paragraphs = [p.strip() for p in clean.split("\n\n") if p.strip()]
@@ -645,8 +650,7 @@ def datos_de_la_metrica(report, db, org_id, idioma: Optional[str] = None) -> tup
     mismo por defecto que la pantalla; `top_n`, el mismo también (20).
     Las claves del resumen son sus etiquetas en `idioma` (castellano si no).
     """
-    import json
-    from app.services.analytics_service import parse_date_range
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.metrics import METRICS_REGISTRY
     try:
         filtros = json.loads(getattr(report, "filters_json", "{}") or "{}")
@@ -657,7 +661,6 @@ def datos_de_la_metrica(report, db, org_id, idioma: Optional[str] = None) -> tup
         raise ErrorConCodigo("metrica_no_encontrada", detail=f"Métrica desconocida: {report.metric}", metrica=report.metric)
     d_from, d_to = parse_date_range(filtros.get("date_from"), filtros.get("date_to"))
     # PENDIENTE 35: los rótulos de las filas, en el idioma del PDF (antes, fuera de una petición, castellano).
-    from app.core.idioma_de_la_peticion import en_idioma
     with en_idioma(idioma):
         resultado = manejador(db=db, d_from=d_from, d_to=d_to, top_n=int(filtros.get("top_n") or 20),
                               project_id=filtros.get("project_id"), department=filtros.get("department"),
@@ -679,8 +682,6 @@ def datos_de_la_metrica(report, db, org_id, idioma: Optional[str] = None) -> tup
 def nombre_de_la_metrica(metrica: Optional[str], idioma: Optional[str]) -> str:
     """El nombre de negocio de la métrica en `idioma` (PENDIENTE 35: antes, el id técnico con mayúsculas,
     «Hours By Project»). Sin ficha en el catálogo, el texto genérico del informe a medida."""
-    from app.services.analitica.catalogo.fichas import etiquetas_i18n
-    from app.services.traduccion.idiomas import normalizar
     etiquetas = etiquetas_i18n(metrica or "")
     return (etiquetas.get(normalizar(idioma) or "") or etiquetas.get(IDIOMA_DE_RESPALDO)
             or texto("informe.tipo.custom", idioma))
@@ -692,6 +693,8 @@ def build_report_pdf(report, db, org_id: Optional[str] = None, idioma: Optional[
     The 'custom' type uses the common tabular PDF (generate_report_pdf). 18-11-2026: `idioma` (por defecto, el de la
     empresa), nombre de la empresa y hora en su zona.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cmdb_software.riesgo.informes import historia_pdf
     if not _REPORTLAB:
         # Never hand back a corrupt 1-byte "PDF"; fail loudly so the caller
         # surfaces a real error instead of delivering an unreadable file.
@@ -704,14 +707,13 @@ def build_report_pdf(report, db, org_id: Optional[str] = None, idioma: Optional[
 
     # La marca del tenant. `org_id` ya estaba en la firma —se usaba solo para
     # traer los datos— asi que no hace falta cambiarla. Auditoria 2026-08, #32.
-    from app.services._pdf_marca import PALETA_POR_DEFECTO, marca_de_organizacion
     marca = marca_de_organizacion(db, org_id, base=PALETA_POR_DEFECTO)
 
     buffer = io.BytesIO()
     doc = _make_doc(buffer)
     styles = _make_styles(marca.paleta)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, sello_de_hora, simbolo_de_moneda
-    from app.services.textos_de_salida import nombre_de_marca
     simbolo = simbolo_de_moneda(db, org_id)
     idioma = idioma_de_salida(db, org_id=org_id, preferido=idioma)
     cuando = sello_de_hora(db, org_id, idioma)
@@ -754,7 +756,6 @@ def build_report_pdf(report, db, org_id: Optional[str] = None, idioma: Optional[
 
     elif report_type in ("cyber_risk", "vuln_management"):
         # 22-11-2026: índice de riesgo y gestión de vulnerabilidades (CMDB de software, §11).
-        from app.services.cmdb_software.riesgo.informes import historia_pdf
         story += historia_pdf(report, db, org_id, styles)
 
     else:

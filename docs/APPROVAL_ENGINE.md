@@ -5,7 +5,7 @@ el 2026-11-16). La versión anterior de este documento (mayo 2026) describía un
 máquina de estados `DRAFT/PENDING/EXPIRED/ARCHIVED`, modelos `ApprovalVote` y
 tipos `sequential/quorum/any` que **no existen**; queda sustituida por esta.
 
-La guía de uso está en el README, [§36 Aprobaciones](../README.md#36-aprobaciones). El detalle funcional del motor está en el anexo de este documento:
+La guía de uso está en el manual funcional, [§36 Aprobaciones](MANUAL_FUNCIONAL.md#36-aprobaciones). El detalle funcional del motor está en el anexo de este documento:
 
 - **§22** Approval Engine v2 (grupos, quórum, condiciones, auto-aprobación,
   encadenamiento, APIs de flujos y analítica).
@@ -200,8 +200,8 @@ Un solo motor para gastos, ausencias y los procesos que vengan. Reglas de arquit
    `approval_requests.contexto` (falla hacia «la rama está activa»).
 5. **Lógica de tres valores.** Una condición que no se puede evaluar (sin tipo de cambio, sin fila de
    tabla, campo desconocido) es indeterminada: la regla no dispara y se añade un aviso. Nunca se
-   inventa un tipo de cambio 1:1 (se usa `currency_rates_service.get_rate` y su inverso, no
-   `resolve_rate`, que devuelve 1.0 si no encuentra).
+   inventa un tipo de cambio 1:1 (se usa el resolutor único `currency_rates_service.tipo_de_cambio`, que
+   devuelve None si no hay tipo; PENDIENTE 129: antes `get_rate` y su inverso).
 6. **Combinación determinista** (`resultados.combinar`, documentada en su cabecera y en el README):
    bloqueo > niveles (máximo, no suma) > requisitos/avisos (unión) > auto-aprobar; `set_field` lo gana la
    política de mayor prioridad. Los resultados se recorren en orden (prioridad desc., nombre, id; reglas

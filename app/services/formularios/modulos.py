@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from app.models.formularios import FrmEnvio, FrmPlantilla, FrmPregunta, FrmSeccion, FrmVersion
 from app.services.formularios import adaptadores, esquema
 from app.services.formularios.evaluar import evaluar
+from app.core.codigos_de_error import error
 
 
 def clave_de(uso: str, ident: str) -> str:
@@ -46,7 +47,6 @@ def plantilla_de_modulo(db: Session, org: str, *, uso: str, plantilla_id: Option
         p = db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org, FrmPlantilla.clave == clave).first()
     if p is not None:
         if p.organization_id != org:
-            from app.core.codigos_de_error import error
             raise error(404, "no_encontrado", que="formulario")
         if nombres and p.nombres != nombres:
             p.nombres = nombres

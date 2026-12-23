@@ -20,6 +20,7 @@ from app.core.codigos_de_error import ErrorConCodigo
 from app.core.config import settings
 from app.services.reuniones import config
 from app.services.reuniones.conectores import Importable, exigir_activo, http
+import jwt
 
 PLATAFORMA = "Google Meet"
 API = "https://meet.googleapis.com/v2"
@@ -37,7 +38,6 @@ def _clave(db: Session, org: Optional[str]) -> dict:
 
 
 def token(db: Session, org: Optional[str], correo: str) -> str:
-    import jwt
     cfg = config.leer(db, org)
     exigir_activo(cfg, "meet", PLATAFORMA)
     clave = _clave(db, org)

@@ -8,11 +8,12 @@
 from __future__ import annotations
 
 from typing import Optional
+from app.core.encryption import encrypt_value
 
 
 def cifrar_secreto(db, org: Optional[str], texto: str) -> str:
     """Un secreto de la empresa: con su clave (sobre) si la tiene; si no, como siempre (`encrypt_value`)."""
-    from app.core.encryption import encrypt_value
+    # import tardío: ciclo con app.services.cifrado
     from app.services.cifrado import sobres
     if org:
         envuelto = sobres.cifrar_texto(org, texto, db)

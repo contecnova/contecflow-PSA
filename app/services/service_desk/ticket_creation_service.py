@@ -18,6 +18,24 @@ from app.services.sla_service import (
 )
 import logging
 from app.core.codigos_de_error import error as error_con_codigo
+from app.models.pipeline import Contract
+from app.models.project import Project
+from app.models.service_desk import (
+    ConfigurationItem,
+    SLAPolicy,
+    TicketImpact,
+    TicketStatus,
+    TicketType,
+    TicketUrgency,
+)
+from app.models.user import User
+from app.services.politica_de_visibilidad import es_externo, ids_de_personas_visibles
+from app.services.project_service import scope_projects_query
+from app.services.service_desk.asignacion import elegir
+from app.services.service_desk.ciclos_de_vida import estado_inicial
+from app.services.service_desk.ml_routing_service import record_routing_event
+from app.services.service_desk.reglas_sla import aplicar_regla
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +57,14 @@ def _emit_ticket_created_metric(ticket: Ticket) -> None:
             priority=str(_v("priority")),
             source=str(_v("source")),
         ).inc()
-    except Exception:
+    except Exception:  # motivo: valor opcional: se usa el valor por defecto
         logger.debug("_v: fallo best-effort ignorado", exc_info=True)
 
 
 # D-14 (duplicados, 30-11-2026): la eleccion de agente vive en `asignacion.py`
 # (un orquestador para el alta, el boton de auto-asignar, la recomendacion y la
 # explicacion). Se conservan los nombres de antes para quien los importe.
-from app.services.service_desk.asignacion import (  # noqa: E402
+from app.services.service_desk.asignacion import (
     candidatos as _candidatos_de_asignacion,
     registrar_sugerencia_semantica as _registrar_sugerencia_semantica,
     sugerencia_semantica as _semantic_assignee_if_enabled,  # noqa: F401 - nombre de antes
@@ -87,7 +105,6 @@ def _finalizar_asignacion(db: Session, ticket: Ticket) -> None:
     del evento porque `record_routing_event` necesita el id del ticket, y un
     ticket recien construido todavia no lo tiene.
     """
-    from app.models.service_desk import TicketStatus
 
     estado = _valor_de_estado(ticket.status)
     # `"None"` en el conjunto no es redundante con `not ticket.status`: cubre las
@@ -101,14 +118,12 @@ def _finalizar_asignacion(db: Session, ticket: Ticket) -> None:
     if not ticket.id:
         db.flush()
 
-    from app.services.service_desk.ml_routing_service import record_routing_event
     record_routing_event(db, ticket)
     _registrar_sugerencia_semantica(db, ticket)
 
 
 def _elegir_agente(db: Session, ticket: Ticket, miembros: list):
     """El agente elegido (semantico y, si no, enrutado), o None. Ver `asignacion.elegir`."""
-    from app.services.service_desk.asignacion import elegir
     return elegir(db, ticket, miembros)["user_id"]
 
 
@@ -182,8 +197,6 @@ def _aplicar_regla_sla(db: Session, ticket: Ticket) -> None:
     """Al abrir (mejoras de mercado 16-11-2026): la regla de SLA de la empresa
     que encaje fija los plazos (`reglas_sla`) y, si el tipo tiene ciclo de
     vida propio, el ticket nace en su estado inicial (`ciclos_de_vida`)."""
-    from app.services.service_desk.ciclos_de_vida import estado_inicial
-    from app.services.service_desk.reglas_sla import aplicar_regla
     aplicar_regla(db, ticket)
     ticket.lifecycle_state = estado_inicial(db, ticket)
 
@@ -197,13 +210,11 @@ def _solicitante_externo(db: Session, payload: TicketCreateIn, agente_id: str) -
     usuario del portal si lo tiene (asi lo ve tambien alli), o un usuario
     interno; si no, queda el nombre y el correo.
     """
-    from sqlalchemy import func
-    from app.models.user import User
 
     correo = (payload.requester_email or "").strip().lower()
     if not correo:
         return {"requester_user_id": agente_id}
-    q = db.query(ClientUser).filter(func.lower(ClientUser.email) == correo, ClientUser.is_active == True)  # noqa: E712
+    q = db.query(ClientUser).filter(func.lower(ClientUser.email) == correo, ClientUser.is_active == True)
     # Migración 208: el correo del portal es único por empresa, no en toda la base;
     # se busca en la empresa del agente (también si su sesión no filtra).
     agente = db.get(User, agente_id) if agente_id else None
@@ -213,11 +224,13 @@ def _solicitante_externo(db: Session, payload: TicketCreateIn, agente_id: str) -
     cliente = q.first()
     if cliente is not None:
         return {"requester_user_id": None, "requester_client_id": cliente.id}
-    usuario = db.query(User).filter(func.lower(User.email) == correo, User.is_active == True).first()  # noqa: E712
+    usuario = db.query(User).filter(func.lower(User.email) == correo, User.is_active == True).first()
     return {"requester_user_id": usuario.id if usuario else None}
 
 
 def build_internal_ticket(db: Session, payload: TicketCreateIn, requester_user_id: str) -> Ticket:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.fulfillment_service import crear_tareas
     priority = payload.priority
     if not priority:
         priority = PRIORITY_MATRIX.get(
@@ -280,7 +293,6 @@ def build_internal_ticket(db: Session, payload: TicketCreateIn, requester_user_i
     save_ticket_dynamic_fields(db, ticket.id, payload.dynamic_fields)
     _aplicar_regla_sla(db, ticket)
     if solicitar_aprobacion_si_hace_falta(db, ticket, service_item) is None:
-        from app.services.service_desk.fulfillment_service import crear_tareas
         crear_tareas(db, ticket, service_item)
     _emit_ticket_created_metric(ticket)
     return ticket
@@ -297,13 +309,11 @@ def _validar_referencias_del_portal(db: Session, payload: TicketCreateIn, client
     """
     org = getattr(client, "organization_id", None)
     if payload.contract_id:
-        from app.models.pipeline import Contract
         contrato = db.query(Contract).filter(Contract.id == payload.contract_id).first()
         if (contrato is None or not client.client_org_id or contrato.client_id != client.client_org_id
                 or (org and contrato.organization_id not in (None, org))):
             raise error_con_codigo(404, "no_encontrado", detail="Contrato no encontrado", que="contrato")
     if payload.ci_id:
-        from app.models.service_desk import ConfigurationItem
         ci = db.query(ConfigurationItem).filter(ConfigurationItem.id == payload.ci_id).first()
         if (ci is None or not client.project_id or ci.project_id != client.project_id
                 or (org and ci.organization_id not in (None, org))):
@@ -311,6 +321,8 @@ def _validar_referencias_del_portal(db: Session, payload: TicketCreateIn, client
 
 
 def build_client_portal_ticket(db: Session, payload: TicketCreateIn, client: ClientUser) -> Ticket:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.fulfillment_service import crear_tareas
     _validar_referencias_del_portal(db, payload, client)
     priority = payload.priority
     if not priority:
@@ -362,7 +374,6 @@ def build_client_portal_ticket(db: Session, payload: TicketCreateIn, client: Cli
     save_ticket_dynamic_fields(db, ticket.id, payload.dynamic_fields)
     _aplicar_regla_sla(db, ticket)
     if solicitar_aprobacion_si_hace_falta(db, ticket, service_item) is None:
-        from app.services.service_desk.fulfillment_service import crear_tareas
         crear_tareas(db, ticket, service_item)
     _emit_ticket_created_metric(ticket)
     return ticket
@@ -392,7 +403,6 @@ def build_channel_ticket(
     El tipo sale de `SD_CHANNEL_TICKET_TYPE` y la prioridad de la matriz de
     urgencia e impacto, con los valores medios: el remitente no los declara.
     """
-    from app.models.service_desk import TicketImpact, TicketType, TicketUrgency
     from app.services import settings_service as _ss
 
     try:
@@ -444,9 +454,9 @@ def build_fulfillment_task(db: Session, peticion: Ticket, titulo: str, group_id:
     mercado 16-11-2026): su persona, su descripcion y su SLA propio, en el
     calendario de la politica de la peticion.
     """
-    from app.models.service_desk import ServiceItem, SLAPolicy, TicketType
-    from app.services.service_desk.fulfillment_service import ORIGEN
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.fulfillment_service import ORIGEN
     definicion = tarea
     politica = db.get(SLAPolicy, peticion.sla_policy_id) if peticion.sla_policy_id else None
     prioridad = getattr(peticion.priority, "value", peticion.priority)
@@ -491,12 +501,8 @@ def acotar_alta_del_externo(db: Session, payload: TicketCreateIn, user) -> None:
     - el CI (CMDB de la empresa), no;
     - el asignado, alguien que ve (`ids_de_personas_visibles`).
     """
-    from app.services.politica_de_visibilidad import es_externo, ids_de_personas_visibles
     if not es_externo(user):
         return
-    from app.models.pipeline import Contract
-    from app.models.project import Project
-    from app.services.project_service import scope_projects_query
     proyecto = None
     if payload.project_id:
         proyecto = scope_projects_query(db.query(Project), db, user).filter(Project.id == payload.project_id).first()

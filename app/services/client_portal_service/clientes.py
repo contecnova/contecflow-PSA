@@ -21,6 +21,17 @@ from app.services.client_portal_service.autenticacion import (
 )
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+import secrets
+import sqlalchemy as sa
+from app.core.codigos_de_error import error
+from app.db.session import publicar_empresa
+from app.models.mfa import Organization
+from app.services.branding_service import traducciones_del_portal
+from app.services.formato_regional import resolver_idioma
+from app.services.seguridad_de_cuentas.auditoria import auditar
+from app.services.seguridad_de_cuentas.contrasenas import validar_del_portal
+from app.services.traduccion.idiomas import normalizar
+from sqlalchemy import func, func as _func
 
 
 # ── Client Management ─────────────────────────────────────────────────────────
@@ -30,7 +41,6 @@ def list_clients(project_id: Optional[str], client_org_id: Optional[str], db: Se
     """Usuarios del portal, por nombre. Pagina con el mecanismo comun
     (`app.core.paginacion`): sin `pagina`, la lista entera hasta LIST_MAX_ROWS.
     23-11-2026: los archivados solo con `incluir_archivados` («Ver archivados»)."""
-    import sqlalchemy as sa
 
     q = db.query(ClientUser).options(joinedload(ClientUser.project), joinedload(ClientUser.projects))
     if project_id:
@@ -71,7 +81,6 @@ def list_clients(project_id: Optional[str], client_org_id: Optional[str], db: Se
 
 def generar_contrasena() -> str:
     """Contraseña aleatoria (16 caracteres URL-safe, ~96 bits) que no se comunica a nadie."""
-    import secrets
     return secrets.token_urlsafe(12)
 
 
@@ -84,6 +93,7 @@ def enviar_acceso(client: ClientUser, db: Session) -> bool:
     Ninguna contraseña viaja por correo, vuelve a la pantalla del equipo ni se registra. Devuelve si el correo salió
     (sin SMTP, False: el equipo puede «Reenviar acceso» cuando el correo esté configurado).
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.seguridad_de_cuentas.restablecimiento import enviar_invitacion_al_cliente
     return enviar_invitacion_al_cliente(db, client)
 
@@ -91,6 +101,7 @@ def enviar_acceso(client: ClientUser, db: Session) -> bool:
 def reenviar_acceso(client_id: str, db: Session) -> dict:
     """Nueva invitación de un solo uso. La contraseña anterior deja de valer (se sustituye por una aleatoria que
     nadie conoce) y se cierran sus sesiones del portal: entra quien abra el enlace del buzón del titular."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.seguridad_de_cuentas.restablecimiento import cerrar_sesiones_del_portal
     client = db.query(ClientUser).filter(ClientUser.id == client_id).first()
     if not client:
@@ -108,6 +119,7 @@ def reenviar_acceso(client_id: str, db: Session) -> dict:
 
 def reenviar_acceso_y_auditar(client_id: str, db: Session, actor) -> dict:
     """Reenvía el acceso, deja la auditoría (sin la contraseña) y confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     resultado = reenviar_acceso(client_id, db)
     audit_log(db, actor, "UPDATE", "client_user", client_id, resultado.get("email"),
@@ -126,7 +138,6 @@ def _cliente_visible(db: Session, client_org_id):
         return None
     empresa = db.query(ClientOrg).filter(ClientOrg.id == client_org_id).first()
     if empresa is None:
-        from app.core.codigos_de_error import error
         raise error(404, "cliente_no_encontrado")
     return empresa
 
@@ -138,7 +149,7 @@ def _exigir_cupo_de_usuarios(db: Session, client_org_id) -> None:
     cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == client_org_id).first()
     if cfg and cfg.max_portal_users:
         activos = db.query(ClientUser).filter(ClientUser.client_org_id == client_org_id,
-                                              ClientUser.is_active == True).count()  # noqa: E712
+                                              ClientUser.is_active == True).count()
         if activos >= cfg.max_portal_users:
             raise ErrorConCodigo("portal_limite_usuarios", max=cfg.max_portal_users)
 
@@ -155,7 +166,6 @@ def _organizacion_del_alta(db: Session, empresa, project_ids: list, actor):
 def _exigir_correo_libre(db: Session, email, organizacion) -> None:
     """Migración 208: el correo es único POR EMPRESA (sin distinguir mayúsculas);
     el mismo correo en otra empresa es otra cuenta."""
-    from sqlalchemy import func as _func
     existente = db.query(ClientUser).filter(_func.lower(ClientUser.email) == str(email).strip().lower(),
                                             ClientUser.organization_id == organizacion).first()
     if existente is not None and existente.archived_at is not None:
@@ -164,11 +174,36 @@ def _exigir_correo_libre(db: Session, email, organizacion) -> None:
         raise ErrorConCodigo("email_ya_registrado", detail="Ya existe un usuario de portal con ese email")
 
 
-def _anadir_proyectos(db: Session, client: ClientUser, project_ids: list) -> None:
-    for pid in project_ids:
-        proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
-        if proj and proj not in client.projects:
-            client.projects.append(proj)
+def _proyectos_de_la_empresa(db: Session, organizacion, project_ids: list) -> list:
+    """Los ids pedidos, sin repetir y en su orden, si TODOS son proyectos de `organizacion`; si no, 404.
+
+    PENDIENTE 108 (22-12-2026): antes cada id se buscaba con una consulta (N+1) y sin mirar la empresa: un
+    superadmin (sesión sin filtro) podía dar a un usuario del portal acceso a un proyecto de otra empresa, y un id
+    ajeno se ignoraba en silencio. Ahora una sola consulta, acotada a la empresa del usuario del portal."""
+    pedidos = list(dict.fromkeys(p for p in project_ids if p))
+    if not pedidos:
+        return []
+    validos = {pid for (pid,) in db.query(ProjectModel.id).filter(ProjectModel.id.in_(pedidos),
+                                                                  ProjectModel.organization_id == organizacion)}
+    if len(validos) != len(pedidos):
+        raise ErrorConCodigo("proyecto_no_encontrado")
+    return pedidos
+
+
+def _enlazar_proyectos(db: Session, client: ClientUser, project_ids: list) -> None:
+    """Escribe en `client_user_projects` los que faltan, con la empresa del usuario del portal (migración 383).
+
+    Ya validados por `_proyectos_de_la_empresa`. Una lectura de los que tiene y un INSERT en lote (antes, una
+    consulta y una fila por proyecto)."""
+    if not project_ids:
+        return
+    cup = client_user_projects.c
+    ya = {pid for (pid,) in db.execute(sa.select(cup.project_id).where(cup.client_user_id == client.id))}
+    nuevos = [{"client_user_id": client.id, "project_id": pid, "organization_id": client.organization_id}
+              for pid in project_ids if pid not in ya]
+    if nuevos:
+        db.execute(client_user_projects.insert(), nuevos)
+    db.expire(client, ["projects"])
 
 
 def create_client(payload, db: Session, actor=None) -> dict:
@@ -182,6 +217,8 @@ def create_client(payload, db: Session, actor=None) -> dict:
     la auditoría (`PORTAL_USER_CREATED`, si hay `actor`).
     """
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.client_service import vincular_usuario_del_portal
     all_project_ids = list(dict.fromkeys([
         *(payload.project_ids or []),
         *([payload.project_id] if payload.project_id else [])
@@ -201,8 +238,11 @@ def create_client(payload, db: Session, actor=None) -> dict:
     # cliente o, sin ella, la de su primer proyecto.
     organizacion = _organizacion_del_alta(db, empresa, all_project_ids, actor)
     _exigir_correo_libre(db, payload.email, organizacion)
+    # PENDIENTE 108: todos los proyectos (también el principal, `project_id`) de la empresa del usuario del portal.
+    all_project_ids = _proyectos_de_la_empresa(db, organizacion, all_project_ids)
     manual = bool(payload.password)
     if manual:
+        # import tardío: ciclo con app.services.client_portal_service.usuarios
         from app.services.client_portal_service.usuarios import validar_alta_con_contrasena
         validar_alta_con_contrasena(db, email=payload.email, full_name=payload.full_name,
                                     organization_id=organizacion, clave=payload.password)
@@ -226,9 +266,8 @@ def create_client(payload, db: Session, actor=None) -> dict:
     )
     db.add(client)
     db.flush()
-    _anadir_proyectos(db, client, all_project_ids)
+    _enlazar_proyectos(db, client, all_project_ids)
     # 18-11-2026: el usuario del portal es una persona del cliente: existe como contacto suyo.
-    from app.services.client_service import vincular_usuario_del_portal
     vincular_usuario_del_portal(db, client)
     db.commit()
     db.refresh(client)
@@ -236,7 +275,6 @@ def create_client(payload, db: Session, actor=None) -> dict:
     # generada (nadie la conoce) siempre; con la puesta a mano, solo si se pidió.
     enviadas = enviar_acceso(client, db) if (clave_generada or enviar_manual) else None
     if actor is not None:
-        from app.services.seguridad_de_cuentas.auditoria import auditar
         auditar(db, actor, "PORTAL_USER_CREATED", client, org_id=client.organization_id, recurso="client_user",
                 datos={"password_manual": manual, "must_change_password": obligar,
                        "send_requested": enviar_manual or not manual, "sent": bool(enviadas)})
@@ -265,7 +303,6 @@ def _exigir_correo_libre_al_cambiar(db: Session, client: ClientUser, payload: di
     nuevo = str(payload.get("email") or "").strip().lower() if "email" in payload else ""
     if not nuevo or nuevo == (client.email or "").lower():
         return
-    from sqlalchemy import func as _func
     otro = db.query(ClientUser.id).filter(_func.lower(ClientUser.email) == nuevo,
                                           ClientUser.organization_id == client.organization_id,
                                           ClientUser.id != client.id).first()
@@ -274,20 +311,19 @@ def _exigir_correo_libre_al_cambiar(db: Session, client: ClientUser, payload: di
 
 
 def _sustituir_proyectos(db: Session, client: ClientUser, project_ids: list) -> None:
-    """Sus proyectos pasan a ser los pedidos que existen; el principal, el primero de ellos."""
-    ordered_ids = list(dict.fromkeys(project_ids))
-    client.projects.clear()
-    valid_ids = []
-    for pid in ordered_ids:
-        proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
-        if proj:
-            client.projects.append(proj)
-            valid_ids.append(pid)
-    client.project_id = valid_ids[0] if valid_ids else None
+    """Sus proyectos pasan a ser los pedidos; el principal, el primero de ellos.
+
+    PENDIENTE 108: todos de la empresa del usuario del portal (si no, 404 y no cambia nada), en una consulta."""
+    validos = _proyectos_de_la_empresa(db, client.organization_id, project_ids)
+    db.execute(client_user_projects.delete().where(client_user_projects.c.client_user_id == client.id))
+    _enlazar_proyectos(db, client, validos)
+    client.project_id = validos[0] if validos else None
 
 
 def update_client(client_id: str, payload: dict, db: Session) -> dict:
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.client_service import vincular_usuario_del_portal
     client = db.query(ClientUser).filter(ClientUser.id == client_id).first()
     if not client:
         raise ErrorConCodigo("cliente_no_encontrado")
@@ -309,7 +345,6 @@ def update_client(client_id: str, payload: dict, db: Session) -> dict:
         _sustituir_proyectos(db, client, project_ids_payload)
     if any(k in payload for k in ("full_name", "email", "phone", "job_title")):
         # Su contacto lleva los mismos datos (desactivarlo no toca el contacto).
-        from app.services.client_service import vincular_usuario_del_portal
         vincular_usuario_del_portal(db, client)
     db.commit()
     return {"ok": True, "project_ids": client.get_project_ids()}
@@ -329,21 +364,19 @@ def get_active_client_by_id(db: Session, client_id: str) -> Optional[ClientUser]
 def cuentas_del_portal(db: Session, correo: str, empresa: Optional[str] = None) -> list:
     """Usuarios activos del portal con ese correo (sin distinguir mayúsculas), de
     `empresa` si se sabe. Migración 208: el correo es único POR EMPRESA."""
-    from sqlalchemy import func
     q = db.query(ClientUser).filter(func.lower(ClientUser.email) == (correo or "").strip().lower(),
-                                    ClientUser.is_active == True)  # noqa: E712
+                                    ClientUser.is_active == True)
     if empresa:
         q = q.filter(ClientUser.organization_id == empresa)
     return q.all()
 
 
 def _empresas_activas(db: Session, ids) -> dict:
-    from app.models.mfa import Organization
     ids = {i for i in ids if i}
     if not ids:
         return {}
     return {o.id: o.name for o in db.query(Organization).filter(Organization.id.in_(ids),
-                                                              Organization.is_active == True).all()}  # noqa: E712
+                                                              Organization.is_active == True).all()}
 
 
 def client_login(email: str, password: str, db: Session, *, organization_id: Optional[str] = None,
@@ -359,6 +392,7 @@ def client_login(email: str, password: str, db: Session, *, organization_id: Opt
     elegida. Elegir empresa (o resolverla por código u host habiendo varias
     cuentas con ese correo) queda en la auditoría: `PORTAL_LOGIN_EMPRESA_ELEGIDA`.
     """
+    # import tardío: ciclo con app.services.client_portal_service.autenticacion
     from app.services.client_portal_service.autenticacion import empresa_por_codigo_o_host
     empresa, via = empresa_por_codigo_o_host(db, codigo, host)
     todas = cuentas_del_portal(db, email)
@@ -386,11 +420,12 @@ def client_login(email: str, password: str, db: Session, *, organization_id: Opt
     client = validas[0]
     # Revision multitenant 2026-11b: el login del portal emitia token aunque la
     # empresa estuviera desactivada (luego cada llamada daba 403).
-    from app.db.session import exigir_organizacion_activa
-    exigir_organizacion_activa(db, client.organization_id)
+    # PENDIENTE 106 (22-12-2026): resuelta la cuenta, el resto de la petición (último acceso, auditoría, proyectos e
+    # idiomas de la respuesta) va en SU empresa: filtro del ORM y RLS. `publicar_empresa` también corta si está
+    # desactivada.
+    publicar_empresa(db, client.organization_id)
     client.last_login = datetime.now(timezone.utc)
     if via == "eleccion" or (via and len(todas) > 1):
-        from app.services.seguridad_de_cuentas.auditoria import auditar
         auditar(db, None, "PORTAL_LOGIN_EMPRESA_ELEGIDA", client, org_id=client.organization_id, origen=origen,
                 recurso="client_user", datos={"via": via, "cuentas_con_ese_correo": len(todas),
                                               "empresas_ofrecidas": n_ofrecidas})
@@ -440,12 +475,9 @@ def idiomas_del_portal(db: Session, client) -> dict:
     eslabones salen ya dentro de los activos.
     """
     from app.services import idiomas_del_portal as _idiomas
-    from app.services.formato_regional import resolver_idioma
-    from app.services.traduccion.idiomas import normalizar
     empresa = None
     org_cliente = getattr(client, "client_org_id", None)
     if org_cliente:
-        from app.models.clients import ClientPortalConfig
         cfg = db.query(ClientPortalConfig.default_language).filter(
             ClientPortalConfig.client_id == org_cliente).first()
         empresa = normalizar(cfg[0]) if cfg and cfg[0] else None
@@ -510,7 +542,6 @@ def get_portal_branding(current_client, db: Session) -> dict:
 
 
 def _traducciones_del_portal_de(db: Session, current_client) -> dict:
-    from app.services.branding_service import traducciones_del_portal
     org_id = getattr(current_client, "organization_id", None)
     return traducciones_del_portal(db, str(org_id)) if org_id else {}
 
@@ -547,7 +578,6 @@ def _cambiar_contrasena_propia(db: Session, current_client, payload: dict, nueva
         raise ErrorConCodigo("contrasena_actual_incorrecta")
     # 23-11-2026: la política de contraseñas de la empresa también en el
     # portal (docs/seguridad/politicas_de_cuenta.md §3).
-    from app.services.seguridad_de_cuentas.contrasenas import validar_del_portal
     validar_del_portal(db, current_client, str(nueva), min_password_length)
     if verify_password(str(nueva), current_client.hashed_password or ""):
         raise ErrorConCodigo("portal_contrasena_igual_a_la_anterior")
@@ -557,6 +587,8 @@ def _cambiar_contrasena_propia(db: Session, current_client, payload: dict, nueva
 
 def update_my_profile(payload: dict, current_client, db: Session, min_password_length: int = 8) -> dict:
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.client_service import vincular_usuario_del_portal
     allow_edit, allow_pwd = _permisos_del_perfil(db, current_client)
     has_safe_fields = any(k in _CAMPOS_DEL_PERFIL for k in payload if k != "password")
     if not allow_edit and has_safe_fields:
@@ -570,7 +602,6 @@ def update_my_profile(payload: dict, current_client, db: Session, min_password_l
         elif k in _CAMPOS_DEL_PERFIL:
             setattr(current_client, k, v)
     if any(k in payload for k in ("full_name", "phone", "job_title")):
-        from app.services.client_service import vincular_usuario_del_portal
         vincular_usuario_del_portal(db, current_client)
 
     db.commit()

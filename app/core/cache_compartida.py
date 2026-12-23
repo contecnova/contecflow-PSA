@@ -32,6 +32,7 @@ from collections import OrderedDict
 from typing import Any, Callable
 
 from app.core.config import settings
+import fnmatch
 
 logger = logging.getLogger(__name__)
 
@@ -50,18 +51,19 @@ def cliente():
     global _redis, _redis_fallo_en
     if _redis is not None:
         return _redis
-    if not settings.REDIS_URL:
+    url = settings.REDIS_CACHE_URL or settings.REDIS_URL   # PENDIENTE 130: el Redis de caché si lo hay
+    if not url:
         return None
     if _redis_fallo_en and time.monotonic() - _redis_fallo_en < _REINTENTO_REDIS_S:
         return None
     try:
         import redis
-        cliente = redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1,
+        cliente = redis.from_url(url, socket_connect_timeout=1, socket_timeout=1,
                                  decode_responses=True)
         cliente.ping()
         _redis = cliente
         return _redis
-    except Exception as exc:  # noqa: BLE001 - sin Redis la caché sigue en memoria
+    except Exception as exc:  # sin Redis la caché sigue en memoria
         _redis_fallo_en = time.monotonic()
         logger.info("Caché común sin Redis (%s): en memoria del proceso", exc)
         return None
@@ -92,7 +94,7 @@ def obtener(nombre: str, organization_id: Any, partes: Any = None) -> Any | None
         try:
             valor = r.get(k)
             return None if valor is None else json.loads(valor)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             _fallo_redis(exc)
     with _cerrojo:
         hit = _memoria.get(k)
@@ -117,7 +119,7 @@ def guardar(nombre: str, organization_id: Any, valor: Any, ttl_s: int | None = N
         try:
             r.set(k, texto, ex=ttl)
             return
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             _fallo_redis(exc)
     with _cerrojo:
         _memoria[k] = (time.monotonic() + ttl, texto)
@@ -159,9 +161,8 @@ def invalidar(prefijo: str, organization_id: Any = None) -> int:
                     lote = []
             if lote:
                 borradas += r.unlink(*lote)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             _fallo_redis(exc)
-    import fnmatch
     with _cerrojo:
         for k in [k for k in _memoria if fnmatch.fnmatchcase(k, patron + "*")]:
             _memoria.pop(k, None)

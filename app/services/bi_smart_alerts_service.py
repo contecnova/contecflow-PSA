@@ -185,6 +185,7 @@ def _serie_de_la_regla(db: Session, metric_key: str, organization_id) -> list:
     """La serie de la métrica de una regla. 24-11-2026: si es una métrica DECLARATIVA del catálogo,
     la ejecuta el motor con la identidad de sistema (`bi_smart_alerts/catalogo.serie_declarativa`);
     si no, la serie de alerta de siempre (`_fetch_metric_series`, que las pruebas sustituyen)."""
+    # import tardío: los tests sustituyen `es_declarativa`
     from app.services.bi_smart_alerts.catalogo import es_declarativa, serie_declarativa
     if es_declarativa(db, organization_id, metric_key):
         return serie_declarativa(db, organization_id, metric_key)
@@ -300,6 +301,7 @@ def evaluate_alerts(
     log = _get_json(db, LOG_KEY, organization_id, default=[])
     triggered = []
     # F5: las reglas sobre una métrica que la empresa retiró en el catálogo único no se evalúan.
+    # import tardío: los tests sustituyen `retiradas`
     from app.services.bi_smart_alerts.catalogo import normalizar, retiradas
     fuera = retiradas(db, organization_id)
 

@@ -7,6 +7,7 @@ import type { StatusBadgeKind } from '../ui'
 import type { EstadoReunion, OrigenReunion } from '../../services/api/reuniones'
 import { ESTADOS_EN_CURSO } from '../../services/api/reuniones'
 import { useAppT } from '../../i18n/AppLangContext'
+import { fmtFijo } from '../../utils/helpers'
 
 export const TONO_DE_ESTADO: Record<EstadoReunion, StatusBadgeKind> = {
   programada: 'neutral',
@@ -44,7 +45,7 @@ export function mmss(ms: number | null | undefined): string {
 /** Bytes legibles (KB / MB). */
 export function tamano(bytes: number | null | undefined): string {
   const b = bytes ?? 0
-  if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`
+  if (b >= 1024 * 1024) return `${fmtFijo(b / (1024 * 1024), 1)} MB`
   return `${Math.max(1, Math.round(b / 1024))} KB`
 }
 

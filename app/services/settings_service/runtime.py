@@ -15,6 +15,8 @@ from app.core.config import settings as app_settings
 
 from app.services.settings_service._catalogo import RUNTIME_FLAG_GROUPS
 from app.core.codigos_de_error import ErrorConCodigo
+from sqlalchemy import or_
+from types import SimpleNamespace
 
 
 logger = logging.getLogger("contecflow.settings")
@@ -50,7 +52,6 @@ def _foto(db: Session, org_id: Optional[str]) -> dict:
         entry = _fotos.get(org_id)
         if entry is not None and entry[0] > now:
             return entry[1]
-    from sqlalchemy import or_
     q = db.query(AppSetting.key, AppSetting.organization_id, AppSetting.value)
     q = q.filter(or_(AppSetting.organization_id == org_id, AppSetting.organization_id.is_(None))) if org_id         else q.filter(AppSetting.organization_id.is_(None))
     valores = {(k, o): v for k, o, v in q.all()}
@@ -98,7 +99,7 @@ def invalidate_cache(key: Optional[str] = None) -> None:
         from app.core.settings_pubsub import publish_invalidation
         publish_invalidation("runtime", key)
     except Exception:
-        logger.debug("invalidate_cache: fallo best-effort ignorado", exc_info=True)
+        logger.warning("invalidate_cache: no se pudo avisar a otros procesos; pueden usar el ajuste anterior", exc_info=True)
 
 
 def get_runtime_str(db: Session, key: str, org_id: Optional[str] = None, default: Any = _MISSING) -> Optional[str]:
@@ -163,7 +164,6 @@ def get_runtime_namespace(db: Session, keys: dict[str, str], org_id: Optional[st
     does ``s.HEALTH_WEIGHT_NPS`` keeps working after swapping
     ``s = settings`` for ``s = get_runtime_namespace(db, {...})``.
     """
-    from types import SimpleNamespace
     fns = {"int": get_runtime_int, "float": get_runtime_float, "bool": get_runtime_bool, "str": get_runtime_str}
     values = {key: fns[type_](db, key, org_id) for key, type_ in keys.items()}
     return SimpleNamespace(**values)
@@ -183,7 +183,7 @@ def _espera_saliente(db, clave: str, default: Optional[float]) -> float:
             raw = _read_raw(db, clave, None)
             if raw is not None:
                 return float(raw)
-        except Exception:
+        except Exception:  # motivo: ajuste en vivo opcional: se usa el valor por defecto
             logger.debug("%s: ajuste en vivo no disponible", clave, exc_info=True)
     if default is None or clave in app_settings.model_fields_set:
         return float(getattr(app_settings, clave))
@@ -324,6 +324,7 @@ def _validar_valor(db: Session, key: str, stored: str, org_id: Optional[str]) ->
         _umbrales.validar_umbral(key, float(stored), get_runtime_float(db, otra, org_id) if otra else None)
     # 19-11-2026: valores de negocio que eran fijos (rampa canaria, retención
     # propuesta del chat, máximo de vacaciones, plazos de evaluaciones).
+    # import tardío: ciclo con app.services.settings_service
     from app.services.settings_service import valores_de_negocio as _vn
     if key in _vn.VALIDADOS:
         stored = _vn.validar(db, key, stored, org_id)
@@ -367,6 +368,7 @@ def set_runtime_value(
 
     # 29-11-2026 (multitenant §6.1): un identificador que enruta datos hacia una
     # empresa (dirección de soporte, workspace, tenant, números) no puede ser de otra.
+    # import tardío: ciclo con app.services.identificadores_reclamables
     from app.services.identificadores_reclamables import comprobar_ajuste
     comprobar_ajuste(db, key, stored, org_id)
 
@@ -397,7 +399,7 @@ def set_runtime_value(
             organization_id=org_id,
         )
     except Exception:
-        logger.debug("set_runtime_value: fallo best-effort ignorado", exc_info=True)
+        logger.warning("set_runtime_value: no se pudo registrar el cambio en la auditoria de ajustes", exc_info=True)
 
     return {"key": key, "value": updated.value, "organization_id": updated.organization_id}
 

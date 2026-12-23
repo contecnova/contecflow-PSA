@@ -72,7 +72,7 @@ La tarea aparece en el tablero con su código y Luis recibe un aviso.
 
 | Vista | Para qué |
 |---|---|
-| {{tasks.vista_lista}} | Ordenar por fecha, prioridad u horas |
+| {{tasks.vista_lista}} | Ordenar por título, estado, prioridad, persona u horas estimadas; trae las tareas de 50 en 50 al bajar |
 | {{planificador.vista_table}} | Editar directamente en las celdas |
 | {{planificador.vista_timeline}} | Ver las tareas como barras entre su inicio y su fin |
 | {{planificador.vista_calendar}} | Ver qué vence cada día |

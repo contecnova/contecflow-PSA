@@ -541,7 +541,7 @@ url_ok() {
 # ── Celery (worker y beat), solo en modo celery ───────────────────────────────
 start_background_jobs() {
   log "Arrancando tareas en segundo plano (Celery worker y beat)..."
-  lanzar "$PY_BIN" -m celery -A app.worker.celery_app worker --loglevel=info --concurrency=2 -Q celery,documentos \
+  lanzar "$PY_BIN" -m celery -A app.worker.celery_app worker --loglevel=info --concurrency=2 -Q celery,documentos,pesadas \
     > "$TMP_DIR/contecflow-worker.log" 2>&1
   echo "$LANZADO_PID" > "$TMP_DIR/contecflow-worker.pid"
   lanzar "$PY_BIN" -m celery -A app.worker.celery_app beat --loglevel=info \

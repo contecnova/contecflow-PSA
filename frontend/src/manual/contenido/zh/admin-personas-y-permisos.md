@@ -41,7 +41,7 @@ Marta 会出现在列表中。请当面或通过电话把密码告诉她，并�
 
 对方会立即无法登录，其所做的一切都会保留。如果对方回来，点击 {{settings_sections.activar}}：其团队和许可证需要重新分配。
 
-> [!ojo] {{common.delete}} 无法撤销。仅用于误建的账号；对于离职人员，请使用 {{settings_sections.desactivar}}。
+> [!ojo] {{common.delete}} 无法撤销，因此不直接显示：它在该行的“…”按钮中。仅用于误建的账号；对于离职人员，请使用 {{settings_sections.desactivar}}。
 
 ## {{ajustes.s_roles}}：关闭某人用不到的内容
 

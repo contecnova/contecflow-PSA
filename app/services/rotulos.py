@@ -12,6 +12,9 @@ from collections.abc import Mapping
 from typing import Iterable, Optional
 
 from app.services.textos_de_salida import rotulo, texto
+from app.models.custom_fields import WorkflowState
+from app.services.textos_de_salida import TEXTOS
+from app.services.textos_guardados import pintar
 
 
 class Rotulos(Mapping):
@@ -84,7 +87,6 @@ def nombres_de_estados_de_tarea(db, codigos: Iterable, idioma: Optional[str] = N
     puso la empresa (o su texto de serie en `idioma`); solo si no hay fila, el código. Una consulta
     para todos los códigos. El filtro de empresa lo pone la sesión (`TenantSession`).
     """
-    from app.services.textos_de_salida import TEXTOS
     salida: dict = {}
     propios = []
     for codigo in codigos:
@@ -96,8 +98,6 @@ def nombres_de_estados_de_tarea(db, codigos: Iterable, idioma: Optional[str] = N
         else:
             propios.append(codigo)
     if propios:
-        from app.models.custom_fields import WorkflowState
-        from app.services.textos_guardados import pintar
         filas = (db.query(WorkflowState.value, WorkflowState.name, WorkflowState.texto_clave,
                           WorkflowState.texto_params)
                  .filter(WorkflowState.value.in_(propios))

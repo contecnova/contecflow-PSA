@@ -29,6 +29,8 @@ from app.models.workflow_designer import (
     WorkflowRun,
     WorkflowRunStatus,
 )
+from app.services.flujos_comunes import en_bpmn, retirada
+from app.services.service_desk.workflow_engine import _get_published_version, evaluate_expression, start_run
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +80,6 @@ def _disparador(grafo: dict) -> tuple[Optional[str], str]:
 def _flujo_vivo(db: Session, org: str, bp: WorkflowBlueprint, ticket: Ticket) -> bool:
     """Un flujo vivo sobre este ticket no se duplica: el segundo evento (otro comentario, otro cambio)
     no lo vuelve a arrancar. FLUJOS_EN_BPM P4: vivo en el motor BPMN común o, mientras conviven, en el viejo."""
-    from app.services.flujos_comunes import en_bpmn, retirada
     if en_bpmn.sd_hay_viva(db, org, bp.id, "ticket", ticket.id):
         return True
     return bool(not retirada.retirado(db, "M5") and db.query(WorkflowRun.id).filter(
@@ -92,7 +93,6 @@ def _flujo_vivo(db: Session, org: str, bp: WorkflowBlueprint, ticket: Ticket) ->
 def _arrancar_en_bpmn(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: dict) -> bool:
     """Dentro de la transacción del evento del ticket, sin confirmar (como el viejo), y en un punto de
     guardado: si el flujo no arranca, el ticket sigue su camino. True si arrancó."""
-    from app.services.flujos_comunes import en_bpmn
     try:
         with db.begin_nested():
             en_bpmn.sd_arrancar(
@@ -100,7 +100,7 @@ def _arrancar_en_bpmn(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: d
                 user_id=None, organization_id=ticket.organization_id, confirmar=False,
             )
         return True
-    except Exception:  # noqa: BLE001 — el evento del ticket no se pierde por un flujo
+    except Exception:  # el evento del ticket no se pierde por un flujo
         logger.warning("flujo %s: no arranca en el motor BPMN para el ticket %s", bp.id, ticket.id,
                        exc_info=True)
         return False
@@ -108,7 +108,6 @@ def _arrancar_en_bpmn(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: d
 
 def _arrancar(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: dict, org: str, start_run) -> bool:
     """Arranca el flujo con la marca de origen puesta (BPMN común o, si no, el motor viejo). True si arrancó."""
-    from app.services.flujos_comunes import en_bpmn, retirada
     previo = db.info.get("sd_origen")
     db.info["sd_origen"] = ORIGEN_FLUJO
     try:
@@ -136,11 +135,6 @@ def _arrancar(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: dict, org
 
 def lanzar_flujos_del_evento(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> int:
     """Arranca los flujos publicados cuyo disparador encaja con el evento."""
-    from app.services.service_desk.workflow_engine import (
-        _get_published_version,
-        evaluate_expression,
-        start_run,
-    )
 
     if data.get("origin") == ORIGEN_FLUJO or ev.kind not in DISPARADORES:
         return 0
@@ -150,7 +144,7 @@ def lanzar_flujos_del_evento(db: Session, ev: TicketEvent, ticket: Ticket, data:
     if not org:
         return 0
     q = db.query(WorkflowBlueprint).filter(
-        WorkflowBlueprint.is_active == True,  # noqa: E712
+        WorkflowBlueprint.is_active == True,
         WorkflowBlueprint.status == WorkflowBlueprintStatus.published,
         WorkflowBlueprint.process_type == "ticket",
         WorkflowBlueprint.organization_id == org,

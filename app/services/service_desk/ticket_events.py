@@ -36,6 +36,7 @@ from sqlalchemy import event, inspect
 
 from app.db.session import TenantSession
 from app.models.service_desk import Ticket, TicketComment, TicketEvent
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def _auditar_evento(session, ev: TicketEvent, ticket: Ticket, data: dict,
     `auditoria` (01-12-2026, migracion 256): marcas que hacen de esta entrada tambien una linea del
     historial del ticket (`campo`) o de la linea del SLA (`linea_sla`); ver `historial_del_ticket`.
     """
-    from app.models.user import User
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     usuario = None
     if ev.actor_user_id:
@@ -258,7 +259,7 @@ def _tras_confirmar(session) -> None:
     try:
         from app.core.segundo_plano import enviar_tarea
         enviar_tarea("app.worker.sd_procesar_eventos_de_ticket", retry=False)
-    except Exception as exc:
+    except Exception as exc:  # motivo: sin broker: lo recoge la tarea periodica
         logger.debug("bandeja de tickets: sin broker, la recoge la tarea periodica (%s)", exc)
 
 

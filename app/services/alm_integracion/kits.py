@@ -21,6 +21,7 @@ from app.models.alm_integracion import (
 from app.models.user import User
 from app.services.alm_integracion import _comun as c
 from app.services.alm_integracion import _suministro as s
+from app.services.textos_de_salida import texto
 
 #: Atributo de la persona que mira cada criterio.
 ATRIBUTO_DE_CRITERIO = {"rol": "role", "puesto": "job_title", "departamento": "department", "equipo": "team"}
@@ -75,6 +76,7 @@ def guardar_kit(db: Session, datos: dict, actor, kit_id: Optional[str] = None) -
     db.flush()
     for e in elementos:
         db.add(ALMKitElemento(organization_id=kit.organization_id, kit_id=kit.id, **e))
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE" if kit_id else "CREATE", "alm_kit", kit.id, kit.nombre,
               new_values={"criterio": criterio, "valor": kit.valor, "elementos": elementos})
@@ -87,6 +89,7 @@ def borrar_kit(db: Session, kit_id: str, actor) -> dict:
     kit = db.get(ALMKit, kit_id)
     c.exigir(kit is not None, "almint_kit_no_encontrado", 404)
     kit.is_active = False
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "DELETE", "alm_kit", kit.id, kit.nombre)
     db.commit()
@@ -178,8 +181,8 @@ def proponer(db: Session, user: User, actor=None, *, forzar: bool = False) -> Op
 
 
 def _avisar(db: Session, p: ALMPropuestaDeKit, user: User) -> None:
+    # import tardío: los tests sustituyen `notify_role`
     from app.services.notifications import notify_role, notify_user
-    from app.services.textos_de_salida import texto  # 30-11-2026: el respaldo, del catálogo
     titulo = texto("aviso.alm_kit.titulo", persona=user.full_name)
     cuerpo = texto("aviso.alm_kit.cuerpo")
     url = f"/alm/altas-y-bajas?tab=kits_propuestos&propuesta={p.id}"
@@ -237,6 +240,7 @@ def confirmar(db: Session, propuesta_id: str, actor, claves: Optional[list[str]]
     p.resultado = json.dumps(resultado, default=str)
     p.decidida_por = actor.id
     p.decidida_en = timeutil.utcnow()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "APPROVE", "alm_kit_propuesta", p.id, user.full_name, new_values={"resultado": resultado})
     db.commit()
@@ -251,6 +255,7 @@ def descartar(db: Session, propuesta_id: str, actor, motivo: Optional[str] = Non
     p.resultado = json.dumps({"motivo": motivo}) if motivo else None
     p.decidida_por = actor.id
     p.decidida_en = timeutil.utcnow()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "REJECT", "alm_kit_propuesta", p.id, new_values={"motivo": motivo})
     db.commit()

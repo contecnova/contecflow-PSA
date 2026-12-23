@@ -15,6 +15,18 @@ from app.services.documentos.comun import (
 )
 from app.services.documentos.permisos import ADMIN, EDITOR, LECTOR, exigir_carpeta, mapa
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.models.clients import Client
+from app.models.documents import (
+    Document,
+    DocumentAccessLevel,
+    DocumentoCarpeta,
+    DocumentoPermisoCarpeta,
+    DocumentoTipo,
+)
+from app.models.mfa import Organization
+from app.models.project import Project
+from app.services.documentos.permisos import legibles
+from sqlalchemy import distinct, func
 
 #: Carpetas que siembra el sistema y no se borran ni se mueven (sí se renombran).
 ENTIDADES_PROTEGIDAS = ("organizacion", "proyectos", "clientes", "project", "client")
@@ -28,14 +40,12 @@ NOMBRES_SEMBRADOS = {
 
 
 def _idioma_de(db, org) -> str:
-    from app.models.mfa import Organization
     fila = db.query(Organization.locale).filter(Organization.id == org).first()
     base = ((fila[0] if fila else None) or IDIOMA_DE_RESPALDO).split("-")[0].split("_")[0].lower()
     return base if base in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
 
 
 def _nueva(db, org, padre, nombre: str, *, entidad=None, entidad_id=None, usuario=None, **campos):
-    from app.models.documents import DocumentoCarpeta
     ident = str(uuid.uuid4())
     ruta = f"{padre.ruta}{ident}/" if padre is not None else f"/{ident}/"
     c = DocumentoCarpeta(id=ident, organization_id=org, padre_id=padre.id if padre is not None else None,
@@ -48,7 +58,6 @@ def _nueva(db, org, padre, nombre: str, *, entidad=None, entidad_id=None, usuari
 
 
 def _sembrada(db, org, entidad: str, entidad_id: str, padre, nombre: str):
-    from app.models.documents import DocumentoCarpeta
     c = (db.query(DocumentoCarpeta)
          .filter(DocumentoCarpeta.entidad == entidad, DocumentoCarpeta.entidad_id == entidad_id).first())
     if c is None:
@@ -63,8 +72,6 @@ def raiz(db, org):
 
 def carpeta_de_ficha(db, org, entidad: str, entidad_id: str):
     """La carpeta de un proyecto o un cliente, dentro de su contenedor (la crea si falta)."""
-    from app.models.clients import Client
-    from app.models.project import Project
     contenedor = {"project": "proyectos", "client": "clientes"}[entidad]
     modelo = Project if entidad == "project" else Client
     # Sin ids a la vista (30-11-2026): sin nombre, el código; nunca el id.
@@ -87,7 +94,6 @@ def destino_por_defecto(db, org, *, project_id=None, client_id=None):
 
 
 def obtener(db, carpeta_id: str, *, en_papelera: bool = False):
-    from app.models.documents import DocumentoCarpeta
     c = db.query(DocumentoCarpeta).filter(DocumentoCarpeta.id == carpeta_id).first()
     if c is None or (c.eliminado_en is not None and not en_papelera):
         raise error(404, "no_encontrado", que="carpeta")
@@ -96,22 +102,18 @@ def obtener(db, carpeta_id: str, *, en_papelera: bool = False):
 
 def cadena(db, carpeta) -> list:
     """Las carpetas de la raíz a `carpeta` (incluida), en una consulta."""
-    from app.models.documents import DocumentoCarpeta
     ids = [p for p in carpeta.ruta.split("/") if p]
     filas = {c.id: c for c in db.query(DocumentoCarpeta).filter(DocumentoCarpeta.id.in_(ids))}
     return [filas[i] for i in ids if i in filas]
 
 
 def descendientes(db, carpeta, *, incluida: bool = True) -> list:
-    from app.models.documents import DocumentoCarpeta
     q = db.query(DocumentoCarpeta).filter(empieza_por(DocumentoCarpeta.ruta, carpeta.ruta))
     filas = q.all()
     return filas if incluida else [c for c in filas if c.id != carpeta.id]
 
 
 def _hermana_con_nombre(db, padre_id, nombre: str, excepto=None) -> bool:
-    from sqlalchemy import func
-    from app.models.documents import DocumentoCarpeta
     q = db.query(DocumentoCarpeta.id).filter(DocumentoCarpeta.padre_id == padre_id,
                                              DocumentoCarpeta.eliminado_en.is_(None),
                                              func.lower(DocumentoCarpeta.nombre) == nombre.lower())
@@ -123,7 +125,6 @@ def _hermana_con_nombre(db, padre_id, nombre: str, excepto=None) -> bool:
 def _validar_tipo(db, tipo_id):
     if not tipo_id:
         return None
-    from app.models.documents import DocumentoTipo
     if db.query(DocumentoTipo.id).filter(DocumentoTipo.id == tipo_id).first() is None:
         raise error(404, "no_encontrado", que="tipo_documental")
     return tipo_id
@@ -145,7 +146,6 @@ def _conservar_acceso(db, usuario, carpeta) -> None:
     15-12-2026: sin ella, la carpeta se creaba y desaparecía para quien la acababa de crear (404), que
     tampoco podía dar acceso a nadie.
     """
-    from app.models.documents import DocumentAccessLevel, DocumentoPermisoCarpeta
     db.flush()
     if (carpeta.hereda_permisos or tiene_capacidad(db, usuario, "documentos.administrar")
             or mapa(db, usuario).nivel_de_carpeta(carpeta.id).nivel >= ADMIN):
@@ -295,9 +295,6 @@ def arbol(db, usuario) -> list[dict]:
     (enseñar su nombre ya dice que existe), salvo como camino hacia algo que sí se puede ver
     dentro de ella (solo el nombre; su contenido sigue filtrado).
     """
-    from sqlalchemy import distinct
-    from app.models.documents import Document, DocumentoCarpeta
-    from app.services.documentos.permisos import legibles
     m = mapa(db, usuario)
     todas = {c.id: c for c in db.query(DocumentoCarpeta).filter(DocumentoCarpeta.eliminado_en.is_(None))}
     administra = tiene_capacidad(db, usuario, "documentos.administrar")

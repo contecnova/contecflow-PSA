@@ -110,6 +110,18 @@ from app.services.semantic_classifier import SemanticAssigner
 from datetime import date as _date
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
+from app.core.abac_enforce import enforce_abac
+from app.core.events import EventType
+from app.db.contexto_de_tenant import fijar_contexto
+from app.models.bookings import TIPOS_DE_VINCULO_DE_TAREA
+from app.models.epics import Epic, EpicTask
+from app.models.project import ProjectPhase
+from app.models.sprints import SprintTask
+from app.services.issue_type_service import validar_tipo
+from app.services.planificador.servicio import proyecto_visible, recalcular_si_procede
+from app.services.politica_de_visibilidad import es_externo, ids_de_personas_visibles
+from app.services.project_service import scope_projects_query
+from app.services.tasks.movimientos import anotar_movimiento, movimientos
 
 
 def _auto_assign_task_on_create(db: Session, task: Task) -> None:
@@ -186,7 +198,7 @@ def _registrar_sugerencia_de_alta(db: Session, task: Task, current_user) -> None
 # `get_task_by_id`, `get_tasks_for_project`, `get_project_member_ids`) viven
 # solo en `tasks/queries.py`; aqui se reexportan (mismo objeto: lo vigila
 # `tests/test_dominio_de_tareas_una_sola_vez.py`).
-from app.services.tasks.queries import (  # noqa: E402,F401
+from app.services.tasks.queries import (  # noqa: F401
     get_project_member_ids,
     get_task_by_id,
     get_tasks_for_project,
@@ -234,7 +246,6 @@ def _trabaja_en_el_proyecto(db: Session, project_id: str, user) -> bool:
     """Miembro activo del equipo (`project_members`) o con tareas asignadas en él,
     y el proyecto dentro de su alcance (`scope_projects_query`, que aplica los
     vetos por proyecto)."""
-    from app.services.project_service import scope_projects_query
     if not scope_projects_query(db.query(Project.id), db, user).filter(Project.id == project_id).first():
         return False
     if db.query(ProjectMember.id).filter(
@@ -260,12 +271,10 @@ def _exigir_alta_en_su_proyecto(db: Session, payload, project, current_user) -> 
             Task.id == payload.parent_task_id, Task.project_id == project.id).first():
         raise error_con_codigo(404, "no_encontrado", detail="Tarea padre no encontrada", que="tarea_padre")
     if payload.phase_id:
-        from app.models.project import ProjectPhase
         if not db.query(ProjectPhase.id).filter(
                 ProjectPhase.id == payload.phase_id, ProjectPhase.project_id == project.id).first():
             raise error_con_codigo(404, "no_encontrado", detail="Fase no encontrada", que="fase")
     if payload.assignee_id and payload.assignee_id != current_user.id:
-        from app.services.politica_de_visibilidad import es_externo, ids_de_personas_visibles
         if es_externo(current_user) and payload.assignee_id not in ids_de_personas_visibles(db, current_user):
             raise error_con_codigo(404, "no_encontrado", detail="Usuario no encontrado", que="usuario")
 
@@ -291,7 +300,6 @@ def create_task_record(db: Session, payload, current_user):
             UserRole.employee, UserRole.subcontractor):
         _exigir_alta_en_su_proyecto(db, payload, project, current_user)
     _exigir_quien_externaliza(payload, current_user)
-    from app.services.issue_type_service import validar_tipo
     validar_tipo(project.id, payload.issue_type, db)
 
     task = Task(
@@ -309,13 +317,13 @@ def create_task_record(db: Session, payload, current_user):
         raise error_con_codigo(409, "conflicto_concurrente", detail="Código de tarea duplicado. Inténtalo de nuevo.")
     db.refresh(task)
     _registrar_sugerencia_de_alta(db, task, current_user)
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.TASK_CREATED,
          {"title": task.title, "status": str(task.status), "assignee_id": task.assignee_id,
           "project_id": task.project_id, "code": task.code},
          actor=current_user, resource_type="task", resource_id=task.id,
          project_id=task.project_id)
-    from app.services.planificador.servicio import recalcular_si_procede
     recalcular_si_procede(db, task.project_id)
     db.refresh(task)
     return task
@@ -363,7 +371,6 @@ def _guardar_con_bloqueo_optimista(db: Session, task, cambios: dict, task_id: st
     que el cliente creía tener. Si no coincide, alguien guardó por medio y este
     guardado pisaría su trabajo sin que nadie se entere.
     """
-    import logging
 
     logger = logging.getLogger(__name__)
 
@@ -396,7 +403,6 @@ def _registrar_movimiento(db: Session, task, cambios: dict, estado_anterior, cur
     if nuevo is None or nuevo == estado_anterior:
         return
     # Migracion 256: el movimiento es una entrada `task.movement` de la auditoria comun encadenada.
-    from app.services.tasks.movimientos import anotar_movimiento
     anotar_movimiento(
         db, task, current_user.id,
         str(estado_anterior.value) if estado_anterior else None,
@@ -412,7 +418,6 @@ def _tipo_de_evento(cambios: dict, asignado_anterior):
     Completar gana sobre reasignar: si una tarea se cierra y se reasigna en el
     mismo guardado, lo que importa contar es que se cerró.
     """
-    from app.core.events import EventType
 
     estado = cambios.get("status")
     if estado and str(estado) in ("done", "completed", "closed"):
@@ -448,7 +453,6 @@ def update_task_record(db: Session, task_id: str, payload, current_user):
 
     _autorizar_edicion_de_tarea(task, project, current_user)
     _exigir_quien_externaliza(payload, current_user)
-    from app.services.issue_type_service import validar_tipo
     validar_tipo(project.id, getattr(payload, "issue_type", None), db)
 
     # Se capturan **antes** de mutar nada: después, `task` ya no sabe de dónde
@@ -468,10 +472,10 @@ def update_task_record(db: Session, task_id: str, payload, current_user):
 
     # Rev. 173: lo que cambia el plan recalcula el camino crítico del proyecto.
     if _CAMPOS_QUE_PLANIFICAN & set(cambios):
-        from app.services.planificador.servicio import recalcular_si_procede
         recalcular_si_procede(db, task.project_id)
         db.refresh(task)
 
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit
 
     emit(
@@ -496,7 +500,6 @@ def cancel_task_record(db: Session, task_id: str, current_user=None) -> dict:
     Task lookup is org-scoped via Project.organization_id to prevent
     cross-tenant cancellation by guessing the id.
     """
-    import logging
 
     logger = logging.getLogger(__name__)
 
@@ -521,6 +524,7 @@ def cancel_task_record(db: Session, task_id: str, current_user=None) -> dict:
         db.rollback()
         logger.error(f"Database error cancelling task {task_id}: {str(e)}")
         raise error_con_codigo(503, "operacion_bd_fallida", detail="Database operation failed")
+    # import tardío: los tests sustituyen `emit`
     from app.core.events import emit, EventType
     emit(db, EventType.TASK_DELETED,
          {"title": task.title, "project_id": task.project_id, "reason": "cancelled"},
@@ -531,7 +535,6 @@ def cancel_task_record(db: Session, task_id: str, current_user=None) -> dict:
 # ── Comment ────────────────────────────────────────────────────────────────────
 
 def add_comment_record(db: Session, task_id: str, payload, current_user):
-    import logging
 
     logger = logging.getLogger(__name__)
 
@@ -605,7 +608,6 @@ def _aplicar_fechas_a_tarea(db: Session, cambio: dict, current_user) -> Optional
     G5: ABAC se comprueba **tarea a tarea**. Una actualización en masa no es una
     excepción al control de acceso; sería justo la forma de saltárselo.
     """
-    from app.core.abac_enforce import enforce_abac
 
     task_id = cambio.get("id")
     task = db.query(TaskModel).filter(TaskModel.id == task_id).first()
@@ -632,7 +634,6 @@ def bulk_update_dates_record(db: Session, updates: list, current_user=None) -> d
     su motivo. Es lo que necesita un Gantt donde el usuario arrastra un bloque y
     algunas de las tareas no son suyas.
     """
-    import logging
 
     logger = logging.getLogger(__name__)
 
@@ -657,7 +658,6 @@ def bulk_update_dates_record(db: Session, updates: list, current_user=None) -> d
         raise error_con_codigo(503, "operacion_bd_fallida", detail="Database operation failed")
 
     # Rev. 173: mover barras en el Gantt recalcula el camino crítico de cada proyecto tocado.
-    from app.services.planificador.servicio import recalcular_si_procede
     ids = [c.get("id") for c in updates if c.get("id")]
     for (proyecto,) in (db.query(Task.project_id).filter(Task.id.in_(ids)).distinct().all() if ids else []):
         recalcular_si_procede(db, proyecto)
@@ -676,7 +676,6 @@ def record_reassign_feedback_bg(background_tasks, db, item_id: str, item_type: s
     volviera a la persona sugerida (`semantic_engine_service.resolver_por_reasignacion`).
     """
     # Auditoría 22-11-2026 (M8): la tarea corre tras la petición; en su empresa.
-    from app.db.contexto_de_tenant import fijar_contexto
     org_id = (getattr(db, "info", None) or {}).get("organization_id")
 
     def _run():
@@ -695,7 +694,6 @@ def record_reassign_feedback_bg(background_tasks, db, item_id: str, item_type: s
 
 def cierre_semantico_bg(background_tasks, db, task_id: str) -> None:
     """Tarea terminada: historial del nivel 3 y veredicto de la sugerencia de la IA (en su empresa)."""
-    from app.db.contexto_de_tenant import fijar_contexto
     org_id = (getattr(db, "info", None) or {}).get("organization_id")
 
     def _run():
@@ -717,7 +715,6 @@ def cierre_semantico_bg(background_tasks, db, task_id: str) -> None:
 
 def refresh_profile_bg(background_tasks: "ProgramadorDeTareas", db: "Session", user_id: str) -> None:
     """Schedule a semantic profile refresh as a background task."""
-    from app.db.contexto_de_tenant import fijar_contexto
     org_id = (getattr(db, "info", None) or {}).get("organization_id")
 
     def _run():
@@ -753,7 +750,6 @@ def list_task_dependencies(db: Session, project_id: str, user=None) -> list:
     (tabla `task_dependency_meta`) se migró aquí y se retiró.
     """
     if user is not None:
-        from app.services.planificador.servicio import proyecto_visible
         proyecto_visible(db, user, project_id)
     q = (
         db.query(TaskDependency)
@@ -787,7 +783,6 @@ _TIPOS_INFORMATIVOS = ("relates_to", "duplicates", "cloned_from")
 
 
 def _normalizar_tipo(dependency_type, link_type, predecessor_id, successor_id):
-    from app.models.bookings import TIPOS_DE_VINCULO_DE_TAREA
     tipo = getattr(dependency_type, "value", dependency_type) or "FS"
     vinculo = link_type or "schedule"
     if tipo == "blocks":
@@ -860,7 +855,6 @@ def create_task_dependency(
     db.commit()
     db.refresh(dep)
     if link_type == "schedule":
-        from app.services.planificador.servicio import recalcular_si_procede
         recalcular_si_procede(db, tareas[successor_id].project_id)
     return _dependencia_dict(dep)
 
@@ -884,7 +878,6 @@ def update_task_dependency(db: Session, dep_id: str, cambios: dict) -> dict:
         dep.note = cambios["note"]
     db.commit()
     db.refresh(dep)
-    from app.services.planificador.servicio import recalcular_si_procede
     recalcular_si_procede(db, db.query(Task.project_id).filter(Task.id == dep.successor_id).scalar())
     return _dependencia_dict(dep)
 
@@ -896,7 +889,6 @@ def delete_task_dependency(db: Session, dep_id: str) -> dict:
         raise error_con_codigo(404, "no_encontrado", detail="Dependencia no encontrada", que="dependencia")
     dep.is_active = False
     db.commit()
-    from app.services.planificador.servicio import recalcular_si_procede
     recalcular_si_procede(db, db.query(Task.project_id).filter(Task.id == dep.successor_id).scalar())
     return {"ok": True, "message": texto("ok.dependencia_eliminada")}
 
@@ -912,7 +904,6 @@ def get_tasks_for_sprint(sprint_id: str, db: Session) -> list[Task]:
     (`SprintTask`), asi que la consulta reventaba con `AttributeError` y
     «las tareas de un sprint» no se podian listar.
     """
-    from app.models.sprints import SprintTask
 
     return (
         db.query(Task)
@@ -924,8 +915,7 @@ def get_tasks_for_sprint(sprint_id: str, db: Session) -> list[Task]:
 
 def ubicacion_de_tarea(db: Session, task: Task) -> dict:
     """Proyecto, fase, épica y sprint de una tarea, con su nombre (PENDIENTE 88)."""
-    from app.models.epics import Epic, EpicTask
-    from app.models.project import ProjectPhase
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint, SprintTask
     proyecto = db.query(Project.code, Project.name).filter(Project.id == task.project_id).first()
     fase = db.query(ProjectPhase.name).filter(ProjectPhase.id == task.phase_id).first() if task.phase_id else None
@@ -965,7 +955,6 @@ def get_task_movement_log(
 
     Migracion 256: leidos de la auditoria comun encadenada (`MovimientoDeTarea`,
     con los atributos de siempre para `TaskMovementLogOut`)."""
-    from app.services.tasks.movimientos import movimientos
     return movimientos(db, task_id, limit)
 
 

@@ -26,7 +26,7 @@
 
 /* Formulario con vista previa */
 .aus-formulario { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-4); }
-@media (width <= 860px) { .aus-formulario { grid-template-columns: 1fr; } }
+@media (width <= 900px) { .aus-formulario { grid-template-columns: 1fr; } }
 .aus-formulario-datos { display: flex; flex-direction: column; gap: var(--space-3); }
 .aus-tipos { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .aus-previa { display: block; min-width: 0; }

@@ -48,6 +48,7 @@ def contexto_tls(conf: dict[str, Any]) -> ssl.SSLContext:
 @contextmanager
 def sesion(conf: dict[str, Any]) -> Iterator[Any]:
     """`ServiceInstance` conectado con la credencial de la conexión; se desconecta siempre."""
+    # import tardío: pyVim.connect no se carga al arrancar
     from pyVim.connect import Disconnect, SmartConnect
 
     si = SmartConnect(host=conf.get("host", ""), user=conf.get("user", ""), pwd=conf.get("password", ""),
@@ -57,7 +58,7 @@ def sesion(conf: dict[str, Any]) -> Iterator[Any]:
     finally:
         try:
             Disconnect(si)
-        except Exception:  # noqa: BLE001  la sesión caduca sola en el servidor
+        except Exception:  # la sesión caduca sola en el servidor
             logger.debug("vSphere: Disconnect falló", exc_info=True)
 
 
@@ -67,6 +68,7 @@ def propiedades_por_paginas(si, tipos: dict[Any, tuple[str, ...]], tam: int | No
 
     `solo_una`: la primera página y se cancela el resto (prueba de conexión).
     """
+    # import tardío: pyVmomi no se carga al arrancar
     from pyVmomi import vmodl
 
     from app.core.config import settings
@@ -102,7 +104,7 @@ def _cancelar(colector, token) -> None:
     """Libera el resto del resultado en el servidor. vcsim no lo implementa (`MethodNotFound`); el token caduca solo."""
     try:
         colector.CancelRetrievePropertiesEx(token)
-    except Exception:  # noqa: BLE001
+    except Exception:  # motivo: vcsim no lo implementa y el token caduca solo
         logger.debug("vSphere: CancelRetrievePropertiesEx falló", exc_info=True)
 
 
@@ -159,6 +161,7 @@ def host_como_ci(obj, p: dict, ahora: str, proveedor: str) -> dict[str, Any]:
 
 def descubrir(conf: dict[str, Any], proveedor: str, ahora: str) -> list[dict[str, Any]]:
     """Máquinas virtuales (sin plantillas) y hosts ESXi como CI."""
+    # import tardío: pyVmomi no se carga al arrancar
     from pyVmomi import vim
 
     with sesion(conf) as si:
@@ -177,6 +180,7 @@ def descubrir(conf: dict[str, Any], proveedor: str, ahora: str) -> list[dict[str
 
 def probar(conf: dict[str, Any]) -> dict[str, Any]:
     """Prueba de conexión: inicia sesión, versión de la API y permiso de leer el inventario (una página de 1)."""
+    # import tardío: pyVmomi no se carga al arrancar
     from pyVmomi import vim
 
     with sesion(conf) as si:

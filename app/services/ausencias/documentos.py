@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -37,6 +37,13 @@ from app.models.ausencias import (DocumentoDeAusencia, RequisitoDeAusencia, Requ
 from app.models.resources import Absence, AbsenceStatus
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto_para
+from app.core.uploads import validate_upload
+from app.models.documents import Document, DocumentVersion
+from app.services.approval_engine._base import responsable_de_nivel
+from app.services.ausencias.catalogo import tiene_acceso_especial
+from app.services.documentos.tipos import tipo_de_clave
+from app.services.politicas import catalogo, ejecutar_avisos
+from app.services.politicas.servicio import _es_aprobador as aprobador
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +53,13 @@ def _rol(u) -> str:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _evento(db, a, tipo, actor_id=None, **datos):
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias.solicitudes import evento
     evento(db, a, tipo, actor_id, **datos)
 
@@ -98,6 +108,8 @@ def crear_requisitos(db: Session, a: Absence, tipo, ev: Optional[dict]) -> int:
 
 def pedir(db: Session, usuario, a: Absence, tipo_id: str, vence, nota: Optional[str]) -> dict:
     """RRHH o el responsable piden otro documento (un informe distinto, un parte más)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.ausencias.solicitudes import avisar
     exigir_gestion(db, usuario, a)
     t = db.query(TipoDeDocumentoDeAusencia).filter(TipoDeDocumentoDeAusencia.id == tipo_id).first()
     if t is None:
@@ -113,7 +125,6 @@ def pedir(db: Session, usuario, a: Absence, tipo_id: str, vence, nota: Optional[
                             nota=(nota or None) and nota[:500], pedido_por=usuario.id)
     db.add(r)
     _evento(db, a, "documento_pedido", usuario.id, documento=t.nombre, vence=fecha)
-    from app.services.ausencias.solicitudes import avisar
     avisar(db, [a.user_id], "aus.aviso.piden_documento",
            ("aus.aviso.piden_documento_cuerpo", {"documento": t.nombre, "fecha": fecha.isoformat(),
                                                  "nota": f" — {nota}" if nota else ""}), a)
@@ -143,7 +154,6 @@ def requisito_dict(r: RequisitoDeAusencia) -> dict:
 # ── Quién puede qué ──────────────────────────────────────────────────────────
 
 def _es_responsable(db: Session, usuario, a: Absence) -> bool:
-    from app.services.approval_engine._base import responsable_de_nivel
     for nivel in (1, 2, 3):
         jefe = responsable_de_nivel(db, a.user_id, nivel)
         if jefe is None:
@@ -154,8 +164,6 @@ def _es_responsable(db: Session, usuario, a: Absence) -> bool:
 
 
 def _es_aprobador(db: Session, usuario, a: Absence) -> bool:
-    from app.services.politicas.servicio import _es_aprobador as aprobador
-    from app.services.politicas import catalogo
     return aprobador(db, usuario, catalogo.dominio("ausencias"), a.id)
 
 
@@ -175,7 +183,6 @@ def puede_ver(db: Session, usuario, a: Absence, doc: DocumentoDeAusencia) -> boo
     """El contenido. Categoría especial: la persona, RRHH y la lista de acceso
     especial (nadie más, tampoco un administrador que no esté). Lo demás:
     además quien lo subió, administradores, responsables y quien la aprueba."""
-    from app.services.ausencias.catalogo import tiene_acceso_especial
     if usuario.id == a.user_id:
         return True
     if especial(a, doc):
@@ -194,14 +201,16 @@ def puede_subir(db: Session, usuario, a: Absence) -> bool:
 def _comprobar_fichero(db: Session, usuario, a: Absence, nombre: str, content_type: str, contenido: bytes) -> str:
     """Tamaño máximo, tipo permitido y antivirus. Devuelve el veredicto del antivirus."""
     from app.core.config import settings
-    from app.core.uploads import validate_upload
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `scan_with_av`
     from app.services.collaboration._storage import scan_with_av
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     maximo = (get_runtime_int(db, "MAX_FILE_SIZE_MB", a.organization_id) or settings.MAX_FILE_SIZE_MB) * 1024 * 1024
     if len(contenido) > maximo:
         raise error(413, "fichero_demasiado_grande", detail=f"El archivo supera el máximo de {maximo // (1024 * 1024)} MB", max=maximo // (1024 * 1024))
-    validate_upload(nombre or "", content_type or "", contenido)
+    validate_upload(nombre or "", content_type or "", contenido, antivirus=False)   # 121: escanea aquí, con su auditoría
     av, detalle = scan_with_av(contenido)
     if av in ("infected", "unavailable"):   # A24: antivirus caído = no se acepta
         audit_log(db, usuario, "UPLOAD_BLOCKED", "absence_document", a.id, nombre, metadata={"antivirus": detalle})
@@ -235,9 +244,11 @@ def _entregar_requisito(db: Session, a: Absence, tipo: TipoDeDocumentoDeAusencia
 
 def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, content_type: str, contenido: bytes,
           sustituye_a: Optional[str] = None, nota: Optional[str] = None, ip: Optional[str] = None) -> dict:
-    from app.models.documents import Document, DocumentVersion
-    from app.services.audit import audit_log
-    from app.services.documentos.tipos import tipo_de_clave
+    # import tardío: los tests sustituyen `audit_log`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.ausencias.solicitudes import avisar
+    from app.services.audit import audit_log  # import tardío: ídem
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     if not puede_subir(db, usuario, a):
         raise error(403, "adjuntar_solo_persona_rrhh_responsable_admin")
@@ -285,7 +296,6 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
             logger.warning("no se pudo borrar el fichero huérfano %s", clave, exc_info=True)
         raise
     if usuario.id != a.user_id:
-        from app.services.ausencias.solicitudes import avisar
         avisar(db, [a.user_id], "aus.aviso.documento_anadido", f"{tipo.nombre} (v{version})", a)
         db.commit()
     return documento_dict(db, usuario, a, fila)
@@ -312,7 +322,9 @@ def listar(db: Session, usuario, a: Absence) -> dict:
 
 def abrir(db: Session, usuario, a: Absence, doc_id: str, accion: str, ip: Optional[str]) -> dict:
     """Enlace firmado para ver o descargar. Auditado (también si se deniega)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     d = db.query(DocumentoDeAusencia).filter(DocumentoDeAusencia.id == doc_id,
                                              DocumentoDeAusencia.absence_id == a.id).first()
@@ -378,8 +390,8 @@ def _siguientes(db: Session, hoy: date) -> int:
 
 def pasada(db: Session, hoy: Optional[date] = None) -> dict:
     """Recordatorios antes de vencer, vencidos y escalado. Una vez por requisito. Confirma."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias.solicitudes import avisar
-    from app.services.politicas import ejecutar_avisos
     hoy = hoy or timeutil.today()
     informe = {"nuevos": _siguientes(db, hoy), "recordados": 0, "vencidos": 0, "escalados": 0}
     filas = db.query(RequisitoDeAusencia, Absence).join(Absence, Absence.id == RequisitoDeAusencia.absence_id).filter(

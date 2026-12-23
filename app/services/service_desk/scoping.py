@@ -11,6 +11,7 @@ from app.models.service_desk import ConfigurationItem, KBArticle, Problem, SLAPo
 from app.models.user import User, UserRole
 import logging
 from app.core.codigos_de_error import error
+from app.models.service_desk import TicketApproval
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,6 @@ def scope_ticket_query(q, db: Session, current_user: User):
     if current_user.is_superadmin:
         return q
     if current_user.role in (UserRole.employee, UserRole.subcontractor):
-        from app.models.service_desk import TicketApproval
         por_aprobar = db.query(TicketApproval.ticket_id).filter(
             TicketApproval.approver_user_id == current_user.id,
         ).scalar_subquery()

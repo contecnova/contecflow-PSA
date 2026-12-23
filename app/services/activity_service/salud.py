@@ -16,6 +16,10 @@ from app.models.project import Project, ProjectStatus
 from app.models.task import Task, TaskStatus
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
+from app.core.umbrales import SEMAFORO, tono_de
+from app.models.mfa import BudgetLine
+from app.services.settings_service import get_runtime_namespace
+from sqlalchemy import case
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -49,9 +53,6 @@ def _salud_en_lote(db: Session, proyectos: list, ids: list | None = None) -> dic
     proyecto: 78 con 14 proyectos). Ahora tareas, horas, presupuestos y NPS van en una consulta cada uno, con
     `GROUP BY project_id`, y el cálculo es el mismo para un proyecto y para la cartera.
     """
-    from sqlalchemy import case
-    from app.models.mfa import BudgetLine
-    from app.services.settings_service import get_runtime_namespace
 
     today = timeutil.today()
     ids = ids if ids is not None else [p.id for p in proyectos]
@@ -149,7 +150,6 @@ def _puntuar(_s, proyecto, *, total_tasks: int, overdue: int, open_bugs: int, co
 
 
 def project_health_payload(db: Session, project_id: str) -> dict:
-    from app.core.umbrales import SEMAFORO, tono_de
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise ErrorDeDominio(404)

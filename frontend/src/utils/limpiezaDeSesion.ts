@@ -31,7 +31,8 @@ export function vaciarCacheDeConsultas(): void {
 
 /** Claves del portal de clientes ligadas a la persona (se borran al salir). */
 export const CLAVES_DE_SESION_DEL_PORTAL: readonly string[] = [
-  'client_user',
+  'client_user',     // versiones anteriores al PENDIENTE 150 (perfil de la persona)
+  'portal_sesion',
   'portal_selected_project',
   'portal_ai_session_id',
 ]

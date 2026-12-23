@@ -40,6 +40,13 @@ from urllib.parse import quote, urlparse
 from app.services.ticket_a_pr import clonado as _clonado
 from app.services.ticket_a_pr.diff import Cambio
 from app.services.textos_de_salida import texto
+import httpx
+import io
+import jwt
+import tarfile
+from app.core.codigos_de_error import ErrorConCodigo
+from app.core.outbound_url import cabecera_basic, es_fallo_de_confianza_tls
+from app.services.settings_service import outbound_http_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +76,8 @@ def _cliente_http(defecto: float = 30):
     """Cliente HTTP del proveedor git. La espera es `OUTBOUND_HTTP_TIMEOUT_SECONDS`
     si el operador la fija; si no, `defecto` (300 s para descargar el código,
     120 s para publicar, 30 s el resto)."""
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
-    from app.services.settings_service import outbound_http_timeout
     extra = {"transport": _transporte} if _transporte is not None else {}
     return cliente_httpx(timeout=outbound_http_timeout(default=defecto), follow_redirects=True, **extra)
 
@@ -149,8 +156,6 @@ class ClienteGit(ABC):
     # ── Lo común ──
     def _pedir(self, metodo: str, repo: str, ruta: str = "", *, url: Optional[str] = None,
                cabeceras: Optional[dict] = None, defecto: float = 30, **kwargs):
-        import httpx
-        from app.core.outbound_url import es_fallo_de_confianza_tls
         destino = url or self._url(repo, ruta)
         try:
             with _cliente_http(defecto) as c:
@@ -171,7 +176,6 @@ class ClienteGit(ABC):
                   opciones: Optional[_clonado.OpcionesDeClonado] = None) -> bytes:
         """El código del commit `sha`: archivo del proveedor o clonado parcial (repositorios grandes)."""
         if modo == "partial_clone" and opciones is not None:
-            from app.core.outbound_url import cabecera_basic
             usuario, token = self.credencial_de_clonado(repo)
             res = _clonado.clonar(self.url_de_clonado(repo), sha, opciones, autorizacion=cabecera_basic(usuario, token))
             self.ultima_descarga = res.medidas
@@ -206,7 +210,6 @@ class ClienteGitHub(ClienteGit):
         return f"ClienteGitHub(app={self.app_id}, instalacion={self.installation_id})"
 
     def _jwt(self) -> str:
-        import jwt
         ahora = int(time.time())
         return jwt.encode({"iat": ahora - 60, "exp": ahora + 540, "iss": str(self.app_id)}, self.private_key,
                           algorithm="RS256")
@@ -478,8 +481,6 @@ class ClienteGitSimulado(ClienteGit):
         return "a" * 40
 
     def _archivo(self, repo: str, sha: str) -> bytes:
-        import io
-        import tarfile
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as tar:
             for ruta, contenido in self.ficheros.items():
@@ -522,7 +523,6 @@ def forzar_cliente(cliente: Optional[ClienteGit]) -> None:
 
 def cliente_para(proveedor: str, credenciales: dict) -> ClienteGit:
     """El cliente del proveedor con las credenciales de la empresa; 409 si faltan."""
-    from app.core.codigos_de_error import ErrorConCodigo
     if _forzado is not None:
         return _forzado
     if proveedor == "github":

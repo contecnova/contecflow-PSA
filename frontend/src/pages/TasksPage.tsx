@@ -14,8 +14,11 @@ import { useSearchParams } from 'react-router-dom'
 import { pedirTexto } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { sprintsApi, cmdbApi, usersApi, type PersonaVisible } from '../services/api'
-import { Buscador, Button, EmptyState, useSort, Tabs, Select, Chip, BarraDeFiltros, FiltroArchivado, valorDeArchivo, ARCHIVO_POR_DEFECTO } from '../components/ui'
+import { sprintsApi, cmdbApi, usersApi, tasksApi, type PersonaVisible } from '../services/api'
+import { Buscador, Button, CargarMas, EmptyState, useOrdenDeServidor, Tabs, Select, Chip, BarraDeFiltros, FiltroArchivado, valorDeArchivo, ARCHIVO_POR_DEFECTO } from '../components/ui'
+import useListaPaginada, { aPagina } from '../hooks/useListaPaginada'
+import type { TaskPriority } from '../services/api/tasks'
+import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
 import { SkeletonTable } from '../components/ui/Skeletons'
 import VistasDeTrabajo, { VISTAS_DE_TRABAJO, type FiltrosDeVistas, type VistaDeTrabajo } from '../components/planificador/VistasDeTrabajo'
 import PageHeader from '../components/layout/PageHeader'
@@ -208,48 +211,49 @@ export default function TasksPage() {
   // PENDIENTE 90: las reglas que generan tareas solas, en su pestaña (leerlas es de personal interno).
   const verRecurrentes = puede('colaboracion.usar')
   const esRecurrentes = view === VISTA_RECURRENTES && verRecurrentes
-  // Revisión 2026-11: tablero y lista enseñan LAS MISMAS tareas (la misma consulta
-  // y los mismos filtros). Antes el tablero con proyecto usaba otro endpoint que
-  // ignoraba persona, vencidas y «mías», y la lista se cortaba en 50 sin avisar.
-  const { data: tasksData, isLoading } = useQuery<{ items: Task[]; total: number }>({
-    queryKey: ['tasks', view, projectFilter, statusFilter, search, priorityFilter, assigneeFilter, overdueOnly, mineOnly, sprintFilter, archivo],
-    queryFn: () => {
-      const effectiveStatus = statusFilter === 'open'
-        ? ESTADOS_ABIERTOS
-        : (statusFilter || undefined)
-      return tareas.list({
-        project_id: projectFilter || undefined,
-        status: view === 'kanban' ? undefined : effectiveStatus,
-        search: search || undefined,
-        priority: priorityFilter || undefined,
-        assignee_id: assigneeFilter || undefined,
-        overdue_only: overdueOnly || undefined,
-        assigned_to_me: mineOnly || undefined,
-        sprint_id: (projectFilter && sprintFilter) || undefined,
-        archivo,
-        // PENDIENTE 78 (13-12-2026): con `page` es UNA petición de hasta TAREAS_MAXIMAS (y el aviso de «cortadas»
-        // con el total real). Sin ella, `todasLasPaginas` ignoraba el tope y recorría todo: con la demo de 10 años
-        // eran 191 peticiones de 200 tareas y 93 s de servidor para abrir /tasks.
-        page: 1,
-        page_size: TAREAS_MAXIMAS,
-      }).then(r => {
-        const d = r.data as Task[] | { items?: Task[]; total?: number }
-        const items = Array.isArray(d) ? d : (d?.items ?? [])
-        const total = Number(r.headers?.['x-total-count'] ?? (Array.isArray(d) ? undefined : d?.total) ?? items.length)
-        return { items, total }
-      })
-    },
+  // Revisión 2026-11: tablero y lista enseñan LAS MISMAS tareas (los mismos filtros).
+  // PENDIENTE 138 (22-12-2026): la lista va por páginas con el orden del servidor; el tablero sigue con una petición
+  // de hasta TAREAS_MAXIMAS, pero el número de cada columna es el real (`GET /tasks/summary`, agregado en SQL).
+  const effectiveStatus = statusFilter === 'open' ? ESTADOS_ABIERTOS : (statusFilter || undefined)
+  const filtrosDeLista = {
+    project_id: projectFilter || undefined,
+    status: view === 'kanban' ? undefined : effectiveStatus,
+    search: search || undefined,
+    priority: (priorityFilter || undefined) as TaskPriority | undefined,
+    assignee_id: assigneeFilter || undefined,
+    overdue_only: overdueOnly || undefined,
+    assigned_to_me: mineOnly || undefined,
+    sprint_id: (projectFilter && sprintFilter) || undefined,
+    archivo,
+  }
+  const esLista = view === 'list'
+  const { data: tasksData, isLoading: cargandoTablero } = useQuery<{ items: Task[]; total: number }>({
+    queryKey: ['tasks', view, filtrosDeLista],
+    // PENDIENTE 78 (13-12-2026): con `page` es UNA petición de hasta TAREAS_MAXIMAS (y el aviso de «cortadas» con el
+    // total real). Antes se recorrían todas: con la demo de 10 años, 191 peticiones y 93 s de servidor.
+    queryFn: () => tareas.list({ ...filtrosDeLista, page: 1, page_size: TAREAS_MAXIMAS }).then(r => aPagina<Task>(r)),
     // Tabla, línea temporal, calendario y carga piden lo suyo (`VistasDeTrabajo`, por páginas).
-    enabled: !esVistaDeTrabajo && !esRecurrentes,
+    enabled: view === 'kanban',
     placeholderData: prev => prev,
   })
+  const { sort: taskSort, setSort: setTaskSort, param: ordenDeTareas } = useOrdenDeServidor('title')
+  const lista = useListaPaginada<Task>(
+    ['tasks', 'lista', filtrosDeLista, ordenDeTareas],
+    page => tasksApi.list({ ...filtrosDeLista, sort: ordenDeTareas, page, page_size: DEFAULT_PAGE_SIZE }).then(r => aPagina<Task>(r)),
+    { enabled: esLista },
+  )
+  const { data: resumen } = useQuery({
+    queryKey: ['tasks', 'resumen', filtrosDeLista],
+    queryFn: () => tasksApi.resumen(filtrosDeLista),
+    enabled: view === 'kanban' || esLista,
+  })
+  const isLoading = esLista ? lista.isLoading : cargandoTablero
 
   const projectOptions = projects.map(p => ({ value: p.id, label: `${p.code} — ${p.name}` }))
 
-  const flatTasks: Task[] = tasksData?.items ?? []
-  const cortadas = (tasksData?.total ?? 0) > flatTasks.length
-
-  const { sort: taskSort, setSort: setTaskSort, sortedData: sortedTasks } = useSort(flatTasks, 'title')
+  const flatTasks: Task[] = esLista ? lista.items : (tasksData?.items ?? [])
+  // El aviso de «cortadas» es del tablero; la lista lo dice en su pie (`CargarMas`).
+  const cortadas = !esLista && (tasksData?.total ?? 0) > flatTasks.length
 
   // Revisión 2026-11: sin proyecto el Kanban caía en una lista. Ahora agrupa por
   // estado las mismas tareas que mostraría la lista (con sus filtros).
@@ -562,6 +566,7 @@ export default function TasksPage() {
                         key={status}
                         status={status}
                         tasks={columnas[status] || []}
+                        total={fila.titulo ? undefined : resumen?.por_estado?.[status]}
                         onTaskClick={setSelectedTask}
                         onTaskDragStart={handleTaskDragStart}
                         onColumnEnter={() => handleColumnEnter(status)}
@@ -580,9 +585,12 @@ export default function TasksPage() {
         )
       ) : (
         <ListaDeTareas
-          tareas={flatTasks} ordenadas={sortedTasks} compacta={isCompact} proyectos={projects}
+          tareas={flatTasks} ordenadas={flatTasks} compacta={isCompact} proyectos={projects}
           seleccion={selected} onAlternar={toggleSelect} onAlternarTodas={toggleAll}
           orden={taskSort} onOrden={setTaskSort} onAbrir={setSelectedTask}
+          onFinal={lista.cargarMas}
+          pie={<CargarMas cargadas={flatTasks.length} total={resumen?.total ?? lista.total} hayMas={lista.hayMas}
+            cargando={lista.cargandoMas} onCargar={lista.cargarMas} />}
         />
       )}
 

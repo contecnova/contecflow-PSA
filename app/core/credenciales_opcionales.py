@@ -54,12 +54,13 @@ def _llamadas(dependant, acumuladas: set) -> set:
 
 def ruta_resuelve_usuario(conn: HTTPConnection) -> bool:
     """¿La ruta de esta petición depende de `get_current_user`? (cacheado por ruta)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.core.deps import get_current_user
     ruta = conn.scope.get("route")
     dependant = getattr(ruta, "dependant", None)
     if dependant is None:
         return False
     clave = id(ruta)
     if clave not in _RESUELVE_USUARIO:
-        from app.core.deps import get_current_user
         _RESUELVE_USUARIO[clave] = get_current_user in _llamadas(dependant, set())
     return _RESUELVE_USUARIO[clave]

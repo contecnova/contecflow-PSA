@@ -12,12 +12,17 @@ from typing import Optional
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.ai_chat import AIMeetingAction
+from app.models.reuniones import AIMeetingParticipant
+from app.services.reuniones import almacen
+from app.services.reuniones.eventos import evento
+from app.services.reuniones.servicio import _borrar_medios_en_el_proveedor
 
 BORRADO = "[ERASED]"
 
 
 def _participaciones(db: Session, org: Optional[str], user_id: Optional[str], email: Optional[str]):
-    from app.models.reuniones import AIMeetingParticipant
     conds = []
     if user_id:
         conds.append(AIMeetingParticipant.user_id == user_id)
@@ -37,7 +42,6 @@ def hay_datos(db: Session, org, user_id=None, email=None) -> bool:
 
 def copia(db: Session, org, user_id=None, email=None) -> dict:
     """Sus reuniones, lo que dijo, su consentimiento y sus acciones (art. 15 y 20)."""
-    from app.models.ai_chat import AIMeetingAction
     reuniones = []
     for p in _participaciones(db, org, user_id, email):
         m = p.meeting
@@ -68,8 +72,6 @@ def copia(db: Session, org, user_id=None, email=None) -> dict:
 
 def _tachar_en_la_reunion(db: Session, m, p, user_id, informe: dict) -> None:
     """Lo suyo en una reunión sin bloqueo: lo que dijo, su participación, el audio, traducciones y medios."""
-    from app.services.reuniones import almacen
-    from app.services.reuniones.eventos import evento
 
     for s in m.segmentos:
         if s.participant_id == p.id or (user_id and s.user_id == user_id):
@@ -87,7 +89,6 @@ def _tachar_en_la_reunion(db: Session, m, p, user_id, informe: dict) -> None:
             if a.assignee_id == user_id:
                 a.assignee_name = BORRADO
     if m.bot_provider and m.bot_id:
-        from app.services.reuniones.servicio import _borrar_medios_en_el_proveedor
         _borrar_medios_en_el_proveedor(db, m)
     evento(db, m, "gdpr_erased", None, {"segments": informe["segments"]})
     informe["meetings"] += 1
@@ -96,7 +97,6 @@ def _tachar_en_la_reunion(db: Session, m, p, user_id, informe: dict) -> None:
 def suprimir(db: Session, org, user_id=None, email=None) -> dict:
     """Tacha lo que dijo, anonimiza su participación, borra el audio de esas reuniones
     y las traducciones, y pide al proveedor del bot borrar sus medios. No confirma."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     informe = {"meetings": 0, "segments": 0, "audio_chunks": 0, "held": []}
     bloqueos_por_org: dict = {}
     for p in _participaciones(db, org, user_id, email):

@@ -24,6 +24,14 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma as _idioma_de
 from app.core.codigos_de_error import error
+from app.core.constantes import MAX_LISTA_COMPLETA
+import hashlib
+import hmac
+import html
+from app.core.encryption import claves_secretas
+from app.db.session import publicar_empresa
+from app.models.cierres_multitenant import BiEmbedToken
+from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer, guardar_ajuste_propio
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +42,6 @@ _EMBED_ALGO = "HS256"
 
 def _get_json(db: Session, key: str) -> dict:
     # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
-    from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
     row = fila_de_ajuste_para_leer(db, key)
     if not row or not row.value:
         return {}
@@ -46,7 +53,6 @@ def _get_json(db: Session, key: str) -> dict:
 
 def _set_json(db: Session, key: str, data: dict) -> None:
     # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
-    from app.services.settings_service.por_empresa import guardar_ajuste_propio
     guardar_ajuste_propio(db, key, json.dumps(data))
     # Revisión 2026-11: antes sólo hacía `flush` y ningún endpoint confirmaba:
     # la lista de tokens, las revocaciones y la configuración no se guardaban
@@ -63,8 +69,6 @@ def _embed_secret(org_id: str, secreto: str | None = None) -> str:
     de golpe. Ahora HMAC-SHA256(clave, «embed:<org>») y se validan también con
     las claves anteriores (`SECRET_KEY_PREVIOUS`), como el resto del cifrado.
     """
-    import hashlib
-    import hmac
     clave = secreto if secreto is not None else settings.SECRET_KEY
     return hmac.new(str(clave).encode(), f"embed:{org_id}".encode(), hashlib.sha256).hexdigest()
 
@@ -110,7 +114,6 @@ def create_embed_token(
     # Antes iba a un JSON de `app_settings` recortado a 200: con más de 200 vigentes,
     # revocar uno que ya había salido de la lista no hacía nada y seguía valiendo.
     # Las filas caducadas las borra la limpieza diaria (`caducados_de_seguridad`).
-    from app.models.cierres_multitenant import BiEmbedToken
     db.add(BiEmbedToken(id=jti, organization_id=org_id, dashboard_id=str(dashboard_id)[:120],
                         subject=str(user_id or "anonymous")[:64], issued_at=now, expires_at=exp))
     db.commit()
@@ -120,7 +123,6 @@ def create_embed_token(
 
 def validate_embed_token(db: Session, org_id: str, token: str) -> dict:
     """Validate an embed token.  Returns decoded claims or raises 401."""
-    from app.core.encryption import claves_secretas
     claims = None
     ultimo = None
     for secreto in claves_secretas():
@@ -150,7 +152,6 @@ def validate_embed_token(db: Session, org_id: str, token: str) -> dict:
 
 
 def _fila_del_token(db: Session, org_id: str, jti):
-    from app.models.cierres_multitenant import BiEmbedToken
     if not jti:
         return None
     return db.query(BiEmbedToken).filter(BiEmbedToken.id == str(jti),
@@ -159,6 +160,7 @@ def _fila_del_token(db: Session, org_id: str, jti):
 
 def revoke_embed_token(db: Session, org_id: str, jti: str, usuario=None) -> bool:
     """Revoca el token `jti` de la empresa. Devuelve si existía (y queda en la auditoría)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = _fila_del_token(db, org_id, jti)
     if fila is None:
@@ -173,11 +175,10 @@ def revoke_embed_token(db: Session, org_id: str, jti: str, usuario=None) -> bool
 
 def list_embed_tokens(db: Session, org_id: str, incluir_inactivos: bool = False) -> list[dict]:
     """Los tokens de la empresa (por defecto, solo los vigentes y sin revocar)."""
-    from app.models.cierres_multitenant import BiEmbedToken
     ahora = datetime.now(tz=timezone.utc)
     q = db.query(BiEmbedToken).filter(BiEmbedToken.organization_id == org_id)
     salida = []
-    for t in q.order_by(BiEmbedToken.issued_at.desc()).limit(1000).all():
+    for t in q.order_by(BiEmbedToken.issued_at.desc()).limit(MAX_LISTA_COMPLETA).all():
         exp = t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc)
         vigente = t.revoked_at is None and exp > ahora
         if vigente or incluir_inactivos:
@@ -318,6 +319,7 @@ def save_embed_config(db: Session, org_id: str, config: dict, usuario=None) -> d
     merged = {**existing, **config}
     _set_json(db, f"bi.embed.config.{org_id}", merged)
     # PENDIENTE 90 (18-12-2026): el cambio no dejaba rastro. Sin secretos (solo si están puestos).
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "UPDATE", "bi_embed_config", org_id, "bi.embed.config",
               old_values=public_embed_config(existing), new_values=public_embed_config(merged))
@@ -377,6 +379,11 @@ def sso_exchange_token(
 def get_sdk_config(db: Session, org_id: str, dashboard_id: str, token: str) -> dict:
     """Return the JS SDK configuration payload consumed by the frontend SDK."""
     claims = validate_embed_token(db, org_id, token)
+    # PENDIENTE 106 (22-12-2026): como `pagina`, el token tiene que ser de la empresa pedida (antes solo lo
+    # aseguraba que el secreto y la fila fueran de esa empresa) y lo que sigue va en ella (filtro del ORM y RLS).
+    if not org_id or claims.get("org") != org_id:
+        raise error(401, "bi_token_otro_panel")
+    publicar_empresa(db, org_id)
     cfg = get_embed_config(db, org_id)
     return {
         "dashboard_id": dashboard_id,
@@ -417,6 +424,7 @@ _TEXTOS = {
 
 def frame_ancestors(db: Session, org_id: str) -> str:
     """Quién puede incrustar la página: el ajuste de Admin más la lista de la empresa."""
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     base = (get_runtime_str(db, "BI_EMBED_FRAME_ANCESTORS", org_id) or "").split()
     extra = [("'self'" if a == "self" else a) for a in get_embed_config(db, org_id).get("csp_frame_ancestors", [])]
@@ -433,7 +441,7 @@ def pagina(db: Session, org_id: str, dashboard_id: str, token: str, get_dashboar
     `get_dashboard_snapshot` lo pasa la ruta (el de `m365_bi_embed_service`, que
     ya importa este modulo: importarlo aqui cerraba un ciclo).
     """
-    import html
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     claims = validate_embed_token(db, org_id, token)
     if not org_id or claims.get("org") != org_id or claims.get("dash") != dashboard_id:
@@ -441,7 +449,6 @@ def pagina(db: Session, org_id: str, dashboard_id: str, token: str, get_dashboar
     # Petición sin usuario: la sesión se acota a la empresa del token.
     # 29-11-2026 (revisión multitenant): `publicar_empresa` en vez de tocar `info` a
     # mano: además del filtro, corta si la empresa está desactivada.
-    from app.db.session import publicar_empresa
     publicar_empresa(db, org_id)
     foto = get_dashboard_snapshot(db, organization_id=org_id, dashboard_id=dashboard_id)
     idioma = (get_runtime_str(db, "DEFAULT_LANGUAGE", org_id) or IDIOMA_DE_RESPALDO)[:2]

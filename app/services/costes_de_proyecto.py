@@ -32,6 +32,15 @@ Cada importe se convierte a `moneda` con el tipo de su fecha (`get_fx_rate`).
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
+from app.models.alm import ALMFacturaProveedor
+from app.models.enterprise import Subcontractor, SubcontractorTimeLog
+from app.models.expenses import Expense, ExpenseAllocation
+from app.services.alm_costes import coste_de_proyecto
+from app.services.externos.horas import partes_netos
+from app.services.gastos_avanzados import COSTE, importe_por_proyectos
+from app.services.profitability_service import get_fx_rate
+from app.services.proveedores.facturacion import partidas as partidas_de_proveedores
+from sqlalchemy import or_
 
 
 def _en_periodo(q, columna, desde, hasta):
@@ -46,11 +55,7 @@ def _en_periodo(q, columna, desde, hasta):
 def _gastos_con_coste(db: Session, ids: list, desde, hasta) -> list:
     """Gastos aprobados o reembolsados de los proyectos (propios o repartidos), sin los
     conciliados con ALM."""
-    from sqlalchemy import or_
 
-    from app.models.expenses import Expense, ExpenseAllocation
-    from app.models.alm import ALMFacturaProveedor
-    from app.services.gastos_avanzados import COSTE
     q = db.query(Expense.id, Expense.project_id, Expense.amount, Expense.currency, Expense.expense_date).filter(
         Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
         Expense.project_id.in_(ids),
@@ -65,7 +70,6 @@ def _gastos_con_coste(db: Session, ids: list, desde, hasta) -> list:
 
 def _partes_de_subcontrata(db: Session, ids: list, desde, hasta) -> list:
     """``[(parte, moneda del subcontratista)]`` con coste de los proyectos."""
-    from app.models.enterprise import Subcontractor, SubcontractorTimeLog
     t = db.query(SubcontractorTimeLog, Subcontractor.currency).join(
         Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
         SubcontractorTimeLog.project_id.in_(ids), SubcontractorTimeLog.is_active.isnot(False),
@@ -82,9 +86,6 @@ def partidas_externas(db: Session, project_ids: list[str], moneda: str, desde=No
     (`gastos_avanzados.importe_por_proyecto`), sin los conciliados con ALM;
     partes de subcontrata sin los que ya imputo esa persona ese dia. La
     evolucion del margen los reparte por tramo (`evolucion_del_margen`)."""
-    from app.services.externos.horas import partes_netos
-    from app.services.gastos_avanzados import importe_por_proyectos
-    from app.services.profitability_service import get_fx_rate
     if not project_ids:
         return []
     ids = list(project_ids)
@@ -106,14 +107,12 @@ def partidas_externas(db: Session, project_ids: list[str], moneda: str, desde=No
             salida.append((log.project_id, log.log_date, "subcontrata", convertir(coste, cur, log.log_date)))
     # Migracion 189: estados de cuenta aprobados de proveedores, lo que no son horas
     # (precio cerrado, por unidad, cuota, creditos, bonus, gastos) con proyecto.
-    from app.services.proveedores.facturacion import partidas as partidas_de_proveedores
     salida.extend(partidas_de_proveedores(db, ids, moneda, desde, hasta, convertir=convertir))
     return salida
 
 
 def costes_externos(db: Session, project_id: str, moneda: str, desde=None, hasta=None) -> dict:
     """{"gastos": importe, "subcontrata": importe, "alm": importe} del proyecto, en `moneda`."""
-    from app.services.alm_costes import coste_de_proyecto
     partidas = partidas_externas(db, [project_id], moneda, desde, hasta)
     gastos = sum(v for _, _, tipo, v in partidas if tipo == "gastos")
     subcontrata = sum(v for _, _, tipo, v in partidas if tipo == "subcontrata")

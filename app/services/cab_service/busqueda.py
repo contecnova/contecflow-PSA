@@ -33,6 +33,12 @@ from app.models.service_desk import Ticket
 from app.models.user import User as UserModel
 from sqlalchemy import or_ as _or
 from app.services import politica_de_visibilidad as _vis
+from app.services.billing_reports_service._comun import _scope_invoice_query
+from app.services.cuaderno import servicio as cuaderno
+from app.services.pipeline_service import scope_opportunity_query
+from app.services.project_service import scope_projects_query
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.tasks.queries import build_task_list_query
 
 #: Módulo GRC de cada sección financiera (el primer segmento de su ruta).
 MODULO_DE_FACTURAS = "invoices"
@@ -42,7 +48,6 @@ MODULO_DE_OPORTUNIDADES = "pipeline"
 # ─── Consultas acotadas (reutilizables) ───────────────────────────────────────
 
 def consulta_de_proyectos(db: Session, viewer, patron: str):
-    from app.services.project_service import scope_projects_query
     return scope_projects_query(db.query(Project), db, viewer).filter(
         _or(
             func.lower(Project.name).like(patron),
@@ -53,7 +58,6 @@ def consulta_de_proyectos(db: Session, viewer, patron: str):
 
 
 def consulta_de_tareas(db: Session, viewer, patron: str):
-    from app.services.tasks.queries import build_task_list_query
     return build_task_list_query(db, viewer).options(joinedload(Task.project)).filter(
         _or(
             func.lower(Task.title).like(patron),
@@ -64,7 +68,6 @@ def consulta_de_tareas(db: Session, viewer, patron: str):
 
 
 def consulta_de_tickets(db: Session, viewer, patron: str):
-    from app.services.service_desk.scoping import scope_ticket_query
     return scope_ticket_query(db.query(Ticket), db, viewer).filter(
         _or(
             func.lower(Ticket.title).like(patron),
@@ -86,7 +89,6 @@ def consulta_de_personas(db: Session, viewer, patron: str):
 def consulta_de_facturas(db: Session, viewer, patron: str):
     if not _vis.ve_modulo_financiero(db, viewer, MODULO_DE_FACTURAS):
         return None
-    from app.services.billing_reports_service._comun import _scope_invoice_query
     return _scope_invoice_query(db).filter(
         _or(
             func.lower(Inv.number).like(patron),
@@ -98,7 +100,6 @@ def consulta_de_facturas(db: Session, viewer, patron: str):
 def consulta_de_oportunidades(db: Session, viewer, patron: str):
     if not _vis.ve_modulo_financiero(db, viewer, MODULO_DE_OPORTUNIDADES):
         return None
-    from app.services.pipeline_service import scope_opportunity_query
     return scope_opportunity_query(db.query(Opp).filter(Opp.is_active == True), db, viewer).filter(
         _or(
             func.lower(Opp.name).like(patron),
@@ -160,6 +161,7 @@ def _search_invoices(db: Session, q_lower: str, limit: int, viewer) -> list:
     if consulta is None:
         return []
     invoices = consulta.limit(limit).all()
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import simbolo_de_moneda
     simbolos: dict = {}
 
@@ -183,7 +185,6 @@ def _search_notes(db: Session, q: str, limit: int, viewer) -> list:
     from app.core import capacidades
     if not (getattr(viewer, "is_superadmin", False) or capacidades.tiene(db, viewer, "cuaderno.usar")):
         return []
-    from app.services.cuaderno import servicio as cuaderno
     return [{
         "id": p["id"], "type": "note",
         "title": p["title"] or "—",

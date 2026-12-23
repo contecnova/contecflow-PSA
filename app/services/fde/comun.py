@@ -15,6 +15,11 @@ from sqlalchemy import or_
 
 from app.core import timeutil
 from app.core.codigos_de_error import error
+from app.models.clients import Client, ClientContact
+from app.models.fde import AsignacionFde as A
+from app.models.project import Project, ProjectStatus
+from app.models.user import User
+from app.services.numbering import siguiente_codigo
 
 _CODIGO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,29}")
 
@@ -30,6 +35,7 @@ def hoy() -> date:
 
 
 def puede_gestionar(db, user) -> bool:
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     return tiene(db, user, "fde.gestionar")
 
@@ -58,13 +64,11 @@ def codigo_dado(codigo: str) -> str:
 
 def codigo_nuevo(db, entidad: str, org: str) -> str:
     """PREFIJO-0001 por empresa con la numeración común (`app/services/numbering.py`, docs/NUMERACION.md)."""
-    from app.services.numbering import siguiente_codigo
     return siguiente_codigo(db, entidad, prefijo=PREFIJOS[entidad], relleno=4, org_id=org)
 
 
 def asignaciones_vigentes(db, org: str, *, user_id: Optional[str] = None, client_id: Optional[str] = None,
                           fecha: Optional[date] = None):
-    from app.models.fde import AsignacionFde as A
     fecha = fecha or hoy()
     q = db.query(A).filter(A.organization_id == org, A.desde <= fecha, or_(A.hasta.is_(None), A.hasta >= fecha))
     if user_id:
@@ -80,7 +84,6 @@ def clientes_de(db, user) -> set[str]:
 
 
 def cliente(db, org: str, client_id: str):
-    from app.models.clients import Client
     c = db.query(Client).filter(Client.organization_id == org, Client.id == client_id).first()
     if c is None:
         raise error(404, "no_encontrado", que="cliente")
@@ -101,7 +104,6 @@ def clientes_visibles(db, user) -> Optional[set[str]]:
 
 
 def nombres_de_usuarios(db, org: str, ids: Iterable[Optional[str]]) -> dict:
-    from app.models.user import User
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -109,7 +111,6 @@ def nombres_de_usuarios(db, org: str, ids: Iterable[Optional[str]]) -> dict:
 
 
 def nombres_de_clientes(db, org: str, ids: Iterable[Optional[str]]) -> dict:
-    from app.models.clients import Client
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -121,7 +122,6 @@ def contacto_del_cliente(db, org: str, client_id: str, contacto_id: Optional[str
     del cliente (`client_contacts`: su retención, bloqueo legal y copia RGPD ya existen)."""
     if not contacto_id:
         return None
-    from app.models.clients import ClientContact
     c = db.query(ClientContact).filter(ClientContact.organization_id == org, ClientContact.client_id == client_id,
                                        ClientContact.id == contacto_id).first()
     if c is None:
@@ -130,7 +130,6 @@ def contacto_del_cliente(db, org: str, client_id: str, contacto_id: Optional[str
 
 
 def nombres_de_contactos(db, org: str, ids: Iterable[Optional[str]]) -> dict:
-    from app.models.clients import ClientContact
     ids = {i for i in ids if i}
     if not ids:
         return {}
@@ -143,13 +142,11 @@ def proyectos_del_cliente(db, org: str, client_id: str, activos: bool = True) ->
 
 
 def es_proyecto_activo(p) -> bool:
-    from app.models.project import ProjectStatus
     return bool(p.is_active) and p.status != ProjectStatus.cancelled
 
 
 def proyectos_de_clientes(db, org: str, client_ids: Iterable[str], activos: bool = True) -> dict:
     """{client_id: [proyectos por código]} de varios clientes en UNA consulta (13-12-2026, N+1 de `/fde/cuentas`)."""
-    from app.models.project import Project, ProjectStatus
     ids = list(dict.fromkeys(client_ids))
     salida: dict = {c: [] for c in ids}
     if not ids:

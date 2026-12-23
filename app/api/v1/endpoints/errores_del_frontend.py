@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
 from app.core.ratelimit import limiter
+from app.core.config import settings
 
 router = APIRouter()
 logger = logging.getLogger("contecflow.frontend")
@@ -27,7 +28,7 @@ class ErrorDelFrontend(BaseModel):
 
 
 @router.post("", status_code=204, summary="Registrar un error de render del frontend")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def registrar_error_del_frontend(payload: ErrorDelFrontend, request: Request, response: Response):
     logger.error("frontend [%s] %s | %s\n%s\n%s", payload.section, payload.message,
                  payload.url, payload.stack, payload.component_stack)

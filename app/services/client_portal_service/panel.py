@@ -19,6 +19,7 @@ from sqlalchemy import func
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
+import sqlalchemy as sa
 
 
 # ── Serializers ───────────────────────────────────────────────────────────────
@@ -71,7 +72,6 @@ def _resolve_dashboard_project(project_id: Optional[str], current_client, db: Se
     Returns a tuple (early_response, project). When early_response is not None,
     the dashboard endpoint must short-circuit and return it directly.
     """
-    from app.services.textos_de_salida import texto
     accessible_ids = current_client.get_project_ids()
     if len(accessible_ids) > 1 and not project_id:
         projs = db.query(ProjectModel).filter(ProjectModel.id.in_(accessible_ids)).all()
@@ -333,7 +333,6 @@ def get_project_info(project_id: Optional[str], current_client, db: Session) -> 
 # ── Stats ─────────────────────────────────────────────────────────────────────
 
 def _portal_stats_client_count(project_id: str, db: Session) -> int:
-    import sqlalchemy as sa
     legacy_ids = {r[0] for r in db.execute(
         sa.select(ClientUser.id).where(ClientUser.project_id == project_id)
     ).fetchall()}

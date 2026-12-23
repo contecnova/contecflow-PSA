@@ -9,6 +9,13 @@ from app.models.automations import ActionType, AutomationRule, TriggerType
 
 from app.services.automations_service._comun import _v
 from app.core.codigos_de_error import error
+from app.models.billing_reports import InvoiceStatus
+from app.models.pipeline import OpportunityStage, RiskStatus
+from app.models.project import ProjectStatus
+from app.models.service_desk._enums import SupportLevel, TicketPriority, TicketStatus, TicketType
+from app.models.task import TaskPriority, TaskStatus
+from app.services.approval_engine.fuentes import TIPOS
+from app.services.flujos_comunes import condiciones as C
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -138,12 +145,6 @@ CATALOGO_ACCIONES["update_field"]["params"][0]["options"] = sorted(CAMPOS_ACTUAL
 def _valores_por_campo(disparador: str) -> dict[str, list[str]]:
     """Los valores posibles de los campos de lista cerrada de un disparador (PENDIENTE 84): la pantalla los ofrece con
     su nombre en vez de pedir que se escriba el código. Salen de los enumerados del modelo, no de una copia."""
-    from app.models.billing_reports import InvoiceStatus
-    from app.models.pipeline import OpportunityStage, RiskStatus
-    from app.models.project import ProjectStatus
-    from app.models.service_desk._enums import SupportLevel, TicketPriority, TicketStatus, TicketType
-    from app.models.task import TaskPriority, TaskStatus
-    from app.services.approval_engine.fuentes import TIPOS
     if disparador == "risk_score_high":          # el estado es el del riesgo, no el del proyecto
         enumerados = {"status": RiskStatus}
     else:
@@ -203,6 +204,7 @@ def _validar_condicion(c: dict) -> None:
 
 def validar_cron(expr: Optional[str]):
     """El disparador de una expresión cron de cinco campos; 422 si no vale."""
+    # import tardío: apscheduler.triggers.cron no se carga al arrancar
     from apscheduler.triggers.cron import CronTrigger
     try:
         return CronTrigger.from_crontab((expr or "").strip())
@@ -265,7 +267,6 @@ def check_conditions(conditions: Optional[dict], context: dict) -> bool:
     (`{field, operator, value}` o `{match, conditions}`) se lee con su adaptador
     y se evalua con el lenguaje comun (`flujos_comunes.condiciones`).
     """
-    from app.services.flujos_comunes import condiciones as C
     return C.cumple(C.desde_automatizacion(conditions), context)
 
 

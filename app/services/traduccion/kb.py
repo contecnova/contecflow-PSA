@@ -27,6 +27,7 @@ from app.models.traduccion import KBArticleTranslation
 from app.services.traduccion import ajustes
 from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, detectar, normalizar
 from app.services.traduccion.servicio import TRADUCIDO, traducir
+from app.services.service_desk.kb_service import get_scoped_kb_article_or_404, puede_publicar
 
 ESTADOS = ("draft", "in_review", "published", "rejected")
 
@@ -57,7 +58,6 @@ def serializar(v: KBArticleTranslation, articulo=None) -> dict:
 
 
 def _articulo(db: Session, usuario, article_id: str):
-    from app.services.service_desk.kb_service import get_scoped_kb_article_or_404
     return get_scoped_kb_article_or_404(db, usuario, article_id)
 
 
@@ -72,6 +72,7 @@ def listar(db: Session, usuario, article_id: str) -> dict:
 
 
 def generar(db: Session, usuario, article_id: str, idiomas: Optional[list[str]] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a = _articulo(db, usuario, article_id)
     origen = _idioma_del_articulo(db, a)
@@ -118,6 +119,7 @@ def _version(db: Session, usuario, article_id: str, idioma: str):
 
 
 def editar(db: Session, usuario, article_id: str, idioma: str, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a, v = _version(db, usuario, article_id, idioma)
     antes = serializar(v, a)
@@ -140,8 +142,8 @@ def editar(db: Session, usuario, article_id: str, idioma: str, datos: dict) -> d
 
 
 def revisar(db: Session, usuario, article_id: str, idioma: str, publicar: bool, comentario: Optional[str]) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.service_desk.kb_service import puede_publicar
     a, v = _version(db, usuario, article_id, idioma)
     if not puede_publicar(db, usuario):
         raise ErrorDeDominio(403, "trad_solo_revisores")
@@ -160,6 +162,7 @@ def revisar(db: Session, usuario, article_id: str, idioma: str, publicar: bool, 
 
 
 def borrar(db: Session, usuario, article_id: str, idioma: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a, v = _version(db, usuario, article_id, idioma)
     audit_log(db, usuario, "DELETE", "kb_article_translation", v.id, f"{a.number} {v.language}")

@@ -16,6 +16,9 @@ from app.models.task import Task, TaskStatus
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.user import User
+from app.services.cost_service import cost_per_hour
+from app.services.planificador.servicio import calcular_plan
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -30,7 +33,6 @@ from app.core.codigos_de_error import error
 def critical_path_payload(db: Session, project_id: str, user=None) -> dict:
     """El plan del proyecto (planificador/servicio.py). Se mantiene el nombre
     porque es la ruta histórica `/activity/projects/{id}/critical-path`."""
-    from app.services.planificador.servicio import calcular_plan
     return calcular_plan(db, user, project_id)
 
 
@@ -156,7 +158,6 @@ def _resolve_simulation_rate(db: Session, project, tasks) -> float:
         if getattr(t, "assignee_id", None)
     }
     if assignee_ids:
-        from app.models.user import User
 
         tarifas = [
             float(r[0])
@@ -172,13 +173,11 @@ def _resolve_simulation_rate(db: Session, project, tasks) -> float:
     return float(settings.DEFAULT_SIMULATION_HOURLY_RATE)
 
 
-from app.services.settings_service.por_empresa import moneda_de_empresa  # noqa: E402
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 
 def _coste_hora_del_equipo(db: Session, project, tasks) -> float:
     """Media del coste por hora (moneda de la empresa) de las personas asignadas."""
-    from app.models.user import User
-    from app.services.cost_service import cost_per_hour
     ids = {getattr(t, "assignee_id", None) for t in (tasks or [])} - {None}
     if not ids:
         return 0.0

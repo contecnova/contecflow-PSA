@@ -33,6 +33,11 @@ from datetime import date
 from typing import Optional
 
 from app.services.politicas.registro import Campo, Dominio, Opcion, Parametro, ResultadoPropio, registrar
+from app.models.alm import ALMLicense, ALMLicenseAssignment as Asignacion
+from app.models.enterprise import Subcontractor
+from app.services.alm_uso.proveedores import proveedores
+from app.services.proveedores.terceros import filtro_de_rol
+from app.services.textos_de_salida import texto
 
 _NUM = ("gt", "gte", "lt", "lte", "eq", "ne", "between")
 _ESTADOS = (("en_uso", "En uso"), ("infrautilizada", "Infrautilizada"), ("sin_uso", "Sin uso"),
@@ -91,18 +96,17 @@ RECUPERAR = ResultadoPropio(
 
 def contexto(db, a) -> dict:
     """Contexto de una asignación. Solo lee (lo usan el simulador y la previsualización)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.alm_uso.recuperacion import contexto_de_asignacion
     return contexto_de_asignacion(db, a)
 
 
 def cargar(db, entidad_id: str):
-    from app.models.alm import ALMLicenseAssignment as Asignacion
     return db.query(Asignacion).filter(Asignacion.id == entidad_id, Asignacion.resource_type == "license").first()
 
 
 def historicos(db, desde: Optional[date], hasta: Optional[date], limite: int) -> list:
     """Las asignaciones de licencia vigentes (de persona o equipo): lo que la política tocaría hoy."""
-    from app.models.alm import ALMLicenseAssignment as Asignacion
     q = db.query(Asignacion).filter(Asignacion.resource_type == "license", Asignacion.status == "active",
                                     Asignacion.holder_type.in_(("user", "asset")))
     if desde:
@@ -125,10 +129,6 @@ def resolver_propio(db, ctx: dict, resultado: dict) -> tuple:
 
 
 def opciones_dinamicas(db) -> dict:
-    from app.models.alm import ALMLicense
-    from app.models.enterprise import Subcontractor
-    from app.services.alm_uso.proveedores import proveedores
-    from app.services.proveedores.terceros import filtro_de_rol
     return {"licencia": [Opcion(l.id, l.name) for l in db.query(ALMLicense).filter(ALMLicense.is_active.is_(True))
                          .order_by(ALMLicense.name).all()],
             # D-19: los fabricantes son terceros de la ficha única con el rol `fabricante`.
@@ -140,8 +140,8 @@ def opciones_dinamicas(db) -> dict:
 
 def ejemplos(db, usuario) -> dict:
     """La política de ejemplo, en el IDIOMA DE LA EMPRESA (01-12-2026, cierre del 12d: `ejemplo.licencias.*`)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, org_id=getattr(usuario, "organization_id", None))
 
     def t(clave: str) -> str:

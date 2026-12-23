@@ -27,6 +27,8 @@ import logging
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
+from app.models.service_desk import AgentGroup, AgentGroupMember
+from sqlalchemy import or_
 
 logger = logging.getLogger(__name__)
 
@@ -45,9 +47,7 @@ def candidatos(db: Session, ticket) -> list:
     sin vincular, worker) no hay candidatos: el ticket queda en la cola. Antes salían
     los agentes de todas las empresas.
     """
-    from sqlalchemy import or_
 
-    from app.models.service_desk import AgentGroup, AgentGroupMember
 
     org_id = getattr(ticket, "organization_id", None) or db.info.get("organization_id")
     if not org_id:
@@ -132,6 +132,7 @@ def elegir(db: Session, ticket, miembros: list, *, semantica: bool = True) -> di
     (mejor primero, con `composite_score` y `components`), la misma que enseñan la
     recomendación y la explicación, para que la pantalla y la decisión cuadren.
     """
+    # import tardío: los tests sustituyen `get_routing_candidates`
     from app.services.service_desk.ml_routing_service import get_routing_candidates
 
     ranking = get_routing_candidates(db, ticket, miembros) if miembros else []

@@ -28,6 +28,14 @@ from app.services.service_desk.sms_service import (
 )
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.textos_de_salida import texto
+from app.models.client_portal import ClientUser
+from app.models.service_desk import Ticket
+from app.models.user import User
+from app.services.git_service import unica_empresa
+from app.services.service_desk.inbound_email_service import process_inbound_email
+from app.services.service_desk.sms_service import organizacion_del_numero_de_twilio
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.traduccion.salida import idioma_del_cliente
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +46,8 @@ _CONFIG_KEY = "sd.multichannel.config"
 
 def _idioma_del_ticket(db, ticket) -> str:
     """Idioma del solicitante (o del ticket / la empresa) para lo que se le manda (30-11-2026)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.traduccion.salida import idioma_del_cliente
     try:
         cliente = idioma_del_cliente(db, ticket=ticket)[0]
     except Exception:
@@ -103,7 +111,6 @@ def _organizacion_por_numero(db: Session, to_phone: Optional[str]) -> Optional[s
     (`TWILIO_PHONE_NUMBERS` o `twilio.from_number`); un numero declarado por
     dos organizaciones ya no se asigna a la primera que devuelva la consulta.
     """
-    from app.services.service_desk.sms_service import organizacion_del_numero_de_twilio
 
     return organizacion_del_numero_de_twilio(db, to_phone)
 
@@ -116,10 +123,8 @@ def process_inbound_sms(db: Session, from_phone: str, body: str, to_phone: Optio
     la organizacion sale del numero que lo recibio y quien escribe se reconoce
     por su telefono si es contacto del portal o usuario.
     """
-    from app.models.client_portal import ClientUser
-    from app.models.user import User
+    # import tardío: los tests sustituyen `build_channel_ticket`
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
-    from app.services.service_desk.ticket_events import como_organizacion
 
     org_id = _organizacion_por_numero(db, to_phone)
     if org_id is None:
@@ -127,7 +132,6 @@ def process_inbound_sms(db: Session, from_phone: str, body: str, to_phone: Optio
         # el telefono se buscaba entre los contactos y usuarios de TODAS: el
         # ticket quedaba enlazado al contacto (y al SLA) de otra empresa. Con una
         # sola empresa activa, es esa; si no, el remitente queda sin identificar.
-        from app.services.git_service import unica_empresa
         org_id = unica_empresa(db)
     if org_id is None:
         # 24-11-2026 (migración 208, `organization_id` obligatorio): sin empresa
@@ -141,9 +145,9 @@ def process_inbound_sms(db: Session, from_phone: str, body: str, to_phone: Optio
         cliente = usuario = None
         if org_id is not None:
             cliente = db.query(ClientUser).filter(ClientUser.phone == from_phone,
-                                                  ClientUser.is_active == True).first()  # noqa: E712
+                                                  ClientUser.is_active == True).first()
             usuario = None if cliente else db.query(User).filter(
-                User.phone == from_phone, User.is_active == True).first()  # noqa: E712
+                User.phone == from_phone, User.is_active == True).first()
         nombre = (cliente.full_name if cliente else usuario.full_name if usuario else from_phone)
         ticket = build_channel_ticket(
             db, org_id=org_id, titulo=body.strip()[:100] or "(SMS sin cuerpo)",
@@ -184,7 +188,6 @@ def procesar_sms_entrante(db: Session, from_phone: str, body: str, to_phone: Opt
 
 def procesar_correo_entrante(db: Session, payload: dict, provided_secret: Optional[str]):
     """`process_inbound_email` y confirma (webhook de correo entrante)."""
-    from app.services.service_desk.inbound_email_service import process_inbound_email
 
     r = process_inbound_email(db, payload, provided_secret=provided_secret)
     db.commit()
@@ -209,7 +212,6 @@ def notify_requester(
     Returns:
         Dict with per-channel send status.
     """
-    from app.models.service_desk import Ticket
 
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
@@ -266,6 +268,7 @@ def notify_requester(
 
 def get_channel_status(db: Session, org_id: Optional[str]) -> list[dict]:
     """Return status of each configured notification channel."""
+    # import tardío: los tests sustituyen `_get_twilio_config`
     from app.services.service_desk.sms_service import _get_twilio_config
     config = get_multichannel_config(db, org_id)
 

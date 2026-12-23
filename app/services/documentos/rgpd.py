@@ -9,13 +9,11 @@
   accesos. Un bloqueo legal sobre la persona lo impide antes (`exigir_sin_bloqueo_legal`).
 """
 from __future__ import annotations
+from app.models.documents import Document, DocumentPermission, DocumentVersion, DocumentoPermisoCarpeta
+from app.services.audit import metadatos, registros_de_acceso
 
 
 def copia(db, user_id: str) -> dict:
-    from app.models.documents import (
-        Document, DocumentPermission, DocumentVersion, DocumentoPermisoCarpeta,
-    )
-    from app.services.audit import metadatos, registros_de_acceso
     todos = db.query(Document).filter(Document.created_by == user_id).order_by(Document.created_at).all()
     # D-27 (docs/DOCUMENTOS.md §28): los documentos de un módulo (justificantes, adjuntos de chat o del
     # cuaderno…) van aparte, con su módulo; cada módulo los detalla además en su propia copia.
@@ -53,7 +51,6 @@ def copia(db, user_id: str) -> dict:
 
 def suprimir_concesiones(db, user_id: str) -> int:
     """Quita las concesiones personales (de documento y de carpeta) de una persona suprimida."""
-    from app.models.documents import DocumentPermission, DocumentoPermisoCarpeta
     n = 0
     for M in (DocumentPermission, DocumentoPermisoCarpeta):
         for fila in db.query(M).filter(M.user_id == user_id).all():

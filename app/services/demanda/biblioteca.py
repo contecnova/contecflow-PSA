@@ -28,6 +28,9 @@ from app.services.demanda import definicion as D
 from app.services.demanda.plantillas import _campo, _opcion, _t
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services.formato_regional import idioma_en_curso
+from app.models.demanda import DemandFlow, DemandRequestType
+from app.services.demanda.plantillas import sembrar_plantilla_piloto
+from app.services.textos_de_salida import texto
 
 FORMATO = "contecflow-demand-flow/v1"
 
@@ -42,7 +45,6 @@ def _paso(key, es, en, zh, asignado: dict, mode="approval", **extra) -> dict:
 
 def _et(clave: str) -> dict:
     """Etiqueta del catálogo (`ejemplo.demanda.*`) en los tres idiomas; al instalar queda la de la empresa."""
-    from app.services.textos_de_salida import texto
     return _t(*(texto(f"ejemplo.demanda.{clave}", i) for i in ("es", "en", "zh")))
 
 
@@ -288,14 +290,13 @@ def listar(idioma: Optional[str] = None) -> list[dict]:
 
 def instalar(db: Session, usuario, clave: str) -> dict:
     """Crea en la empresa el flujo de la plantilla y sus tipos (si no existen). Commitea."""
-    from app.models.demanda import DemandFlow, DemandRequestType
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     clave = "nueva_funcionalidad" if clave == "piloto_digital" else clave  # alias de la clave antigua
     if clave not in PLANTILLAS:
         raise error(404, "dem_plantilla_no_encontrada", plantilla=clave)
     org = getattr(usuario, "organization_id", None)
     if clave == "nueva_funcionalidad":
-        from app.services.demanda.plantillas import sembrar_plantilla_piloto
         res = sembrar_plantilla_piloto(db, org, usuario.id)
         audit_log(db, usuario, "INSTALL_TEMPLATE", "demand_flow", res["flow_id"], clave)
         db.commit()
@@ -305,6 +306,7 @@ def instalar(db: Session, usuario, clave: str) -> dict:
     creado = flujo is None
     defn, tipos = constructor()
     # 01-12-2026 (cierre del 12d): lo que se copia a la empresa, en SU idioma (antes, el de respaldo).
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     idioma = idioma_de_salida(db, org_id=org) or IDIOMA_DE_RESPALDO
     defn = _en_su_idioma(defn, idioma)
@@ -356,7 +358,7 @@ def exportar(db: Session, flujo, tipos: list) -> dict:
 
 def importar(db: Session, usuario, doc: dict) -> dict:
     """Importa un flujo exportado (siempre como flujo nuevo). Commitea."""
-    from app.models.demanda import DemandFlow, DemandRequestType
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if not isinstance(doc, dict) or doc.get("format") != FORMATO or not isinstance(doc.get("flow"), dict):
         raise error(422, "dem_importacion_no_valida")

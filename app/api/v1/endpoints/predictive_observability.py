@@ -25,6 +25,9 @@ from app.services.predictive_retraining_service import (
     evaluate_bi_model_health,
     run_periodic_evaluation_and_retraining,
 )
+from app.core.tenancy import organizacion_existe
+from app.services.acceso_de_superadmin import modo_plataforma
+from app.services.predictive_retraining_service import evaluar_y_reentrenar_organizacion_y_confirmar
 
 router = APIRouter()
 
@@ -61,7 +64,6 @@ def _resolve_org_id(current_user: User, override: Optional[str], db: Session) ->
     # `Organization` vive en `app.models.mfa`, no en `enterprise`. Con la ruta
     # mal, esta comprobacion —que existe para evitar enumeracion de IDs—
     # lanzaba ImportError en vez de validar. Auditoria 2026-08.
-    from app.core.tenancy import organizacion_existe
 
     if not organizacion_existe(db, override):
         raise error_http(404, "no_encontrado", que="organizacion")
@@ -175,12 +177,10 @@ def predictive_trigger_retrain(
     machacaba `LAST_EVAL_KEY` con su resultado).
     """
     if not getattr(current_user, "is_superadmin", False):
-        from app.services.predictive_retraining_service import evaluar_y_reentrenar_organizacion_y_confirmar
         result = evaluar_y_reentrenar_organizacion_y_confirmar(db, getattr(current_user, "organization_id", None))
         return APIResponse.ok(data=result)
     # 30-11-2026 (multitenant.md §5.1): el superadmin llega con una empresa elegida; el ciclo
     # de TODAS las empresas es una acción de plataforma y corre fuera de esa empresa.
-    from app.services.acceso_de_superadmin import modo_plataforma
     with modo_plataforma(db):
         result = run_periodic_evaluation_and_retraining(db)
     return APIResponse.ok(data=result)

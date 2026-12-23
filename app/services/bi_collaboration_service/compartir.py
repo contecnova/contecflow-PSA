@@ -15,6 +15,7 @@ from app.services.bi_collaboration_service._comun import (
     SHARES_KEY_PREFIX,
     _emit_dashboard_notification,
 )
+from app.core.codigos_de_error import error
 
 
 SHARE_PERMISSIONS = {"view", "edit", "admin"}
@@ -69,7 +70,6 @@ def share_dashboard(
     # Cierre 01-12-2026: el destinatario es una persona de la misma empresa. Antes se
     # aceptaba cualquier id (también el de otra empresa o uno inexistente: con claves
     # ajenas, un 500).
-    from app.core.codigos_de_error import error
     destino = db.query(User).filter(User.id == target_user_id).first()
     if destino is None or (organization_id and str(destino.organization_id) != str(organization_id)):
         raise error(404, "no_encontrado", que="usuario")

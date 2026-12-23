@@ -19,6 +19,8 @@ from app.core.codigos_de_error import error as error_con_codigo
 from app.models.horas_extra import ConfigDeHorasExtra, PresupuestoDeHorasExtra
 from app.models.project import Project
 from app.services.textos_de_salida import texto
+from app.models.ausencias import TipoDeAusencia
+from app.models.billing_reports import ApprovalWorkflow
 
 CONTROLES = ("ninguno", "avisar", "regularizar", "bloquear")
 COMPENSACIONES = ("pago", "bolsa", "ninguna")
@@ -60,7 +62,7 @@ def actual(db: Session) -> dict:
 
 
 def para_pantalla(db: Session, usuario) -> dict:
-    from app.models.billing_reports import ApprovalWorkflow
+    # import tardío: ciclo con app.services.ausencias.bolsa
     from app.services.ausencias import bolsa
     f = fila(db)
     rol = str(getattr(usuario.role, "value", usuario.role))
@@ -94,12 +96,10 @@ def _errores_de_referencias(db: Session, v: dict) -> list:
     """El flujo ha de ser de horas extra y el tipo de ausencia, una bolsa."""
     errores = []
     if v["workflow_id"]:
-        from app.models.billing_reports import ApprovalWorkflow
         wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == v["workflow_id"]).first()
         if wf is None or wf.entity_type != "overtime":
             errores.append(texto("hx.config.flujo"))
     if v["tipo_bolsa_id"]:
-        from app.models.ausencias import TipoDeAusencia
         t = db.query(TipoDeAusencia).filter(TipoDeAusencia.id == v["tipo_bolsa_id"]).first()
         if t is None or t.saldo != "bolsa":
             errores.append(texto("hx.config.bolsa"))
@@ -108,6 +108,7 @@ def _errores_de_referencias(db: Session, v: dict) -> list:
 
 def guardar(db: Session, usuario, datos: dict) -> dict:
     """Valida y guarda (crea la fila la primera vez). Audita antes/después."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     v = {**actual(db), **{k: datos[k] for k in DEFECTO if k in datos}}
     comp = [c for c in (v["compensaciones"] or []) if c]
@@ -183,7 +184,6 @@ def _validar_presupuesto(db: Session, datos: dict) -> dict:
     if ambito in ("departamento", "equipo", "proyecto") and not valor:
         errores.append("valor")
     if ambito == "proyecto" and valor:
-        from app.models.project import Project
         if db.query(Project.id).filter(Project.id == valor).first() is None:
             errores.append("proyecto")
     horas = _horas_de_presupuesto(datos, errores)
@@ -195,6 +195,7 @@ def _validar_presupuesto(db: Session, datos: dict) -> dict:
 
 
 def guardar_presupuesto(db: Session, usuario, datos: dict, presupuesto_id: Optional[str] = None) -> PresupuestoDeHorasExtra:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     v = _validar_presupuesto(db, datos)
     antes = None
@@ -216,6 +217,7 @@ def guardar_presupuesto(db: Session, usuario, datos: dict, presupuesto_id: Optio
 
 
 def borrar_presupuesto(db: Session, usuario, presupuesto_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     p = db.query(PresupuestoDeHorasExtra).filter(PresupuestoDeHorasExtra.id == presupuesto_id).first()
     if p is None:

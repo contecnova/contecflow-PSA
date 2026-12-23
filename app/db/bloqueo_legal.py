@@ -14,6 +14,7 @@ from typing import Callable, Optional
 from sqlalchemy import false, func, or_
 
 from app.core.errores import ErrorDeDominio
+from sqlalchemy import and_, exists, select
 
 
 @dataclass(frozen=True)
@@ -36,26 +37,31 @@ class Tipo:
 
 
 def _ticket():
+    # import tardío: ciclo con app.models.service_desk.tickets
     from app.models.service_desk.tickets import Ticket
     return Ticket
 
 
 def _documento():
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document
     return Document
 
 
 def _conversacion():
+    # import tardío: ciclo con app.models.ai_chat
     from app.models.ai_chat import AIConversation
     return AIConversation
 
 
 def _uso_ia():
+    # import tardío: ciclo con app.models.ai_providers
     from app.models.ai_providers import AIUsageLog
     return AIUsageLog
 
 
 def _aviso():
+    # import tardío: ciclo con app.models.enterprise
     from app.models.enterprise import Notification
     return Notification
 
@@ -63,26 +69,31 @@ def _aviso():
 # Segunda auditoría 2026-11: registros técnicos con datos personales que
 # también tienen que poder retenerse (y bloquearse).
 def _entrega_webhook():
+    # import tardío: ciclo con app.models.enterprise
     from app.models.enterprise import WebhookDelivery
     return WebhookDelivery
 
 
 def _recepcion_de_webhook():
+    # import tardío: ciclo con app.models.webhooks_entrantes
     from app.models.webhooks_entrantes import WebhookEntranteRecepcion
     return WebhookEntranteRecepcion
 
 
 def _correo():
+    # import tardío: ciclo con app.models.cab
     from app.models.cab import EmailLog
     return EmailLog
 
 
 def _orden_de_voz():
+    # import tardío: ciclo con app.models.ai_chat
     from app.models.ai_chat import AIVoiceCommand
     return AIVoiceCommand
 
 
 def _chat_del_portal():
+    # import tardío: ciclo con app.models.ai_chat
     from app.models.ai_chat import AIClientChatSession
     return AIClientChatSession
 
@@ -101,12 +112,14 @@ def _de_modulo(modulo: str, extra=None):
 
 
 def _documento_de_ausencia():
+    # import tardío: ciclo con app.models.ausencias
     from app.models.ausencias import DocumentoDeAusencia
     return DocumentoDeAusencia
 
 
 # Rev. 193: clientes internos (docs/CLIENTES_INTERNOS.md §7).
 def _satisfaccion_interna():
+    # import tardío: ciclo con app.models.nps
     from app.models.nps import ClientNPS
     return ClientNPS
 
@@ -115,53 +128,62 @@ def _satisfaccion_interna():
 # responde y comentario = datos personales) y fotos de salud (sin datos
 # personales; histórico que crece con cada recálculo).
 def _respuesta_nps():
+    # import tardío: ciclo con app.models.nps
     from app.models.nps import ClientNPS
     return ClientNPS
 
 
 def _foto_de_salud():
+    # import tardío: ciclo con app.models.nps
     from app.models.nps import ClientHealthSnapshot
     return ClientHealthSnapshot
 
 
 def _designacion_interna():
+    # import tardío: ciclo con app.models.clientes_internos
     from app.models.clientes_internos import InternalClientRole
     return InternalClientRole
 
 
 def _cargo_interno():
+    # import tardío: ciclo con app.models.clientes_internos
     from app.models.clientes_internos import InternalCharge
     return InternalCharge
 
 
 def _estancia_en_cliente():
+    # import tardío: ciclo con app.models.fde
     from app.models.fde import EstanciaEnCliente
     return EstanciaEnCliente
 
 
 def _contacto_de_cliente():
+    # import tardío: ciclo con app.models.clients
     from app.models.clients import ClientContact
     return ClientContact
 
 
 def _horas_extra():
+    # import tardío: ciclo con app.models.horas_extra
     from app.models.horas_extra import PeticionDeHorasExtra
     return PeticionDeHorasExtra
 
 
 def _reunion():
+    # import tardío: ciclo con app.models.ai_chat
     from app.models.ai_chat import AIMeeting
     return AIMeeting
 
 
 def _copias_de_bi(M):
     """Los bloques JSON de BI que son copias de datos (PENDIENTE 25: también el uso de Microsoft 365)."""
-    from sqlalchemy import or_
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bi_datos_personales import COPIAS_CON_PERSONAS
     return or_(*[M.key.like(p + "%") for p in COPIAS_CON_PERSONAS])
 
 
 def _es_copia_de_bi(obj) -> bool:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bi_datos_personales import COPIAS_CON_PERSONAS
     return str(getattr(obj, "key", "") or "").startswith(COPIAS_CON_PERSONAS)
 
@@ -172,36 +194,43 @@ def _documento_de_proveedor():
 
 
 def _acceso_de_proveedor():
+    # import tardío: ciclo con app.models.proveedores
     from app.models.proveedores import SupplierAccessGrant
     return SupplierAccessGrant
 
 
 def _foto_de_configuracion():
+    # import tardío: ciclo con app.models.cmdb_software
     from app.models.cmdb_software import SoftwareConfigSnapshot
     return SoftwareConfigSnapshot
 
 
 def _hallazgo():
+    # import tardío: ciclo con app.models.cmdb_software
     from app.models.cmdb_software import VulnerabilityFinding
     return VulnerabilityFinding
 
 
 def _foto_de_riesgo():
+    # import tardío: ciclo con app.models.cmdb_riesgo
     from app.models.cmdb_riesgo import RiskSnapshot
     return RiskSnapshot
 
 
 def _intento_de_explotacion():
+    # import tardío: ciclo con app.models.cmdb_riesgo
     from app.models.cmdb_riesgo import ExploitEvent
     return ExploitEvent
 
 
 def _aviso_de_riesgo():
+    # import tardío: ciclo con app.models.cmdb_riesgo
     from app.models.cmdb_riesgo import RiskAlertLog
     return RiskAlertLog
 
 
 def _expediente_de_demanda():
+    # import tardío: ciclo con app.models.demanda
     from app.models.demanda import DemandRequest
     return DemandRequest
 
@@ -210,26 +239,31 @@ def _expediente_de_demanda():
 # payloads) que no tenian retencion ni purga.
 
 def _envio_de_formulario():
+    # import tardío: ciclo con app.models.public_forms
     from app.models.public_forms import PublicFormSubmission
     return PublicFormSubmission
 
 
 def _sesion_de_usuario():
+    # import tardío: ciclo con app.models.sessions
     from app.models.sessions import UserSession
     return UserSession
 
 
 def _evento_de_seguridad():
+    # import tardío: ciclo con app.models.security_observability
     from app.models.security_observability import SecurityEvent
     return SecurityEvent
 
 
 def _deteccion_de_seguridad():
+    # import tardío: ciclo con app.models.security_observability
     from app.models.security_observability import SecurityDetection
     return SecurityDetection
 
 
 def _anomalia_de_acceso():
+    # import tardío: ciclo con app.models.security_observability
     from app.models.security_observability import LoginAnomaly
     return LoginAnomaly
 
@@ -237,6 +271,7 @@ def _anomalia_de_acceso():
 
 
 def _accion_de_ia():
+    # import tardío: ciclo con app.models.ai_chat
     from app.models.ai_chat import AIActionLog
     return AIActionLog
 
@@ -245,47 +280,56 @@ def _accion_de_ia():
 
 # 23-11-2026: políticas de cuenta (docs/seguridad/politicas_de_cuenta.md).
 def _historial_de_contrasenas():
+    # import tardío: ciclo con app.models.seguridad_de_cuentas
     from app.models.seguridad_de_cuentas import PasswordHistory
     return PasswordHistory
 
 
 def _dispositivo_de_confianza():
+    # import tardío: ciclo con app.models.seguridad_de_cuentas
     from app.models.seguridad_de_cuentas import TrustedDevice
     return TrustedDevice
 
 
 def _solicitud_de_seguridad():
+    # import tardío: ciclo con app.models.seguridad_de_cuentas
     from app.models.seguridad_de_cuentas import SecurityChangeRequest
     return SecurityChangeRequest
 
 
 def _campana_de_recertificacion():
+    # import tardío: ciclo con app.models.seguridad_de_cuentas
     from app.models.seguridad_de_cuentas import AccessReviewCampaign
     return AccessReviewCampaign
 
 
 def _registro_de_jira():
+    # import tardío: ciclo con app.models.jira_integration
     from app.models.jira_integration import JiraSyncLog
     return JiraSyncLog
 
 
 def _sesion_de_voz():
+    # import tardío: ciclo con app.models.service_desk.datos_propios
     from app.models.service_desk.datos_propios import VoiceSession
     return VoiceSession
 
 
 def _hueco_de_conocimiento():
+    # import tardío: ciclo con app.models.service_desk.kb_calidad
     from app.models.service_desk.kb_calidad import KBGap
     return KBGap
 
 
 # Migracion 202: «Mi cuaderno» (docs/CUADERNO.md §GRC).
 def _cuaderno():
+    # import tardío: ciclo con app.models.cuaderno
     from app.models.cuaderno import Notebook
     return Notebook
 
 
 def _pagina_de_cuaderno():
+    # import tardío: ciclo con app.models.cuaderno
     from app.models.cuaderno import NotebookPage
     return NotebookPage
 
@@ -297,11 +341,13 @@ def _adjunto_de_cuaderno():
 
 # 23-11-2026: definidas ANTES de TIPOS (se usaban antes de existir: NameError al importar y 500 en cualquier borrado).
 def _instancia_bpmn():
+    # import tardío: ciclo con app.models.bpmn_process
     from app.models.bpmn_process import BPMNInstance
     return BPMNInstance
 
 
 def _ejecucion_ticket_pr():
+    # import tardío: ciclo con app.models.ticket_a_pr
     from app.models.ticket_a_pr import TicketPrRun
     return TicketPrRun
 
@@ -311,6 +357,7 @@ _ESTADOS_FINALES_TPR = ("rejected", "blocked", "failed", "cancelled", "cab_rejec
 
 # Migracion 206 (docs/PIR.md): definida ANTES de TIPOS, como las anteriores.
 def _revision_pir():
+    # import tardío: ciclo con app.models.pir
     from app.models.pir import PirRevision
     return PirRevision
 
@@ -323,11 +370,13 @@ def _adjunto_del_chat_del_portal():
 
 
 def _version_de_mensaje_del_portal():
+    # import tardío: ciclo con app.models.portal_conversations
     from app.models.portal_conversations import PortalConversationMessageVersion
     return PortalConversationMessageVersion
 
 
 def _llamada_del_portal():
+    # import tardío: ciclo con app.models.portal_conversations
     from app.models.portal_conversations import PortalConversationCall
     return PortalConversationCall
 
@@ -339,27 +388,32 @@ def _adjunto_del_chat_en_vivo():
 
 
 def _version_de_mensaje_del_chat_en_vivo():
+    # import tardío: ciclo con app.models.service_desk.mercado
     from app.models.service_desk.mercado import ChannelMessageVersion
     return ChannelMessageVersion
 
 
 def _llamada_del_chat_en_vivo():
+    # import tardío: ciclo con app.models.service_desk.mercado
     from app.models.service_desk.mercado import ChannelCall
     return ChannelCall
 
 
 # Migracion 214 (grabacion con consentimiento, docs/portal/CHAT_DEL_PORTAL.md §11).
 def _consentimiento_de_grabacion():
+    # import tardío: ciclo con app.models.grabacion_con_clientes
     from app.models.grabacion_con_clientes import PortalCallRecordingConsent
     return PortalCallRecordingConsent
 
 
 def _grabacion_de_llamada():
+    # import tardío: ciclo con app.models.collaboration
     from app.models.collaboration import CollaborationRecording
     return CollaborationRecording
 
 
 def _transcripcion_de_llamada():
+    # import tardío: ciclo con app.models.collaboration
     from app.models.collaboration import CollaborationTranscript
     return CollaborationTranscript
 
@@ -367,6 +421,7 @@ def _transcripcion_de_llamada():
 # Migracion 212 (certificaciones, docs/CERTIFICACIONES.md §GRC): definidas ANTES de TIPOS.
 def _cert_modelo(nombre: str):
     def _m():
+        # import tardío: ciclo con app.models
         from app.models import certificaciones
         return getattr(certificaciones, nombre)
     return _m
@@ -375,34 +430,42 @@ def _cert_modelo(nombre: str):
 # Migración 215 (motor analítico, docs/MOTOR_ANALITICO.md §7): definidas ANTES de TIPOS.
 def _analitica_modelo(nombre: str):
     def _m():
+        # import tardío: ciclo con app.models
         from app.models import analitica
         return getattr(analitica, nombre)
     return _m
 
 
 def _ajuste():
+    # import tardío: ciclo con app.models.settings
     from app.models.settings import AppSetting
     return AppSetting
 
 
 def _comentario_de_panel():
+    # import tardío: ciclo con app.models.bi_collaboration
     from app.models.bi_collaboration import DashboardComment
     return DashboardComment
 
 
 # Migración 225 (auditorías, docs/AUDITORIAS.md §6): ANTES de TIPOS.
 def _envio_de_formulario():
+    # import tardío: ciclo con app.models.formularios
     from app.models.formularios import FrmEnvio
     return FrmEnvio
 
 
 def _envio_huerfano(M):
     """El registro de origen del envío ya no existe (F7)."""
-    from sqlalchemy import and_, exists, or_, select
+    # import tardío: ciclo con app.models.alm
     from app.models.alm import ALMActa
+    # import tardío: ciclo con app.models.performance
     from app.models.performance import PerformanceReview
+    # import tardío: ciclo con app.models.pir
     from app.models.pir import PirRevision
+    # import tardío: ciclo con app.models.public_forms
     from app.models.public_forms import PublicFormSubmission
+    # import tardío: ciclo con app.models.service_desk
     from app.models.service_desk import Ticket
     origenes = (("pir_revision", PirRevision), ("evaluacion_desempeno", PerformanceReview), ("acta_alm", ALMActa),
                 ("envio_publico", PublicFormSubmission), ("ticket", Ticket))
@@ -412,6 +475,7 @@ def _envio_huerfano(M):
 
 def _auditorias_modelo(nombre: str):
     def _m():
+        # import tardío: ciclo con app.models
         from app.models import auditorias
         return getattr(auditorias, nombre)
     return _m
@@ -420,6 +484,7 @@ def _auditorias_modelo(nombre: str):
 # Migración 224 (índice de conocimiento, F2 del gestor documental, docs/DOCUMENTOS.md §21): ANTES de TIPOS.
 def _conocimiento_modelo(nombre: str):
     def _m():
+        # import tardío: ciclo con app.models
         from app.models import conocimiento
         return getattr(conocimiento, nombre)
     return _m
@@ -432,16 +497,19 @@ def _conocimiento_modelo(nombre: str):
 # superadmin a una empresa (motivo, IP) se purgaban a los `SUPERADMIN_ACCESS_RETENTION_DAYS` sin mirar
 # ningún bloqueo.
 def _registro_de_conector():
+    # import tardío: ciclo con app.models.conectores_marketplace
     from app.models.conectores_marketplace import RegistroDeConector
     return RegistroDeConector
 
 
 def _mensaje_de_colaboracion():
+    # import tardío: ciclo con app.models.collaboration
     from app.models.collaboration import CollaborationMessage
     return CollaborationMessage
 
 
 def _acceso_de_superadmin():
+    # import tardío: ciclo con app.models.acceso_de_superadmin
     from app.models.acceso_de_superadmin import AccesoDeSuperadmin
     return AccesoDeSuperadmin
 
@@ -449,38 +517,45 @@ def _acceso_de_superadmin():
 # 01-12-2026 (migración 260, docs/seguridad/ip_de_accesos_externos.md): IP de las consultas de los externos
 # por enlace, fuera de la cadena de auditoría para poder borrarla al vencer su plazo o al suprimir al auditor.
 def _ip_de_acceso_externo():
+    # import tardío: ciclo con app.models.ip_de_accesos_externos
     from app.models.ip_de_accesos_externos import IpDeAccesoExterno
     return IpDeAccesoExterno
 
 
 # PENDIENTE 76 (migración 330, portal de valor): definidas ANTES de TIPOS.
 def _voto_del_portal():
+    # import tardío: ciclo con app.models.portal_valor
     from app.models.portal_valor import VotoDelPortal
     return VotoDelPortal
 
 
 def _destinatario_de_informe():
+    # import tardío: ciclo con app.models.portal_valor
     from app.models.portal_valor import DestinatarioDeInforme
     return DestinatarioDeInforme
 
 
 # PENDIENTE 76, bloques 5-7 (migración 340, docs/portal/PORTAL_SERVICIO.md): definidas ANTES de TIPOS.
 def _acuse_de_alerta():
+    # import tardío: ciclo con app.models.portal_alertas
     from app.models.portal_alertas import AcuseDeAlerta
     return AcuseDeAlerta
 
 
 def _inscripcion_del_portal():
+    # import tardío: ciclo con app.models.training
     from app.models.training import CourseEnrollment
     return CourseEnrollment
 
 
 def _certificado_del_portal():
+    # import tardío: ciclo con app.models.training
     from app.models.training import Certification
     return Certification
 
 
 def _comentario_de_documento():
+    # import tardío: ciclo con app.models.portal_autoservicio
     from app.models.portal_autoservicio import ComentarioDeDocumento
     return ComentarioDeDocumento
 
@@ -542,6 +617,11 @@ RETENCIONES: dict[str, str] = {
     "app/db/auditoria_inmutable.py::abrir_permiso_de_purga":
         "no borra por antigüedad: abre el permiso de borrar `audit_logs` solo para la purga de una baja de empresa",
     "app/db/auditoria_inmutable.py::cerrar_permiso_de_purga": "ver abrir_permiso_de_purga",
+    # PENDIENTE 107 (22-12-2026, migración 383): la purga del registro de una baja, por la función del dueño.
+    "app/db/auditoria_inmutable.py::purgar_registro_de_empresa": "tipo:*",
+    "app/db/auditoria_inmutable.py::_funcion_de_purga_pg":
+        "SQL de la función del dueño que usa purgar_registro_de_empresa; exige baja vencida y sin bloqueo legal",
+    "app/db/auditoria_inmutable.py::instalar_purga": "instala la función de la purga (esquema); no borra nada",
     "app/worker.py::purgar_cache_de_traducciones": "ver app/services/traduccion/cache.py::purgar",
     "app/services/alm_uso/sincronizacion.py::purgar_registro":
         "registro técnico de las sincronizaciones de uso (recuentos y errores), sin datos de personas",
@@ -944,14 +1024,13 @@ TIPOS: dict[str, Tipo] = {
 
 
 def _paginas_en_papelera():
-    from sqlalchemy import select
     P = _pagina_de_cuaderno()
     return select(P.id).where(P.deleted_at.isnot(None))
 
 
 def _enlazado_a(entidad: str, ids):
     """D-27: el documento está enlazado con alguna de esas fichas (`documentos_enlaces`)."""
-    from sqlalchemy import select
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document, DocumentoEnlace
     return Document.id.in_(select(DocumentoEnlace.documento_id).where(DocumentoEnlace.entidad == entidad,
                                                                       DocumentoEnlace.entidad_id.in_(ids)))
@@ -975,11 +1054,13 @@ class BloqueoLegalActivo(ErrorDeDominio):
 # ── Bloqueos ──────────────────────────────────────────────────────────────────
 
 def _sin_filtro(db):
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.db.session import sin_filtro_de_tenant
     return sin_filtro_de_tenant(db)
 
 
 def bloqueos_activos(db, org) -> list:
+    # import tardío: ciclo con app.models.governance
     from app.models.governance import LegalHold
     with _sin_filtro(db):
         return db.query(LegalHold).filter(LegalHold.organization_id == org, LegalHold.is_active.is_(True)).all()
@@ -998,8 +1079,9 @@ def _condicion_bloqueada(clave: str, M, bloqueos: list):
 def _campo_igual(clave: str, M, campo: str, valor):
     """`M.<campo> == valor`; en documentos, el proyecto y el cliente son enlaces (D13; F5,
     docs/DOCUMENTOS.md §27.6: ya no hay atributo `project_id`/`client_id` en `Document`)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.documentos.enlaces import de_la_ficha
     if clave == "documents" and campo in ("project_id", "client_id"):
-        from app.services.documentos.enlaces import de_la_ficha
         return de_la_ficha("project" if campo == "project_id" else "client", valor)
     traduccion = TIPOS[clave].traduccion or {}
     if campo in traduccion:
@@ -1079,6 +1161,7 @@ def _bloqueo_por_rama(session, doc, bloqueos):
     carpeta_id = getattr(doc, "carpeta_id", None)
     if not por_carpeta or not carpeta_id:
         return None
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoCarpeta
     with session.no_autoflush:
         carpeta = session.get(DocumentoCarpeta, carpeta_id)

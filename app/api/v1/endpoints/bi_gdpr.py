@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.network import ip_del_cliente
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User, UserRole
@@ -73,7 +74,7 @@ class FieldMaskIn(BaseModel):
 
 
 @router.post("/bi/gdpr/consent", summary="Registrar consentimiento de usuario para BI analytics")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def record_consent(
     request: Request,
     body: ConsentIn,
@@ -105,7 +106,7 @@ def consent_purposes(current_user: User = Depends(requiere_capacidad("bi.adminis
 
 
 @router.get("/bi/gdpr/consent/{user_id}", summary="Obtener estado de consentimiento de un usuario")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_consent(
     request: Request,
     user_id: str,
@@ -120,7 +121,7 @@ def get_consent(
 
 
 @router.get("/bi/gdpr/consent/{user_id}/history", summary="Historial de consentimiento de un usuario")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def get_consent_history(
     request: Request,
     user_id: str,
@@ -133,7 +134,7 @@ def get_consent_history(
 
 
 @router.get("/bi/gdpr/consents", summary="Listar todos los consentimientos (admin)")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def list_consents(
     request: Request,
     db: Session = Depends(get_db),
@@ -145,7 +146,7 @@ def list_consents(
 
 
 @router.get("/bi/gdpr/stats", summary="Resumen GDPR: DSRs pendientes, vencidos, consentimientos")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def gdpr_stats(
     request: Request,
     db: Session = Depends(get_db),
@@ -156,7 +157,7 @@ def gdpr_stats(
 
 
 @router.get("/bi/gdpr/dsr/{dsr_id}", summary="Obtener una DSR por ID")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_dsr(
     request: Request,
     dsr_id: str,
@@ -171,7 +172,7 @@ def get_dsr(
 
 
 @router.post("/bi/gdpr/dsr", summary="Crear solicitud de derechos GDPR (DSR)", status_code=201)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def create_dsr(
     request: Request,
     body: DSRIn,
@@ -197,7 +198,7 @@ def create_dsr(
 
 
 @router.patch("/bi/gdpr/dsr/{dsr_id}/resolve", summary="Resolver una DSR")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def resolve_dsr(
     request: Request,
     dsr_id: str,
@@ -215,7 +216,7 @@ def resolve_dsr(
 
 
 @router.post("/bi/gdpr/dsr/{dsr_id}/erasure-execute", summary="Ejecutar pipeline de borrado/anonimización GDPR real")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_SOLICITUD)
 def execute_erasure(
     request: Request,
     dsr_id: str,
@@ -258,7 +259,7 @@ def execute_erasure(
 
 
 @router.post("/bi/gdpr/dsr/{dsr_id}/portability-export", summary="Generar export de datos para DSR de portabilidad")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_GESTION)
 def portability_export(
     request: Request,
     dsr_id: str,
@@ -289,7 +290,7 @@ def portability_export(
 
 
 @router.get("/bi/gdpr/dsr", summary="Listar solicitudes DSR")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def list_dsrs(
     request: Request,
     status: Optional[str] = Query(None, description="pending | completed"),
@@ -304,7 +305,7 @@ def list_dsrs(
 
 
 @router.post("/bi/gdpr/field-masks", summary="Registrar máscara de campo GDPR en BI", status_code=201)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def set_field_mask(
     request: Request,
     body: FieldMaskIn,
@@ -320,7 +321,7 @@ def set_field_mask(
 
 
 @router.get("/bi/gdpr/field-masks", summary="Listar máscaras de campos GDPR")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_field_masks(
     request: Request,
     db: Session = Depends(get_db),

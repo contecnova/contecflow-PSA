@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from app.db.seed_parts.historia._util_b import Lote, M, Persona, Recuento, js, plantilla, utc
 from app.db.seed_parts.historia.p50_aprobaciones_bpm import _Bandeja
 from app.db.seed_parts.historia.p60_flujos_tardios import _cargar_flujos
+from app.models.automations import TriggerType
 
 ORDEN = 960
 SIEMPRE = True
@@ -207,7 +208,6 @@ _DISPARADORES = {
 
 
 def _disparadores(db, ctx, r: Recuento) -> None:
-    from app.models.automations import TriggerType
     R, E = M("automation_rules"), M("automation_executions")
     con_regla = _ids(db, select(R.trigger_type).where(R.organization_id == ctx.org_id).distinct())
     nuevas = [{"name": f"Aviso automático · {_DISPARADORES[t.value]}", "is_active": True, "is_global": True,

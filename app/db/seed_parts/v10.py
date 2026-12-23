@@ -2,21 +2,22 @@
 from datetime import date, timedelta, datetime, timezone
 
 from app.core.config import settings
+import json
+from app.db.base import Base
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.automations import AutomationRule, TriggerType
+from app.models.expenses import Expense, ExpenseCategory, ExpenseStatus
+from app.models.project import Project, ProjectStatus as PS
+from app.models.task import Task
+from app.models.user import User
 
 def seed_v10():
     """Seed demo data for v10 modules: Sprints, Expenses, Automations."""
-    import json
-    from app.models.user import User
-    from app.models.project import Project, ProjectStatus as PS
-    from app.models.task import Task
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint, SprintTask, SprintStatus
-    from app.models.expenses import Expense, ExpenseCategory, ExpenseStatus
-    from app.models.automations import AutomationRule, TriggerType
-    from app.db.base import Base
     from app.db.session import engine as _eng_v10
     Base.metadata.create_all(bind=_eng_v10)
 
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
     print("  Seeding v10 modules: Sprints, Expenses, Automations...")
 

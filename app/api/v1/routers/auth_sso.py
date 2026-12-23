@@ -35,6 +35,8 @@ from app.services.auth_service import (
 from app.api.cookies_de_sesion import set_auth_cookies as _set_auth_cookies
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error_http
+import jwt as _jwt
+from app.core.network import extract_client_ip
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -57,7 +59,7 @@ def _descubrimiento(config) -> dict:
         raise error_http(400, "sso_falta_discovery", detail="Falta oidc_discovery_url")
     url = _validate_https_discovery_url(config.oidc_discovery_url)
     try:
-        with abrir(url, timeout=_timeout()) as resp:  # noqa: S310
+        with abrir(url, timeout=_timeout()) as resp:
             return _json.loads(resp.read())
     except _json.JSONDecodeError as exc:
         logger.warning("SSO: discovery JSON inválido url=%r: %s", _safe_url(config.oidc_discovery_url), exc)
@@ -72,7 +74,6 @@ _CLIENTES_JWKS: dict = {}
 
 def _cliente_jwks(jwks_uri: str):
     """PyJWKClient guarda las claves; antes se creaba uno por inicio de sesion."""
-    import jwt as _jwt
     if jwks_uri not in _CLIENTES_JWKS:
         _CLIENTES_JWKS[jwks_uri] = _jwt.PyJWKClient(jwks_uri, cache_keys=True)
     return _CLIENTES_JWKS[jwks_uri]
@@ -346,7 +347,7 @@ def _intercambiar_codigo_por_tokens(config, code: str, redirect_uri: str, code_v
     req = urllib.request.Request(validate_outbound_url(token_url, field="token_url"), data=token_data,  # noqa: S310
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with abrir(req, timeout=_timeout()) as resp:  # noqa: S310
+        with abrir(req, timeout=_timeout()) as resp:
             tokens = _json.loads(resp.read())
     except _json.JSONDecodeError as exc:
         logger.warning("SSO callback: token response JSON inválido url=%r: %s", _safe_url(token_url), exc)
@@ -462,8 +463,8 @@ def completar_login_federado(db, request: Request, response: Response, config, e
     empresa). Ahora además queda en audit_log (`LOGIN`, con el método), como
     el login con contraseña; antes el SSO no dejaba rastro.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.core.network import extract_client_ip
 
     # Buscar o crear usuario
     user = _svc.create_or_update_sso_user(db, config, email, name, claims)

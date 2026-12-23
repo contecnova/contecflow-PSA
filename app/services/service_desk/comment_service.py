@@ -14,9 +14,12 @@ logger = logging.getLogger(__name__)
 # La guarda vive en `scoping.py`, junto a `scope_ticket_query`, de la que
 # depende. Se reexporta con el mismo nombre para que ningun sitio de llamada
 # cambie: estaba copiada literalmente en este modulo y en dos mas.
-from app.services.service_desk.scoping import (  # noqa: E402,F401
+from app.services.service_desk.scoping import (  # noqa: F401
     get_scoped_ticket_or_404,
 )
+from app.services.service_desk.ticket_update_service import reactivar_por_respuesta_del_cliente
+from app.services.traduccion import salida as _salida
+from app.services.traduccion.mensajes import canal_del_ticket
 
 
 def add_internal_comment(
@@ -39,8 +42,6 @@ def add_internal_comment(
     quiere. `salida` ya preparada (la conversacion de un canal) no se vuelve a
     traducir. Las notas internas (`is_public=False`) no se tocan: jamas salen.
     """
-    from app.services.traduccion import salida as _salida
-    from app.services.traduccion.mensajes import canal_del_ticket
 
     if is_public and salida is None:
         salida = _salida.preparar(db, ticket.organization_id, canal_del_ticket(ticket), body, usuario=current_user,
@@ -62,6 +63,7 @@ def add_internal_comment(
         ticket.first_response_at = datetime.now(timezone.utc)
         if ticket.status == TicketStatus.new:
             # PENDIENTE 55 [A2]: por la máquina de estados (historial y auditoría encadenada).
+            # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
             from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
             cambiar_estado_por_automatismo(db, ticket, TicketStatus.in_progress.value, actor=current_user,
                                            origen="primera_respuesta")
@@ -95,7 +97,6 @@ def add_client_comment(db: Session, ticket: Ticket, ticket_id: str, body: str, c
     )
     db.add(comment)
 
-    from app.services.service_desk.ticket_update_service import reactivar_por_respuesta_del_cliente
     reactivar_por_respuesta_del_cliente(db, ticket)
 
     return comment

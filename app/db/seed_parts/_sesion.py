@@ -9,12 +9,13 @@ Solo se publica `organization_id`, no `is_superadmin`: el sellado pone la
 organizacion en lo nuevo y las lecturas de la siembra siguen sin filtrar.
 """
 from app.db.session import SessionLocal
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+from app.models.mfa import Organization
 
 SLUG_DEMO = "contecflow-demo"
 
 
 def publicar_org_de_demo(db) -> None:
-    from app.models.mfa import Organization
     org = db.query(Organization).filter(Organization.slug == SLUG_DEMO).first()
     if org is not None:
         db.info["organization_id"] = org.id
@@ -22,7 +23,6 @@ def publicar_org_de_demo(db) -> None:
 
 def sesion_de_siembra():
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "siembra de datos")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     publicar_org_de_demo(db)
     return db

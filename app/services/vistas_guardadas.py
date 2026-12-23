@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.models.epics import SavedFilter
 from app.core.codigos_de_error import error
+from app.services.planificador.servicio import proyecto_visible
 
 TIPOS_DE_VISTA = ("kanban", "list", "table", "timeline", "calendar", "workload")
 
@@ -86,12 +87,12 @@ def _validar(datos: dict) -> None:
 
 
 def crear(db: Session, user, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     _validar(datos)
     if datos.get("is_shared") and not _puede_compartir(user):
         raise error(403, "vista_compartir_solo_admin_pm")
     if datos.get("project_id"):
-        from app.services.planificador.servicio import proyecto_visible
         proyecto_visible(db, user, datos["project_id"])
     v = SavedFilter(
         organization_id=getattr(user, "organization_id", None),
@@ -118,6 +119,7 @@ def _propia(db: Session, user, view_id: str) -> SavedFilter:
 
 
 def actualizar(db: Session, user, view_id: str, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     _validar(datos)
     v = _propia(db, user, view_id)
@@ -135,6 +137,7 @@ def actualizar(db: Session, user, view_id: str, datos: dict) -> dict:
 
 
 def borrar(db: Session, user, view_id: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     v = _propia(db, user, view_id)
     v.is_active = False

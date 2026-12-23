@@ -24,6 +24,11 @@ from app.core.config import settings as _settings
 from app.models.service_desk import Ticket, TicketStatus, KBArticle, KBStatus
 from app.services.ai_provider_service import call_ai
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+import re
+from app.services.service_desk.historial_del_ticket import anotado_sql
+from app.services.settings_service.por_empresa import guardar_ajuste_propio
+from app.services.textos_de_salida import texto_para
+from sqlalchemy import func as sqlfunc
 
 _logger = logging.getLogger("ai_auto_resolution")
 
@@ -129,7 +134,7 @@ def _leer_json_de_ajuste(db: Session, clave: str, respaldo: str | None = None):
             fila = fila_de_ajuste_para_leer(db, k)
             if fila and fila.value:
                 return json.loads(fila.value)
-        except Exception:
+        except Exception:  # motivo: estadistica/ajuste opcional de la IA: se usa el respaldo
             _logger.debug(
                 "no se pudo leer el ajuste %s; se prueba el respaldo", k, exc_info=True)
     return None
@@ -138,7 +143,6 @@ def _leer_json_de_ajuste(db: Session, clave: str, respaldo: str | None = None):
 def _escribir_json_de_ajuste(db: Session, clave: str, valor, descripcion: str = "") -> None:
 
     # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
-    from app.services.settings_service.por_empresa import guardar_ajuste_propio
     guardar_ajuste_propio(db, clave, json.dumps(valor), descripcion)
     db.flush()
 
@@ -288,7 +292,7 @@ def _load_feedback_stats(db: Session, key: str = FEEDBACK_SETTING_KEY) -> dict:
         if row and row.value:
             return json.loads(row.value)
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
+    except Exception:  # motivo: estadistica/ajuste opcional de la IA: se usa el respaldo
         _logger.debug("_load_feedback_stats: fallo best-effort ignorado", exc_info=True)
     return {}
 
@@ -301,7 +305,7 @@ def _save_feedback_stats(db: Session, stats: dict, key: str = FEEDBACK_SETTING_K
         guardar_ajuste_propio(db, key, json.dumps(stats))
         db.flush()
     except Exception as exc:
-        _logger.debug("Could not save feedback stats: %s", exc)
+        _logger.warning("Could not save feedback stats: %s", exc)
 
 
 def _bucket_key(ticket: Ticket) -> str:
@@ -334,10 +338,11 @@ def bloqueo_de_auto_resolucion(ticket: Ticket) -> str | None:
     para el agente autonomo de playbooks. Antes solo la tenia el agente: la IA podia
     resolver sola un P1 o un posible incidente de seguridad.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.autonomous_agent_service import es_posible_incidente_de_seguridad
     prioridad = getattr(ticket.priority, "value", str(ticket.priority))
     if prioridad == "p1_critical":
         return "p1"
-    from app.services.service_desk.autonomous_agent_service import es_posible_incidente_de_seguridad
     if es_posible_incidente_de_seguridad(ticket):
         return "seguridad"
     return None
@@ -451,7 +456,7 @@ def validate_auto_resolution(db: Session, ticket: Ticket) -> dict:
                       else "historial.autorresolucion_validada"))
         db.flush()
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
+    except Exception:  # motivo: estadistica/ajuste opcional de la IA: se usa el respaldo
         _logger.debug("validate_auto_resolution: fallo best-effort ignorado", exc_info=True)
 
     return {
@@ -470,7 +475,6 @@ def get_auto_resolution_stats(db: Session, organization_id: str | None = None) -
     asi que las estadisticas de exito salian vacias (o de otro tiempo). Ahora
     se lee la clave de la organizacion y los recuentos se acotan a ella.
     """
-    from sqlalchemy import func as sqlfunc
 
     q_auto = db.query(sqlfunc.count(Ticket.id)).filter(Ticket.auto_resolved == True)
     q_total = db.query(sqlfunc.count(Ticket.id))
@@ -535,12 +539,11 @@ def run_auto_close_job(db: Session, organization_id: str | None = None) -> dict:
     # reabierto nunca contaba como fallo. Ahora: primero se valida UNA vez cada
     # ticket auto-resuelto que ya ha pasado su ventana (exito si sigue resuelto
     # o cerrado, fallo si se reabrio) y despues se cierran, sin volver a contar.
-    from app.services.service_desk.historial_del_ticket import anotado_sql
     try:
         # Migracion 256: la marca de validacion es una linea del historial en la cadena comun.
         ya_validado = anotado_sql(CAMPO_DE_VALIDACION, Ticket.id)
         por_validar = db.query(Ticket).filter(
-            Ticket.auto_resolved == True,  # noqa: E712
+            Ticket.auto_resolved == True,
             Ticket.auto_resolved_at <= validation_cutoff,
             ~ya_validado,
         )
@@ -557,7 +560,7 @@ def run_auto_close_job(db: Session, organization_id: str | None = None) -> dict:
 
         # Tickets eligible for auto-close: auto_resolved, still in resolved state, resolved > cutoff ago
         consulta = db.query(Ticket).filter(
-            Ticket.auto_resolved == True,  # noqa: E712
+            Ticket.auto_resolved == True,
             Ticket.status == TicketStatus.resolved,
             Ticket.auto_resolved_at <= cutoff,
         )
@@ -617,7 +620,6 @@ def analyze_ticket_for_resolution(
     # PENDIENTE 7b: el solicitante tiene limitado (o no consintió) el tratamiento con IA.
     from app.services import rgpd_tratamiento as rt
     if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/auto-resolucion", current_user):
-        from app.services.textos_de_salida import texto_para
         result["recommendation"] = texto_para(db, "rgpd.ia_excluida", user_id=getattr(current_user, "id", None),
                                               org_id=getattr(ticket, "organization_id", None))
         result["rgpd_excluido"] = True
@@ -779,7 +781,7 @@ def _articulos_publicados(db: Session, ticket_org) -> list[KBArticle]:
     """
     q = db.query(KBArticle).filter(
         KBArticle.status == KBStatus.published,
-        KBArticle.is_public == True,  # noqa: E712
+        KBArticle.is_public == True,
     )
     if ticket_org and hasattr(KBArticle, "organization_id"):
         q = q.filter(KBArticle.organization_id == ticket_org)
@@ -792,6 +794,7 @@ def _kb_por_semejanza(ticket: Ticket, articulos: list[KBArticle]) -> list[KBArti
     Devuelve lista vacía si el módulo de embeddings no está disponible o si
     ninguno pasa el umbral de 0,30 — quien llama cae entonces a palabras clave.
     """
+    # import tardío: los tests sustituyen `_embed_text`
     from app.services.service_desk.incident_intelligence_service import (
         _embed_text, _cosine_similarity, embedding_de_articulo,
     )
@@ -859,7 +862,6 @@ def _search_kb(db: Session, ticket: Ticket) -> list[KBArticle]:
 def _sin_delimitadores(texto) -> str:
     """El texto sin las etiquetas que delimitan los datos del prompt: un
     solicitante no puede cerrar `<ticket>` y escribir fuera."""
-    import re
     return re.sub(r"</?\s*(ticket|kb)\s*>", " ", str(texto or ""), flags=re.I)
 
 
@@ -890,7 +892,7 @@ def _post_resolution_comment(db: Session, ticket: Ticket, suggestion: str, *, is
         )
         db.add(comment)
     except Exception as exc:
-        _logger.debug("Could not post resolution comment: %s", exc)
+        _logger.warning("Could not post resolution comment: %s", exc)
 
 
 def _apply_auto_resolution(
@@ -908,6 +910,7 @@ def _apply_auto_resolution(
     existian (`record_sla_event`, `notify_watchers`): la via central ya
     registra el evento de resolucion y avisa por la bandeja de eventos.
     """
+    # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
     from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
 
     ticket.resolution_text = analysis["suggestion"]
@@ -946,7 +949,7 @@ def _tickets_a_analizar(db: Session, limit: int | None, organization_id: str | N
     safe_limit = max(1, min(int(limit if limit is not None else configured_limit), 500))
     # Solo analiza tickets con al menos 15 min de antigüedad para evitar
     # interrumpir creación + asignación humana inmediata.
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=settings.SD_AUTO_RESOLUCION_ANTIGUEDAD_MIN)
     q = (
         db.query(Ticket)
         .filter(

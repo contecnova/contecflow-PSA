@@ -12,12 +12,16 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
+from app.db.bloqueo_legal import BloqueoLegalActivo
+from app.models.cuaderno import Notebook, NotebookItem, NotebookPage, NotebookSection
+from app.services.cuaderno import config
 
 logger = logging.getLogger(__name__)
 
 
 def avisos(db: Session, org_id) -> dict:
-    from app.models.cuaderno import NotebookItem, NotebookPage
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     ahora = datetime.now(timezone.utc)
     filas = db.query(NotebookItem, NotebookPage.title, NotebookPage.deleted_at).join(
@@ -37,22 +41,19 @@ def avisos(db: Session, org_id) -> dict:
                         aviso={"titulo": "cuaderno.recordatorio", "cuerpo": "cuaderno.recordatorio_cuerpo",
                                "params": {"texto": item.text[:200], "pagina": titulo or "—"}})
             enviados += 1
-        except Exception:  # noqa: BLE001 - un aviso fallido no para el resto
+        except Exception:  # un aviso fallido no para el resto
             logger.warning("cuaderno: aviso no enviado %s", item.id, exc_info=True)
     db.commit()
     return {"reminders": enviados}
 
 
 def papelera(db: Session, org_id) -> dict:
-    from app.db.bloqueo_legal import BloqueoLegalActivo
-    from app.models.cuaderno import Notebook, NotebookPage, NotebookSection
-    from app.services.cuaderno import config
     dias = int(config.leer(db, org_id).get("trash_days") or 30)
     corte = datetime.now(timezone.utc) - timedelta(days=dias)
     informe = {"deleted": 0, "held": 0, "failed": 0, "days": dias}
     for M in (Notebook, NotebookSection, NotebookPage):
         ids = [i for (i,) in db.query(M.id).filter(M.organization_id == org_id, M.deleted_at.isnot(None),
-                                                   M.deleted_at < corte).limit(2000)]
+                                                   M.deleted_at < corte).limit(MAX_LISTA_SIN_PAGINAR)]
         for oid in ids:
             try:
                 with db.begin_nested():
@@ -63,10 +64,11 @@ def papelera(db: Session, org_id) -> dict:
                 informe["deleted"] += 1
             except BloqueoLegalActivo:
                 informe["held"] += 1
-            except Exception:  # noqa: BLE001
+            except Exception:
                 informe["failed"] += 1
                 logger.warning("cuaderno: no se pudo purgar %s %s", M.__tablename__, oid, exc_info=True)
     if informe["deleted"] or informe["held"]:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, None, "RETENTION_PURGE", "notebook_trash", None, "notebook trash",
                   metadata={"organization_id": org_id, **informe})

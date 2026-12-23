@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.endpoints.client_portal import get_current_client
 from app.core.deps import get_current_user
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.client_portal import ClientUser
@@ -50,14 +51,14 @@ def mis_solicitudes(db: Session = Depends(get_db), current_user: User = Depends(
 
 
 @router.post("/solicitudes", summary="Pedir un derecho RGPD sobre mí")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_SOLICITUD)
 def pedir_mi_derecho(payload: SolicitudPropiaIn, request: Request, db: Session = Depends(get_db),
                      current_user: User = Depends(get_current_user)):
     return APIResponse.ok(data=_svc.pedir(db, current_user, payload.request_type, payload.notes))
 
 
 @router.get("/solicitudes/{solicitud_id}/copia", summary="Descargar la copia de una solicitud mía completada")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_GESTION)
 def mi_copia(solicitud_id: str, request: Request, db: Session = Depends(get_db),
              current_user: User = Depends(get_current_user)):
     return _descarga(_svc.copia_propia(db, solicitud_id, current_user))
@@ -71,14 +72,14 @@ def mis_solicitudes_portal(db: Session = Depends(get_db), current_client: Client
 
 
 @router_portal.post("/solicitudes", summary="Pedir un derecho RGPD sobre mí (portal)")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_SOLICITUD)
 def pedir_mi_derecho_portal(payload: SolicitudPropiaIn, request: Request, db: Session = Depends(get_db),
                             current_client: ClientUser = Depends(get_current_client)):
     return APIResponse.ok(data=_svc.pedir(db, current_client, payload.request_type, payload.notes))
 
 
 @router_portal.get("/solicitudes/{solicitud_id}/copia", summary="Descargar la copia de una solicitud mía completada (portal)")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_RGPD_GESTION)
 def mi_copia_portal(solicitud_id: str, request: Request, db: Session = Depends(get_db),
                     current_client: ClientUser = Depends(get_current_client)):
     return _descarga(_svc.copia_propia(db, solicitud_id, current_client))

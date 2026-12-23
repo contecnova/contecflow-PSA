@@ -17,6 +17,15 @@ from app.core.invalidacion_por_tablas import vigilar
 from app.services.audit import audit_log
 from app.services.fde import comun
 from app.models.fde import PAPELES
+from app.models.client_portal import FeatureRequest as F, FeatureRequestStatus as S, UATSession, UATStatus
+from app.models.clients import Client
+from app.models.fde import AsignacionFde as A
+from app.models.financial import ProjectMilestone as H
+from app.models.imputation import Imputation as I
+from app.models.service_desk import Ticket
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, SLAStatus
+from app.models.user import User
+from app.services.fde import despliegues, incorporacion, salud, valor
 
 
 def _ver_asignacion(a, usuarios: dict, clientes: dict) -> dict:
@@ -27,7 +36,6 @@ def _ver_asignacion(a, usuarios: dict, clientes: dict) -> dict:
 
 
 def listar_asignaciones(db, user, client_id: Optional[str] = None, solo_vigentes: bool = False) -> list[dict]:
-    from app.models.fde import AsignacionFde as A
     org = user.organization_id
     q = comun.asignaciones_vigentes(db, org, client_id=client_id) if solo_vigentes else \
         db.query(A).filter(A.organization_id == org, *([A.client_id == client_id] if client_id else []))
@@ -38,8 +46,6 @@ def listar_asignaciones(db, user, client_id: Optional[str] = None, solo_vigentes
 
 
 def asignar(db, user, datos: dict) -> dict:
-    from app.models.fde import AsignacionFde as A
-    from app.models.user import User
     org = user.organization_id
     c = comun.cliente(db, org, datos.get("client_id"))
     persona = db.query(User).filter(User.organization_id == org, User.id == datos.get("user_id")).first()
@@ -61,7 +67,6 @@ def asignar(db, user, datos: dict) -> dict:
 
 
 def terminar(db, user, asignacion_id: str, hasta: Optional[date] = None) -> dict:
-    from app.models.fde import AsignacionFde as A
     org = user.organization_id
     a = db.query(A).filter(A.organization_id == org, A.id == asignacion_id).first()
     if a is None:
@@ -89,7 +94,6 @@ def _proyectos_a_cliente(proyectos_por_cliente: dict) -> dict:
 
 
 def _uat_pendiente(db, org: str, proyectos_por_cliente: dict) -> dict:
-    from app.models.client_portal import UATSession, UATStatus
     cliente_de = _proyectos_a_cliente(proyectos_por_cliente)
     salida = {cid: 0 for cid in proyectos_por_cliente}
     if cliente_de:
@@ -101,8 +105,6 @@ def _uat_pendiente(db, org: str, proyectos_por_cliente: dict) -> dict:
 
 
 def _incidencias(db, org: str, ids: list) -> dict:
-    from app.models.service_desk import Ticket
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, SLAStatus
     en_riesgo = func.sum(case((Ticket.sla_resolution_status.in_((SLAStatus.at_risk, SLAStatus.breached)), 1), else_=0))
     filas = {cid: (n, r) for cid, n, r in db.query(Ticket.client_id, func.count(Ticket.id), en_riesgo).filter(
         Ticket.organization_id == org, Ticket.client_id.in_(ids),
@@ -112,7 +114,6 @@ def _incidencias(db, org: str, ids: list) -> dict:
 
 
 def _siguiente_hito(db, org: str, proyectos_por_cliente: dict) -> dict:
-    from app.models.financial import ProjectMilestone as H
     cliente_de = _proyectos_a_cliente(proyectos_por_cliente)
     proyecto = {p.id: p for ps in proyectos_por_cliente.values() for p in ps}
     salida: dict = {cid: None for cid in proyectos_por_cliente}
@@ -130,7 +131,6 @@ def _siguiente_hito(db, org: str, proyectos_por_cliente: dict) -> dict:
 
 
 def _horas_del_mes(db, org: str, proyectos_por_cliente: dict, user_id: Optional[str] = None) -> dict:
-    from app.models.imputation import Imputation as I
     cliente_de = _proyectos_a_cliente(proyectos_por_cliente)
     salida = {cid: 0.0 for cid in proyectos_por_cliente}
     if not cliente_de:
@@ -146,7 +146,6 @@ def _horas_del_mes(db, org: str, proyectos_por_cliente: dict, user_id: Optional[
 
 
 def _peticiones_abiertas(db, org: str, proyectos_por_cliente: dict) -> dict:
-    from app.models.client_portal import FeatureRequest as F, FeatureRequestStatus as S
     cliente_de = _proyectos_a_cliente(proyectos_por_cliente)
     salida = {cid: {"abiertas": 0, "de_campo": 0} for cid in proyectos_por_cliente}
     if not cliente_de:
@@ -162,7 +161,6 @@ def _peticiones_abiertas(db, org: str, proyectos_por_cliente: dict) -> dict:
 
 def tarjetas(db, user, clientes: list, papeles: dict, equipos: dict) -> list[dict]:
     """Las tarjetas de varias cuentas (clientes `clientes`), con un número fijo de consultas."""
-    from app.services.fde import despliegues, incorporacion, salud, valor
     org = user.organization_id
     ids = [c.id for c in clientes]
     if not ids:
@@ -210,7 +208,6 @@ def mis_cuentas(db, user, todas: bool = False) -> dict:
 
 
 def _mis_cuentas(db, user, todas: bool) -> dict:
-    from app.models.clients import Client
     org = user.organization_id
     gestion = comun.puede_gestionar(db, user)
     vigentes = comun.asignaciones_vigentes(db, org).all()

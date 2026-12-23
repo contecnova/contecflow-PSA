@@ -38,6 +38,12 @@ from app.models.bookings import TaskDependency
 from app.models.task import Task, TaskStatus
 from app.services.planificador.calendario import Calendario, cargar_calendarios
 from app.services.planificador.cpm import inicio_minimo
+from app.services.planificador.servicio import (
+    calcular_plan,
+    proyecto_visible,
+    recalcular_si_procede,
+    tareas_planificables,
+)
 
 _ESTADOS_FUERA = (TaskStatus.done, TaskStatus.cancelled)
 
@@ -72,6 +78,7 @@ def _sobrecarga(carga: dict, capacidad, dias: Iterable[date]) -> float:
 
 
 def _umbral(db: Session, org_id: Optional[str]) -> tuple[float, int]:
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float, get_runtime_int
     pct = get_runtime_float(db, "LEVELING_OVERALLOCATION_PCT", org_id) or 100.0
     horizonte = get_runtime_int(db, "LEVELING_HORIZON_DAYS", org_id) or 0
@@ -200,7 +207,6 @@ class _Nivelacion:
 
 
 def _calcular(db: Session, user, project_id: str) -> dict:
-    from app.services.planificador.servicio import calcular_plan, proyecto_visible, tareas_planificables
 
     proyecto = proyecto_visible(db, user, project_id)
     plan = calcular_plan(db, user, project_id)          # guarda fin tardío y holguras al día
@@ -256,8 +262,8 @@ def proponer(db: Session, user, project_id: str) -> dict:
 
 def aplicar(db: Session, user, project_id: str, task_ids: Optional[list[str]] = None) -> dict:
     """Recalcula la propuesta y aplica los movimientos pedidos (todos si no se dice)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.planificador.servicio import recalcular_si_procede
 
     propuesta = proponer(db, user, project_id)
     elegidos = [m for m in propuesta["moves"] if not task_ids or m["task_id"] in set(task_ids)]

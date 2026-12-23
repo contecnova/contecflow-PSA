@@ -39,6 +39,8 @@ más crece (todo cambio deja rastro en la cadena HMAC).
    `resource_utilization_snapshots`, `burnout_risk_snapshots`, `exchange_rates`. El worker crea las particiones
    futuras y la retención borra o archiva particiones enteras (rápido y sin bloquear), respetando el bloqueo legal
    (`app/db/bloqueo_legal.py`). Migración en lotes, reanudable, con copia previa.
+   Estado: `security_events` y `ai_usage_logs` (372, 14-12-2026); `audit_logs`, `notifications` e `imputations`
+   (386, PENDIENTE 148, 22-12-2026; docs/RENDIMIENTO.md). Las demás, descartadas con medida en RENDIMIENTO.
 3. **Agregados precalculados.** Tablas de resumen mensuales (horas y coste por proyecto, persona y cliente; tickets por
    estado y SLA; gasto por partida), actualizadas de forma incremental por el worker y al cerrar periodo. Los paneles,
    el BI, la salud de proyecto y las predicciones leen de ahí, no de `imputations` entero. Un periodo cerrado no se

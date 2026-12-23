@@ -31,6 +31,7 @@ def _empresa(db: Session, usuario) -> Optional[str]:
 
 
 def contar(db: Session, usuario) -> int:
+    # import tardío: ciclo con app.services.approval_engine.requests
     from app.services.approval_engine.requests import get_pending_for_user
     return int(cache.obtener_o_calcular(NOMBRE, _empresa(db, usuario),
                                         lambda: len(get_pending_for_user(db, usuario)),

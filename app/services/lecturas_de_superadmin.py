@@ -33,6 +33,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.db.contexto_de_tenant import con_empresa, fijar_contexto
+from app.models.acceso_de_superadmin import AccesoDeSuperadmin as A, LecturaDeSuperadmin as L
+from app.models.enterprise import AuditLog
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger("contecflow.superadmin")
 
@@ -89,18 +94,21 @@ def validar_ajuste(clave: str, guardado: str) -> str:
 # ── Configuración efectiva ──────────────────────────────────────────────────
 
 def franja_minutos(db) -> int:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service.runtime import get_runtime_int
     valor = get_runtime_int(db, "SUPERADMIN_READS_WINDOW_MINUTES", None, default=FRANJA_POR_DEFECTO)
     return int(valor) if valor in FRANJAS_VALIDAS else FRANJA_POR_DEFECTO
 
 
 def profundidad(db) -> int:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service.runtime import get_runtime_int
     valor = get_runtime_int(db, "SUPERADMIN_READS_GROUP_DEPTH", None, default=PROFUNDIDAD_POR_DEFECTO)
     return max(1, min(int(valor or PROFUNDIDAD_POR_DEFECTO), 3))
 
 
 def exclusiones(db) -> tuple[str, ...]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service.runtime import get_runtime_str
     texto = get_runtime_str(db, "SUPERADMIN_READS_EXCLUDED_PREFIXES", None, default=EXCLUSIONES_POR_DEFECTO)
     if texto is None:
@@ -109,6 +117,7 @@ def exclusiones(db) -> tuple[str, ...]:
 
 
 def _resto(ruta: str) -> Optional[str]:
+    # import tardío: ciclo con app.services.acceso_de_superadmin
     from app.services.acceso_de_superadmin import _prefijo_api
     base = _prefijo_api()
     ruta = (ruta or "").split("?", 1)[0]
@@ -168,10 +177,8 @@ def anotar(db, user, request, org: str, acceso_id: Optional[str] = None, *,
 
 def _sumar(user, org: str, acceso_id: Optional[str], grupo: str, minutos: int,
            ahora: Optional[datetime] = None) -> bool:
-    from sqlalchemy.exc import IntegrityError
-    from app.db.contexto_de_tenant import fijar_contexto
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.models.acceso_de_superadmin import LecturaDeSuperadmin as L
     ahora = ahora or datetime.now(timezone.utc)
     inicio = inicio_de_franja(ahora, minutos)
     db = SessionLocal()
@@ -212,9 +219,6 @@ def volcar(db, org_id: str, *, ahora: Optional[datetime] = None) -> int:
     lo ha hecho esta llamada: dos procesos que vuelcan a la vez no duplican la entrada.
     No confirma (lo hace quien llama: la tarea periódica confirma por empresa).
     """
-    from app.db.contexto_de_tenant import con_empresa
-    from app.models.acceso_de_superadmin import LecturaDeSuperadmin as L
-    from app.models.enterprise import AuditLog
     ahora = ahora or datetime.now(timezone.utc)
     escritas = 0
     with con_empresa(db, org_id):
@@ -244,6 +248,7 @@ def volcar(db, org_id: str, *, ahora: Optional[datetime] = None) -> int:
 def tarea_por_empresa(db, org_id: str) -> dict:
     """La tarea periódica (`volcar_lecturas_de_superadmin`): vuelca las franjas cerradas,
     cierra los accesos caducados y purga los cerrados antiguos de la empresa."""
+    # import tardío: ciclo con app.services.acceso_de_superadmin
     from app.services.acceso_de_superadmin import cerrar_caducados_y_purgar
     volcadas = volcar(db, org_id)
     return {"volcadas": volcadas, **cerrar_caducados_y_purgar(db, org_id)}
@@ -255,9 +260,6 @@ def controles(db, org: str, _control) -> list[dict]:
     """`platform_privileged_access`: lo que el personal de plataforma ha hecho en la empresa
     en los últimos 30 días (accesos con motivo, lecturas agregadas, «entrar como») y si
     queda algún acceso caducado sin cerrar. ISO 27001 A.8.2/A.8.15, SOC 2 CC6.1/CC6.3."""
-    from sqlalchemy import func
-    from app.models.acceso_de_superadmin import AccesoDeSuperadmin as A
-    from app.models.enterprise import AuditLog
     ahora = datetime.now(timezone.utc)
     desde = ahora - timedelta(days=30)
     accesos = db.query(A).filter(A.organization_id == org, A.created_at >= desde)

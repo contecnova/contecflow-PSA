@@ -7,6 +7,7 @@ from app.models.service_desk import SLAEventType, Ticket, TicketStatus
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado, pausar_sla
 
 logger = logging.getLogger(__name__)
 
@@ -18,13 +19,12 @@ def get_ticket_or_404(db: Session, ticket_id: str) -> Ticket:
     return ticket
 
 
-from app.services.textos_de_salida import texto_para  # noqa: E402
-from app.services.textos_guardados import por_clave_json  # noqa: E402
-from app.services.service_desk.historial_del_ticket import anotar_sla, linea_del_sla  # noqa: E402
+from app.services.textos_de_salida import texto_para
+from app.services.textos_guardados import por_clave_json
+from app.services.service_desk.historial_del_ticket import anotar_sla, linea_del_sla
 
 
 def pause_ticket_sla(db: Session, ticket_id: str, user_id: str, note: str) -> dict:
-    from app.services.service_desk.sla_del_ticket import pausar_sla
     ticket = get_ticket_or_404(db, ticket_id)
     if ticket.sla_paused_at:
         raise error(400, "sla_ya_pausado", detail="SLA ya está pausado")
@@ -35,6 +35,7 @@ def pause_ticket_sla(db: Session, ticket_id: str, user_id: str, note: str) -> di
     if _valor(ticket.status) not in ESTADOS_DE_TICKET_RESUELTOS and ticket.status != TicketStatus.pending_client:
         # PENDIENTE 55 [A2]: por la máquina de estados (historial, ciclo de vida y auditoría encadenada).
         from app.models.user import User
+        # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
         from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
         cambiar_estado_por_automatismo(db, ticket, TicketStatus.pending_client.value,
                                        actor=db.get(User, user_id) if user_id else None, origen="pausa_de_sla")
@@ -61,7 +62,6 @@ def resume_ticket_sla(db: Session, ticket_id: str, user_id: str) -> dict:
     usa la misma funcion que el resto de transiciones: acumula los minutos (en
     el calendario del SLA) y no toca los vencimientos.
     """
-    from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado
     ticket = get_ticket_or_404(db, ticket_id)
     if not ticket.sla_paused_at:
         raise error(400, "sla_no_pausado", detail="SLA no está pausado")

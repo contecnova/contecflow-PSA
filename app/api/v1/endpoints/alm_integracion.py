@@ -26,6 +26,9 @@ from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services.alm_integracion import autoservicio, bajas, catalogo, kits, proyecto
+from app.core.network import extract_client_ip
+from app.services.alm_integracion import _comun
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
 
 router = APIRouter()
 
@@ -42,7 +45,6 @@ def _exigir_gestor_de_personas(user: User) -> None:
 
 
 def _ip(request: Request) -> Optional[str]:
-    from app.core.network import extract_client_ip
     return extract_client_ip(request)
 
 
@@ -273,7 +275,6 @@ def liberar(project_id: str, aid: str, datos: dict = Body(default={}), db: Sessi
 
 @router.get("/recursos/{tipo}/{recurso_id}/tickets", summary="Tickets de un activo o una licencia")
 def tickets(tipo: str, recurso_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("alm.gestionar"))):
-    from app.services.alm_integracion import _comun
     if tipo not in (_comun.ENLACE_ACTIVO, _comun.ENLACE_LICENCIA):
         raise ErrorDeDominio(422, "almint_tipo_invalido")
     return APIListResponse.ok(items=_comun.tickets_del_recurso(db, tipo, recurso_id))
@@ -281,7 +282,5 @@ def tickets(tipo: str, recurso_id: str, db: Session = Depends(get_db), user: Use
 
 @router.get("/tickets/{ticket_id}/recurso", summary="El activo o la licencia enlazados a un ticket")
 def recurso_del_ticket(ticket_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    from app.services.alm_integracion import _comun
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     ticket = get_scoped_ticket_or_404(db, user, ticket_id)
     return APIResponse.ok(data=_comun.recurso_del_ticket(db, ticket))

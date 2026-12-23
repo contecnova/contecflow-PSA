@@ -35,6 +35,22 @@ from app.models.collaboration import (
 )
 from app.services.collaboration._permissions import _org
 from app.core.background import spawn
+from app.core.resumen_de_error import resumen_de_error
+from app.core.errores import ErrorDeDominio
+from app.core.timeutil import today_for_user
+from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
+from app.models.collaboration import CollaborationChannel
+from app.models.project import Project
+from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
+from app.models.task import Task
+from app.services.collaboration import audit_log
+from app.services.collaboration._bus import bus, conv_channel
+from app.services.collaboration._transcription import summarize_text
+from app.services.collaboration.adjuntos import buscar
+from app.services.etiquetas_legibles import etiqueta_proyecto
+from app.services.numbering import next_numbered_code
+from app.services.texto_para_usuario import texto_para
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +74,8 @@ def _post_bot_message(
     body: str,
     metadata: Optional[dict] = None,
 ) -> CollaborationMessage:
+    # import tardío: los tests sustituyen `_serialize_message`
     from app.services.collaboration.messages import _serialize_message  # noqa: F401
-    from app.services.collaboration._bus import bus, conv_channel
 
     msg = CollaborationMessage(
         organization_id=organization_id,
@@ -98,7 +114,7 @@ def _post_bot_message(
             },
         }))
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except RuntimeError:
+    except RuntimeError:  # motivo: los bots son opcionales; no bloquean el mensaje
         pass
     return msg
 
@@ -143,7 +159,7 @@ def handle_slash(db: Session, user, *, conversation_id: str, command: str, args:
             output = handler(db, user, conversation_id, args) or {}
     except Exception as e:
         success = False
-        output = {"error": str(e)}
+        output = {**resumen_de_error(e)}
         logger.exception("slash %s failed", command)
     db.add(CollaborationSlashCommandLog(
         organization_id=org, user_id=user.id, conversation_id=conversation_id,
@@ -177,8 +193,6 @@ def _slash_ask(db: Session, user, conversation_id: str, args: str) -> dict:
 
 def _slash_task(db: Session, user, conversation_id: str, args: str) -> dict:
     """Crea una Tarea del PSA vinculada al canal/proyecto."""
-    from app.models.task import Task
-    from app.models.collaboration import CollaborationChannel
     org = _org(user)
     title = args.strip() or "Tarea desde chat"
     project_id = None
@@ -191,7 +205,6 @@ def _slash_task(db: Session, user, conversation_id: str, args: str) -> dict:
         return {"error": _t(db, user, "canal_sin_proyecto_tareas")}
     # D-05 (30-11-2026): el código de tarea de la numeración común (antes «CHAT-»
     # + 6 caracteres al azar, fuera de la serie TSK de la empresa).
-    from app.services.numbering import next_numbered_code
     code = next_numbered_code(db, "task", prefix="TSK", padding=5)
     task = Task(
         title=title, project_id=project_id, status="todo",
@@ -205,7 +218,6 @@ def _slash_task(db: Session, user, conversation_id: str, args: str) -> dict:
     if bot:
         # Sin ids a la vista (30-11-2026): el proyecto por «código · nombre» y la
         # tarjeta con el código de la tarea (antes, el UUID del proyecto en el texto).
-        from app.services.etiquetas_legibles import etiqueta_proyecto
         proyecto = etiqueta_proyecto(db, org, project_id)
         _post_bot_message(
             db, organization_id=org, bot=bot, conversation_id=conversation_id,
@@ -233,8 +245,6 @@ def _slash_ticket(db: Session, user, conversation_id: str, args: str) -> dict:
 
 def _slash_imputar(db: Session, user, conversation_id: str, args: str) -> dict:
     """Formato: /imputar 30m sobre tarea T-123  ó  /imputar 1h proyecto X"""
-    from app.models.project import Project
-    from app.models.collaboration import CollaborationChannel
     org = _org(user)
     # naive parse
     duration = 0.0
@@ -254,8 +264,7 @@ def _slash_imputar(db: Session, user, conversation_id: str, args: str) -> dict:
         return {"error": _t(db, user, "canal_sin_proyecto")}
     # Auditoría 22-11-2026 (A35): antes `Imputation(...)` a mano, sin coste (0 €),
     # sin topes ni cierre de periodo, y con la fecha en UTC. Ahora, la puerta común.
-    from app.core.errores import ErrorDeDominio
-    from app.core.timeutil import today_for_user
+    # import tardío: los tests sustituyen `crear_imputacion_validada`
     from app.services.imputation_service.alta import crear_imputacion_validada
     proyecto = db.query(Project).filter(Project.id == project_id).first()
     try:
@@ -300,7 +309,6 @@ def _slash_decision(db: Session, user, conversation_id: str, args: str) -> dict:
         body=_t(db, user, "decision_registrada", texto=args),
         metadata={"card": "decision", "text": args, "actor": user.id, "ts": utcnow().isoformat()},
     )
-    from app.services.collaboration import audit_log
     audit_log.write(
         db, organization_id=org, actor_user_id=user.id, actor_client_id=None,
         action="decision.recorded", entity_type="conversation", entity_id=conversation_id,
@@ -343,8 +351,6 @@ def _slash_standup(db: Session, user, conversation_id: str, args: str) -> dict:
 
 def _slash_findfile(db: Session, user, conversation_id: str, args: str) -> dict:
     """Busca documentos del proyecto."""
-    from app.models.collaboration import CollaborationChannel
-    from app.services.collaboration.adjuntos import buscar
     org = _org(user)
     ch = db.query(CollaborationChannel).filter(CollaborationChannel.conversation_id == conversation_id).first()
     project_id = ch.project_id if ch else None
@@ -373,6 +379,7 @@ def _slash_onboard(db: Session, user, conversation_id: str, args: str) -> dict:
 
 def _slash_meet(db: Session, user, conversation_id: str, args: str) -> dict:
     """Inicia una videollamada: la misma puerta que el icono (permisos, cuota, tarjeta y avisos)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.collaboration.calls import start_call
     return {"call_id": start_call(db, user, conversation_id=conversation_id, kind="video").id}
 
@@ -412,7 +419,6 @@ def _slash_escalate(db: Session, user, conversation_id: str, args: str) -> dict:
 
 def _t(db, user, clave: str, **params) -> str:
     """Texto `bot.<clave>` en el idioma de quien escribe (23-11-2026: antes castellano fijo)."""
-    from app.services.texto_para_usuario import texto_para
     return texto_para(db, getattr(user, "id", None), f"bot.{clave}", org_id=getattr(user, "organization_id", None),
                       **params)
 
@@ -482,7 +488,7 @@ def _nexus_answer(db: Session, user, query: str) -> tuple[Optional[str], Optiona
         if rows:
             top = rows[0]
             return (top.summary or top.title, f"KB: {top.title}")
-    except Exception:
+    except Exception:  # motivo: los bots son opcionales; no bloquean el mensaje
         logger.debug("_nexus_answer: fallo best-effort ignorado", exc_info=True)
     # ── La vía de IA del bot: RETIRADA (auditoría 22-11-2026, fantasma 2) ──
     #
@@ -507,7 +513,6 @@ def _ai_summarize(text: str) -> Optional[str]:
 
 # ── Service Desk auto-ticket escalation ──────────────────────────────────────
 def _escalate_to_ticket(db: Session, user, conversation_id: str, query: str, *, force: bool = False, priority: str = "p3_medium") -> dict:
-    from app.models.service_desk import Ticket, TicketStatus, TicketType, TicketPriority
     org_id = _org(user)  # authz guard: lanza 403 si el usuario no tiene organización
     title = (query or _t(db, user, "solicitud_desde_chat")).strip()[:120]
     description = query or _t(db, user, "generado_desde_chat")
@@ -527,6 +532,7 @@ def _escalate_to_ticket(db: Session, user, conversation_id: str, query: str, *, 
     if hasattr(ticket, "number"):
         # Auditoría 22-11-2026 (A35): `SD-{timestamp % 1e6}` colisionaba; la
         # numeración común de tickets (por empresa y tipo).
+        # import tardío: los tests sustituyen `next_ticket_number`
         from app.services.sla_service import next_ticket_number
         ticket.number = next_ticket_number(ticket.ticket_type.value, db, getattr(user, "organization_id", None))
     db.add(ticket)
@@ -537,11 +543,11 @@ def _escalate_to_ticket(db: Session, user, conversation_id: str, query: str, *, 
 # ── Post-call summary (called from queue when a call ends) ───────────────────
 def texto_de_sistema(clave: str, org_id=None, **params) -> str:
     """Texto sin persona delante (tarea en segundo plano): en el idioma de la empresa."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     s = SessionLocal()
-    from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
     _fijar_contexto(s, org_id, "textos de sistema sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         return texto(clave, idioma_de_salida(s, org_id=org_id), **params)
@@ -568,11 +574,11 @@ def summarize_call(call_id: str, organization_id: str) -> None:
     Si no, se queda con un placeholder. Si OPENAI_API_KEY está configurada
     se usa GPT para resumen de calidad; si no, fallback heurístico.
     """
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.services.collaboration._transcription import summarize_text
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import idioma
     db = SessionLocal()
-    from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
     _fijar_contexto(db, organization_id, "resumen de llamada sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         call = db.query(CollaborationCall).filter(CollaborationCall.id == call_id).first()

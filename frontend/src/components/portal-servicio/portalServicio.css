@@ -19,7 +19,7 @@
 }
 .ps-datos dt { color: var(--text-3); }
 .ps-datos dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .ps-datos { grid-template-columns: minmax(0, 1fr); }
   .ps-datos dd { margin-bottom: var(--space-1); }
 }

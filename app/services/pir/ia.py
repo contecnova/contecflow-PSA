@@ -20,6 +20,11 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.service_desk import Ticket
+from app.services.formularios import ia_respuestas, modulos
+from app.services.pir import servicio
+from app.services.pir.plantillas import config
+from app.services.pir.servicio import _json
 
 MODULO_IA = "pir"
 CLASIFICACION = "interno"
@@ -28,7 +33,6 @@ _MAX_CAMPO = 3000
 
 
 def _lista(raw) -> list:
-    from app.services.pir.servicio import _json
     v = _json(raw, [])
     return v if isinstance(v, list) else []
 
@@ -42,7 +46,6 @@ def _corto(v) -> str:
 
 
 def _origen(db: Session, pir) -> list[str]:
-    from app.services.pir import servicio
     o = servicio._origen(db, pir)
     if o is None:
         return []
@@ -58,7 +61,6 @@ def _origen(db: Session, pir) -> list[str]:
 
 
 def _incidencias(db: Session, usuario, pir) -> list[str]:
-    from app.models.service_desk import Ticket
     from app.services import rgpd_tratamiento
     ids = [str(i) for i in _lista(pir.incidencias)]
     if not ids:
@@ -94,9 +96,6 @@ def contexto(db: Session, usuario, pir) -> str:
 
 def proponer(db: Session, usuario, pir_id: str, idioma: Optional[str] = None, todas: bool = False) -> dict:
     """Respuestas propuestas para las preguntas sin responder del cuestionario de la PIR (no guarda nada)."""
-    from app.services.formularios import ia_respuestas, modulos
-    from app.services.pir import servicio
-    from app.services.pir.plantillas import config
     pir = servicio.cargar(db, usuario, pir_id)
     if not servicio.puede_editar(db, usuario, pir):
         raise error(409 if pir.estado not in servicio.ABIERTOS else 403, "pir_no_editable", estado=pir.estado)
@@ -105,6 +104,7 @@ def proponer(db: Session, usuario, pir_id: str, idioma: Optional[str] = None, to
     e = modulos.envio(db, pir.organization_id, servicio.ORIGEN_FRM, pir.id)
     if e is None:
         return {"propuestas": [], "descartadas": 0, "token": None, "propuesta": True}
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     lengua = (idioma or "")[:5] or idioma_de_salida(db, user_id=usuario.id, org_id=pir.organization_id)
     return ia_respuestas.proponer(

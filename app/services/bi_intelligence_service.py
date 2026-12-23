@@ -27,11 +27,18 @@ from app.core import timeutil
 
 logger = logging.getLogger(__name__)
 from app.services.scheduled_reports import execute_report_now, resumen_de_programas
+from app.models.billing_reports import Invoice
+from app.services.analitica.explicar.anomalias import puntuaciones_z
+from app.services.analitica.explicar.proyeccion import proyectar_serie, tendencia
+from app.services.riesgo_de_proyecto import vigentes
+from datetime import date as _date, timedelta as _td
 
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _setting_row(db: Session, key: str, organization_id: Optional[str]) -> Optional[AppSetting]:
@@ -78,7 +85,6 @@ def _month_key(d: date) -> str:
 
 def _facturado_sin_tarifa(db: Session, organization_id: Optional[str], desde: date) -> list:
     """(fecha de emision, base imponible) de las facturas de proyectos sin tarifa por hora."""
-    from app.models.billing_reports import Invoice
     q = (
         db.query(Invoice.issue_date, Invoice.subtotal)
         .outerjoin(Project, Project.id == Invoice.project_id)
@@ -158,7 +164,6 @@ def _month_series(db: Session, organization_id: Optional[str], months_history: i
 
 def _linear_regression_forecast(values: list[float], points_ahead: int) -> list[float]:
     """Tendencia lineal con suelo 0: el cálculo único del motor (F4, `explicar/proyeccion.py`)."""
-    from app.services.analitica.explicar.proyeccion import tendencia
     return tendencia([float(v or 0) for v in values], points_ahead, minimo=0.0)
 
 
@@ -223,7 +228,6 @@ def ml_detect_revenue_anomalies(
     z_threshold: float = 2.0,
 ) -> dict[str, Any]:
     # F4 del motor analítico: el z-score es el cálculo único del motor (`explicar/anomalias.py`).
-    from app.services.analitica.explicar.anomalias import puntuaciones_z
     history = _month_series(db, organization_id, months_history=12)
     values = [float(m["revenue"] or 0) for m in history]
     if len(values) < 3:
@@ -307,12 +311,10 @@ def ml_forecast_prophet(
     def _etiqueta(n: int) -> str:
         if frequency in ("MS", "M"):
             return _next_month_label(last_month, n)
-        from datetime import date as _date, timedelta as _td
         base = _date.fromisoformat(dates[-1]) if dates else datetime.now(timezone.utc).date()
         return (base + _td(days=(7 if frequency.upper().startswith("W") else 1) * n)).isoformat()
 
     if len(values) >= 2:
-        from app.services.analitica.explicar.proyeccion import proyectar_serie
         r = proyectar_serie(values, periods, metodo="prophet", fechas=dates, freq=frequency, suelo=0.0)
         result_periods = [{
             "period": _etiqueta(i),
@@ -415,8 +417,6 @@ def ml_predict_project_overrun_lgbm(
     el nivel, el de la previsión. `engine` dice de dónde sale (`modelo` entrenado de la empresa o
     `heuristica`), o `none` si el proyecto no tiene datos para preverlo.
     """
-    from app.models.project import Project
-    from app.services.riesgo_de_proyecto import vigentes
 
     q = db.query(Project).filter(Project.status == "active")
     if organization_id:
@@ -484,5 +484,5 @@ def publish_kpi_snapshot(organization_id: Optional[str], snapshot: dict[str, Any
         import json as _json
         channel = f"contecflow:bi:kpi:{organization_id or 'global'}"
         r.publish(channel, _json.dumps(snapshot, ensure_ascii=False))
-    except Exception:
+    except Exception:  # motivo: Redis no disponible: se omite la publicacion de KPI
         logger.debug("Skipped KPI snapshot publish — Redis unavailable", exc_info=True)

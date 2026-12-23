@@ -40,6 +40,19 @@ from app.core.codigos_de_error import error_http, desde_valor
 from app.core.topes_de_texto import TextoId, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
 from pydantic import Field
 from app.schemas._fechas import MomentoOpcional
+import re
+from app.core.async_db import run_db
+from app.core.comprobacion_de_produccion import docusign_es_demo
+from app.core.paginacion import Paginacion, paginar
+from app.db.session import publicar_empresa
+from app.models.esign import ESignSigner as _ESignSigner
+from app.services.esign_providers import (
+    adobe_sign_auth_url,
+    adobe_sign_base_url,
+    adobe_sign_exchange_code,
+    docusign_auth_url,
+)
+from app.services.service_desk.ticket_events import como_organizacion
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -142,11 +155,16 @@ def list_envelopes(
     status:      Optional[str] = Query(None, description="Un estado, o `pending` (enviadas y entregadas, como el recuento)"),
     limit:       int           = Query(50, le=MAX_TAMANO_DE_PAGINA),
     page:        int           = Query(1, ge=1),
-    page_size:   int           = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size:   int | None           = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db:          Session       = Depends(get_db),
     current_user: User         = Depends(get_current_user),
 ):
     created_by_id = None if current_user.is_superadmin else current_user.id
+    if page_size:  # PENDIENTE 116: la página en SQL, con su total real
+        corte = paginar(esign_service.consulta_de_envelopes(db, created_by_id=created_by_id, document_id=document_id,
+                                                            status=status), Paginacion(page=page, page_size=page_size))
+        return APIListResponse.ok(items=corte.items, total=corte.total, page=page, page_size=page_size,
+                                  has_more=corte.pagina.offset + len(corte.items) < corte.total)
     items = esign_service.list_envelopes(
         db,
         created_by_id=created_by_id,
@@ -154,7 +172,7 @@ def list_envelopes(
         status=status,
         limit=limit,
     )
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.ok(items=items)
 
 
 @router.post("", response_model=APIResponse[EnvelopeOut], summary="Crear solicitud de firma")
@@ -179,7 +197,6 @@ def create_envelope(
         message=body.message,
     )
     # Attach signers to temp envelope so provider can use them
-    from app.models.esign import ESignSigner as _ESignSigner
     _tmp.signers = [
         _ESignSigner(name=s.name, email=s.email, routing_order=s.routing_order)
         for s in body.signers
@@ -406,7 +423,6 @@ async def docusign_webhook(
     DocuSign Connect HMAC-SHA256 signature (``X-DocuSign-Signature-N``) before
     any state is touched; unsigned/invalid requests are rejected.
     """
-    import re
     try:
         body = await request.body()
         payload_str = body.decode("utf-8", errors="replace")
@@ -448,7 +464,6 @@ async def docusign_webhook(
     # Audit #C7: webhook is legitimately async (await request.body() for HMAC
     # verification context). DB ops offloaded to threadpool via run_db so they
     # never block the event loop.
-    from app.core.async_db import run_db
     try:
         env = await run_db(esign_service.get_envelope_by_provider_id, db, provider_id)
         if not env:
@@ -511,8 +526,6 @@ async def _cuerpo_de_adobe(request: Request):
 async def _aplicar_estado_de_adobe(db: Session, request: Request, env, payload, provider_id, raw_status: str,
                                    new_status: str) -> None:
     """Aplica el estado confirmado al sobre, en su empresa, anotado en los webhooks entrantes."""
-    from app.core.async_db import run_db
-    from app.services.service_desk.ticket_events import como_organizacion
     # Audit #C7: same pattern as DocuSign webhook above — offload DB to threadpool.
     try:
         # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
@@ -556,7 +569,6 @@ async def adobe_webhook(
     # Auditoria 2026-11: el client id no es un secreto, asi que el estado del
     # cuerpo no se cree: se lee de la API de Adobe. Si no se puede, 503 y Adobe
     # reintenta; nunca se aplica un estado sin confirmar.
-    from app.core.async_db import run_db
     # Revision multitenant 2026-11b: primero el sobre, y con el la empresa: las
     # credenciales de Adobe con las que se pregunta son las SUYAS. Antes se
     # preguntaba sin empresa y salian las de la primera que las tuviera.
@@ -564,7 +576,9 @@ async def adobe_webhook(
     if not env:
         _logger.warning(f"[eSign] Adobe webhook: agreement {provider_id} no encontrado")
         raise error_http(404, "no_encontrado", detail=f"Agreement {provider_id} no encontrado", que="acuerdo")
-    from app.services.service_desk.ticket_events import como_organizacion
+    # PENDIENTE 106 (22-12-2026): como DocuSign, desde aquí en la empresa del sobre (filtro y RLS); antes solo las
+    # dos llamadas de abajo iban en ella y lo demás seguía en contexto de sistema.
+    await run_db(publicar_empresa, db, env.organization_id)
 
     def _estado_en_su_empresa():
         with como_organizacion(db, env.organization_id):
@@ -602,7 +616,6 @@ def docusign_oauth_authorize(
     Return the DocuSign OAuth authorization URL. Admin opens this URL to grant access.
     After consent DocuSign redirects to /esign/auth/docusign/callback with ?code=...
     """
-    from app.services.esign_providers import docusign_auth_url
     from app.core.config import settings as _s
 
     integration_key = _get_esign_setting(db, current_user, "esign.docusign_integration_key") or _s.DOCUSIGN_INTEGRATION_KEY
@@ -610,7 +623,6 @@ def docusign_oauth_authorize(
         raise error_http(400, "esign_guardar_config_primero", detail="DocuSign integration_key no configurado. Guárdalo en /esign/config primero.", servicio="DocuSign")
 
     # 19-11-2026: sin «demo» por defecto (demo solo fuera de staging/producción).
-    from app.core.comprobacion_de_produccion import docusign_es_demo
     is_demo = docusign_es_demo(_get_esign_setting(db, current_user, "esign.docusign_is_demo"))
     if not _s.FRONTEND_URL:
         raise error_http(500, "frontend_url_no_configurada", detail="FRONTEND_URL no configurado: imposible construir redirect_uri OAuth seguro")
@@ -630,6 +642,7 @@ def docusign_oauth_callback(
     current_user: User = Depends(requiere_capacidad("firma.administrar")),
 ):
     """Exchange authorization code for DocuSign access + refresh tokens and store them."""
+    # import tardío: los tests sustituyen `docusign_exchange_code`
     from app.services.esign_providers import docusign_exchange_code
     from app.services import oauth_state
     from app.core.config import settings as _s
@@ -642,7 +655,6 @@ def docusign_oauth_callback(
     integration_key = _get_esign_setting(db, current_user, "esign.docusign_integration_key") or _s.DOCUSIGN_INTEGRATION_KEY
     secret_key = _get_esign_setting(db, current_user, "esign.docusign_secret_key") or _s.DOCUSIGN_SECRET_KEY
     # 19-11-2026: sin «demo» por defecto (demo solo fuera de staging/producción).
-    from app.core.comprobacion_de_produccion import docusign_es_demo
     is_demo = docusign_es_demo(_get_esign_setting(db, current_user, "esign.docusign_is_demo"))
     if not _s.FRONTEND_URL:
         raise error_http(500, "frontend_url_no_configurada", detail="FRONTEND_URL no configurado: imposible construir redirect_uri OAuth seguro")
@@ -669,7 +681,6 @@ def adobe_oauth_authorize(
     current_user: User = Depends(requiere_capacidad("firma.administrar")),
 ):
     """Return the Adobe Sign OAuth authorization URL."""
-    from app.services.esign_providers import adobe_sign_auth_url, adobe_sign_base_url
     from app.core.config import settings as _s
 
     client_id = _get_esign_setting(db, current_user, "esign.adobe_sign_client_id") or _s.ADOBE_SIGN_CLIENT_ID
@@ -695,7 +706,6 @@ def adobe_oauth_callback(
     current_user: User = Depends(requiere_capacidad("firma.administrar")),
 ):
     """Exchange authorization code for Adobe Sign access + refresh tokens and store them."""
-    from app.services.esign_providers import adobe_sign_base_url, adobe_sign_exchange_code
     from app.services import oauth_state
     from app.core.config import settings as _s
 

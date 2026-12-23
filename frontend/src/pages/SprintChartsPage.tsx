@@ -53,7 +53,7 @@ export default function SprintChartsPage() {
 
   const { data: projects = [] } = useQuery<ProjectItem[]>({
     queryKey: ['projects-list'],
-    queryFn: () => projectsApi.list({}).then(r => r.data ?? []),
+    queryFn: () => projectsApi.opciones(),
   })
 
   const { data: sprints = [] } = useQuery({

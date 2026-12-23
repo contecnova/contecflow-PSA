@@ -53,6 +53,9 @@ from app.models.traduccion import PortalContentTranslation
 from app.services.traduccion import ajustes
 from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, detectar, normalizar
 from app.services.traduccion.servicio import TRADUCIDO, traducir
+from app.models.service_desk import AgentGroupMember, Announcement, ServiceCategory, ServiceItem
+from app.models.user import User, UserRole
+from app.services.traduccion import contenido_del_portal as _auto
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +74,6 @@ class Tipo:
 
     @property
     def modelo(self):
-        from app.models.service_desk import Announcement, ServiceCategory, ServiceItem
         return {"announcement": Announcement, "catalog_category": ServiceCategory,
                 "catalog_service": ServiceItem}[self.clave]
 
@@ -99,7 +101,6 @@ def _es_admin(usuario) -> bool:
 def puede_revisar(db: Session, usuario) -> bool:
     if _es_admin(usuario):
         return True
-    from app.models.service_desk import AgentGroupMember
     from app.services import settings_service as _ss
     grupo = _ss.get_runtime_str(db, "SD_KB_REVIEWER_GROUP_ID", usuario.organization_id)
     return bool(grupo) and db.query(AgentGroupMember.id).filter(
@@ -112,14 +113,12 @@ def exigir_editor(db: Session, usuario) -> None:
 
 
 def revisores(db: Session, org_id: Optional[str]) -> list[str]:
-    from app.models.service_desk import AgentGroupMember
-    from app.models.user import User, UserRole
     from app.services import settings_service as _ss
     grupo = _ss.get_runtime_str(db, "SD_KB_REVIEWER_GROUP_ID", org_id)
     ids = set()
     if grupo:
         ids |= {r[0] for r in db.query(AgentGroupMember.user_id).filter(AgentGroupMember.group_id == grupo).all()}
-    ids |= {r[0] for r in db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True,  # noqa: E712
+    ids |= {r[0] for r in db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True,
                                                    User.organization_id == org_id).all()}
     return sorted(ids)
 
@@ -204,6 +203,7 @@ def listar(db: Session, usuario, clave: str, content_id: str) -> dict:
 
 
 def generar(db: Session, usuario, clave: str, content_id: str, idiomas: Optional[list[str]] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     tipo = tipo_de(clave)
     exigir_editor(db, usuario)
@@ -261,6 +261,7 @@ def _version(db: Session, usuario, tipo: Tipo, content_id: str, idioma: str):
 
 
 def editar(db: Session, usuario, clave: str, content_id: str, idioma: str, campos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     tipo = tipo_de(clave)
     exigir_editor(db, usuario)
@@ -286,6 +287,7 @@ def editar(db: Session, usuario, clave: str, content_id: str, idioma: str, campo
 
 def revisar(db: Session, usuario, clave: str, content_id: str, idioma: str, publicar: bool,
             comentario: Optional[str]) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     tipo = tipo_de(clave)
     obj, v = _version(db, usuario, tipo, content_id, idioma)
@@ -307,6 +309,7 @@ def revisar(db: Session, usuario, clave: str, content_id: str, idioma: str, publ
 
 
 def borrar(db: Session, usuario, clave: str, content_id: str, idioma: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     tipo = tipo_de(clave)
     exigir_editor(db, usuario)
@@ -331,7 +334,7 @@ def resumen(db: Session, usuario) -> dict:
     filas = []
     for tipo in TIPOS.values():
         m = tipo.modelo
-        q = db.query(m).filter(m.is_active == True)  # noqa: E712
+        q = db.query(m).filter(m.is_active == True)
         if org:
             q = q.filter(m.organization_id == org)
         for obj in q.all():
@@ -417,7 +420,6 @@ def localizar_para_el_portal(db: Session, org_id: Optional[str], clave: str, ele
                              hijos: Optional[str] = None) -> list[dict]:
     """Versiones publicadas en `idioma`; lo que no tenga, traduccion automatica
     (cache, marcada) en una sola llamada. Nunca lanza."""
-    from app.services.traduccion import contenido_del_portal as _auto
     destino = normalizar(idioma)
     if not destino or not elementos:
         return elementos

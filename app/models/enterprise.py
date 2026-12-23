@@ -54,8 +54,9 @@ class AuditLog(Base):
     new_values  = Column(Text, nullable=True)   # JSON of changed fields after
     metadata_   = Column("metadata", Text, nullable=True)  # extra context JSON
 
-    # When
-    created_at  = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    # When. PENDIENTE 148 (migración 386): columna de partición en PostgreSQL (`app/db/particiones.py`), NOT NULL; la
+    # clave primaria allí es `(id, created_at)`, el ORM sigue identificando por `id` (`encadenar` la rellena siempre).
+    created_at  = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
     # Cadena a prueba de manipulación (revisión 2026-11): ver app/db/cadena_auditoria.py
     seq          = Column(BigInteger, nullable=True)
@@ -72,20 +73,38 @@ class AuditLog(Base):
 
 @_sa_event.listens_for(AuditLog, "before_insert")
 def _encadenar_auditoria(mapper, connection, target) -> None:
+    # import tardío: ciclo con app.db.cadena_auditoria
     from app.db.cadena_auditoria import encadenar
     encadenar(connection, target)
 
 
 @_sa_event.listens_for(_SesionBase, "after_flush")
 def _olvidar_cabezas_de_auditoria(session, flush_context) -> None:
+    # import tardío: ciclo con app.db.cadena_auditoria
     from app.db.cadena_auditoria import olvidar_cabezas
     olvidar_cabezas(session)
 
 
 @_sa_event.listens_for(_SesionBase, "before_flush")
 def _olvidar_cabezas_antes(session, flush_context, instances) -> None:
+    # import tardío: ciclo con app.db.cadena_auditoria
     from app.db.cadena_auditoria import olvidar_cabezas
     olvidar_cabezas(session)
+
+
+@_sa_event.listens_for(_SesionBase, "before_commit")
+def _encadenar_al_confirmar(session) -> None:
+    """PENDIENTE 128: las filas de auditoría de la transacción se encadenan justo antes del commit."""
+    # import tardío: ciclo con app.db.cadena_auditoria
+    from app.db.cadena_auditoria import encadenar_pendientes
+    encadenar_pendientes(session)
+
+
+@_sa_event.listens_for(_SesionBase, "after_rollback")
+def _descartar_auditoria_pendiente(session) -> None:
+    # import tardío: ciclo con app.db.cadena_auditoria
+    from app.db.cadena_auditoria import descartar_pendientes
+    descartar_pendientes(session)
 
 
 class PuntoDeControlDeLaCadena(Base):
@@ -339,7 +358,7 @@ class SSOConfig(Base):
 # D-28 resto (01-12-2026, migración 252): `notifications` es la bandeja común de avisos y alertas
 # (`app/models/avisos.py`, herencia de una sola tabla). `Notification` son las filas de la campana
 # (`canal = "general"`); `NotificationType` vive en `avisos` y se reexporta aquí con el mismo nombre.
-from app.models.avisos import Aviso, NotificationType  # noqa: E402,F401
+from app.models.avisos import Aviso, NotificationType  # noqa: F401
 
 
 class Notification(Aviso):

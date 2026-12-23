@@ -16,6 +16,9 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.documentos.comun import RECURSO, auditar
+from app.services.documentos import fichas
+from app.services.documentos.fichas import entrada
+from sqlalchemy import and_, select
 
 #: PENDIENTE 40 (09-12-2026): ya no hay lista fija de entidades enlazables aquí. Cada modelo declara su ficha
 #: (`__ficha__ = Ficha(...)`, `app/models/fichas.py`) y `documentos/fichas.registro()` las descubre.
@@ -31,7 +34,7 @@ def de_la_ficha(entidad: str, entidad_id: str):
     D-27 (docs/DOCUMENTOS.md §28): solo documentos del gestor; los propiedad de un módulo (p. ej. los
     documentos del portal del cliente, enlazados al proyecto) los lee su módulo
     (`app/services/documentos/adjuntos.enlazado`)."""
-    from sqlalchemy import and_, select
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document, DocumentoEnlace
     return and_(Document.modulo.is_(None), Document.id.in_(select(DocumentoEnlace.documento_id).where(
         DocumentoEnlace.entidad == entidad, DocumentoEnlace.entidad_id == entidad_id,
@@ -39,7 +42,6 @@ def de_la_ficha(entidad: str, entidad_id: str):
 
 
 def _modelo(entidad: str):
-    from app.services.documentos.fichas import entrada
     return entrada(entidad).modelo
 
 
@@ -63,6 +65,7 @@ def asegurar(db, doc, entidad: str, entidad_id: str, usuario=None):
 
     El enlace es SIEMPRE de la empresa del documento (si aún no la tiene, se guarda antes para que
     la sesión la selle) y entra en `doc.enlaces`, así que se lee al momento (`ficha_de`)."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoEnlace
     _modelo(entidad)   # 422 si no es una ficha declarada
     entidad_id = str(entidad_id)
@@ -107,8 +110,8 @@ def fichas_de(doc) -> dict:
 
 def listar(db, doc) -> list[dict]:
     """Los enlaces con la etiqueta «código · nombre» de la ficha (nunca su id a la vista) y la ruta de su pantalla."""
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoEnlace
-    from app.services.documentos import fichas
     filas = db.query(DocumentoEnlace).filter(DocumentoEnlace.organization_id == doc.organization_id,
                                              DocumentoEnlace.documento_id == doc.id).all()
     por_clase: dict = {}
@@ -123,6 +126,7 @@ def listar(db, doc) -> list[dict]:
 
 
 def enlazar(db, usuario, doc, entidad: str, entidad_id: str) -> dict:
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoEnlace
     validar_ficha(db, entidad, entidad_id, doc.organization_id)
     if db.query(DocumentoEnlace.id).filter(DocumentoEnlace.documento_id == doc.id, DocumentoEnlace.entidad == entidad,
@@ -136,6 +140,7 @@ def enlazar(db, usuario, doc, entidad: str, entidad_id: str) -> dict:
 
 
 def desenlazar(db, usuario, doc, enlace_id: str) -> None:
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import DocumentoEnlace
     e = db.query(DocumentoEnlace).filter(DocumentoEnlace.id == enlace_id, DocumentoEnlace.documento_id == doc.id).first()
     if e is None:

@@ -41,7 +41,7 @@ Marta sale en la lista. Dale la contraseña en persona o por teléfono y pídele
 
 Deja de poder entrar al momento y se conserva todo lo que hizo. Si vuelve, pulsa {{settings_sections.activar}}: sus equipos y licencias hay que dárselos otra vez.
 
-> [!ojo] {{common.delete}} no se puede deshacer. Úsalo solo con un alta hecha por error; para quien se va, {{settings_sections.desactivar}}.
+> [!ojo] {{common.delete}} no se puede deshacer y por eso no está a la vista: está en el botón «…» de la fila. Úsalo solo con un alta hecha por error; para quien se va, {{settings_sections.desactivar}}.
 
 ## {{ajustes.s_roles}}: cerrar lo que no usa alguien
 

@@ -6,6 +6,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
+from app.core import dinero
 from app.models.billing_reports import Invoice
 from app.models.billing_reports import InvoiceStatus
 from app.models.client_portal import ClientMessage
@@ -19,6 +20,11 @@ from app.services.client_portal_service.autenticacion import (
     decode_portal_share_claims,
 )
 from app.core.codigos_de_error import ErrorConCodigo
+from app.db.session import exigir_organizacion_activa, publicar_empresa
+from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+from app.models.user import User
+from app.services.textos_de_salida import texto
+from datetime import timedelta
 
 
 # ── Invoices ──────────────────────────────────────────────────────────────────
@@ -43,7 +49,8 @@ def list_client_invoices(status: Optional[str], current_client, db: Session) -> 
     return [{
         "id": i.id, "number": i.number, "project_id": i.project_id,
         "client_name": i.client_name, "status": i.status.value if hasattr(i.status, "value") else str(i.status),
-        "subtotal": i.subtotal, "tax_amount": i.tax_amount, "total": i.total,
+        "subtotal": dinero.a_float(i.subtotal), "tax_amount": dinero.a_float(i.tax_amount),
+        "total": dinero.a_float(i.total),   # PENDIENTE 105: Decimal → número JSON
         "currency": i.currency,
         "issue_date": str(i.issue_date) if i.issue_date else None,
         "due_date": str(i.due_date) if i.due_date else None,
@@ -80,8 +87,8 @@ def approve_client_invoice(invoice_id: str, approved: bool, reason: str, current
     inv.client_approval_status = "approved" if approved else "rejected"
 
     # 18-11-2026: el asunto lo lee el equipo: en el idioma de la empresa.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     _idioma = idioma_de_salida(db, org_id=getattr(inv, "organization_id", None))
     db.add(ClientMessage(
         project_id=inv.project_id,
@@ -112,8 +119,7 @@ def _aware(d):
 
 
 def create_public_share_link(project_id: str, db: Session, user=None) -> dict:
-    from datetime import timedelta
-    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
@@ -137,13 +143,11 @@ def create_public_share_link(project_id: str, db: Session, user=None) -> dict:
 
 
 def _nombres_de_personas(db: Session, ids: set) -> dict:
-    from app.models.user import User
     return dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
 
 
 def list_public_share_links(db: Session, project_id: Optional[str] = None, incluir_inactivos: bool = False) -> list:
     """Los enlaces de la empresa de la sesión (por defecto, solo los vigentes)."""
-    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
     q = db.query(EnlaceDeEstadoDeProyecto)
     if project_id:
         q = q.filter(EnlaceDeEstadoDeProyecto.project_id == project_id)
@@ -162,7 +166,7 @@ def list_public_share_links(db: Session, project_id: Optional[str] = None, inclu
 
 
 def revoke_public_share_link(db: Session, user, enlace_id: str) -> dict:
-    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     enlace = db.query(EnlaceDeEstadoDeProyecto).filter(EnlaceDeEstadoDeProyecto.id == enlace_id).first()
     if enlace is None:
@@ -176,7 +180,6 @@ def revoke_public_share_link(db: Session, user, enlace_id: str) -> dict:
 
 
 def view_public_project_status(token: str, db: Session) -> dict:
-    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
 
     claims = decode_portal_share_claims(token)
     project_id = (claims or {}).get("project_id")
@@ -193,7 +196,6 @@ def view_public_project_status(token: str, db: Session) -> dict:
     # Segunda auditoría 2026-11 (#10): organización desactivada → 403.
     # Auditoría 22-11-2026 (M8): el enlace firmado ya dice la empresa; desde
     # aquí la sesión filtra por ella (y corta si está desactivada).
-    from app.db.session import exigir_organizacion_activa, publicar_empresa
     if not publicar_empresa(db, getattr(project, "organization_id", None)):
         exigir_organizacion_activa(db, getattr(project, "organization_id", None))
     milestones = db.query(ProjectMilestone).filter(

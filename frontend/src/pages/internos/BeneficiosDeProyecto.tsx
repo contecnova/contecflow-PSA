@@ -126,7 +126,7 @@ export default function BeneficiosDeProyecto() {
   const [editando, setEditando] = useState<Beneficio | null | 'nuevo'>(null)
   const { data: proyectos = [] } = useQuery({
     queryKey: ['projects', 'para-beneficios'],
-    queryFn: () => projectsApi.list().then(r => r.data),
+    queryFn: () => projectsApi.opciones(),
     staleTime: STALE_REFERENCE_DATA_MS,
   })
   const { data: items = [], isLoading } = useQuery({

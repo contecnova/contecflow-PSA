@@ -91,13 +91,13 @@ const st: Record<string, CSSProperties> = {
   divider: { display: 'flex', alignItems: 'center', gap: 12, margin: '4px 0' },
   dividerLine: { flex: 1, height: 1, background: 'var(--surface-4)' },
   dividerText: {
-    fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-4)',
+    fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-3)',
     textTransform: 'uppercase', letterSpacing: '0.1em',
   },
   footer: {
     marginTop: 24, paddingTop: 20,
     borderTop: '1px solid var(--surface-4)',
-    textAlign: 'center', fontSize: 'var(--text-sm)', color: 'var(--text-4)',
+    textAlign: 'center', fontSize: 'var(--text-sm)', color: 'var(--text-3)',
   },
   linkBtn: {
     background: 'none', border: 'none', color: 'var(--accent)',

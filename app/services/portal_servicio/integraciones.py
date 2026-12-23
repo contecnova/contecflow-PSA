@@ -22,6 +22,13 @@ from app.services.analitica.salida.exportar import csv_texto
 from app.models.portal_autoservicio import (EVENTOS_DE_INTEGRACION, TIPOS_DE_INTEGRACION, ClaveApiDelCliente,
                                             IntegracionDelCliente)
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION
+from app.db.contexto_de_tenant import contexto_de_sistema
+from app.models.portal_alertas import AcuseDeAlerta, AlertaDelPortal
+from app.models.portal_autoservicio import PeticionDelPortal
+from app.services.portal_servicio import formacion_informe
+from app.services.textos_de_salida import texto
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +60,7 @@ def listar(db, cliente) -> dict:
 
 
 def crear(db, cliente, tipo: str, nombre: str, url: str, eventos: list[str], secreto: Optional[str]) -> dict:
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
     client_id = _exigir_admin(db, cliente)
     if tipo not in TIPOS_DE_INTEGRACION:
@@ -90,13 +98,13 @@ def probar(db, cliente, clave: str) -> dict:
                                                IntegracionDelCliente.id == clave).first()
     if i is None:
         raise error(404, "no_encontrado", que="integracion")
-    from app.services.textos_de_salida import texto
     ok = _enviar(i, "prueba", texto("ps.integracion.prueba", cliente.language), "", {})
     db.commit()
     return {"ok": ok, "estado": i.ultimo_estado}
 
 
 def _enviar(i: IntegracionDelCliente, evento: str, titulo: str, resumen: str, datos: dict) -> bool:
+    # import tardío: los tests sustituyen `enviar_a_webhook`
     from app.services.entrega_saliente import enviar_a_webhook, mensaje_de_slack, tarjeta_de_teams
     if i.tipo == "teams":
         r = enviar_a_webhook(i.url, tarjeta_de_teams(titulo, resumen), campo="url")
@@ -122,7 +130,7 @@ def notificar(db, org: str, client_id: str, evento: str, *, titulo: str, resumen
                                                         IntegracionDelCliente.activa.is_(True)).all():
             if evento in (i.eventos or EVENTOS_DE_INTEGRACION):
                 n += 1 if _enviar(i, evento, titulo, resumen, datos) else 0
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("integraciones del cliente %s: no se pudo avisar de %s", client_id, evento, exc_info=True)
     return n
 
@@ -160,7 +168,6 @@ def revocar_clave(db, cliente, clave: str) -> dict:
 
 def cliente_por_clave(db, secreta: str) -> ClaveApiDelCliente:
     """La clave de API activa (401 `portal_api_clave_no_valida` si no). Sin sesión: contexto de sistema."""
-    from app.db.contexto_de_tenant import contexto_de_sistema
     with contexto_de_sistema(db, "portal: clave de API del cliente"):
         k = db.query(ClaveApiDelCliente).filter(ClaveApiDelCliente.huella == _huella(secreta or ""),
                                                 ClaveApiDelCliente.revocada_at.is_(None)).first()
@@ -173,15 +180,11 @@ def cliente_por_clave(db, secreta: str) -> ClaveApiDelCliente:
 
 def exportar(db, org: str, client_id: str, formato: str = "json"):
     """Datos de la cuenta para su BI: peticiones, alertas (acuses agregados) y formación (sin datos de terceros)."""
-    from app.services.portal_servicio import formacion_informe
-    from app.models.portal_alertas import AcuseDeAlerta, AlertaDelPortal
-    from app.models.portal_autoservicio import PeticionDelPortal
-    from sqlalchemy import func
     peticiones = [{"codigo": p.codigo, "tipo": p.tipo, "titulo": p.titulo, "estado": p.estado,
                    "creada": comun.iso(p.created_at), "resuelta": comun.iso(p.resuelto_at)}
                   for p in db.query(PeticionDelPortal).filter(PeticionDelPortal.organization_id == org,
                                                               PeticionDelPortal.client_id == client_id)
-                  .order_by(PeticionDelPortal.created_at.desc()).limit(5000)]
+                  .order_by(PeticionDelPortal.created_at.desc()).limit(MAX_EXPORTACION_POR_PETICION)]
     alertas = [{"codigo": c, "tipo": t, "gravedad": g, "publicada": comun.iso(p), "destinatarios": n, "leidas": lei,
                 "aplicadas": apl}
                for c, t, g, p, n, lei, apl in db.query(
@@ -190,7 +193,7 @@ def exportar(db, org: str, client_id: str, formato: str = "json"):
                .join(AcuseDeAlerta, AcuseDeAlerta.alerta_id == AlertaDelPortal.id)
                .filter(AcuseDeAlerta.organization_id == org, AcuseDeAlerta.client_id == client_id)
                .group_by(AlertaDelPortal.codigo, AlertaDelPortal.tipo, AlertaDelPortal.gravedad,
-                         AlertaDelPortal.publicado_at).limit(5000)]
+                         AlertaDelPortal.publicado_at).limit(MAX_EXPORTACION_POR_PETICION)]
     formacion = formacion_informe.por_curso(db, org, client_id)
     datos = {"peticiones": peticiones, "alertas": alertas, "formacion": formacion}
     if formato != "csv":

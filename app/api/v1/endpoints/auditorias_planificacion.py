@@ -23,6 +23,7 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.auditorias import escalado, lpa, planificacion
 from app.core.topes_de_texto import TextoId, TextoNombre
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
 
 router = APIRouter()
 
@@ -265,7 +266,7 @@ def borrar_regla(regla_id: str, db: Session = Depends(get_db),
 
 @router.get("/escalados", summary="Registro de escalados")
 def listar_escalados(solo_abiertos: bool = False, evento: Optional[str] = Query(None, max_length=40),
-                     limite: int = Query(500, ge=1, le=2000), db: Session = Depends(get_db),
+                     limite: int = Query(500, ge=1, le=MAX_LISTA_SIN_PAGINAR), db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("auditorias.gestionar"))):
     return _ok(escalado.listar_escalados(db, current_user, solo_abiertos=solo_abiertos, evento=evento, limite=limite))
 

@@ -20,6 +20,14 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cmdb_software.riesgo import calculo as calc
+from app.models.cmdb_software import SoftwareInstance, VulnerabilityFinding
+from app.models.epics import SavedFilter
+from app.models.service_desk.cmdb import ConfigurationItem
+from app.services.cmdb_software import catalogo as cat
+from app.services.cmdb_software.correlacion import reevaluar
+from app.services.cmdb_software.gestion import serializar
+from app.services.vistas_guardadas import AMBITO_CMDB_SOFTWARE, config_de, poner_config
+from sqlalchemy import or_
 
 SUPERFICIES = ("internal", "internet", "container", "cloud_vm", "serverless")
 PUERTOS_PUBLICOS = {21, 22, 23, 25, 53, 80, 110, 143, 389, 443, 445, 465, 587, 993, 995, 1433, 1521, 2375, 3000,
@@ -38,7 +46,6 @@ def _media(valores: list[float]) -> Optional[float]:
 
 
 def metricas(db: Session, org, tipo: Optional[str], id_: Optional[str], dias: int = 90) -> dict:
-    from app.models.cmdb_software import VulnerabilityFinding
     tipo, id_ = calc.comprobar_ambito(tipo, id_)
     dias = max(1, min(int(dias or 90), 3650))
     ctx = calc.contexto(db, org)
@@ -210,7 +217,6 @@ def _agrupar_por_activo(ctx, lista: list) -> list[dict]:
 
 def _pagina_de_hallazgos(db: Session, org, lista: list, pagina: int, por_pagina: int) -> dict:
     """Hallazgos sueltos de más a menos riesgo, serializados solo los de la página."""
-    from app.services.cmdb_software.gestion import serializar
     lista = sorted(lista, key=lambda h: (-h.r, -(h.f.priority_score or 0)))
     trozo = lista[(pagina - 1) * por_pagina: pagina * por_pagina]
     items = []
@@ -251,9 +257,6 @@ def ip_publica(ip: Optional[str]) -> bool:
 
 def detectar_exposicion(db: Session, org, usuario=None) -> dict:
     """Puertos públicos en IP pública → `internet` (`exposure_source = ports`). No pisa lo manual ni el CI."""
-    from app.models.cmdb_software import SoftwareInstance
-    from app.models.service_desk.cmdb import ConfigurationItem
-    from app.services.cmdb_software.correlacion import reevaluar
     instancias = calc._q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True),
                                                           SoftwareInstance.status != "retired").all()
     cis = {c.id: c for c in calc._q(db, ConfigurationItem, org).filter(
@@ -285,9 +288,6 @@ def detectar_exposicion(db: Session, org, usuario=None) -> dict:
 
 def marcar_ci(db: Session, org, ci_id: str, exposicion: Optional[str], usuario=None) -> dict:
     """Marca la exposición del CI (`attributes.exposure`) y la aplica a sus instancias."""
-    from app.models.cmdb_software import SoftwareInstance
-    from app.services.cmdb_software import catalogo as cat
-    from app.services.cmdb_software.correlacion import reevaluar
     if exposicion not in (None, "", *EXPOSICIONES):
         raise error(422, "swr_exposicion_no_valida", valor=exposicion)
     ci = cat.ci(db, org, ci_id)
@@ -319,15 +319,12 @@ def marcar_ci(db: Session, org, ci_id: str, exposicion: Optional[str], usuario=N
 # `created_by` y compartir, `is_shared`. Misma API y misma respuesta que antes.
 
 def _vistas_q(db, org):
-    from app.models.epics import SavedFilter
-    from app.services.vistas_guardadas import AMBITO_CMDB_SOFTWARE
     q = db.query(SavedFilter).filter(SavedFilter.entity_type == AMBITO_CMDB_SOFTWARE,
                                      SavedFilter.is_active.is_(True))
     return q.filter(SavedFilter.organization_id == org) if org else q
 
 
 def _vista_dict(v, usuario_id) -> dict:
-    from app.services.vistas_guardadas import config_de
     cfg = config_de(v)
     filtros = cfg.get("filters")
     columnas = cfg.get("columns")
@@ -338,8 +335,6 @@ def _vista_dict(v, usuario_id) -> dict:
 
 
 def vistas(db: Session, org, usuario) -> list[dict]:
-    from sqlalchemy import or_
-    from app.models.epics import SavedFilter
     filas = (_vistas_q(db, org)
              .filter(or_(SavedFilter.created_by == usuario.id, SavedFilter.is_shared.is_(True)))
              .order_by(SavedFilter.name).all())
@@ -390,7 +385,6 @@ def _validar_vista(d: dict) -> dict:
 
 
 def _aplicar_vista(v, datos: dict) -> None:
-    from app.services.vistas_guardadas import config_de, poner_config
     cfg = config_de(v)
     for k, val in datos.items():
         if k == "name":
@@ -403,7 +397,6 @@ def _aplicar_vista(v, datos: dict) -> None:
 
 
 def vista(db, org, id_):
-    from app.models.epics import SavedFilter
     v = _vistas_q(db, org).filter(SavedFilter.id == id_).first() if id_ else None
     if v is None:
         raise error(404, "swr_vista_no_encontrada")
@@ -411,8 +404,6 @@ def vista(db, org, id_):
 
 
 def crear_vista(db: Session, org, datos: dict, usuario) -> dict:
-    from app.models.epics import SavedFilter
-    from app.services.vistas_guardadas import AMBITO_CMDB_SOFTWARE
     if "name" not in datos:
         raise error(422, "sw_nombre_obligatorio")
     v = SavedFilter(organization_id=org, entity_type=AMBITO_CMDB_SOFTWARE, nql_query="", is_active=True,

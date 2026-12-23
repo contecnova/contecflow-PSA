@@ -12,6 +12,8 @@ from app.models.ai_chat import (
 from app.models.project import Project
 from app.models.user import User
 from dataclasses import dataclass
+from app.models.service_desk import Ticket
+from app.services.ml_features import carga_del_equipo, extract_project_features
 
 _log = logging.getLogger(__name__)
 
@@ -255,7 +257,6 @@ def list_predictions(db: Session, severity=None, prediction_type=None, only_unac
 
 def _nombres_de_entidades(db: Session, preds: list) -> dict:
     """Nombre legible de cada entidad (una consulta por tipo, no por fila)."""
-    from app.models.service_desk import Ticket
     fuentes = {
         "project": (Project, lambda x: x.name),
         "user": (User, lambda x: x.full_name),
@@ -287,7 +288,6 @@ def get_overrun_prediction_data(db: Session, project_id: str) -> dict:
     ``cost_amount`` correctamente). Ahora delegamos en la fuente canónica
     de features ML y solo añadimos ``project`` ORM object como conveniencia.
     """
-    from app.services.ml_features import carga_del_equipo, extract_project_features
 
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:

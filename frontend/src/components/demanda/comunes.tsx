@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Input, StatusBadge, Textarea } from '../ui'
 import { demandaApi, type CatalogoDeDemanda, type EstadoDeDemanda, type EstadoSla, type TextoI18n } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
+import { useAuth } from '../../context/AuthContext'
 import './demanda.css'
 
 type T = ReturnType<typeof useAppT>
@@ -17,7 +18,10 @@ export const CATALOGO_VACIO: CatalogoDeDemanda = {
 
 /** `GET /demand/catalog` (opciones de los desplegables); con fallo, listas vacías. */
 export function useCatalogoDemanda(): CatalogoDeDemanda {
-  const { data } = useQuery({ queryKey: ['demand-catalog'], queryFn: demandaApi.catalogo, staleTime: 60_000 })
+  // PENDIENTE 132: la ruta pide `demanda.config`; sin ella daba 403 en cada visita a Demanda (rol employee en el e2e)
+  // y se quedaba con las listas vacías igualmente.
+  const { puede } = useAuth()
+  const { data } = useQuery({ queryKey: ['demand-catalog'], queryFn: demandaApi.catalogo, staleTime: 60_000, enabled: puede('demanda.config') })
   return { ...CATALOGO_VACIO, ...(data || {}) }
 }
 

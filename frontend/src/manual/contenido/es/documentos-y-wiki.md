@@ -80,6 +80,8 @@ Abre la [Búsqueda](app:/search) y escribe dos letras o más. Salen proyectos, t
 |---|---|
 | {{documentos.sin_carpetas}} | No tienes acceso a ninguna. Pídeselo a dirección |
 | No te deja subir a una carpeta | Solo puedes leerla. Elige otra o pide permiso para escribir |
+| «El antivirus ha bloqueado el archivo» | El fichero lleva algo dañino y no se ha guardado. No lo reenvíes: avisa a soporte |
+| «El antivirus no está disponible ahora» | No se ha guardado. Prueba en unos minutos; si sigue, avisa a soporte |
 | El documento está reservado | Lo está cambiando otra persona. Espera o pídele que lo libere |
 | Lo descargado lleva tu nombre | Es confidencial: se marca a propósito. No lo reenvíes |
 | {{documentos.ia_no_permitida_titulo}} | Es demasiado delicado para la IA. Léelo tú |

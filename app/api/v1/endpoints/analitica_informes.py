@@ -23,6 +23,8 @@ from app.services.analitica import informes
 from app.services.formato_regional import idioma_en_curso
 from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
 from app.core.topes_de_texto import TextoNombre
+from app.api.descargas import respuesta_de_descarga
+from app.services.bi_governance_service import registrar_acceso
 
 router = APIRouter()
 
@@ -101,7 +103,6 @@ def _registrar_acceso(db: Session, request: Request, usuario: User, ficha: dict,
     01-12-2026: al retirar `/reports/*` nadie llamaba ya a `registrar_acceso`, y la pantalla de
     accesos BI (`/bi/governance/audit/access`) se quedó vacía. Con el nombre legible, nunca el id.
     """
-    from app.services.bi_governance_service import registrar_acceso
     registrar_acceso(db, request, usuario, "report", str(ficha.get("clave") or ficha.get("id") or ""), accion,
                      etiqueta=ficha.get("nombre") or None)
 
@@ -121,7 +122,6 @@ def exportar_informe(clave: str, request: Request, formato: Literal["csv", "xlsx
                      current_user: User = Depends(requiere_capacidad("analitica.metricas")),
                      _uso: User = Depends(requiere_capacidad("informes.usar")),
                      _exportar: User = Depends(requiere_capacidad("exportar.usar"))):
-    from app.api.descargas import respuesta_de_descarga
     idioma = _idioma(request)
     descarga = informes.exportar_informe(db, current_user, clave, formato, idioma=idioma)
     _registrar_acceso(db, request, current_user, informes.obtener(db, current_user, clave, idioma=idioma), "export")

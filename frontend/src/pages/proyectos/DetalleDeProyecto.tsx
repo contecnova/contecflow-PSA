@@ -13,10 +13,12 @@ import {
 } from '../../components/ui'
 import { FolderOpen, Pencil, Lightbulb, Coins, Clock, CalendarDays, MessageSquare } from 'lucide-react'
 import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
-import { fmtDate, fmtCurrency, extractErr } from '../../utils/helpers'
+import { fmtDate, fmtCurrency, extractErr, fmtFijo } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import type { ProjectSummary, ProjectDetail, FeatureRequest, RespondForm, RespondBody } from './compartido'
+import { ETIQUETA_DE_RIESGO, estaTerminado } from './compartido'
+import ProjectRiskBadge from '../../components/ui/ProjectRiskBadge'
 import { etiquetaDeCodigo } from '../../lib/legible'
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import FasesDeProyecto from './FasesDeProyecto'
@@ -66,7 +68,19 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
     <Modal open={open} onClose={onClose} title={detail.name} size="lg">
       {/* Badges */}
       <div className="prj-fila-etiquetas">
-        <Badge label={detail.status} display={undefined} _color={undefined} /><Badge label={detail.risk_level} display={undefined} _color={undefined} /><Badge label={detail.project_type}><EtiquetaDeCatalogo catalogo="project-types" clave={detail.project_type} /></Badge>
+        <Badge label={detail.status} display={undefined} _color={undefined} />
+        {!estaTerminado(detail.status) && detail.risk_level && (
+          <Badge label={detail.risk_level} display={ETIQUETA_DE_RIESGO[detail.risk_level] ? traducir(ETIQUETA_DE_RIESGO[detail.risk_level]) : undefined} _color={undefined} />
+        )}
+        <Badge label={detail.project_type}><EtiquetaDeCatalogo catalogo="project-types" clave={detail.project_type} /></Badge>
+        {/* PENDIENTE 109: la previsión de desvío del modelo (CPI/SPI) sale aquí, con su nombre, y no en cada tarjeta
+            (allí chocaba con el riesgo del proyecto y costaba una petición por tarjeta). */}
+        {!estaTerminado(detail.status) && (
+          <span className="prj-fila-etiquetas">
+            <span className="ds-muted">{traducir('proyectos_ui.prevision_desvio')}</span>
+            <ProjectRiskBadge projectId={project.id} hasData={(project.task_count ?? project.team_size ?? 1) > 0} />
+          </span>
+        )}
       </div>
 
       {/* Tab bar */}
@@ -84,7 +98,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
               { label: traducir('proyectos_ui.departamento'),  value: detail.department || '—' },
               { label: traducir('proyectos_ui.inicio'),        value: fmtDate(detail.start_date) },
               { label: traducir('proyectos_ui.fin_planificado'),   value: fmtDate(detail.end_date_planned) },
-              { label: traducir('proyectos_ui.col_progreso'),      value: `${detail.progress_pct?.toFixed(0) ?? 0}%` },
+              { label: traducir('proyectos_ui.col_progreso'),      value: `${fmtFijo(detail.progress_pct ?? 0, 0)}%` },
               { label: traducir('proyectos_ui.tareas'),        value: (detail.tasks_total ?? 0) > 0 ? traducir('proyectos_ui.tareas_completadas', { hechas: detail.tasks_done ?? 0, total: detail.tasks_total ?? 0 }) : '—' },
               { label: traducir('proyectos_ui.tab_equipo'),        value: (detail.team_size ?? 0) === 1 ? traducir('proyectos_ui.una_persona') : traducir('proyectos_ui.n_personas', { n: detail.team_size ?? 0 }) },
               { label: traducir('proyectos_ui.col_presupuesto'),   value: detail.budget_amount ? fmtCurrency(detail.budget_amount, fmtMoneda.moneda) : '—' },

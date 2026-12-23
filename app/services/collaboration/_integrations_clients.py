@@ -14,6 +14,9 @@ import httpx
 from app.services.settings_service import outbound_http_timeout
 from app.core.config import settings
 from app.services.textos_de_salida import texto
+from app.core.resumen_de_error import resumen_de_error
+from app.services.integration_credentials_service import CONEXION_COLABORACION, secreto_de_conexion
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +31,6 @@ def _token_for(integration, clave: str = "access_token") -> Optional[str]:
     (`conexion.colaboracion`, `conexion_id` = id de la integración), cifrado con `encrypt_value`."""
     if not integration:
         return None
-    from sqlalchemy.orm import object_session
-    from app.services.integration_credentials_service import CONEXION_COLABORACION, secreto_de_conexion
     db = object_session(integration)
     if db is None:
         return None
@@ -43,7 +44,7 @@ def _token_for(integration, clave: str = "access_token") -> Optional[str]:
 # recibe un aviso en su idioma (una vez, hasta que se vuelva a autorizar).
 
 #: Margen antes de `token_expires_at` en el que ya se refresca.
-MARGEN_DE_REFRESCO = timedelta(seconds=120)
+MARGEN_DE_REFRESCO = timedelta(seconds=settings.INTEGRACIONES_REFRESCO_MARGEN_S)
 MARCA_DE_AUTORIZAR = "requiere_autorizar"
 
 
@@ -58,7 +59,6 @@ def _caduca_ya(integration) -> bool:
 
 def _pedir_autorizacion(integration) -> None:
     """Marca la integración y avisa a quien la creó (solo la primera vez). No lanza."""
-    from sqlalchemy.orm import object_session
     db = object_session(integration)
     if db is None or (integration.config or {}).get(MARCA_DE_AUTORIZAR):
         return
@@ -81,9 +81,12 @@ def _pedir_autorizacion(integration) -> None:
 
 async def _token_vigente(integration, *, forzar: bool = False) -> Optional[str]:
     """El `access_token` vigente; lo refresca si está a punto de caducar (o con `forzar`, tras un 401)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.collaboration.admin import guardar_tokens_de_oauth
     token = _token_for(integration)
     if token and not forzar and not _caduca_ya(integration):
         return token
+    # import tardío: los tests sustituyen `refrescar_tokens`
     from app.services.collaboration._integrations import refrescar_tokens
     refresco = _token_for(integration, "refresh_token")
     datos = await refrescar_tokens(getattr(integration.kind, "value", integration.kind), refresco)
@@ -91,8 +94,6 @@ async def _token_vigente(integration, *, forzar: bool = False) -> Optional[str]:
         _pedir_autorizacion(integration)
         return None
     datos.setdefault("refresh_token", refresco)   # Google no repite el refresh_token
-    from sqlalchemy.orm import object_session
-    from app.services.collaboration.admin import guardar_tokens_de_oauth
     guardar_tokens_de_oauth(object_session(integration), integration.id, datos, integration.organization_id)
     return datos["access_token"]
 
@@ -142,7 +143,7 @@ async def google_calendar_list(
         return await _consultar(integration, url, params)
     except Exception as exc:
         logger.warning("google_calendar_list: excepcion ignorada", exc_info=True)
-        return {"error": str(exc)}
+        return {**resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Google Calendar")}
 
 
 async def m365_calendar_list(
@@ -176,4 +177,4 @@ async def m365_calendar_list(
         return await _consultar(integration, url)
     except Exception as exc:
         logger.warning("m365_calendar_list: excepcion ignorada", exc_info=True)
-        return {"error": str(exc)}
+        return {**resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Microsoft 365")}

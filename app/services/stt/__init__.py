@@ -28,6 +28,7 @@ from app.services.stt.hub_stt import HubSTTProvider
 from app.services.stt.openai_stt import OpenAISTTProvider
 from app.services.stt.whisper_local_stt import WhisperLocalSTTProvider
 from app.core.codigos_de_error import ErrorConCodigo
+import inspect
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def _setting(name: str, default: str = "", db=None, org_id=None) -> str:
             v = get_runtime_str(db, name, org_id)
             if v:
                 return v
-        except Exception:
+        except Exception:  # motivo: ajuste opcional: se usa el valor por defecto
             logger.debug("_setting: fallo best-effort ignorado", exc_info=True)
     return getattr(settings, name, None) or default
 
@@ -101,7 +102,6 @@ def get_stt_provider(name: Optional[str] = None, db=None, org_id=None) -> STTPro
 
 def _accepts_db(cls) -> bool:
     """True if the provider __init__ accepts a ``db`` kwarg (post-migration)."""
-    import inspect
     try:
         return "db" in inspect.signature(cls.__init__).parameters
     except (TypeError, ValueError):

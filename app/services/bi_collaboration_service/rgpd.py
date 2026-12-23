@@ -24,6 +24,9 @@ from sqlalchemy.orm import Session
 
 from app.models.bi_collaboration import DashboardComment
 from app.models.settings import AppSetting
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.models.user import UserOrganizationMembership
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +53,6 @@ def _iso(valor) -> Optional[str]:
 
 def copia(db: Session, user_id: str) -> dict:
     """Sus comentarios y reacciones en paneles de BI (todas sus empresas)."""
-    from app.db.session import sin_filtro_de_tenant
     comentarios: list[dict] = []
     reacciones: list[dict] = []
     with sin_filtro_de_tenant(db):
@@ -74,7 +76,6 @@ def copia(db: Session, user_id: str) -> dict:
 
 def _empresas_de_la_persona(db: Session, user) -> set:
     """Las empresas de la persona: la de su ficha y las de sus pertenencias (sin vacías)."""
-    from app.models.user import UserOrganizationMembership
     suyas = {o for (o,) in db.query(UserOrganizationMembership.organization_id).filter(
         UserOrganizationMembership.user_id == user.id).all()}
     suyas.add(getattr(user, "organization_id", None))
@@ -83,7 +84,6 @@ def _empresas_de_la_persona(db: Session, user) -> set:
 
 def _tachar_comentarios_de_tabla(db: Session, user, nombre: str, suyas: set, informe: dict) -> None:
     """`dashboard_comments`: tacha texto y autor (bajo bloqueo legal solo quita el autor) y el «resuelto por»."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     bloqueos: dict = {}
 
     def bloqueado(obj) -> bool:
@@ -157,7 +157,6 @@ def _quitar_reacciones(db: Session, user, informe: dict) -> None:
 
 def suprimir(db: Session, user) -> dict:
     """Tacha sus comentarios de panel y quita sus reacciones. No confirma."""
-    from app.db.session import sin_filtro_de_tenant
     informe = {"comentarios": 0, "reacciones": 0, "held": 0}
     nombre = (user.full_name or "").strip()
     with sin_filtro_de_tenant(db):

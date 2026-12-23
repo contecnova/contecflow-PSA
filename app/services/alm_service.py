@@ -22,6 +22,34 @@ from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
 from app.core.codigos_de_error import error
 from app.models.enterprise import Subcontractor
+from app.core.config import settings
+from app.models.alm import ALMActa
+from app.models.clients import Client, ClientLicenseLink
+from app.models.project import Project
+from app.services.alm_asignaciones import (
+    asientos_usados,
+    asignacion_vigente_de_activo,
+    asignar,
+    liberar,
+    nombre_de_titular,
+    nombres_de_titulares,
+    registrar_evento,
+    serializar,
+)
+from app.services.alm_ciclo_de_vida import acciones_posibles, anotar, aplicar_con_historial, exigir_ci
+from app.services.alm_costes import en_moneda_de_empresa
+from app.services.currency_rates_service import TablaDeTipos
+from app.services.enterprise_service.subcontratas import serialize_subcontractor
+from app.services.proveedores import terceros
+from app.services.proveedores.terceros import (
+    CAMPOS_DE_FABRICANTE,
+    CAMPOS_DE_FICHA,
+    filtro_de_rol,
+    quitar_rol,
+    tiene_rol,
+)
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +135,6 @@ def _clientes_vinculados(db: Session, enlace, columna: str, ids: list) -> dict:
     mas 1 por cliente enlazado; un listado de 50 licencias con un cliente cada
     una hacia 100 consultas solo para esto.
     """
-    from app.models.clients import Client
 
     resultado: dict = {i: [] for i in ids}
     if not ids:
@@ -127,7 +154,6 @@ def _clientes_vinculados(db: Session, enlace, columna: str, ids: list) -> dict:
 
 
 def clientes_de_licencias(ids: list, db: Session) -> dict:
-    from app.models.clients import ClientLicenseLink
     return _clientes_vinculados(db, ClientLicenseLink, "license_id", ids)
 
 
@@ -140,8 +166,6 @@ def clientes_de_contratos(ids: list, db: Session) -> dict:
     licencias del contrato (`client_license_links`, desde la ficha del cliente) y el cliente de su proyecto.
     Dos consultas para toda la página, sin repetidos.
     """
-    from app.models.clients import Client, ClientLicenseLink
-    from app.models.project import Project
     resultado: dict = {i: [] for i in ids}
     if not ids:
         return resultado
@@ -186,7 +210,6 @@ from app.services.textos_de_salida import texto
 def serialize_vendor(v: Subcontractor, contratos: Optional[dict] = None) -> dict[str, Any]:
     """El fabricante es la ficha única de tercero (D-19): la misma forma que en Proveedores
     (`serialize_subcontractor`) más `contracts_count` (sus contratos de ALM activos)."""
-    from app.services.enterprise_service.subcontratas import serialize_subcontractor
     salida = serialize_subcontractor(v)
     salida["contracts_count"] = (contratos or {}).get(v.id, 0)
     return salida
@@ -198,7 +221,7 @@ def _contratos_por_fabricante(db: Session, ids: list) -> dict:
         return {}
     # TenantSession: la sesión acota por empresa.
     return dict(db.query(ALMContract.vendor_id, func.count(ALMContract.id))
-                .filter(ALMContract.vendor_id.in_(ids), ALMContract.is_active == True)  # noqa: E712
+                .filter(ALMContract.vendor_id.in_(ids), ALMContract.is_active == True)
                 .group_by(ALMContract.vendor_id).all())
 
 
@@ -251,9 +274,6 @@ def serialize_asset(a: ALMAsset, nombres: Optional[dict] = None) -> dict[str, An
     ``nombres``: {(tipo, id): nombre} ya resuelto en lote por el listado
     (`alm_asignaciones.nombres_de_titulares`); sin él, se consulta este titular.
     """
-    from sqlalchemy.orm import object_session
-    from app.services.alm_asignaciones import nombre_de_titular
-    from app.services.alm_ciclo_de_vida import acciones_posibles
     out = AssetSerializer(a).to_dict()
     clave = (out.get("holder_type"), out.get("holder_id"))
     if nombres is not None:
@@ -270,8 +290,8 @@ def serialize_asset(a: ALMAsset, nombres: Optional[dict] = None) -> dict[str, An
 def get_alm_dashboard(db: Session) -> dict:
 
     today = timeutil.today()
-    in_60 = today + timedelta(days=60)
-    in_90 = today + timedelta(days=90)
+    in_60 = today + timedelta(days=settings.ALM_VENCIMIENTO_CORTO_DIAS)
+    in_90 = today + timedelta(days=settings.ALM_VENCIMIENTO_LARGO_DIAS)
 
     total_contracts   = db.query(ALMContract).filter(ALMContract.status == "active", ALMContract.is_active == True).count()
     expiring_soon     = db.query(ALMContract).filter(
@@ -294,7 +314,6 @@ def get_alm_dashboard(db: Session) -> dict:
         ALMAsset.warranty_expiry >= today,
         ALMAsset.is_active == True,
     ).count()
-    from app.services.proveedores.terceros import filtro_de_rol
     # TenantSession: la sesión acota por empresa.
     total_vendors     = db.query(Subcontractor).filter(Subcontractor.is_active == True,
                                                        filtro_de_rol("fabricante")).count()
@@ -346,19 +365,16 @@ def coste_anual_vigente(db: Session) -> tuple[float, float]:
     - las licencias sin contrato vigente cuentan su cuota.
     """
     hoy = timeutil.today()
-    lics = db.query(ALMLicense).filter(ALMLicense.is_active == True,  # noqa: E712
+    lics = db.query(ALMLicense).filter(ALMLicense.is_active == True,
                                        ALMLicense.status.notin_(("cancelled", "expired"))).all()
     lics = [lic for lic in lics if not (lic.expiry_date and lic.expiry_date < hoy)]
     contratos = {c.id: c for c in db.query(ALMContract).filter(ALMContract.status == "active",
-                                                               ALMContract.is_active == True).all()}  # noqa: E712
+                                                               ALMContract.is_active == True).all()}
     # M2 (auditoría 22-11-2026): cada cuota en la moneda de la empresa con el
     # tipo de hoy (antes se sumaban euros, dólares y libras tal cual). Un tipo
     # que falte se cuenta 1:1 y queda en el `TiposQueFaltan` de quien llama.
     # D-21 (30-11-2026): la conversión es la común de `alm_costes` (la misma que
     # el `amount` de la aprobación de asignaciones).
-    from app.services.currency_rates_service import TablaDeTipos
-    from app.services.settings_service.por_empresa import moneda_de_empresa
-    from app.services.alm_costes import en_moneda_de_empresa
     moneda = moneda_de_empresa(db)
 
     def _en_moneda(importe, de) -> float:
@@ -387,7 +403,6 @@ def coste_anual_vigente(db: Session) -> tuple[float, float]:
 
 
 def _actas_pendientes(db: Session) -> int:
-    from app.models.alm import ALMActa
     return db.query(func.count(ALMActa.id)).filter(ALMActa.status == "pending_signature").scalar() or 0
 
 
@@ -398,15 +413,13 @@ def _actas_pendientes(db: Session) -> int:
 # rol y, si no le queda otro, lo desactiva.
 
 def _ficha(data: dict) -> dict:
-    from app.services.proveedores.terceros import CAMPOS_DE_FABRICANTE, CAMPOS_DE_FICHA
     return {k: v for k, v in data.items() if k in CAMPOS_DE_FICHA + CAMPOS_DE_FABRICANTE}
 
 
 def _fabricante(db: Session, vid: str) -> Subcontractor:
-    from app.services.proveedores.terceros import tiene_rol
     # TenantSession: la sesión acota por empresa.
     v = (db.query(Subcontractor).options(*_CARGA_PROVEEDOR)
-         .filter(Subcontractor.id == vid, Subcontractor.is_active == True).first())  # noqa: E712
+         .filter(Subcontractor.id == vid, Subcontractor.is_active == True).first())
     if v is None or not tiene_rol(v, "fabricante"):
         raise error(404, "no_encontrado", detail="Proveedor no encontrado", que="proveedor")
     return v
@@ -414,11 +427,10 @@ def _fabricante(db: Session, vid: str) -> Subcontractor:
 
 def list_vendors_records(q: Optional[str], category: Optional[str], db: Session,
                          pagina: Optional[Paginacion] = None) -> Pagina:
-    from app.services.proveedores.terceros import filtro_de_rol
 
     # TenantSession: la sesión acota por empresa.
     query = (db.query(Subcontractor).options(*_CARGA_PROVEEDOR)
-             .filter(Subcontractor.is_active == True, filtro_de_rol("fabricante")))  # noqa: E712
+             .filter(Subcontractor.is_active == True, filtro_de_rol("fabricante")))
     if q:
         query = query.filter(_contiene(Subcontractor.name, q))
     if category:
@@ -429,7 +441,6 @@ def list_vendors_records(q: Optional[str], category: Optional[str], db: Session,
 
 
 def create_vendor_record(data: dict, db: Session, actor=None) -> dict:
-    from app.services.proveedores import terceros
 
     datos = _ficha(data)
     v = terceros.buscar_por_nombre(db, datos.get("name") or "")
@@ -438,6 +449,7 @@ def create_vendor_record(data: dict, db: Session, actor=None) -> dict:
     else:
         # Ya es un tercero de la empresa (p. ej., una subcontrata): se le añade el rol, no se repite la ficha.
         if terceros.anadir_rol(v, "fabricante"):
+            # import tardío: los tests sustituyen `audit_log`
             from app.services.audit import audit_log
             audit_log(db, actor, "UPDATE", "subcontractors", v.id, v.name, new_values={"roles": terceros.roles_de(v)})
         terceros.actualizar(db, v, datos, actor, terceros.CAMPOS_DE_FABRICANTE)
@@ -454,7 +466,6 @@ def get_vendor_record(vid: str, db: Session) -> dict:
 
 
 def update_vendor_record(vid: str, data: dict, db: Session, actor=None) -> dict:
-    from app.services.proveedores import terceros
 
     v = _fabricante(db, vid)
     terceros.actualizar(db, v, _ficha(data), actor, terceros.CAMPOS_DE_FICHA + terceros.CAMPOS_DE_FABRICANTE)
@@ -463,8 +474,8 @@ def update_vendor_record(vid: str, data: dict, db: Session, actor=None) -> dict:
 
 
 def delete_vendor_record(vid: str, db: Session, actor=None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.proveedores.terceros import quitar_rol
 
     v = _fabricante(db, vid)
     active_contracts = db.query(func.count(ALMContract.id)).filter(
@@ -704,7 +715,6 @@ def create_license_record(data: dict, db: Session) -> dict:
 
 def get_license_record(lid: str, db: Session) -> dict:
 
-    from app.services.alm_asignaciones import serializar
     lic = db.query(ALMLicense).filter(ALMLicense.id == lid, ALMLicense.is_active == True).first()
     if not lic:
         raise ErrorDeDominio(404, "alm_licencia_no_encontrada")
@@ -728,7 +738,6 @@ def update_license_record(lid: str, data: dict, db: Session) -> dict:
         raise ErrorDeDominio(404)
     clean = _limpiar_licencia(data)
     if clean.get("total_seats") is not None:
-        from app.services.alm_asignaciones import asientos_usados
         metrica = clean.get("metric") or lic.metric
         if metrica not in ("concurrent", "site") and clean["total_seats"] < asientos_usados(db, lic):
             raise ErrorDeDominio(409, "alm_asientos_por_debajo_de_lo_asignado")
@@ -792,10 +801,10 @@ def _parametros_de_asignacion(data: dict) -> dict:
 
 def assign_license_record(lid: str, data: dict, actor, db: Session) -> dict:
     """Asigna la licencia (`alm_asignaciones.asignar`). Acepta el cuerpo nuevo y el anterior."""
-    from app.services.alm_asignaciones import asignar, serializar
     tipo, titular = titular_del_payload(data)
     a = asignar(db, actor=actor, license_id=lid, holder_type=tipo, holder_id=titular,
                 **_parametros_de_asignacion(data))
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "ASSIGN", "alm_license", lid, a.license.name if a.license else None,
               new_values={"holder_type": tipo, "holder_id": titular, "status": a.status})
@@ -806,7 +815,6 @@ def assign_license_record(lid: str, data: dict, actor, db: Session) -> dict:
 def revoke_assignment_record(lid: str, aid: str, db: Session, actor=None, motivo: Optional[str] = None,
                              tipo: str = "released") -> dict:
     """Cierra la asignación de la licencia (queda en el historial; nunca se borra)."""
-    from app.services.alm_asignaciones import liberar, serializar
     a = db.query(ALMAsignacion).filter(ALMAsignacion.id == aid, ALMAsignacion.license_id == lid).first()
     if not a:
         raise ErrorDeDominio(404, "alm_asignacion_no_encontrada")
@@ -839,7 +847,6 @@ def list_assets_records(
             contiene(ALMAsset.asset_tag, q),
             contiene(ALMAsset.hostname, q),
         ))
-    from app.services.alm_asignaciones import nombres_de_titulares
     resultado = paginar(query.order_by(ALMAsset.name), pagina, "alm.assets")
     pares = [(asg.holder_type, asg.holder_id) for act in resultado.items for asg in act.assignments
              if asg.status in ("active", "pending")]
@@ -852,7 +859,6 @@ FECHAS_DE_ACTIVO = ["purchase_date", "warranty_expiry", "eol_date", "lease_expir
 
 
 def create_asset_record(data: dict, db: Session, current_user=None) -> dict:
-    from app.services.alm_ciclo_de_vida import anotar, exigir_ci
 
     clean = clean_input(
         data, ALMAsset,
@@ -873,7 +879,6 @@ def create_asset_record(data: dict, db: Session, current_user=None) -> dict:
     db.add(a)
     db.flush()
     anotar(db, a, "status", None, a.status or "available", getattr(current_user, "id", None), "created")
-    from app.services.alm_asignaciones import asignar, registrar_evento
     evento_de_alta = {"available": "received", "ordered": "requested"}.get(getattr(a.status, "value", a.status))
     if evento_de_alta:
         registrar_evento(db, evento=evento_de_alta, resource_type="asset", asset_id=a.id,
@@ -901,7 +906,6 @@ def get_asset_record(aid: str, db: Session) -> dict:
 
 
 def update_asset_record(aid: str, data: dict, db: Session, current_user=None) -> dict:
-    from app.services.alm_ciclo_de_vida import aplicar_con_historial, exigir_ci
 
     a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
     if not a:
@@ -933,7 +937,6 @@ def update_asset_record(aid: str, data: dict, db: Session, current_user=None) ->
 
 
 def delete_asset_record(aid: str, db: Session, current_user=None) -> dict:
-    from app.services.alm_ciclo_de_vida import aplicar_con_historial
 
     a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
     if not a:
@@ -961,7 +964,6 @@ def assign_asset_record(aid: str, data: dict, db: Session, current_user=None) ->
     `loan`), `valid_to` (obligatoria en un préstamo), `reason`, `checklist`,
     `condition`, `observations`, `location` y los `charge_*`. Compatibilidad:
     `user_id` vacío devuelve el activo (cierra la asignación vigente)."""
-    from app.services.alm_asignaciones import asignacion_vigente_de_activo, asignar, liberar
     a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
     if not a:
         raise ErrorDeDominio(404, "alm_activo_no_encontrado")
@@ -1093,7 +1095,6 @@ def get_compliance_report(db: Session) -> dict:
     today = timeutil.today()
     issues = []
     # Fase 1: cada problema lleva un código y sus datos (la interfaz arma la frase).
-    from app.services.alm_asignaciones import asientos_usados
     for lic in db.query(ALMLicense).filter(ALMLicense.is_compliance_req == True, ALMLicense.is_active == True).all():
         used = asientos_usados(db, lic)
         metrica = lic.metric or "named_user"

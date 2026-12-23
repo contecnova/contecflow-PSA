@@ -37,6 +37,64 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.service_desk._enums import TicketStatus
 from app.services.ai_chat.tool_execution.politica import Politica
+from app.core.abac_dependency import _resolve_coverage
+from app.core.abac_enforce import enforce_abac
+from app.core.capacidades import CAPACIDADES
+from app.core.grc_catalog import action_for, module_for_path
+from app.core.grc_enforce import decidir
+from app.core.modulos import modulo_cerrado
+from app.core.tareas_diferidas import EnElMomento
+from app.core.timeutil import today_for_user
+from app.models.cuaderno import Notebook, NotebookPage as P, NotebookSection, NotebookShare as S
+from app.models.imputation import TimerSession
+from app.models.project import Project, ProjectStatus
+from app.models.service_desk import ITSMChangeRequest, Ticket
+from app.models.service_desk._enums import TRANSICIONES_DE_CAMBIO
+from app.models.task import ESTADOS_DE_TAREA_TERMINADOS, Task, TaskStatus
+from app.schemas import TaskCommentCreate, TaskUpdate
+from app.schemas.service_desk import TicketUpdateIn
+from app.schemas.time_tracking import TimerStartPayload, TimerStopPayload
+from app.services.ai_chat.tool_execution import analitica, documentos
+from app.services.ai_chat.tool_execution.politica import buscar_proyecto
+from app.services.ai_chat.tool_execution.schema import AGENT_TOOLS
+from app.services.cuaderno.servicio import _fragmento
+from app.services.imputation_service import (
+    get_current_timer_record,
+    start_timer_session,
+    stop_timer_session,
+    timer_out,
+)
+from app.services.project_service import scope_projects_query
+from app.services.service_desk.cambios_estandar_service import listar_modelos
+from app.services.service_desk.change_service import (
+    build_change_list_query,
+    create_change_record,
+    scope_change_query,
+    serialize_change,
+    update_change_record,
+)
+from app.services.service_desk.comment_service import add_internal_comment, get_scoped_ticket_or_404
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.service_desk.semantic_feedback_service import (
+    enqueue_cierre_semantico,
+    enqueue_profile_refresh,
+    enqueue_routing_outcome,
+)
+from app.services.service_desk.ticket_ops_service import commit_or_rollback
+from app.services.service_desk.ticket_read_service import (
+    list_tickets_payload,
+    my_queue_payload,
+    ticket_detail_payload,
+)
+from app.services.sla_service import ticket_out
+from app.services.task_service import (
+    add_comment_record,
+    build_task_list_query,
+    get_task_record,
+    task_query_for_user,
+    update_task_record,
+)
+from app.services.tasks.core import _TASK_VALID_TRANSITIONS
 
 logger = logging.getLogger(__name__)
 
@@ -184,6 +242,7 @@ def validar(h: Herramienta, args: dict) -> dict:
 # ── Puertas: capacidad, módulo, GRC, ABAC ───────────────────────────────────
 
 def cuaderno_por_mcp_encendido(db: Session, org_id: Optional[str]) -> bool:
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
     return bool(get_runtime_bool(db, "MCP_NOTEBOOK_ENABLED", org_id, default=False))
 
@@ -191,9 +250,6 @@ def cuaderno_por_mcp_encendido(db: Session, org_id: Optional[str]) -> bool:
 def denegacion(db: Session, user, h: Herramienta) -> Optional[tuple[str, dict]]:
     """`(codigo, params)` si `user` no puede usar `h` (lo mismo que su ruta REST), o None."""
     from app.core import capacidades as _capacidades
-    from app.core.grc_catalog import action_for, module_for_path
-    from app.core.grc_enforce import decidir
-    from app.core.modulos import modulo_cerrado
 
     p = h.politica
     if p.capacidad is not None and not _capacidades.tiene(db, user, p.capacidad):
@@ -212,8 +268,6 @@ def denegacion(db: Session, user, h: Herramienta) -> Optional[tuple[str, dict]]:
 
 def aplicar_abac(db: Session, user, h: Herramienta, args: dict) -> None:
     """El ABAC del prefijo de la ruta equivalente (como `aplicar_abac_a_principal`)."""
-    from app.core.abac_dependency import _resolve_coverage
-    from app.core.abac_enforce import enforce_abac
     cobertura = _resolve_coverage("/api/v1" + h.politica.ruta)
     if cobertura is None:
         return
@@ -227,7 +281,6 @@ def _proyecto(db: Session, user, ref: Optional[str]):
     """Proyecto por id, código o nombre entre los que ve `user` (`scope_projects_query`)."""
     if not ref:
         return None
-    from app.services.ai_chat.tool_execution.politica import buscar_proyecto
     p = buscar_proyecto(db, user, ref)
     if p is None:
         raise error(404, "no_encontrado", que="proyecto")
@@ -235,8 +288,6 @@ def _proyecto(db: Session, user, ref: Optional[str]):
 
 
 def _id_de_tarea(db: Session, user, ref: str) -> str:
-    from app.models.task import Task
-    from app.services.task_service import task_query_for_user
     fila = task_query_for_user(db, user).with_entities(Task.id).filter(or_(Task.id == ref, Task.code == ref)).first()
     if fila is None:
         raise error(404, "no_encontrado", que="tarea")
@@ -244,8 +295,6 @@ def _id_de_tarea(db: Session, user, ref: str) -> str:
 
 
 def _id_de_ticket(db: Session, user, ref: str) -> str:
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.scoping import scope_ticket_query
     fila = scope_ticket_query(db.query(Ticket.id), db, user).filter(or_(Ticket.id == ref, Ticket.number == ref)).first()
     if fila is None:
         raise error(404, "no_encontrado", que="ticket")
@@ -253,8 +302,6 @@ def _id_de_ticket(db: Session, user, ref: str) -> str:
 
 
 def _cambio(db: Session, user, ref: str):
-    from app.models.service_desk import ITSMChangeRequest
-    from app.services.service_desk.change_service import scope_change_query
     c = scope_change_query(db.query(ITSMChangeRequest), db, user).filter(
         or_(ITSMChangeRequest.id == ref, ITSMChangeRequest.number == ref)).first()
     if c is None:
@@ -274,9 +321,6 @@ def _tarea_corta(t) -> dict:
 
 
 def _listar_tareas(db: Session, user, args: dict, mias: bool) -> dict:
-    from app.core.abac_enforce import enforce_abac
-    from app.models.task import ESTADOS_DE_TAREA_TERMINADOS, Task
-    from app.services.task_service import build_task_list_query
     enforce_abac(db, user, "task", action="read")
     page, page_size = _pagina(args)
     proyecto = _proyecto(db, user, args.get("project"))
@@ -299,9 +343,6 @@ def search_tasks(db: Session, user, args: dict) -> dict:
 
 
 def get_task(db: Session, user, args: dict) -> dict:
-    from app.core.abac_enforce import enforce_abac
-    from app.services.task_service import get_task_record
-    from app.services.tasks.core import _TASK_VALID_TRANSITIONS
     tid = _id_de_tarea(db, user, args["task"])
     enforce_abac(db, user, "task", tid, action="read")
     t = get_task_record(db, tid, user)
@@ -315,18 +356,12 @@ def get_task(db: Session, user, args: dict) -> dict:
 
 
 def add_task_comment(db: Session, user, args: dict) -> dict:
-    from app.schemas import TaskCommentCreate
-    from app.services.task_service import add_comment_record
     tid = _id_de_tarea(db, user, args["task"])
     c = add_comment_record(db, tid, TaskCommentCreate(content=args["content"]), user)
     return {"id": c.id, "task_id": tid, "created_at": _iso(c.created_at)}
 
 
 def change_task_status(db: Session, user, args: dict) -> dict:
-    from app.core.abac_enforce import enforce_abac
-    from app.models.task import TaskStatus
-    from app.schemas import TaskUpdate
-    from app.services.task_service import update_task_record
     tid = _id_de_tarea(db, user, args["task"])
     enforce_abac(db, user, "task", tid, action="update")
     datos: dict = {"status": TaskStatus(args["status"])}
@@ -350,8 +385,6 @@ def _ticket_corto(d: dict) -> dict:
 
 
 def search_tickets(db: Session, user, args: dict) -> dict:
-    from app.services.service_desk.ticket_read_service import list_tickets_payload
-    from app.services.sla_service import ticket_out
     page, page_size = _pagina(args)
     proyecto = _proyecto(db, user, args.get("project"))
     datos = list_tickets_payload(db=db, current_user=user, ticket_out=ticket_out, status=args.get("status"),
@@ -361,8 +394,6 @@ def search_tickets(db: Session, user, args: dict) -> dict:
 
 
 def list_my_tickets(db: Session, user, args: dict) -> dict:
-    from app.services.service_desk.ticket_read_service import my_queue_payload
-    from app.services.sla_service import ticket_out
     page, page_size = _pagina(args)
     todos = my_queue_payload(db, user, ticket_out)
     inicio = (page - 1) * page_size
@@ -371,8 +402,6 @@ def list_my_tickets(db: Session, user, args: dict) -> dict:
 
 def get_ticket(db: Session, user, args: dict) -> dict:
     from app.models.service_desk import TicketStatus
-    from app.services.service_desk.ticket_read_service import ticket_detail_payload
-    from app.services.sla_service import ticket_out
     tid = _id_de_ticket(db, user, args["ticket"])
     d = ticket_detail_payload(db, user, tid, ticket_out)
     comentarios = list(d.get("comments") or [])[-30:]
@@ -386,8 +415,6 @@ def get_ticket(db: Session, user, args: dict) -> dict:
 
 
 def add_ticket_comment(db: Session, user, args: dict) -> dict:
-    from app.services.service_desk.comment_service import add_internal_comment, get_scoped_ticket_or_404
-    from app.services.service_desk.ticket_ops_service import commit_or_rollback
     tid = _id_de_ticket(db, user, args["ticket"])
     ticket = get_scoped_ticket_or_404(db, user, tid)
     publico = bool(args.get("is_public"))
@@ -399,9 +426,6 @@ def add_ticket_comment(db: Session, user, args: dict) -> dict:
 
 def _efectos_de_fondo(efectos: dict, ticket, tid: str) -> None:
     """Las tareas de fondo del PATCH REST (perfil e historial semánticos), en línea y sin romper la llamada."""
-    from app.core.tareas_diferidas import EnElMomento
-    from app.services.service_desk.semantic_feedback_service import (
-        enqueue_cierre_semantico, enqueue_profile_refresh, enqueue_routing_outcome)
     fondo = EnElMomento()   # item 36: sin `fastapi.BackgroundTasks` en un servicio
     org = getattr(ticket, "organization_id", None)
     try:
@@ -411,14 +435,11 @@ def _efectos_de_fondo(efectos: dict, ticket, tid: str) -> None:
             enqueue_cierre_semantico(fondo, "ticket", tid, org_id=org)
         if efectos.get("record_routing_outcome"):
             enqueue_routing_outcome(fondo, tid, org_id=org)
-    except Exception:  # noqa: BLE001 - como en segundo plano: no deshace el cambio de estado
+    except Exception:  # como en segundo plano: no deshace el cambio de estado
         logger.warning("mcp: tarea de fondo del ticket no ejecutada", exc_info=True)
 
 
 def change_ticket_status(db: Session, user, args: dict) -> dict:
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.sla_service import ticket_out
-    from app.services.service_desk.ticket_ops_service import commit_or_rollback
     from app.services.service_desk.ticket_update_service import apply_ticket_update, get_scoped_ticket_or_404
     tid = _id_de_ticket(db, user, args["ticket"])
     ticket = get_scoped_ticket_or_404(db, user, tid)
@@ -436,15 +457,12 @@ def change_ticket_status(db: Session, user, args: dict) -> dict:
 # ── Proyectos ───────────────────────────────────────────────────────────────
 
 def list_projects(db: Session, user, args: dict) -> dict:
-    from app.models.project import Project
-    from app.services.project_service import scope_projects_query
     page, page_size = _pagina(args)
     q = scope_projects_query(db.query(Project), db, user)
     texto = args.get("query")
     if texto:
         q = q.filter(or_(contiene(Project.name, texto), contiene(Project.code, texto)))
     if args.get("status"):
-        from app.models.project import ProjectStatus
         if args["status"] not in {s.value for s in ProjectStatus}:
             raise error(422, "estado_no_valido", estado=args["status"])
         q = q.filter(Project.status == ProjectStatus(args["status"]))
@@ -464,7 +482,6 @@ def _imputacion(i) -> dict:
 def _tarea_del_proyecto(db: Session, user, ref: Optional[str], proyecto_id: str) -> Optional[str]:
     if not ref:
         return None
-    from app.models.task import Task
     tid = _id_de_tarea(db, user, ref)
     if db.query(Task.id).filter(Task.id == tid, Task.project_id == proyecto_id).first() is None:
         raise error(404, "tarea_no_en_proyecto")
@@ -472,7 +489,7 @@ def _tarea_del_proyecto(db: Session, user, ref: Optional[str], proyecto_id: str)
 
 
 def log_time(db: Session, user, args: dict) -> dict:
-    from app.core.timeutil import today_for_user
+    # import tardío: los tests sustituyen `crear_imputacion_validada`
     from app.services.imputation_service.alta import crear_imputacion_validada
     proyecto = _proyecto(db, user, args["project"])
     fecha = date.fromisoformat(args["date"]) if args.get("date") else today_for_user(user)
@@ -484,19 +501,15 @@ def log_time(db: Session, user, args: dict) -> dict:
 
 
 def _cronometro(timer) -> dict:
-    from app.services.imputation_service import timer_out
     return {"active": True, **timer_out(timer).model_dump(mode="json")}
 
 
 def get_timer(db: Session, user, args: dict) -> dict:
-    from app.services.imputation_service import get_current_timer_record
     timer = get_current_timer_record(db, user)
     return _cronometro(timer) if timer else {"active": False}
 
 
 def start_timer(db: Session, user, args: dict) -> dict:
-    from app.schemas.time_tracking import TimerStartPayload
-    from app.services.imputation_service import get_current_timer_record, start_timer_session
     proyecto = _proyecto(db, user, args["project"])
     tarea = _tarea_del_proyecto(db, user, args.get("task"), proyecto.id)
     start_timer_session(TimerStartPayload(project_id=proyecto.id, task_id=tarea), user, db)
@@ -504,9 +517,6 @@ def start_timer(db: Session, user, args: dict) -> dict:
 
 
 def stop_timer(db: Session, user, args: dict) -> dict:
-    from app.models.imputation import TimerSession
-    from app.schemas.time_tracking import TimerStopPayload
-    from app.services.imputation_service import get_current_timer_record, stop_timer_session
     datos = {k: args[k] for k in ("description", "is_billable", "hours", "force_duplicate") if k in args}
     if args.get("task"):
         actual = get_current_timer_record(db, user)
@@ -519,7 +529,6 @@ def stop_timer(db: Session, user, args: dict) -> dict:
 # ── Cambios (ITSM) ──────────────────────────────────────────────────────────
 
 def list_standard_changes(db: Session, user, args: dict) -> dict:
-    from app.services.service_desk.cambios_estandar_service import listar_modelos
     page, page_size = _pagina(args)
     modelos = listar_modelos(db, user, solo_vigentes=True)
     texto = (args.get("query") or "").lower()
@@ -531,9 +540,7 @@ def list_standard_changes(db: Session, user, args: dict) -> dict:
 
 
 def _cambio_con_estado(db: Session, change, full: bool = False) -> dict:
-    from app.models.service_desk._enums import TRANSICIONES_DE_CAMBIO
     from app.services.service_desk import cab_workflow_service as cab
-    from app.services.service_desk.change_service import serialize_change
     d = serialize_change(change, full=full)
     if full:
         for k in ("description", "implementation_plan", "rollback_plan", "test_plan", "business_justification",
@@ -554,8 +561,6 @@ _CAMPOS_DE_CAMBIO = ("title", "description", "change_type", "standard_model_id",
 
 
 def open_change(db: Session, user, args: dict) -> dict:
-    from app.services.service_desk.change_service import create_change_record, update_change_record
-    from app.services.service_desk.ticket_ops_service import commit_or_rollback
     datos = {k: args[k] for k in _CAMPOS_DE_CAMBIO if args.get(k) not in (None, "", [])}
     if datos.get("related_ticket_id"):
         datos["related_ticket_id"] = _id_de_ticket(db, user, datos["related_ticket_id"])
@@ -574,8 +579,6 @@ def get_change(db: Session, user, args: dict) -> dict:
 
 
 def list_changes(db: Session, user, args: dict) -> dict:
-    from app.models.service_desk import ITSMChangeRequest
-    from app.services.service_desk.change_service import build_change_list_query, serialize_change
     page, page_size = _pagina(args)
     q = build_change_list_query(db, user, args.get("status"), args.get("change_type"), None, None)
     if args.get("mine", True):
@@ -591,7 +594,7 @@ def list_changes(db: Session, user, args: dict) -> dict:
 
 def _paginas_compartidas(db: Session, user):
     """Páginas vivas de cuadernos PROPIOS compartidos con sus agentes (`target_type = agents`)."""
-    from app.models.cuaderno import Notebook, NotebookPage as P, NotebookSection, NotebookShare as S
+    # import tardío: ciclo con app.services.cuaderno.compartir
     from app.services.cuaderno.compartir import AGENTES
     filas = db.query(S.notebook_id, S.section_id).join(Notebook, Notebook.id == S.notebook_id).filter(
         S.target_type == AGENTES, S.target_id == user.id, Notebook.owner_id == user.id).all()
@@ -606,8 +609,6 @@ def _paginas_compartidas(db: Session, user):
 
 
 def search_notebook(db: Session, user, args: dict) -> dict:
-    from app.models.cuaderno import NotebookPage as P
-    from app.services.cuaderno.servicio import _fragmento
     page, page_size = _pagina(args)
     q = _paginas_compartidas(db, user)
     texto = (args.get("query") or "").strip()
@@ -624,7 +625,6 @@ def search_notebook(db: Session, user, args: dict) -> dict:
 
 
 def get_notebook_page(db: Session, user, args: dict) -> dict:
-    from app.models.cuaderno import NotebookPage as P
     fila = _paginas_compartidas(db, user).filter(P.id == args["page_id"]).first()
     if fila is None:
         raise error(404, "mcp_cuaderno_no_compartido")
@@ -639,12 +639,10 @@ def get_notebook_page(db: Session, user, args: dict) -> dict:
 # cada consulta queda en `analitica_preguntas`, en el registro encadenado y con recibo.
 
 def list_metrics(db: Session, user, args: dict) -> dict:
-    from app.services.ai_chat.tool_execution import analitica
     return analitica.catalogo(db, user)
 
 
 def query_metric(db: Session, user, args: dict) -> dict:
-    from app.services.ai_chat.tool_execution import analitica
     entrada = {"clave": args.get("metric"), "dimensiones": args.get("dimensions") or [],
                "filtros": args.get("filters") or [], "desde": args.get("start"), "hasta": args.get("end"),
                "granularidad": args.get("granularity"), "limite": args.get("limit") or 0,
@@ -653,14 +651,12 @@ def query_metric(db: Session, user, args: dict) -> dict:
 
 
 def ask_data(db: Session, user, args: dict) -> dict:
-    from app.services.ai_chat.tool_execution import analitica
     return analitica.preguntar(db, user, {"pregunta": args.get("question"),
                                           "conversacion_id": args.get("conversation_id"),
                                           "aclaraciones": args.get("clarifications")}, "mcp")
 
 
 def explain_metric_change(db: Session, user, args: dict) -> dict:
-    from app.services.ai_chat.tool_execution import analitica
     return analitica.explicar(db, user, {"clave": args.get("metric"),
                                          "periodo_a": {"start": args.get("period_a_start"),
                                                        "end": args.get("period_a_end")},
@@ -675,14 +671,12 @@ def explain_metric_change(db: Session, user, args: dict) -> dict:
 # la IA externa en claro (el agente del cliente MCP es otro modelo de IA).
 
 def search_documents(db: Session, user, args: dict) -> dict:
-    from app.services.ai_chat.tool_execution import documentos
     return documentos.buscar(db, user, {"consulta": args.get("query"), "limite": args.get("limit"),
                                         "carpeta_id": args.get("folder_id"),
                                         "documento_ids": args.get("document_ids")}, "mcp")
 
 
 def ask_documents(db: Session, user, args: dict) -> dict:
-    from app.services.ai_chat.tool_execution import documentos
     return documentos.preguntar(db, user, {"pregunta": args.get("question"), "carpeta_id": args.get("folder_id"),
                                            "documento_ids": args.get("document_ids")}, "mcp")
 
@@ -921,8 +915,6 @@ POR_NOMBRE: dict[str, Herramienta] = {h.nombre: h for h in HERRAMIENTAS}
 
 def _comprobar_catalogo() -> None:
     """Nombres únicos, sin chocar con las del asistente, y capacidades del catálogo."""
-    from app.core.capacidades import CAPACIDADES
-    from app.services.ai_chat.tool_execution.schema import AGENT_TOOLS
     if len(POR_NOMBRE) != len(HERRAMIENTAS):
         raise RuntimeError("Herramientas MCP con nombre repetido")
     choques = set(POR_NOMBRE) & {t["name"] for t in AGENT_TOOLS}

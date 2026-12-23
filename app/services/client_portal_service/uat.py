@@ -14,6 +14,10 @@ from sqlalchemy.orm import joinedload
 
 from app.services.client_portal_service.serializacion import uat_out
 from app.core.codigos_de_error import ErrorConCodigo
+import sqlalchemy as sa
+from app.core.codigos_de_error import error
+from app.models.project import Project
+from app.services.numbering import maximo_numerico, siguiente_codigo
 
 
 # ── UAT ───────────────────────────────────────────────────────────────────────
@@ -52,8 +56,6 @@ def list_uat_team(project_id: Optional[str], db: Session) -> list:
 def create_uat_for_project(project_id: str, payload, db: Session) -> dict:
 
     # Auditoría 22-11-2026 (M62): secuencia segura de la empresa del proyecto.
-    from app.models.project import Project
-    from app.services.numbering import maximo_numerico, siguiente_codigo
     org = db.query(Project.organization_id).filter(Project.id == project_id).scalar()
     codigo = siguiente_codigo(db, "portal_uat_session", prefijo="UAT-", relleno=3, org_id=org,
                               maximo_existente=lambda: maximo_numerico(
@@ -69,7 +71,7 @@ def create_uat_for_project(project_id: str, payload, db: Session) -> dict:
 
 def editar_uat(uat_id: str, cambios: dict, current_user, db: Session) -> dict:
     """El equipo corrige una sesión que el cliente aún no ha firmado (la firmada es evidencia)."""
-    from app.core.codigos_de_error import error
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     s = db.query(UATSession).options(joinedload(UATSession.test_cases), joinedload(UATSession.issues)) \
         .filter(UATSession.id == uat_id).first()
@@ -112,7 +114,6 @@ _ESTADOS_DE_INCIDENCIA = ("open", "fixed", "deferred", "wontfix")
 def submit_uat_result(uat_id: str, payload, current_client, db: Session) -> dict:
     # 29-11-2026 (revisión multitenant, portal): firmar la UAT es aprobar un entregable.
     if not getattr(current_client, "can_approve_deliverables", True):
-        from app.core.codigos_de_error import error
         raise error(403, "sin_permiso")
 
     session = db.query(UATSession).options(
@@ -150,7 +151,6 @@ def submit_uat_result(uat_id: str, payload, current_client, db: Session) -> dict
 
 
 def report_uat_issue(uat_id: str, payload, current_client, db: Session) -> dict:
-    import sqlalchemy as sa
 
     accessible = current_client.get_project_ids()
     session = db.query(UATSession).filter(
@@ -196,6 +196,7 @@ def update_uat_issue(issue_id: str, status: str, current_user, db: Session) -> d
     anterior = issue.status
     issue.status = status
     issue.fixed_at = datetime.now(timezone.utc) if status == "fixed" else None
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "UPDATE", "uat_issues", issue.id, issue.title,
               old_values={"status": anterior}, new_values={"status": status})

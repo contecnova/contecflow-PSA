@@ -29,6 +29,7 @@ import threading
 import time
 
 from prometheus_client import Counter, Histogram
+from app.models.mfa import Organization
 
 logger = logging.getLogger("contecflow.metrics")
 
@@ -49,10 +50,10 @@ def _limpiar(valor: str) -> str:
 def _cargar_mapa(db=None) -> dict:
     """{org_id: etiqueta} con las `METRICS_TENANT_MAX` primeras empresas por alta."""
     from app.core.config import settings
-    from app.models.mfa import Organization
 
     propia = db is None
     if propia:
+        # import tardío: los tests sustituyen `SessionLocal`
         from app.db.session import SessionLocal
         db = SessionLocal()
     try:
@@ -197,7 +198,7 @@ def contar_login(resultado: str, org_id=None) -> None:
     try:
         logins_total.labels(empresa=etiqueta_de_empresa(org_id) if org_id else "desconocida",
                             resultado=resultado).inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la peticion
         logger.debug("contar_login: fallo best-effort", exc_info=True)
 
 
@@ -213,7 +214,7 @@ def contar_uso_de_ia(org_id, modulo, *, ok: bool, tokens_in=0, tokens_out=0, cos
             ia_tokens_total.labels(empresa=empresa, modulo=mod, sentido="salida").inc(float(tokens_out))
         if coste_usd:
             ia_coste_usd_total.labels(empresa=empresa, modulo=mod).inc(max(0.0, float(coste_usd)))
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la peticion
         logger.debug("contar_uso_de_ia: fallo best-effort", exc_info=True)
 
 
@@ -222,7 +223,7 @@ def contar_presupuesto_de_ia_agotado(org_id) -> None:
         return
     try:
         ia_presupuesto_agotado_total.labels(empresa=etiqueta_de_empresa(org_id)).inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la peticion
         logger.debug("contar_presupuesto_de_ia_agotado: fallo best-effort", exc_info=True)
 
 
@@ -238,7 +239,7 @@ def anotar_empresa_en_peticion(request, org_id) -> None:
         return
     try:
         request.state.empresa_metricas = etiqueta_de_empresa(org_id)
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la peticion
         logger.debug("anotar_empresa_en_peticion: fallo best-effort", exc_info=True)
 
 
@@ -247,7 +248,7 @@ def anotar_codigo_de_error(request, codigo) -> None:
     try:
         if codigo and _CODIGO.match(str(codigo)):
             request.state.codigo_error = str(codigo)
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la peticion
         logger.debug("anotar_codigo_de_error: fallo best-effort", exc_info=True)
 
 
@@ -304,7 +305,7 @@ class MetricasPorEmpresaMiddleware:
                 }.get(codigo_http, "sin_codigo")
                 http_errores_total.labels(empresa=empresa, ruta=ruta[:120], estado=str(codigo_http),
                                           codigo=codigo).inc()
-        except Exception:
+        except Exception:  # motivo: metrica opcional; no debe afectar a la peticion
             logger.debug("MetricasPorEmpresaMiddleware: fallo best-effort", exc_info=True)
 
 

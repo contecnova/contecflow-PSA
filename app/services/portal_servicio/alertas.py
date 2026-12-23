@@ -29,6 +29,14 @@ from app.models.portal_alertas import (ESTADOS_DE_ALERTA, FUENTES_DE_ALERTA, GRA
                                        TIPOS_DE_ALERTA, AcuseDeAlerta, AlertaDelPortal)
 from app.services.portal_servicio import alertas_destinos as destinos
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.billing_reports import ApprovalRequest
+from app.models.client_portal import ClientUser
+from app.models.training import Course
+from app.models.user import User
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.portal_servicio import formacion_asignar, integraciones
 
 TIPO_DE_APROBACION = "portal_alerta"
 IDIOMAS_DEL_PORTAL = ("es", "en", "fr", "de", "pt", "it", "pl", "zh")
@@ -60,7 +68,6 @@ def _cuentas(db, org: str, ids: list[str]) -> dict:
 def _curso(db, org: str, curso_id: Optional[str]) -> Optional[dict]:
     if not curso_id:
         return None
-    from app.models.training import Course
     c = db.query(Course).filter(Course.organization_id == org, Course.id == curso_id).first()
     return {"codigo": c.codigo, "titulo": c.title} if c else None
 
@@ -104,7 +111,6 @@ def _puede_decidir(a: AlertaDelPortal, user) -> bool:
 
 
 def _nombres_de_usuarios(db, ids) -> dict:
-    from app.models.user import User
     ids = [i for i in ids if i]
     if not ids:
         return {}
@@ -135,7 +141,6 @@ def ver(db, org: str, codigo: str, user=None) -> dict:
 
 def seguimiento(db, org: str, codigo: str) -> dict:
     """Lectura y aplicación por cliente y por persona (back)."""
-    from app.models.client_portal import ClientUser
     a = _alerta(db, org, codigo)
     filas = (db.query(AcuseDeAlerta, ClientUser.full_name, ClientUser.email)
              .join(ClientUser, ClientUser.id == AcuseDeAlerta.client_user_id)
@@ -182,7 +187,6 @@ def _validar(datos: dict) -> dict:
 def _curso_id(db, org: str, curso_codigo: Optional[str]) -> Optional[str]:
     if not curso_codigo:
         return None
-    from app.models.training import Course
     c = db.query(Course.id).filter(Course.organization_id == org, Course.codigo == curso_codigo).first()
     if c is None:
         raise error(404, "no_encontrado", que="curso")
@@ -204,6 +208,7 @@ def crear(db, user, datos: dict, *, automatica: bool = False, propuesta: Optiona
     comun.auditar(db, user, "create", "portal_alerta", a.id, a.codigo,
                   {"tipo": a.tipo, "gravedad": a.gravedad, "automatica": automatica, "estado": "borrador"})
     if user is None:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, None, "create", "portal_alerta", a.id, a.codigo, new_values={"automatica": True},
                   organization_id=org, user_name="fuente automática")
@@ -233,6 +238,7 @@ def editar(db, user, codigo: str, datos: dict) -> dict:
 
 def traducir(db, user, codigo: str) -> dict:
     """Traducción asistida a los 8 idiomas del portal (servicio de traducción común; editable después)."""
+    # import tardío: los tests sustituyen `traducir`
     from app.services.traduccion.servicio import traducir as _traducir
     a = _alerta(db, user.organization_id, codigo)
     if a.estado != "borrador":
@@ -272,7 +278,7 @@ def guardar_traduccion(db, user, codigo: str, idioma: str, titulo: str, cuerpo: 
 
 def enviar(db, user, codigo: str) -> dict:
     """Borrador → revisión; abre la solicitud del motor común si hay flujo y avisa a quien aprueba."""
-    from app.models.billing_reports import ApprovalRequest
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine.fuentes import abrir
     org = user.organization_id
     a = _alerta(db, org, codigo)
@@ -303,7 +309,6 @@ def enviar(db, user, codigo: str) -> dict:
 def _aprobar_o_rechazar(db, actor, a: AlertaDelPortal, aprobado: bool, nota: Optional[str]) -> None:
     if actor is not None:
         # SoD: quien redactó o envió la alerta no la aprueba (registra la infracción con la regla de la empresa).
-        from app.services.approval_engine._base import exigir_que_no_sea_suyo
         for autor in {a.creado_por, a.enviado_por} - {None}:
             exigir_que_no_sea_suyo(db, autor, actor, "portal_alerta", a.id)
     if aprobado:
@@ -357,11 +362,9 @@ def publicar(db, user, codigo: str) -> dict:
     db.flush()
     _avisar(db, org, a, list(quienes))
     clientes = sorted(set(quienes.values()))
-    from app.services.portal_servicio import integraciones
     for client_id in clientes:
         integraciones.notificar(db, org, client_id, "alerta", titulo=f"{a.codigo} · {a.titulo}",
                                 resumen=(a.cuerpo or "")[:300], gravedad=a.gravedad)
-    from app.services.portal_servicio import formacion_asignar
     formacion_asignar.por_alerta(db, user, a, clientes)
     comun.auditar(db, user, "publish", "portal_alerta", a.id, a.codigo,
                   {"estado": "publicada", "destinatarios": len(quienes), "clientes": len(clientes)})
@@ -370,7 +373,6 @@ def publicar(db, user, codigo: str) -> dict:
 
 
 def _avisar(db, org: str, a: AlertaDelPortal, usuarios: list[str]) -> int:
-    from app.models.client_portal import ClientUser
     n = 0
     for i in range(0, len(usuarios), 500):
         for cu in db.query(ClientUser).filter(ClientUser.id.in_(usuarios[i:i + 500])):
@@ -388,7 +390,6 @@ def retirar(db, user, codigo: str, motivo: Optional[str]) -> dict:
     a.estado, a.retirado_por, a.retirado_at = "retirada", user.id, comun.ahora()
     a.motivo_retirada = (motivo or None) and motivo[:500]
     if a.approval_request_id:
-        from app.models.billing_reports import ApprovalRequest
         req = db.query(ApprovalRequest).filter(ApprovalRequest.id == a.approval_request_id).first()
         if req is not None and req.status == "pending":
             req.status, req.final_decision, req.completed_at = "cancelled", "cancelled", comun.ahora()
@@ -412,14 +413,13 @@ def reenviar(db, user, codigo: str, client_id: Optional[str] = None) -> dict:
 
 
 def _reenviar(db, org: str, a: AlertaDelPortal, client_id: Optional[str] = None) -> int:
-    from app.models.client_portal import ClientUser
     q = db.query(AcuseDeAlerta, ClientUser).join(ClientUser, ClientUser.id == AcuseDeAlerta.client_user_id).filter(
         AcuseDeAlerta.organization_id == org, AcuseDeAlerta.alerta_id == a.id, AcuseDeAlerta.leida_at.is_(None),
         ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None))
     if client_id:
         q = q.filter(AcuseDeAlerta.client_id == client_id)
     n = 0
-    for ac, cu in q.limit(5000).all():
+    for ac, cu in q.limit(MAX_EXPORTACION_POR_PETICION).all():
         comun.avisar_usuario(db, org, cu, "ps.aviso.alerta_recordatorio", "alertas",
                              titulo=texto_en(a, cu.language)["titulo"])
         ac.reenvios = (ac.reenvios or 0) + 1
@@ -509,6 +509,7 @@ def caducar(db, org: str) -> int:
                                              AlertaDelPortal.vigente_hasta < ahora).all()
     for a in filas:
         a.estado = "caducada"
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, None, "expire", "portal_alerta", a.id, a.codigo, new_values={"estado": "caducada"},
                   organization_id=org, user_name="sistema")
@@ -535,7 +536,6 @@ def reenvio_automatico(db, org: str) -> int:
 
 def purgar_acuses(db, org: str) -> int:
     """Retención: borra los acuses de alertas caducadas o retiradas hace más de `PORTAL_ALERTAS_ACUSES_RETENCION_DIAS`."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     dias = int(comun.ajustes(db, org).PORTAL_ALERTAS_ACUSES_RETENCION_DIAS or 0)
     if dias <= 0:
         return 0

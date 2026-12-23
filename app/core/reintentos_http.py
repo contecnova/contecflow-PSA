@@ -16,6 +16,7 @@ from email.utils import parsedate_to_datetime
 from typing import Callable, Optional
 
 import httpx
+import asyncio
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,6 @@ def con_reintentos(enviar: Callable[[], httpx.Response], *, reintentos: Optional
 
 
 async def _dormir_async(segundos: float) -> None:
-    import asyncio
     await asyncio.sleep(segundos)
 
 #: Sustituible en tests.

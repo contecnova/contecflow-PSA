@@ -10,10 +10,11 @@ con la fila de la persona si se purga y con la empresa.
 from __future__ import annotations
 
 from app.services.documentos.comun import RECURSO, auditar
+from app.models.documents import Document, DocumentoFavorito
+from app.services.documentos.permisos import legibles
 
 
 def _fila(db, usuario, doc):
-    from app.models.documents import DocumentoFavorito
     return db.query(DocumentoFavorito).filter(
         DocumentoFavorito.organization_id == doc.organization_id, DocumentoFavorito.user_id == usuario.id,
         DocumentoFavorito.documento_id == doc.id).first()
@@ -21,7 +22,6 @@ def _fila(db, usuario, doc):
 
 def marcar(db, usuario, doc) -> dict:
     """Idempotente: marcar dos veces deja una fila y una entrada de auditoría."""
-    from app.models.documents import DocumentoFavorito
     if _fila(db, usuario, doc) is None:
         db.add(DocumentoFavorito(organization_id=doc.organization_id, documento_id=doc.id, user_id=usuario.id))
         db.flush()
@@ -41,8 +41,6 @@ def quitar(db, usuario, doc) -> dict:
 
 def mios(db, usuario) -> list[dict]:
     """Mis favoritos que aún puedo leer y no están en la papelera, del más reciente al más antiguo."""
-    from app.models.documents import Document, DocumentoFavorito
-    from app.services.documentos.permisos import legibles
     filas = (db.query(Document.id, Document.title, DocumentoFavorito.created_at)
              .join(DocumentoFavorito, DocumentoFavorito.documento_id == Document.id)
              .filter(DocumentoFavorito.user_id == usuario.id,

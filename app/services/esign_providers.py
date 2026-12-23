@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 # defecto: `is_demo=None` = demo solo fuera de staging/producción.
 from app.core.comprobacion_de_produccion import adobe_sign_base_url, docusign_auth_base, docusign_es_demo
 from app.services.textos_de_salida import texto
+from app.core.resumen_de_error import resumen_de_error
+from urllib.parse import quote
 
 
 def _ds_auth(is_demo: Optional[bool]) -> str:
@@ -46,7 +48,7 @@ def _http(method: str, url: str, headers: dict, body=None) -> dict:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers=headers)  # noqa: S310
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=20)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=20)) as resp:
             raw = resp.read()
             ct = resp.headers.get("Content-Type", "")
             if "json" in ct:
@@ -55,10 +57,11 @@ def _http(method: str, url: str, headers: dict, body=None) -> dict:
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")[:500]
         logger.warning("[esign] HTTP %d from %s: %s", exc.code, url, err_body)
-        return {"ok": False, "status_code": exc.code, "error": f"HTTP {exc.code}: {err_body}"}
+        return {"ok": False, "status_code": exc.code,  # PENDIENTE 112: el cuerpo de la respuesta, solo en el registro
+                **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="DocuSign / Adobe Sign")}
     except Exception as exc:
         logger.error("[esign] Request error to %s: %s", url, exc)
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="DocuSign / Adobe Sign")}
 
 
 def _b64(data: bytes) -> str:
@@ -119,7 +122,7 @@ def docusign_exchange_code(
         },
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:
             data = json.loads(resp.read())
         return {
             "ok": True,
@@ -128,11 +131,11 @@ def docusign_exchange_code(
             "expires_in": data.get("expires_in", 3600),
         }
     except urllib.error.HTTPError as exc:
-        err = exc.read().decode()[:300]
-        return {"ok": False, "error": f"DocuSign token exchange failed: HTTP {exc.code}: {err}"}
+        logger.warning("[esign] HTTP %d: %s", exc.code, exc.read().decode(errors="replace")[:300])
+        return {"ok": False, "status_code": exc.code, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="DocuSign")}
     except Exception as exc:
         logger.warning("Fallo intercambiando código OAuth de DocuSign: %s", exc)
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="DocuSign")}
 
 
 def docusign_refresh_token(
@@ -162,7 +165,7 @@ def docusign_refresh_token(
         },
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:
             data = json.loads(resp.read())
         return {
             "ok": True,
@@ -171,11 +174,11 @@ def docusign_refresh_token(
             "expires_in": data.get("expires_in", 3600),
         }
     except urllib.error.HTTPError as exc:
-        err = exc.read().decode()[:200]
-        return {"ok": False, "error": f"DocuSign refresh failed: HTTP {exc.code}: {err}"}
+        logger.warning("[esign] HTTP %d: %s", exc.code, exc.read().decode(errors="replace")[:200])
+        return {"ok": False, "status_code": exc.code, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="DocuSign")}
     except Exception as exc:
         logger.warning("Fallo refrescando token de DocuSign: %s", exc)
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="DocuSign")}
 
 
 # ── DocuSign envelope creation ─────────────────────────────────────────────────
@@ -350,7 +353,7 @@ def adobe_sign_exchange_code(
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:
             data = json.loads(resp.read())
         return {
             "ok": True,
@@ -360,11 +363,11 @@ def adobe_sign_exchange_code(
             "api_access_point": data.get("api_access_point", adobe_sign_base_url(base_url)),
         }
     except urllib.error.HTTPError as exc:
-        err = exc.read().decode()[:300]
-        return {"ok": False, "error": f"Adobe Sign token exchange failed: HTTP {exc.code}: {err}"}
+        logger.warning("[esign] HTTP %d: %s", exc.code, exc.read().decode(errors="replace")[:300])
+        return {"ok": False, "status_code": exc.code, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Adobe Sign")}
     except Exception as exc:
         logger.warning("Fallo intercambiando código OAuth de Adobe Sign: %s", exc)
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Adobe Sign")}
 
 
 def adobe_sign_refresh_token(
@@ -391,7 +394,7 @@ def adobe_sign_refresh_token(
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:
             data = json.loads(resp.read())
         return {
             "ok": True,
@@ -399,11 +402,11 @@ def adobe_sign_refresh_token(
             "refresh_token": data.get("refresh_token", refresh_token),
         }
     except urllib.error.HTTPError as exc:
-        err = exc.read().decode()[:200]
-        return {"ok": False, "error": f"Adobe Sign refresh failed: HTTP {exc.code}: {err}"}
+        logger.warning("[esign] HTTP %d: %s", exc.code, exc.read().decode(errors="replace")[:200])
+        return {"ok": False, "status_code": exc.code, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Adobe Sign")}
     except Exception as exc:
         logger.warning("Fallo refrescando token de Adobe Sign: %s", exc)
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Adobe Sign")}
 
 
 # ── Adobe Sign agreement creation ──────────────────────────────────────────────
@@ -445,18 +448,18 @@ def adobe_sign_upload_document(
         },
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=30)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=30)) as resp:
             data = json.loads(resp.read())
         tdoc_id = data.get("transientDocumentId")
         if not tdoc_id:
             return {"ok": False, "error": "Adobe Sign did not return transientDocumentId"}
         return {"ok": True, "transient_document_id": tdoc_id}
     except urllib.error.HTTPError as exc:
-        err = exc.read().decode()[:300]
-        return {"ok": False, "error": f"Adobe Sign document upload failed: HTTP {exc.code}: {err}"}
+        logger.warning("[esign] HTTP %d: %s", exc.code, exc.read().decode(errors="replace")[:300])
+        return {"ok": False, "status_code": exc.code, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Adobe Sign")}
     except Exception as exc:
         logger.warning("Fallo subiendo documento a Adobe Sign: %s", exc)
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="Adobe Sign")}
 
 
 def adobe_sign_get_agreement_status(access_token: str, base_url: str, agreement_id: str) -> dict:
@@ -464,7 +467,6 @@ def adobe_sign_get_agreement_status(access_token: str, base_url: str, agreement_
 
     Returns {"ok": True, "status": str} o {"ok": False, "error": ...}.
     """
-    from urllib.parse import quote
 
     result = _http("GET", f"{base_url.rstrip('/')}/agreements/{quote(agreement_id, safe='')}", {
         "Authorization": f"Bearer {access_token}",

@@ -31,6 +31,11 @@ import logging
 from typing import Optional
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 from app.services.textos_de_salida import texto
+from app.core.resumen_de_error import resumen_de_error
+from app.services.analitica import informes
+from app.services.analitica.gobierno.sistema import identidad_de_sistema
+from app.services.analytics_service import cache_get, cache_set
+from app.services.formato_regional import formatear_importe, nombre_del_idioma
 
 logger = logging.getLogger(__name__)
 
@@ -115,8 +120,6 @@ def kpis_del_catalogo(db, org_id: str) -> dict:
     Cada KPI lleva su origen en `origenes` (métrica, versión, recibo); uno que el catálogo no sirve
     (p. ej. en borrador) queda en None con su motivo, y la narrativa lo dice como «sin datos».
     """
-    from app.services.analitica import informes
-    from app.services.analitica.gobierno.sistema import identidad_de_sistema
     r = informes.ejecutar(db, identidad_de_sistema(org_id, "narrativa"), INFORME_DE_KPI)
     kpis: dict = {"source": "catalogo", "origenes": {}}
     for b in r["bloques"]:
@@ -150,11 +153,12 @@ def _get_kpi_context(org_id: Optional[str]) -> dict:
             db.close()
     except Exception as exc:
         logger.warning("Catalogue KPI fetch failed, using minimal context: %s", exc)
-        return {"source": "unavailable", "error": str(exc)}
+        return {"source": "unavailable", **resumen_de_error(exc)}
 
 
 def _regional(org_id: Optional[str], user_id: Optional[str], lang: Optional[str]) -> tuple[str, str, str]:
     """(idioma, codigo de moneda, simbolo) de la organizacion / el usuario."""
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import codigo_de_moneda, idioma, simbolo_de_moneda
     try:
         from app.db.session import SessionLocal
@@ -189,7 +193,6 @@ def generate_narrative(
             "source": "olap" | "postgresql" | "unavailable"
         }
     """
-    from app.services.analytics_service import cache_get, cache_set
 
     lang, moneda, simbolo = _regional(org_id, user_id, lang)
     cache_key = _build_cache_key(org_id, lang)
@@ -203,7 +206,6 @@ def generate_narrative(
     kpis = _get_kpi_context(org_id)
 
     # Build prompt
-    from app.services.formato_regional import nombre_del_idioma
     lang_label = nombre_del_idioma(lang)
     prompt_text = STORYTELLING_PROMPT.format(
         sector=_sector(org_id),
@@ -256,7 +258,7 @@ def generate_narrative(
 
     try:
         cache_set(cache_key, result, ttl_seconds=3600)
-    except Exception as exc:
+    except Exception as exc:  # motivo: cache opcional; el resultado ya se calculo
         logger.debug("Cache write failed (non-fatal): %s", exc)
 
     return result
@@ -264,13 +266,11 @@ def generate_narrative(
 
 def _fallback_narrative(kpis: dict, lang: str, simbolo: str) -> str:
     """Simple template fallback when LLM is unavailable (KPI del catálogo; None = sin datos)."""
-    from app.services.formato_regional import formatear_importe
 
     def entero(v): return int(_to_number(v))
     def decimal(v): return formatear_importe(_to_number(v), "", decimales=1, idioma=lang).strip()
 
     # 30-11-2026: del catálogo en es/en/zh (antes castellano o inglés fijos, sin chino).
-    from app.services.textos_de_salida import texto
     # 16-12-2026: solo se cuenta lo que tiene dato. Una métrica sin certificar salía como «0 proyectos en curso».
     frases = [texto(f"bi.narrativa.{clave}", lang, **{variable: valor(kpis[kpi])}) for kpi, clave, variable, valor in (
         ("active_projects", "proyectos", "n", entero),

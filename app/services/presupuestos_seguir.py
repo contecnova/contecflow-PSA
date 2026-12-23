@@ -43,7 +43,7 @@ from app.services.textos_de_salida import texto, texto_para
 
 METODOS = ("plan", "ritmo", "manual")
 
-from app.services.presupuestos_preparar import APROBADO  # noqa: E402  estado de la version (§6)
+from app.services.presupuestos_preparar import APROBADO  # estado de la version (§6
 
 # Estados del pedido (`BudgetCommitment.estado`) y sus transiciones.
 PEDIDO_COMPROMETIDO, PEDIDO_FACTURADO, PEDIDO_ANULADO = "comprometido", "facturado", "anulado"

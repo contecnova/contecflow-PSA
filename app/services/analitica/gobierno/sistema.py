@@ -20,6 +20,8 @@ No se guarda en ninguna tabla ni inicia sesión: se crea al vuelo para un proces
 from __future__ import annotations
 
 from dataclasses import dataclass
+from app.core.codigos_de_error import ErrorConCodigo
+from app.services.analitica.ajustes import empresa_valida
 
 #: Lo único que puede hacer la identidad de sistema (revisión de accesos: docs §15.4).
 CAPACIDADES_DE_SISTEMA: frozenset[str] = frozenset({"analitica.metricas", "analitica.ver"})
@@ -56,9 +58,7 @@ class IdentidadDeSistema:
 
 def identidad_de_sistema(org_id, proceso: str) -> IdentidadDeSistema:
     """La identidad de sistema de `proceso` en la empresa `org_id` (comprobada)."""
-    from app.services.analitica.ajustes import empresa_valida
     if proceso not in PROCESOS:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("valor_no_valido", detail=f"proceso de sistema desconocido: {proceso}", valor=proceso)
     return IdentidadDeSistema(organization_id=empresa_valida(org_id), proceso=proceso)
 

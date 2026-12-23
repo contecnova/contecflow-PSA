@@ -29,6 +29,19 @@ from app.core.codigos_de_error import error
 from app.services.reuniones import config as cfg_mod
 from app.services.reuniones.eventos import auditar, evento
 from app.services.textos_de_salida import texto_para
+from app.models.ai_chat import AIMeeting
+from app.models.client_portal import ClientUser
+from app.models.collaboration import CollaborationCallParticipant, CollaborationChannel
+from app.models.project import Project
+from app.models.reuniones import AIMeetingAudio, AIMeetingSegment
+from app.models.user import User
+from app.services.collaboration import audit_log
+from app.services.collaboration.calls import exigir_llamada_accesible
+from app.services.reuniones import almacen
+from app.services.reuniones.analisis import analizar
+from app.services.reuniones.consultas import es_gestor
+from app.services.reuniones.servicio import _caducidad_audio, añadir_participante, fijar_retencion, generar_acta
+from app.services.service_desk.ticket_events import como_organizacion
 
 logger = logging.getLogger(__name__)
 
@@ -36,31 +49,28 @@ ORIGEN = "chat_call"
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _llamada(db: Session, usuario, call_id: str):
-    from app.services.collaboration.calls import exigir_llamada_accesible
     return exigir_llamada_accesible(db, usuario, call_id)
 
 
 def reunion_de(db: Session, call_id: str):
-    from app.models.ai_chat import AIMeeting
     return (db.query(AIMeeting).filter(AIMeeting.call_id == call_id, AIMeeting.origin == ORIGEN)
             .order_by(AIMeeting.created_at.desc()).first())
 
 
 def _canal(db: Session, conversation_id: str):
-    from app.models.collaboration import CollaborationChannel
     return db.query(CollaborationChannel).filter(CollaborationChannel.conversation_id == conversation_id).first()
 
 
 def _añadir_miembro(db: Session, reunion, *, user_id=None, client_user_id=None):
-    from app.services.reuniones.servicio import añadir_participante
     if user_id:
         return añadir_participante(db, reunion, user_id=user_id)
     if client_user_id:
-        from app.models.client_portal import ClientUser
         cu = db.get(ClientUser, client_user_id)
         if cu is not None:
             return añadir_participante(db, reunion, name=cu.full_name, email=cu.email)
@@ -75,7 +85,6 @@ def estado(db: Session, usuario, call_id: str) -> dict:
     yo = next((p for p in reunion.participantes if p.user_id == usuario.id), None) if reunion else None
     puede_parar = False
     if reunion is not None and reunion.status == "grabando":
-        from app.services.reuniones.consultas import es_gestor
         puede_parar = reunion.notice_confirmed_by == usuario.id or es_gestor(db, usuario, reunion)
     return {"can_stop": puede_parar,"call_id": llamada.id, "active": bool(reunion and reunion.status == "grabando"),
             "meeting_id": reunion.id if reunion else None, "status": reunion.status if reunion else None,
@@ -86,15 +95,13 @@ def estado(db: Session, usuario, call_id: str) -> dict:
 
 def activar(db: Session, usuario, call_id: str, aviso_confirmado: bool):
     """Pone el asistente a grabar la llamada. Idempotente. No confirma."""
-    from app.models.ai_chat import AIMeeting
-    from app.models.collaboration import CollaborationCallParticipant
-    from app.services.reuniones.servicio import añadir_participante, fijar_retencion, _caducidad_audio
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.collaboration import portal_chat
     llamada = _llamada(db, usuario, call_id)
     if str(getattr(llamada.status, "value", llamada.status)) == "ended":
         raise error(409, "reuniones_no_grabando", detail="La llamada ya terminó")
     # 24-11-2026 (migración 214): con clientes del portal en la conversación, solo si la
     # empresa permite grabar y transcribir y han consentido (docs/portal/CHAT_DEL_PORTAL.md §11).
-    from app.services.collaboration import portal_chat
     portal_chat.exigir_grabacion_consentida(db, llamada.id, transcripcion=True)
     ya = reunion_de(db, llamada.id)
     if ya is not None and ya.status == "grabando":
@@ -107,7 +114,6 @@ def activar(db: Session, usuario, call_id: str, aviso_confirmado: bool):
     proyecto = getattr(canal, "project_id", None)
     cliente = None
     if proyecto:
-        from app.models.project import Project
         cliente = getattr(db.get(Project, proyecto), "client_id", None)
     reunion = AIMeeting(
         organization_id=org, title=(texto_para(db, "reunion.del_chat_en", org_id=org, canal=canal.name) if canal
@@ -127,7 +133,6 @@ def activar(db: Session, usuario, call_id: str, aviso_confirmado: bool):
     evento(db, reunion, "notice_confirmed", usuario, {"source": "chat_call"})
     auditar(db, usuario, "RECORDING_START", reunion, metadata={"origin": ORIGEN, "call": llamada.id,
                                                               "notice_confirmed": True})
-    from app.services.collaboration import audit_log
     audit_log.write(db, organization_id=org, actor_user_id=usuario.id, actor_client_id=None,
                     action="call.assistant_started", entity_type="call", entity_id=llamada.id,
                     payload={"meeting_id": reunion.id})
@@ -163,10 +168,11 @@ def transcribir_si_graba(db: Session, usuario, call_id: str, audio: bytes, nombr
     from app.services import rgpd_tratamiento as rt
     if rt.bloqueado(db, reunion.organization_id, rt.GRABACION, "grabacion/llamada", usuario, user_id=usuario.id):
         return None
+    # import tardío: los tests sustituyen `transcribir`
     from app.services.reuniones.transcripcion import transcribir
     try:
         return (transcribir(db, reunion.organization_id, audio, nombre, mime).text or "").strip()
-    except Exception:  # noqa: BLE001 - sin STT permitido o sin presupuesto: sin texto, sin caer a otro
+    except Exception:  # sin STT permitido o sin presupuesto: sin texto, sin caer a otro
         logger.warning("reuniones: trozo de la llamada %s sin transcribir", call_id, exc_info=True)
         return ""
 
@@ -174,7 +180,6 @@ def transcribir_si_graba(db: Session, usuario, call_id: str, audio: bytes, nombr
 def registrar_fragmento(db: Session, usuario, call_id: str, texto: str, audio: Optional[bytes] = None,
                         mime: str = "audio/webm") -> bool:
     """Un trozo de subtítulos (y su audio) de UNA persona, si el asistente graba. No confirma."""
-    from app.models.reuniones import AIMeetingAudio, AIMeetingSegment
     reunion = reunion_de(db, call_id)
     if reunion is None or reunion.status != "grabando" or not (texto or "").strip():
         return False
@@ -196,7 +201,6 @@ def registrar_fragmento(db: Session, usuario, call_id: str, texto: str, audio: O
         participant_id=getattr(p, "id", None), user_id=usuario.id, start_ms=inicio, end_ms=None,
         text=texto.strip()))
     if audio:
-        from app.services.reuniones import almacen
         seq = len(reunion.audios)
         clave = almacen.guardar(reunion.organization_id, reunion.id, seq, audio, mime)
         reunion.audios.append(AIMeetingAudio(
@@ -208,7 +212,6 @@ def registrar_fragmento(db: Session, usuario, call_id: str, texto: str, audio: O
 
 def detener(db: Session, usuario, call_id: str):
     """Para la grabación antes de colgar y analiza lo que haya. No confirma."""
-    from app.services.reuniones.consultas import es_gestor
     _llamada(db, usuario, call_id)
     reunion = reunion_de(db, call_id)
     if reunion is None or reunion.status != "grabando":
@@ -220,20 +223,17 @@ def detener(db: Session, usuario, call_id: str):
 
 
 def _terminar(db: Session, reunion, actor) -> None:
-    from app.services.reuniones.analisis import analizar
     reunion.ends_at = _ahora()
     fin = max([s.start_ms or 0 for s in reunion.segmentos] + [0])
     reunion.duration_min = max(1, round(fin / 60000)) if fin else reunion.duration_min
     evento(db, reunion, "finished", actor, {"segments": len(reunion.segmentos)})
     analizar(db, reunion, actor)
     if reunion.status == "lista" and reunion.created_by:
-        from app.models.user import User
-        from app.services.reuniones.servicio import generar_acta
         autor = db.get(User, reunion.created_by)
         if autor is not None:
             try:
                 generar_acta(db, autor, reunion)
-            except Exception:  # noqa: BLE001 - sin almacén de documentos, la reunión sigue lista
+            except Exception:  # sin almacén de documentos, la reunión sigue lista
                 logger.warning("reuniones: no se pudo generar el acta de %s", reunion.id, exc_info=True)
     if reunion.conversation_id:
         enlace = f"/meetings-ai?meeting={reunion.id}"
@@ -252,8 +252,8 @@ def _terminar(db: Session, reunion, actor) -> None:
 
 def cerrar(call_id: str, organization_id: str) -> None:
     """Al colgar (cola de colaboración, como `bots.summarize_call`): sesión propia y contexto de la empresa."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.services.service_desk.ticket_events import como_organizacion
     db = SessionLocal()
     try:
         with como_organizacion(db, organization_id):
@@ -285,7 +285,7 @@ def _mensaje(db: Session, org: str, conversation_id: str, cuerpo: str, metadata:
                                     user_id=getattr(autor, "id", None), type="system", status="visible",
                                     body=cuerpo, metadata_json=metadata, sent_at=utcnow()))
         db.flush()
-    except Exception:  # noqa: BLE001 - el aviso en el chat no impide grabar ni el acta
+    except Exception:  # el aviso en el chat no impide grabar ni el acta
         logger.warning("reuniones: no se pudo publicar en la conversación %s", conversation_id, exc_info=True)
 
 

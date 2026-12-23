@@ -7,6 +7,7 @@ from app.models.user import User
 import json
 from app.services.textos_de_salida import texto
 from pathlib import Path
+import re
 
 router = APIRouter()
 
@@ -38,7 +39,6 @@ def get_translations(
         return APIResponse.ok(data={"translations": {}, "error": texto("trad.formato_no_valido")})
     js_obj = content[start:end+1]
     # Reemplazar comillas simples por dobles y quitar comentarios JS
-    import re
     js_obj = re.sub(r"//.*", "", js_obj)
     js_obj = js_obj.replace("'", '"')
     try:

@@ -38,6 +38,30 @@ from sqlalchemy import func
 from app.db.buscar_texto import empieza_por
 from app.services.fde import comun
 from app.services.settings_service import get_runtime_namespace
+from app.core.umbrales import cortes, tono_con
+from app.models.alert import Alert, AlertSeverity, AlertType
+from app.models.client_portal import UATSession, UATStatus
+from app.models.clients import Client
+from app.models.enterprise import AuditLog
+from app.models.fde import AsignacionFde as A
+from app.models.financial import ProjectMilestone as H
+from app.models.pipeline import Risk, RiskStatus
+from app.models.service_desk import Ticket
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, PRIORIDADES_DE_TICKET
+from app.models.user import User
+from app.services.customer_health_service import (
+    componer,
+    medir_nps_en_lote,
+    medir_portal_en_lote,
+    medir_tickets_en_lote,
+    ventanas_de_salud,
+)
+from app.services.fde.valor import progreso_en_lote
+from datetime import date, datetime, timedelta, timezone
+
+from app.core import timeutil
+from app.models.mfa import Organization
+from sqlalchemy import or_
 
 _CLAVES = {
     "FDE_SALUD_PESO_USO": "float", "FDE_SALUD_PESO_INCIDENCIAS": "float", "FDE_SALUD_PESO_SLA": "float",
@@ -70,8 +94,6 @@ def _por_proyecto(proyectos_por_cliente: dict) -> dict:
 
 
 def _incidencias(db, org: str, ids: list, penalizaciones: list[float]) -> dict:
-    from app.models.service_desk import Ticket
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, PRIORIDADES_DE_TICKET
     totales = dict(db.query(Ticket.client_id, func.count(Ticket.id)).filter(
         Ticket.organization_id == org, Ticket.client_id.in_(ids)).group_by(Ticket.client_id).all())
     abiertas: dict[str, dict] = {}
@@ -97,7 +119,6 @@ def _incidencias(db, org: str, ids: list, penalizaciones: list[float]) -> dict:
 
 
 def _uat(db, org: str, proyectos_por_cliente: dict) -> dict:
-    from app.models.client_portal import UATSession, UATStatus
     cliente_de = _por_proyecto(proyectos_por_cliente)
     estados: dict[str, list] = {cid: [] for cid in proyectos_por_cliente}
     if cliente_de:
@@ -120,7 +141,6 @@ def _uat(db, org: str, proyectos_por_cliente: dict) -> dict:
 
 
 def _hitos(db, org: str, proyectos_por_cliente: dict) -> dict:
-    from app.models.financial import ProjectMilestone as H
     cliente_de = _por_proyecto(proyectos_por_cliente)
     filas: dict[str, list] = {cid: [] for cid in proyectos_por_cliente}
     if cliente_de:
@@ -140,7 +160,6 @@ def _hitos(db, org: str, proyectos_por_cliente: dict) -> dict:
 
 
 def _riesgos(db, org: str, proyectos_por_cliente: dict, penalizacion: float) -> dict:
-    from app.models.pipeline import Risk, RiskStatus
     cliente_de = _por_proyecto(proyectos_por_cliente)
     abiertos: dict[str, int] = {}
     if cliente_de:
@@ -157,7 +176,6 @@ def _riesgos(db, org: str, proyectos_por_cliente: dict, penalizacion: float) -> 
 def color(db, org: str, puntuacion: Optional[float], con_datos: bool, cortes_rojo: Optional[tuple] = None) -> str:
     if not con_datos or puntuacion is None:
         return "sin_datos"
-    from app.core.umbrales import cortes, tono_con
     aviso, critico = cortes_rojo or cortes("salud_cuenta", db, org)
     return COLOR.get(tono_con("salud_cuenta", puntuacion, aviso, critico) or "", "sin_datos")
 
@@ -170,10 +188,6 @@ def calcular(db, org: str, client_id: str) -> dict:
 def calcular_en_lote(db, org: str, client_ids: list, proyectos_por_cliente: Optional[dict] = None) -> dict:
     """Salud de varias cuentas con un número FIJO de consultas (13-12-2026: `/fde/cuentas` hacía 884 consultas con
     15 cuentas, una tanda por cuenta y componente). `proyectos_por_cliente`: los activos de cada una, si ya están."""
-    from app.core.umbrales import cortes
-    from app.services.customer_health_service import (componer, medir_nps_en_lote, medir_portal_en_lote,
-                                                      medir_tickets_en_lote, ventanas_de_salud)
-    from app.services.fde.valor import progreso_en_lote
     ids = list(dict.fromkeys(client_ids))
     if not ids:
         return {}
@@ -223,7 +237,6 @@ def peor_componente(resultado: dict) -> Optional[str]:
 # ── Tendencia: foto mensual en la cadena ─────────────────────────────────────
 
 def tendencia(db, org: str, client_id: str, meses: int = 12) -> list[dict]:
-    from app.models.enterprise import AuditLog
     filas = (db.query(AuditLog.new_values, AuditLog.created_at)
              .filter(AuditLog.organization_id == org, AuditLog.action == ACCION_FOTO,
                      AuditLog.resource == RECURSO_FOTO, AuditLog.resource_id == client_id)
@@ -240,7 +253,7 @@ def tendencia(db, org: str, client_id: str, meses: int = 12) -> list[dict]:
 
 def foto_del_mes(db, org: str, client_id: str, nombre: str, resultado: dict) -> bool:
     """Deja la foto del mes en la cadena si aún no está (una por cliente y mes). True si la ha escrito."""
-    from app.models.enterprise import AuditLog
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     mes = comun.hoy().strftime("%Y-%m")
     ya = db.query(AuditLog.id).filter(AuditLog.organization_id == org, AuditLog.action == ACCION_FOTO,
@@ -259,35 +272,46 @@ def foto_del_mes(db, org: str, client_id: str, nombre: str, resultado: dict) -> 
 # ── Alerta al pasar a rojo (motor de alertas común) ──────────────────────────
 
 def _destinatarios(db, org: str, client_id: str) -> list[str]:
-    from app.models.user import User
     lideres = [a.user_id for a in comun.asignaciones_vigentes(db, org, client_id=client_id) if a.papel == "lider"]
     jefes = [m for (m,) in db.query(User.manager_id).filter(User.organization_id == org, User.id.in_(lideres),
                                                              User.manager_id.isnot(None)).all()] if lideres else []
     return list(dict.fromkeys(lideres + jefes))
 
 
+def _cuentas_vigentes(db) -> list[tuple[str, str]]:
+    """(empresa, cliente) con asignación vigente HOY en la zona de cada empresa.
+
+    Fuera de una petición `comun.hoy()` es el día UTC, y el alta (dentro de una petición) usa el día de la persona: de
+    madrugada en Europa una asignación de «hoy» no contaba hasta pasada la medianoche UTC (23-12-2026)."""
+    utc, margen = comun.hoy(), timedelta(days=1)   # calendario: ningún huso está a más de un día del UTC
+    filas = db.query(A.organization_id, A.client_id, A.desde, A.hasta).filter(
+        A.desde <= utc + margen, or_(A.hasta.is_(None), A.hasta >= utc - margen)).all()
+    hoy_de: dict[str, date] = {}
+    vistas: list[tuple[str, str]] = []
+    for org, client_id, desde, hasta in filas:
+        if org not in hoy_de:
+            hoy_de[org] = timeutil.today_for_organization(db.get(Organization, org))
+        hoy = hoy_de[org]
+        if desde <= hoy and (hasta is None or hasta >= hoy) and (org, client_id) not in vistas:
+            vistas.append((org, client_id))
+    return vistas
+
+
 def revisar_alertas(engine) -> int:
     """Para cada cuenta con asignación vigente: foto del mes y alerta si está en rojo (o resolución si ya no).
     Devuelve las alertas nuevas. Lo llama `AlertEngine.run_all` (sesión con la empresa en curso)."""
-    from datetime import datetime, timezone
-    from app.models.alert import Alert, AlertSeverity, AlertType
-    from app.models.clients import Client
-    from app.models.fde import AsignacionFde as A
-    from sqlalchemy import or_
+    # import tardío: ciclo con app.services.alert_service
     from app.services.alert_service import texto
     db = engine.db
-    hoy = comun.hoy()
-    cuentas = db.query(A.organization_id, A.client_id).filter(
-        A.desde <= hoy, or_(A.hasta.is_(None), A.hasta >= hoy)).distinct().all()
     nuevas = 0
-    for org, client_id in cuentas:
+    for org, client_id in _cuentas_vigentes(db):
         activa, _umbral, _sev = engine._config(AlertType.fde_account_red, org)
         c = db.query(Client).filter(Client.organization_id == org, Client.id == client_id).first()
         if c is None:
             continue
         try:
             r = calcular(db, org, client_id)
-        except Exception:  # noqa: BLE001 - una cuenta sin datos no para el resto de alertas
+        except Exception:  # una cuenta sin datos no para el resto de alertas
             import logging
             logging.getLogger(__name__).warning("salud FDE: no se pudo calcular %s", client_id, exc_info=True)
             continue
@@ -300,7 +324,6 @@ def revisar_alertas(engine) -> int:
                 a.is_resolved = True
                 a.resolved_at = datetime.now(timezone.utc)
             continue
-        from app.core.umbrales import cortes
         rojo = cortes("salud_cuenta", db, org)[1]
         idioma = engine._idioma(org)
         peor = peor_componente(r)

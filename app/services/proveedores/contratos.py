@@ -9,16 +9,20 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.proveedores import serializar as ser
 from app.services.proveedores.tipos import CONTRACT_TYPES, MODES, PRICING_MODELS, modos
+from app.models.alm import ALMCostCenter
+from app.models.enterprise import Subcontractor, SubcontractorRate
+from app.models.mfa import Budget
+from app.models.project import Project
+from app.models.proveedores import SupplierContract, SupplierPricingLine, SupplierService, SupplierWorkPackage
+from app.services.proveedores import ficha, grc
 
 
 def _q(db: Session):
-    from app.models.proveedores import SupplierContract
     return db.query(SupplierContract).options(joinedload(SupplierContract.lines))
 
 
 def exigir(db: Session, contrato_id: str, plantilla: Optional[bool] = False):
     """`plantilla`: False contrato, True plantilla, None cualquiera (lineas de precio)."""
-    from app.models.proveedores import SupplierContract
     q = _q(db).filter(SupplierContract.id == contrato_id)
     if plantilla is not None:
         q = q.filter(SupplierContract.is_template == plantilla)
@@ -39,9 +43,6 @@ def _validar(db: Session, c, sub=None) -> None:
     if c.start_date and c.end_date and c.end_date < c.start_date:
         raise error(422, "proveedor_fechas_no_validas")
     # Migracion 191: presupuesto y centro de coste elegibles en la ficha (de la empresa).
-    from app.models.alm import ALMCostCenter
-    from app.models.mfa import Budget
-    from app.models.project import Project
     if c.budget_id and not db.query(Budget.id).filter(Budget.id == c.budget_id).first():
         raise error(404, "no_encontrado", detail="Presupuesto no encontrado", que="presupuesto")
     if c.cost_center_id and not db.query(ALMCostCenter.id).filter(ALMCostCenter.id == c.cost_center_id).first():
@@ -51,13 +52,11 @@ def _validar(db: Session, c, sub=None) -> None:
 
 
 def listar(db: Session, sub_id: str) -> list:
-    from app.models.proveedores import SupplierContract
-    filas = _q(db).filter(SupplierContract.subcontractor_id == sub_id, SupplierContract.is_template == False)  # noqa: E712
+    filas = _q(db).filter(SupplierContract.subcontractor_id == sub_id, SupplierContract.is_template == False)
     return [ser.contrato(c) for c in filas.order_by(SupplierContract.created_at.desc()).all()]
 
 
 def crear(db: Session, sub, datos: dict, actor, plantilla: bool = False) -> dict:
-    from app.models.proveedores import SupplierContract
     datos = {k: v for k, v in datos.items() if v is not None}
     if not datos.get("title"):
         raise error(422, "campo_obligatorio", campo="title")
@@ -77,7 +76,6 @@ def crear(db: Session, sub, datos: dict, actor, plantilla: bool = False) -> dict
 
 
 def actualizar(db: Session, c, datos: dict, actor) -> dict:
-    from app.models.enterprise import Subcontractor
     if c.status in ("terminated", "expired"):
         raise error(409, "proveedor_contrato_cerrado")
     antes = ser.contrato(c, lineas=False)
@@ -93,8 +91,6 @@ def actualizar(db: Session, c, datos: dict, actor) -> dict:
 
 def activar(db: Session, c, actor) -> dict:
     """Activar exige el proveedor activo y sus requisitos de GRC (DPA, NDA, certificaciones, seguro)."""
-    from app.models.enterprise import Subcontractor
-    from app.services.proveedores import ficha, grc
     sub = db.get(Subcontractor, c.subcontractor_id)
     ficha.exigir_activo(sub)
     faltan = grc.cumplimiento(db, sub)["missing"]
@@ -122,8 +118,7 @@ def terminar(db: Session, c, actor) -> dict:
 
 
 def listar_plantillas(db: Session) -> list:
-    from app.models.proveedores import SupplierContract
-    return [ser.contrato(c) for c in _q(db).filter(SupplierContract.is_template == True)  # noqa: E712
+    return [ser.contrato(c) for c in _q(db).filter(SupplierContract.is_template == True)
             .order_by(SupplierContract.title).all()]
 
 
@@ -136,7 +131,6 @@ def borrar_plantilla(db: Session, c, actor) -> dict:
 
 def desde_plantilla(db: Session, sub, plantilla, actor) -> dict:
     """Copia la plantilla (con sus lineas) como contrato en borrador del proveedor."""
-    from app.models.proveedores import SupplierContract, SupplierPricingLine
     campos = ("title", "contract_type", "modes", "notice_days", "currency", "committed_minimum", "minimum_period",
               "total_cap", "payment_terms_days", "expenses_rebillable", "expenses_cap", "notes", "auto_renew")
     c = SupplierContract(subcontractor_id=sub.id, is_template=False, status="draft", created_by=actor.id,
@@ -178,8 +172,6 @@ def _tramos(tiers) -> list:
 
 
 def _validar_linea(db: Session, x, c) -> None:
-    from app.models.enterprise import SubcontractorRate
-    from app.models.proveedores import SupplierService, SupplierWorkPackage
     if x.model not in PRICING_MODELS:
         raise error(422, "proveedor_modelo_no_valido", modelo=x.model)
     if x.min_amount is not None and x.max_amount is not None and x.max_amount < x.min_amount:
@@ -203,7 +195,6 @@ def _validar_linea(db: Session, x, c) -> None:
 
 
 def crear_linea(db: Session, c, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierPricingLine
     datos = {k: v for k, v in datos.items() if v is not None}
     if not datos.get("model"):
         raise error(422, "campo_obligatorio", campo="model")
@@ -221,7 +212,6 @@ def crear_linea(db: Session, c, datos: dict, actor) -> dict:
 
 
 def exigir_linea(db: Session, linea_id: str):
-    from app.models.proveedores import SupplierPricingLine
     x = db.query(SupplierPricingLine).filter(SupplierPricingLine.id == linea_id).first()
     if x is None:
         raise error(404, "no_encontrado", detail="Línea de precio no encontrada", que="linea_de_precio")

@@ -22,6 +22,10 @@ from dataclasses import dataclass
 from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
+from app.models.cab import RgpdLimitacion
+from app.models.user import User
+from app.services.settings_service.runtime import get_runtime_bool
+from sqlalchemy import func
 
 
 @dataclass(frozen=True)
@@ -72,13 +76,10 @@ def _finalidad(finalidad) -> Finalidad:
 def _exige(db: Session, f: Finalidad, org: str) -> bool:
     if not f.ajuste_consentimiento:
         return False
-    from app.services.settings_service.runtime import get_runtime_bool
     return bool(get_runtime_bool(db, f.ajuste_consentimiento, org, default=False))
 
 
 def _calcular(db: Session, org: str, f: Finalidad) -> Exclusion:
-    from app.models.cab import RgpdLimitacion
-    from app.models.user import User
     usuarios, correos = set(), set()
     for uid, correo in db.query(RgpdLimitacion.subject_user_id, RgpdLimitacion.subject_email).filter(
             RgpdLimitacion.organization_id == org, RgpdLimitacion.levantada_at.is_(None)):
@@ -88,6 +89,7 @@ def _calcular(db: Session, org: str, f: Finalidad) -> Exclusion:
             correos.add(correo.strip().lower())
     consentidos: set = set()
     if f.proposito:
+        # import tardío: ciclo con app.services.bi_gdpr_service
         from app.services.bi_gdpr_service import _consentimientos
         for sujeto, por_proposito in _consentimientos(db, org).items():
             registro = (por_proposito or {}).get(f.proposito)
@@ -101,7 +103,6 @@ def _calcular(db: Session, org: str, f: Finalidad) -> Exclusion:
                 consentidos.add(clave.lower() if "@" in clave else clave)
     if correos:
         # Una persona interna limitada (o que retiró el consentimiento) por su correo queda fuera también por su id.
-        from sqlalchemy import func
         usuarios |= {str(u) for (u,) in db.query(User.id).filter(
             User.organization_id == org, func.lower(User.email).in_(sorted(correos)))}
     return Exclusion(frozenset(usuarios), frozenset(correos), _exige(db, f, org), frozenset(consentidos))
@@ -126,7 +127,6 @@ def ids_excluidos(db: Session, org: Optional[str], finalidad) -> tuple[str, ...]
     ex = exclusion(db, org, finalidad)
     ids = set(ex.usuarios)
     if ex.exige_consentimiento and org:
-        from app.models.user import User
         ids |= {str(u) for (u,) in db.query(User.id).filter(User.organization_id == str(org))} - set(ex.consentidos)
     return tuple(sorted(ids))
 
@@ -166,6 +166,7 @@ def registrar_exclusion(db: Session, org: Optional[str], finalidad, donde: str, 
     if (str(org), f.clave, donde) in hechas:
         return
     hechas.add((str(org), f.clave, donde))
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "RGPD_TRATAMIENTO_EXCLUIDO", RECURSO_AUDITORIA, f.clave, donde,
               metadata={"finalidad": f.clave, "donde": donde, unidad: int(cuantas)},

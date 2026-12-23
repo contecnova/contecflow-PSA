@@ -29,6 +29,13 @@ from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor
 from app.services.demanda.motor import datos_de, flujo_de, registrar
 from app.services.formato_regional import idioma_en_curso
+from app.core.codigos_de_error import error
+from app.models.demanda import DemandStepState, DemandTransition
+from app.models.user import User
+from app.services.demanda.documentos import guardar_generado
+from app.services.formato_regional import formatear_fecha, formatear_importe
+from app.services.textos_de_salida import TEXTOS, texto
+from xml.sax.saxutils import escape
 
 
 def _plantilla(req, config) -> dict:
@@ -40,18 +47,15 @@ def _plantilla(req, config) -> dict:
 
 
 def _t(clave: str, idioma: Optional[str], **datos) -> str:
-    from app.services.textos_de_salida import texto
     return texto(clave, idioma, **datos)
 
 
 def _t_o_codigo(prefijo: str, codigo, idioma: Optional[str]) -> str:
     """El texto de `prefijo.codigo` si existe; si no, el código tal cual (decisiones propias de un flujo)."""
-    from app.services.textos_de_salida import TEXTOS
     return _t(f"{prefijo}.{codigo}", idioma) if f"{prefijo}.{codigo}" in TEXTOS else str(codigo or "")
 
 
 def _fecha(valor, idioma: Optional[str], con_hora: bool = False) -> str:
-    from app.services.formato_regional import formatear_fecha
     return formatear_fecha(valor, idioma, con_hora=con_hora) if valor else ""
 
 
@@ -61,13 +65,13 @@ def _formato(valor, idioma: Optional[str] = None) -> str:
     if isinstance(valor, bool):
         return _t("demanda.resumen.si" if valor else "demanda.resumen.no", idioma)
     if isinstance(valor, float):
-        from app.services.formato_regional import formatear_importe
         return formatear_importe(valor, "", 2, idioma).strip()
     return str(valor)
 
 
 def idioma_del_resumen(db: Session, req, actor: Optional[Actor] = None, idioma: Optional[str] = None) -> str:
     """El idioma del resumen: el pedido (cabecera de la petición) o el del usuario que actúa o el de la empresa."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     usuario = actor.id if actor is not None and getattr(actor, "kind", None) == "user" else None
     return idioma_de_salida(db, user_id=usuario, org_id=getattr(req, "organization_id", None), preferido=idioma)
@@ -76,7 +80,6 @@ def idioma_del_resumen(db: Session, req, actor: Optional[Actor] = None, idioma: 
 def contenido(db: Session, req, idioma: Optional[str] = None, config=None) -> dict:
     """Los datos del resumen (lo mismo para el PDF y el PPTX)."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.models.demanda import DemandStepState, DemandTransition
     defn = flujo_de(req)
     plantilla = _plantilla(req, config)
     datos = datos_de(req)
@@ -98,7 +101,6 @@ def contenido(db: Session, req, idioma: Optional[str] = None, config=None) -> di
             votos = json.loads(st.votes or "[]") if st.votes else []
             quien = ", ".join(v.get("name", "") for v in votos) or (st.decided_by or "")
             if st.decided_by:
-                from app.models.user import User
                 u = db.query(User).filter(User.id == st.decided_by).first()
                 quien = (u.full_name if u else quien) or quien
             dictamenes.append({"fase": D.nombre(f.get("name"), idioma), "paso": D.nombre(paso.get("name"), idioma),
@@ -135,12 +137,17 @@ def _rotulo(c: dict, clave: str) -> str:
 
 def pdf(c: dict, marca=None) -> bytes:
     """PDF del resumen ejecutivo con la marca de la empresa (`marca`; sin ella, la de la plataforma)."""
+    # import tardío: reportlab.lib no se carga al arrancar
     from reportlab.lib import colors
+    # import tardío: reportlab.lib.pagesizes no se carga al arrancar
     from reportlab.lib.pagesizes import A4
+    # import tardío: reportlab.lib.styles no se carga al arrancar
     from reportlab.lib.styles import getSampleStyleSheet
+    # import tardío: reportlab.lib.units no se carga al arrancar
     from reportlab.lib.units import cm
+    # import tardío: reportlab.platypus no se carga al arrancar
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-    from xml.sax.saxutils import escape
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
     cabecera_marca, pie_marca = marco_de_marca(marca or marca_de_organizacion(None, None), c.get("idioma"))
     buf = io.BytesIO()
@@ -186,7 +193,9 @@ def pdf(c: dict, marca=None) -> bytes:
 
 
 def pptx(c: dict) -> bytes:
+    # import tardío: pptx no se carga al arrancar
     from pptx import Presentation
+    # import tardío: pptx.util no se carga al arrancar
     from pptx.util import Inches, Pt
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
@@ -224,9 +233,9 @@ def generar(db: Session, req, actor: Actor, idioma: Optional[str] = None, config
 
     `idioma`: el de la petición; sin él (acciones al cerrar una fase), el del usuario que actúa o el de
     la empresa (`idioma_del_resumen`)."""
-    from app.services.demanda.documentos import guardar_generado
     c = contenido(db, req, idioma_del_resumen(db, req, actor, idioma), config)
     base = f"executive-summary-{req.code}"
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import marca_de_organizacion
     marca = marca_de_organizacion(db, req.organization_id)
     docs = [guardar_generado(db, req, actor, f"{base}.pdf", "application/pdf", pdf(c, marca), "executive_summary"),
@@ -247,7 +256,6 @@ def generar_y_confirmar(db: Session, req, actor: Actor, idioma: Optional[str] = 
 
 def agendar_comite(db: Session, req, actor: Actor, fecha, idioma: Optional[str] = None) -> list:
     """Agenda el comité de la fase actual y, si la fase lo pide, genera el resumen. Commitea."""
-    from app.core.codigos_de_error import error
     f = D.fase(flujo_de(req), req.current_phase_key) or {}
     if f.get("kind") != "committee" or req.status not in ("in_progress", "on_hold"):
         raise error(409, "dem_comite_no_aplica")

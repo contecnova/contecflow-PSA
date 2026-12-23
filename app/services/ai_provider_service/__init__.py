@@ -126,7 +126,7 @@ from app.services.ai_provider_service.despacho import (  # noqa: F401
 )
 
 from app.services.ai_provider_service.clientes import _logger  # noqa: F401
-from app.services.ai_provider_service import catalogo, clientes, resolucion, gestion, rutas, gobernanza, gasto, despacho  # noqa: E402
+from app.services.ai_provider_service import catalogo, clientes, resolucion, gestion, rutas, gobernanza, gasto, despacho
 
 _SUBMODULOS = (catalogo, clientes, resolucion, gestion, rutas, gobernanza, gasto, despacho)
 

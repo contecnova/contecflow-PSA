@@ -15,6 +15,10 @@ from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.core.umbrales import estado_de_carga
+from app.services.externos.disponibilidad import comprobar_reserva
+from app.services.horario import efectivo as hor
+from app.services.resource_analytics import capacidad_de_semana, get_user_week_hours, precargar_horas_semanas
 
 
 # ── Serialisers ───────────────────────────────────────────────────────────────
@@ -66,7 +70,6 @@ def list_bookings_records(user_id, project_id, start_date, end_date, booking_typ
 
 def get_bookings_heatmap(weeks: int, org_id, db, semanas=None) -> dict:
     """``semanas``: lunes del horizonte pedido (periodo libre); sin ellos, las próximas ``weeks``."""
-    from app.core.umbrales import estado_de_carga
     if semanas:
         monday, weeks = semanas[0], len(semanas)
     else:
@@ -85,16 +88,13 @@ def get_bookings_heatmap(weeks: int, org_id, db, semanas=None) -> dict:
     ).all()
     # 19-11-2026: las horas de una reserva caen en los días que la persona trabaja
     # según su horario efectivo (jornada o turno, sin festivos); antes L-V fijo.
-    from app.services.horario import efectivo as hor
     planes = hor.horarios(db, heatmap_user_ids, monday, monday + timedelta(weeks=weeks, days=-1),
                           estados_ausencia=None) if bookings else {}
     # 02-12-2026 (rendimiento): las horas de cada persona y semana, de una vez (antes una a una: ~2 s).
-    from app.services.resource_analytics import precargar_horas_semanas
     precargar_horas_semanas(db, [u.id for u in users], [monday + timedelta(weeks=w) for w in range(weeks)])
     de_cada: dict = {}
     for b in bookings:
         de_cada.setdefault(b.user_id, []).append(b)
-    from app.services.resource_analytics import capacidad_de_semana, get_user_week_hours
     result = []
     for user in users:
         trabaja = {d for d, x in (planes.get(user.id) or {}).items() if x.laborable}
@@ -148,7 +148,6 @@ def get_bookings_heatmap(weeks: int, org_id, db, semanas=None) -> dict:
 def _horas_en_semana(inicio, fin, horas_dia, lunes, trabaja=None) -> float:
     """Horas de una reserva en una semana. `trabaja` (rev. 180): los días en
     que la persona trabaja según su horario efectivo; sin él, de lunes a viernes."""
-    from datetime import timedelta
     domingo = lunes + timedelta(days=6)
     a, b = max(inicio, lunes), min(fin, domingo)
     dias = [a + timedelta(days=i) for i in range(max(0, (b - a).days + 1))]
@@ -162,14 +161,9 @@ def comprobar_capacidad(db, user_id, inicio, fin, horas_dia, tipo, excluir=None)
     semana descuenta ausencias aprobadas y festivos; una reserva `soft` es
     tentativa y no bloquea. `excluir`: la propia reserva al editarla.
     """
-    from datetime import timedelta
-    from app.models.user import User
-    from app.services.resource_analytics import get_user_week_hours
     # Externos (migracion 178): ni firme ni tentativa fuera de su ventana de
     # contrato ni por encima de sus horas contratadas restantes.
-    from app.services.externos.disponibilidad import comprobar_reserva
     # Rev. 180: los días que cuentan son los de su horario efectivo (turnos, jornada, festivos de su sede).
-    from app.services.horario import efectivo as hor
     d0 = min(inicio, excluir.start_date) if excluir is not None else inicio
     d1 = max(fin, excluir.end_date) if excluir is not None else fin
     trabaja = {d for d, x in hor.horario(db, user_id, d0 - timedelta(days=d0.weekday()),
@@ -187,7 +181,6 @@ def comprobar_capacidad(db, user_id, inicio, fin, horas_dia, tipo, excluir=None)
         ya = hw["committed_hours"]
         if excluir is not None and str(getattr(excluir.booking_type, "value", excluir.booking_type)) != "soft":
             ya -= _horas_en_semana(excluir.start_date, excluir.end_date, excluir.hours_per_day or 0, lunes, trabaja)
-        from app.services.resource_analytics import capacidad_de_semana
         capacidad = capacidad_de_semana(hw, base)
         nuevas = _horas_en_semana(inicio, fin, horas_dia, lunes, trabaja)
         if nuevas and ya + nuevas > capacidad + 1e-6:
@@ -227,6 +220,7 @@ def create_booking_record(payload, current_user, db) -> dict:
     )
     db.add(booking)
     db.flush()
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     datos = serialize_booking(booking)
     audit_log(db, current_user, "CREATE", "resource_bookings", booking.id, datos.get("user_name"), new_values=datos)
@@ -271,6 +265,7 @@ def update_booking_record(booking_id: str, payload, db, current_user=None) -> di
 def _auditar_reserva(db, current_user, accion: str, b, antes: dict) -> None:
     if current_user is None:
         return
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     despues = serialize_booking(b)
     audit_log(db, current_user, accion, "resource_bookings", b.id, despues.get("user_name"),

@@ -351,7 +351,7 @@ def destino(db: Session, usuario, hallazgo_id: str, datos: dict) -> dict:
     elif que == "mejora":
         from app.models.lecciones import Leccion
         if datos.get("leccion_id"):
-            l = db.get(Leccion, datos["leccion_id"])  # noqa: E741
+            l = db.get(Leccion, datos["leccion_id"])
             if l is None or l.organization_id != org:
                 raise error(404, "no_encontrado", que="leccion")
             h.leccion_id = l.id
@@ -387,7 +387,7 @@ def _crear_leccion(db: Session, usuario, h: AudHallazgo, datos: dict) -> str:
     from app.services import lecciones
     cats = lecciones.categorias(db, h.organization_id)
     categoria = datos.get("categoria") or (cats[0] if cats else None)
-    l = lecciones.crear(db, usuario, {  # noqa: E741
+    l = lecciones.crear(db, usuario, {
         "titulo": f"{h.codigo}: {h.titulo}"[:300], "tipo": "evitar", "categoria": categoria,
         "severidad": "alta" if h.tipo == "nc_mayor" else "media", "que_paso": h.descripcion or h.titulo,
         "recomendacion": datos.get("recomendacion") or h.titulo, "origen_tipo": "manual",

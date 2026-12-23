@@ -15,6 +15,7 @@ from app.schemas.changes import CRIn, CRReview
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
 
 router = APIRouter()
 
@@ -102,7 +103,7 @@ class ChangeRequestOut(BaseModel):
 @router.get("/all/pending", response_model=APIListResponse[ChangeRequestOut], summary="Todas las CRs pendientes")
 def get_all_pending(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cambios.responsables")),
 ):
@@ -115,7 +116,7 @@ def get_all_pending(
         ).model_dump()
         for cr in crs
     ]
-    return APIListResponse.ok(items=result, page=page, page_size=page_size)
+    return APIListResponse.pagina(result, page, page_size)
 
 
 
@@ -219,7 +220,6 @@ def review_cr(
         raise error_http(404, "no_encontrado", detail="CR no encontrada", que="solicitud_de_cambio")
     if cr.status not in ["submitted", "under_review"]:
         raise error_http(400, "cr_solo_enviada", detail="Solo se pueden revisar CRs enviadas")
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, cr.requested_by, current_user, "change_request", cr.id)
     cr = change_service.review_change_request(
         db, cr,

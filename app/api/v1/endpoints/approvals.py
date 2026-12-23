@@ -14,6 +14,7 @@ from app.core.periodo import CON_HORA, Periodo, periodo
 from app.core.abac_enforce import enforce_abac
 from app.db.session import get_db, sesion_de_sistema
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.deps import get_current_user, requiere_capacidad
 from app.models.user import User, UserRole
 from app.services.approval_engine import (
@@ -54,8 +55,12 @@ from app.services.approval_engine import (
 from app.schemas.approvals import WorkflowIn, StepIn, ApprovalRequestIn, DecisionIn
 from app.services.approval_engine import contador as _contador
 from app.core.responses import APIListResponse, APIResponse
+from app.schemas.salidas import AuditoriaFinancieraSalida, AusenciaYDelegacionSalida, FlujoDeAprobacionSalida, GrupoDeAprobadoresSalida, PendientesDeMiSalida, SolicitudDeAprobacionSalida, SolicitudPorCorreoSalida
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoToken
+from app.services.approval_engine import diagrama, por_correo
+from app.services.approval_engine.ausencias import fijar_ausencia
+from app.services.approval_engine.detalle import detalle
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +78,7 @@ _FINANCIAL_ENTITY_TYPES = {
 
 
 # ── CRUD Workflows ─────────────────────────────────────────────────────────────
-@router.get("/workflows", summary="Listar flujos de aprobación")
+@router.get("/workflows", response_model=APIListResponse[FlujoDeAprobacionSalida], summary="Listar flujos de aprobación")
 def list_workflows_endpoint(
     entity_type: Optional[str] = Query(None),
     db: Session = Depends(get_db),
@@ -93,7 +98,7 @@ def create_workflow_endpoint(
     return APIResponse.ok(data=_workflow_out(w, include_steps=True))
 
 
-@router.get("/workflow-templates", summary="Listar plantillas de flujos")
+@router.get("/workflow-templates", response_model=APIListResponse[dict], summary="Listar plantillas de flujos")
 def list_workflow_templates_endpoint(
     current_user: User = Depends(get_current_user),
 ):
@@ -115,7 +120,7 @@ def create_workflow_from_template_endpoint(
     return APIResponse.ok(data=_workflow_out(w, include_steps=True))
 
 
-@router.get("/workflows/{workflow_id}", summary="Detalle de flujo")
+@router.get("/workflows/{workflow_id}", response_model=APIResponse[FlujoDeAprobacionSalida], summary="Detalle de flujo")
 def get_workflow_endpoint(
     workflow_id: str,
     db: Session = Depends(get_db),
@@ -127,13 +132,12 @@ def get_workflow_endpoint(
     return APIResponse.ok(data=_workflow_out(w, include_steps=True))
 
 
-@router.get("/workflows/{workflow_id}/diagram", summary="Diagrama gráfico del flujo (generado de los pasos si no hay)")
+@router.get("/workflows/{workflow_id}/diagram", response_model=APIResponse[dict], summary="Diagrama gráfico del flujo (generado de los pasos si no hay)")
 def get_workflow_diagram(
     workflow_id: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("aprobaciones.administrar")),
 ):
-    from app.services.approval_engine import diagrama
     return APIResponse.ok(data=diagrama.diagrama_de(db, workflow_id))
 
 
@@ -144,7 +148,6 @@ def check_workflow_diagram(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("aprobaciones.administrar")),
 ):
-    from app.services.approval_engine import diagrama
     return APIResponse.ok(data=diagrama.comprobar(db, workflow_id, payload))
 
 
@@ -155,7 +158,6 @@ def save_workflow_diagram(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("aprobaciones.administrar")),
 ):
-    from app.services.approval_engine import diagrama
     return APIResponse.ok(data=diagrama.guardar(db, current_user, workflow_id, payload))
 
 
@@ -172,7 +174,7 @@ def update_workflow_endpoint(
     return APIResponse.ok(data=_workflow_out(w, include_steps=True))
 
 
-@router.get("/workflows/{workflow_id}/validate", summary="Validar flujo")
+@router.get("/workflows/{workflow_id}/validate", response_model=APIResponse[dict], summary="Validar flujo")
 def validate_workflow_endpoint(
     workflow_id: str,
     db: Session = Depends(get_db),
@@ -269,7 +271,7 @@ def delete_step(
 
 
 # ── Requests ───────────────────────────────────────────────────────────────────
-@router.get("/requests", summary="Solicitudes de aprobación — mis pendientes")
+@router.get("/requests", response_model=APIListResponse[SolicitudDeAprobacionSalida], summary="Solicitudes de aprobación — mis pendientes")
 def list_requests_endpoint(
     status:      Optional[str] = Query(None),
     entity_type: Optional[str] = Query(None),
@@ -284,7 +286,7 @@ def list_requests_endpoint(
     return APIListResponse.ok(items=items, total=len(items))
 
 
-@router.get("/requests/pending-my-action", summary="Solicitudes que yo debo aprobar ahora")
+@router.get("/requests/pending-my-action", response_model=APIListResponse[SolicitudDeAprobacionSalida], summary="Solicitudes que yo debo aprobar ahora")
 def pending_my_action(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -305,7 +307,7 @@ def pending_my_action(
         return APIListResponse.ok(items=[], total=0)
 
 
-@router.get("/requests/pending-my-action/count", summary="Cuántas solicitudes debo aprobar ahora")
+@router.get("/requests/pending-my-action/count", response_model=APIResponse[PendientesDeMiSalida], summary="Cuántas solicitudes debo aprobar ahora")
 def pending_my_action_count(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -320,7 +322,7 @@ def pending_my_action_count(
         return APIResponse.ok(data={"pending_count": 0})
 
 
-@router.get("/requests/{request_id}/detail", summary="Ficha de una solicitud: qué se aprueba y su circuito")
+@router.get("/requests/{request_id}/detail", response_model=APIResponse[dict], summary="Ficha de una solicitud: qué se aprueba y su circuito")
 def request_detail(
     request_id: str,
     db: Session = Depends(get_db),
@@ -329,7 +331,6 @@ def request_detail(
     """Datos clave de lo que se aprueba, cada paso con su estado (quién decidió, cuándo y su nota; quién puede
     decidir el actual) y cuánto lleva esperando. Solo para quien la pidió, quien interviene y la dirección
     (`approval_engine/detalle.py`); a los demás, 404."""
-    from app.services.approval_engine.detalle import detalle
     ficha = detalle(db, request_id, current_user)
     if ficha is None:
         raise error_http(404, "no_encontrado", detail="Solicitud no encontrada", que="solicitud")
@@ -373,7 +374,7 @@ def cancel_request(
 
 # ── Financial Audit Log ────────────────────────────────────────────────────────
 @router.get(
-    "/requests/{request_id}/financial-audit",
+    "/requests/{request_id}/financial-audit", response_model=APIResponse[AuditoriaFinancieraSalida],
     summary="Audit trail inmutable de una solicitud financiera (SOX/ISAE 3402)",
 )
 def get_financial_audit_log(
@@ -428,7 +429,7 @@ def run_approval_timeouts(
 
 
 # ── Stats ──────────────────────────────────────────────────────────────────────
-@router.get("/stats", summary="Estadísticas de aprobaciones")
+@router.get("/stats", response_model=APIResponse[dict], summary="Estadísticas de aprobaciones")
 def approval_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("aprobaciones.gestionar")),
@@ -444,7 +445,7 @@ _PERIODO_APROBACIONES = periodo(dias_por_defecto=90, granularidades=CON_HORA, se
                                 alias_dias=("days",), dias_alias_max=365)
 
 
-@router.get("/analytics/bottlenecks", summary="Cuellos de botella por flujo/paso")
+@router.get("/analytics/bottlenecks", response_model=APIResponse[dict], summary="Cuellos de botella por flujo/paso")
 def approval_bottlenecks(
     workflow_id: Optional[str] = Query(None),
     p: Periodo = Depends(_PERIODO_APROBACIONES_SERIE),
@@ -454,7 +455,7 @@ def approval_bottlenecks(
     return APIResponse.ok(data=get_workflow_bottlenecks(db, current_user, p, workflow_id=workflow_id))
 
 
-@router.get("/analytics/approver-load", summary="Carga de trabajo por aprobador")
+@router.get("/analytics/approver-load", response_model=APIResponse[dict], summary="Carga de trabajo por aprobador")
 def approver_load_endpoint(
     p: Periodo = Depends(_PERIODO_APROBACIONES),
     db: Session = Depends(get_db),
@@ -464,7 +465,7 @@ def approver_load_endpoint(
 
 
 # ── Approver Groups ──────────────────────────────────────────────────────────────
-@router.get("/groups", summary="Listar grupos de aprobadores")
+@router.get("/groups", response_model=APIListResponse[GrupoDeAprobadoresSalida], summary="Listar grupos de aprobadores")
 def list_groups(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -489,7 +490,7 @@ def create_group(
     return APIResponse.ok(data=_group_out(g))
 
 
-@router.get("/groups/{group_id}", summary="Detalle de grupo")
+@router.get("/groups/{group_id}", response_model=APIResponse[GrupoDeAprobadoresSalida], summary="Detalle de grupo")
 def get_group(
     group_id: str,
     db: Session = Depends(get_db),
@@ -540,16 +541,14 @@ class DecisionPorCorreoIn(BaseModel):
     note: Optional[TextoLargo] = None
 
 
-@router.get("/email-decision", summary="Resumen de la solicitud del enlace del correo (público)")
+@router.get("/email-decision", response_model=APIResponse[SolicitudPorCorreoSalida], summary="Resumen de la solicitud del enlace del correo (público)")
 def email_decision_summary(token: str, db: Session = Depends(sesion_de_sistema("aprobación por correo: token firmado"))):
-    from app.services.approval_engine import por_correo
     return APIResponse.ok(data=por_correo.resumen(db, token))
 
 
 @router.post("/email-decision", summary="Aprobar o rechazar con el enlace del correo (público)")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def email_decision(request: Request, payload: DecisionPorCorreoIn, db: Session = Depends(sesion_de_sistema("aprobación por correo: token firmado"))):
-    from app.services.approval_engine import por_correo
     return APIResponse.ok(data=por_correo.decidir(db, payload.token, payload.decision, payload.note))
 
 
@@ -562,7 +561,7 @@ class FueraDeLaOficinaIn(BaseModel):
     away_until: Optional[TextoCodigo] = None
 
 
-@router.get("/out-of-office", summary="Mi ausencia y a quién delego las aprobaciones")
+@router.get("/out-of-office", response_model=APIResponse[AusenciaYDelegacionSalida], summary="Mi ausencia y a quién delego las aprobaciones")
 def get_out_of_office(current_user: User = Depends(get_current_user)):
     return APIResponse.ok(data={
         "delegate_id": current_user.away_delegate_id,
@@ -574,6 +573,5 @@ def get_out_of_office(current_user: User = Depends(get_current_user)):
 @router.put("/out-of-office", summary="Fijar o quitar mi ausencia")
 def put_out_of_office(payload: FueraDeLaOficinaIn, db: Session = Depends(get_db),
                       current_user: User = Depends(get_current_user)):
-    from app.services.approval_engine.ausencias import fijar_ausencia
     return APIResponse.ok(data=fijar_ausencia(db, current_user, payload.delegate_id,
                                               payload.away_from, payload.away_until))

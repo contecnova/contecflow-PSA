@@ -12,6 +12,8 @@ from app.models.billing_reports import AutomationWorkflow, WorkflowStep, Workflo
 from app.core.asignacion import es_asignable
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.webhooks_entrantes import WebhookEntrante
+from app.services.bookings_service.cola_de_flujos import execute_workflow_now_record
 
 
 def _valor(estado) -> str | None:
@@ -84,6 +86,7 @@ def update_workflow(wf_id: str, payload: dict, db: Session, usuario: User | None
                 next_step_no=step_data.get("next_step_no"),
             )
             db.add(step)
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "UPDATE", "automation_workflows", wf.id, wf.name, old_values=anterior,
               new_values={"name": wf.name, "description": wf.description, "status": _valor(wf.status),
@@ -100,7 +103,6 @@ def list_workflows_all(db: Session) -> list:
 
     PENDIENTE 90 (18-12-2026): cada flujo lleva el nombre de los webhooks entrantes que lo disparan
     (`webhooks`), sacados en una sola consulta más para toda la lista (sin N+1)."""
-    from app.models.webhooks_entrantes import WebhookEntrante
     workflows = db.query(AutomationWorkflow).options(
         joinedload(AutomationWorkflow.steps),
         joinedload(AutomationWorkflow.project),
@@ -126,6 +128,7 @@ def exigir_flujo(db: Session, wf_id: str) -> AutomationWorkflow:
 def delete_workflow(wf_id: str, db: Session, usuario: User | None = None) -> dict:
     wf = exigir_flujo(db, wf_id)
     # PENDIENTE 90 (18-12-2026): el borrado no dejaba rastro en la cadena de auditoría.
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "DELETE", "automation_workflows", wf.id, wf.name,
               old_values={"name": wf.name, "status": _valor(wf.status), "pasos": len(wf.steps)})
@@ -136,8 +139,8 @@ def delete_workflow(wf_id: str, db: Session, usuario: User | None = None) -> dic
 
 def ejecutar_flujo_ahora(wf_id: str, context: dict, usuario: User, db: Session) -> dict:
     """Ejecuta el flujo ya (cola + proceso) y lo deja en la auditoría (PENDIENTE 90, 18-12-2026)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.bookings_service.cola_de_flujos import execute_workflow_now_record
     wf = exigir_flujo(db, wf_id)
     nombre = wf.name
     resultado = execute_workflow_now_record(wf_id, context, usuario.id, db)

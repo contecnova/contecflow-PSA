@@ -16,11 +16,18 @@ from sqlalchemy import exists, or_
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.ai_chat import AIMeeting, AIMeetingAction
+from app.models.clients import Client
+from app.models.project import Project
+from app.models.reuniones import AIMeetingParticipant
+from sqlalchemy.orm import joinedload, selectinload
 
 
 def _cap(db: Session, usuario, capacidad: str) -> bool:
     if getattr(usuario, "is_superadmin", False):
         return True
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     try:
         return tiene(db, usuario, capacidad)
@@ -35,9 +42,6 @@ def ve_todas(db: Session, usuario) -> bool:
 
 def filtro_visibles(db: Session, usuario):
     """Expresión SQL de las reuniones que ve `usuario` (None = todas)."""
-    from app.models.ai_chat import AIMeeting, AIMeetingAction
-    from app.models.project import Project
-    from app.models.reuniones import AIMeetingParticipant
     if ve_todas(db, usuario):
         return None
     uid = usuario.id
@@ -50,7 +54,6 @@ def filtro_visibles(db: Session, usuario):
 
 
 def visibles(db: Session, usuario):
-    from app.models.ai_chat import AIMeeting
     q = db.query(AIMeeting)
     f = filtro_visibles(db, usuario)
     return q.filter(f) if f is not None else q
@@ -60,7 +63,6 @@ def es_gestor(db: Session, usuario, reunion) -> bool:
     if ve_todas(db, usuario) or reunion.created_by == usuario.id:
         return True
     if reunion.project_id:
-        from app.models.project import Project
         p = db.get(Project, reunion.project_id)
         return bool(p and p.pm_id == usuario.id)
     return False
@@ -88,7 +90,6 @@ def obtener_gestionable(db: Session, usuario, reunion_id: str):
 
 
 def bloqueo_legal(db: Session, reunion):
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     return _bloqueo_de("meetings", reunion, bloqueos_activos(db, reunion.organization_id))
 
 
@@ -142,11 +143,7 @@ def segmentos_para_ia(db: Session, reunion, actor=None) -> tuple[list, bool]:
 
 def resumenes(db: Session, usuario, consulta, limite: int = 200) -> list[dict]:
     """La lista de reuniones con sus relaciones leídas en bloque (16-12-2026: 950 consultas con 200 reuniones)."""
-    from sqlalchemy.orm import joinedload, selectinload
 
-    from app.models.ai_chat import AIMeeting
-    from app.models.clients import Client
-    from app.models.project import Project
     filas = (consulta.options(joinedload(AIMeeting.project).lazyload(Project.phases), selectinload(AIMeeting.actions),
                               selectinload(AIMeeting.audios), selectinload(AIMeeting.participantes))
              .order_by(AIMeeting.created_at.desc()).limit(limite).all())
@@ -157,7 +154,6 @@ def resumenes(db: Session, usuario, consulta, limite: int = 200) -> list[dict]:
 
 def resumen(db: Session, usuario, m, clientes: Optional[dict] = None) -> dict:
     """`clientes` (``{id: nombre}``): los de toda la lista, para no pedirlos uno a uno."""
-    from app.models.clients import Client
     if clientes is None:
         cliente = db.get(Client, m.client_id) if m.client_id else None
         clientes = {m.client_id: cliente.name} if cliente is not None else {}

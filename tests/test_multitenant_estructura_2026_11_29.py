@@ -34,6 +34,8 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "db/auditoria_inmutable.py": "disparadores del registro inmutable y permisos de purga POR empresa (`:o`)",
     "db/cadena_auditoria.py": "cabeza de la cadena de hash de auditoría, por empresa (`:org`), con `app.tenant` vacío a propósito",
     "db/estadisticas.py": "ANALYZE de todo el esquema tras la siembra (PENDIENTE 78): mantenimiento, sin leer ni escribir filas",
+    "db/tiempos_limite.py": ("tiempos límite de la transacción con `set_config(..., true)` (PENDIENTE 100): sin leer ni "
+                             "escribir filas de ninguna empresa"),
     "db/mantenimiento.py": ("mantenimiento de la base (PENDIENTE 79, pieza 7): catálogo (`pg_class`, `pg_stats`), parámetros de autovacuum, REINDEX y tamaños por tabla; nunca lee ni escribe filas de una empresa"),
     "db/particiones.py": ("particiones por tiempo (PENDIENTE 79, migración 372): esquema con el dueño; la retención por "
                           "particiones cuenta filas POR empresa y aplica la política y el bloqueo legal de cada una"),

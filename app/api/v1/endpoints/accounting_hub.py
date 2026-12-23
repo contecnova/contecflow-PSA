@@ -16,12 +16,14 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.services.settings_service import por_empresa as _pe
+from app.core import dinero
 from app.db.session import get_db
 from app.core.deps import requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.services import accounting_hub_service
 from app.core.codigos_de_error import error_http
+from app.services.integrations import test_quickbooks_connection, test_xero_connection
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +49,6 @@ def test_xero(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
 ):
-    from app.services.integrations import test_xero_connection
 
     cfg = payload if payload.get("access_token") else _get_cfg("xero", db)
     result = test_xero_connection(cfg)
@@ -62,7 +63,6 @@ def test_qb(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
 ):
-    from app.services.integrations import test_quickbooks_connection
 
     cfg = payload if payload.get("access_token") else _get_cfg("quickbooks", db)
     result = test_quickbooks_connection(cfg)
@@ -83,6 +83,7 @@ def push_invoice(
     Envía una factura de Contecflow al sistema contable configurado.
     payload: { invoice_id, provider: "xero"|"quickbooks" }
     """
+    # import tardío: los tests sustituyen `push_invoice_to_xero`
     from app.services.integrations import push_invoice_to_xero, push_invoice_to_quickbooks
 
     invoice_id = payload.get("invoice_id")
@@ -98,17 +99,17 @@ def push_invoice(
         "client_email": inv.client_email or "",
         "issue_date":   str(inv.issue_date) if inv.issue_date else "",
         "due_date":     str(inv.due_date)   if inv.due_date   else "",
-        "subtotal":     inv.subtotal  or 0,
+        "subtotal":     dinero.a_float(inv.subtotal),   # PENDIENTE 105: Decimal → número JSON
         # 18-11-2026: 0 % es un IVA válido; sin él, el de la empresa de la factura.
         "tax_rate":     inv.tax_rate if inv.tax_rate is not None else _pe.iva_de_empresa(db, registro=inv),
-        "total":        inv.total     or 0,
+        "total":        dinero.a_float(inv.total),
         "notes":        inv.notes     or "",
         "rectificativa": bool(inv.motivo_rectificacion),
         "lines": [
             {
                 "description": l.description,
                 "quantity":    l.quantity or 1,
-                "unit_price":  l.unit_price or 0,
+                "unit_price":  dinero.a_float(l.unit_price),
             }
             for l in lines
         ] if lines else [],
@@ -187,6 +188,7 @@ def import_xero_contacts(
 
 
 def _contactos_de_xero(db: Session) -> dict:
+    # import tardío: los tests sustituyen `pull_contacts_from_xero`
     from app.services.integrations import pull_contacts_from_xero
     result = pull_contacts_from_xero(_get_cfg("xero", db))
     if not result["ok"]:

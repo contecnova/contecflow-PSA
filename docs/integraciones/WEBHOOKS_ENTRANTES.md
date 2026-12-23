@@ -39,8 +39,9 @@ Todo lo que un sistema externo empuja hacia la herramienta pasa por el mismo sit
 | `zoom` | `POST /webhooks/meetings/zoom/{empresa}` | HMAC `x-zm-signature` (v0) | — |
 | `teams_reuniones` | `POST /webhooks/meetings/teams/{empresa}` | `clientState` de Graph | — |
 
-No es un webhook entrante (y no pasa por aquí): `POST /m365/teams/webhooks/incoming` es una ruta autenticada
-con sesión de usuario (comandos del bot), no una llamada de un tercero firmada.
+El antiguo `POST /m365/teams/webhooks/incoming` (ruta con sesión de usuario que contestaba textos fijos) se
+retiró el 22-12-2026 (PENDIENTE 133): el bot de Teams es `POST /integrations/teams/commands` (token de Bot
+Framework, `app/services/teams_bot.py`).
 
 ## 3. GRC
 

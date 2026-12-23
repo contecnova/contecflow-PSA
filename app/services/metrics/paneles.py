@@ -22,13 +22,23 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
+from app.core.dinero import a_float
 from app.core import timeutil
 
 from ._registro import register_metric
+from app.core.periodo import Periodo
+from app.models.billing_reports import Invoice
+from app.models.okrs import Objective
+from app.models.project import Project, ProjectStatus
+from app.models.resources import Absence, AbsenceStatus
+from app.services.billing_reports_service.facturas import query_invoices
+from app.services.dashboard_service import con_cache_del_panel
+from app.services.evm_service import precargar
+from app.services.textos_de_salida import texto
+from sqlalchemy import func
 
 def _aviso_empresa() -> dict:
     """Aviso en el idioma de la petición (30-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto
     return {"aviso": texto("metricas.cifra_de_empresa")}
 
 
@@ -44,7 +54,6 @@ def ventana_exacta(funcion):
 
 def periodo_de_dias(d_from: date, d_to: date):
     """`Periodo` UTC de días incluidos (cuando la consulta no trae hora)."""
-    from app.core.periodo import Periodo
     desde = datetime.combine(d_from, time.min, tzinfo=timezone.utc)
     hasta = datetime.combine(d_to + timedelta(days=1), time.min, tzinfo=timezone.utc)
     return Periodo(desde=desde, hasta=hasta, origen="rango")
@@ -53,11 +62,24 @@ def periodo_de_dias(d_from: date, d_to: date):
 # ── Finanzas (lo que suma el panel de finanzas) ───────────────────────────────
 
 def _rentabilidad(db, d_from: date, d_to: date) -> tuple[float, float]:
-    """Ingresos y costes de la cartera en el periodo: el cálculo de `GET /profitability/summary`."""
+    """Ingresos y costes de la cartera en el periodo: el cálculo de `GET /profitability/summary`.
+
+    PENDIENTE 125 (22-12-2026): ~48 consultas y 0,6-0,9 s en la demo de 10 años, y las tres teselas (ingresos,
+    costes, margen) lo repetían. Va por la caché del panel (`con_cache_del_panel`): sin escribir en la base, se
+    reutiliza hasta que cambie una tabla que el cálculo leyó, y las tres teselas comparten la entrada.
+    """
+    org = (getattr(db, "info", None) or {}).get("organization_id")
+    ingresos, costes = con_cache_del_panel("panel.rentabilidad_cartera", db, org,
+                                           lambda: list(_rentabilidad_en_vivo(db, d_from, d_to)),
+                                           desde=d_from.isoformat(), hasta=d_to.isoformat())
+    return a_float(ingresos), a_float(costes)
+
+
+def _rentabilidad_en_vivo(db, d_from: date, d_to: date) -> tuple[float, float]:
     from app.services import profitability_service
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     proyectos = profitability_service.get_summary_projects(db, None)
-    from app.services.evm_service import precargar
     cifras = margen_en_bloque(db, proyectos, d_from, d_to)
     pre = precargar(db, proyectos)  # 14-12-2026: sin consultas por proyecto, como `/profitability/summary`
     filas = [profitability_service.calc_project_profitability(p, db, desde=d_from, hasta=d_to, cifras=cifras[p.id],
@@ -100,7 +122,7 @@ def metric_margen_medio_proyectos(db, d_from: date, d_to: date, top_n: int, proj
     El cálculo único de margen (`margen_en_bloque`), sin periodo, como el antiguo resumen de KPI.
     Con alcance por proyecto, solo los proyectos que se ven.
     """
-    from app.models.project import Project, ProjectStatus
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     q = db.query(Project).filter(Project.status == ProjectStatus.active)
     if project_ids is not None:
@@ -118,8 +140,6 @@ def metric_panel_facturas_pendientes(db, d_from: date, d_to: date, top_n: int, p
     """Importe de las facturas enviadas o vencidas (por cobrar), foto de hoy: no depende del periodo."""
     if project_ids is not None:
         return [], _aviso_empresa()
-    from app.models.billing_reports import Invoice
-    from app.services.billing_reports_service.facturas import query_invoices
     q, _ = query_invoices(db)
     pendientes = q.filter(Invoice.status.in_(("sent", "overdue"))).all()
     importe = sum(float(f.total or 0) - float(f.importe_cobrado or 0) for f in pendientes)
@@ -129,6 +149,7 @@ def metric_panel_facturas_pendientes(db, d_from: date, d_to: date, top_n: int, p
 # ── Service desk (el payload de «Métricas» del service desk) ──────────────────
 
 def _itil(db, d_from: date, d_to: date, periodo) -> dict:
+    # import tardío: los tests sustituyen `get_itil_metrics_payload`
     from app.services.service_desk.analytics_service import get_itil_metrics_payload
     return get_itil_metrics_payload(db, periodo or periodo_de_dias(d_from, d_to), None)
 
@@ -174,8 +195,6 @@ def metric_equipo_ausencias_hoy(db, d_from: date, d_to: date, top_n: int, projec
     """Personas con una ausencia aprobada que incluye hoy (foto de hoy). Solo el número: nunca quién."""
     if project_ids is not None:
         return [], _aviso_empresa()
-    from sqlalchemy import func
-    from app.models.resources import Absence, AbsenceStatus
     dia = hoy or timeutil.today()
     n = (db.query(func.count(Absence.id))
          .filter(Absence.status == AbsenceStatus.approved, Absence.is_active.isnot(False),
@@ -188,8 +207,6 @@ def metric_equipo_ausencias_pendientes(db, d_from: date, d_to: date, top_n: int,
     """Solicitudes de ausencia pendientes de aprobar (foto de hoy)."""
     if project_ids is not None:
         return [], _aviso_empresa()
-    from sqlalchemy import func
-    from app.models.resources import Absence, AbsenceStatus
     n = (db.query(func.count(Absence.id))
          .filter(Absence.status == AbsenceStatus.pending, Absence.is_active.isnot(False)).scalar()) or 0
     return _fila("ausencias_pendientes", n), {"chart_type": "kpi"}
@@ -198,8 +215,6 @@ def metric_equipo_ausencias_pendientes(db, d_from: date, d_to: date, top_n: int,
 @register_metric("equipo_objetivos_okr")
 def metric_equipo_objetivos_okr(db, d_from: date, d_to: date, top_n: int, project_ids=None, **kwargs):
     """Objetivos OKR sin borrar, foto de hoy (tesela «OKR» del panel de equipo, que cuenta todos los vigentes)."""
-    from sqlalchemy import func
-    from app.models.okrs import Objective
     q = db.query(func.count(Objective.id)).filter(Objective.is_active.is_(True))
     if project_ids is not None:
         q = q.filter(Objective.project_id.in_(list(project_ids) or ["-"]))

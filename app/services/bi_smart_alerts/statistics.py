@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+from app.services.analitica.explicar.anomalias import z_frente_a, z_robusto_frente_a
 
 
 def _z_score(values: list[float], v: float) -> float:
     """D-23 (DUPLICADOS.md, 30-11-2026): el z del motor analítico (`explicar/anomalias`)."""
-    from app.services.analitica.explicar.anomalias import z_frente_a
     return z_frente_a(values, v)
 
 
@@ -40,7 +40,6 @@ def _historical_anomaly(values: list[float]) -> dict[str, Any]:
     baseline = [float(v) for v in values[:-1]]
     z = _z_score(baseline, current)
 
-    from app.services.analitica.explicar.anomalias import z_robusto_frente_a
     robust_z = z_robusto_frente_a(baseline, current)
 
     mean = sum(baseline) / len(baseline)

@@ -20,6 +20,8 @@ import logging
 import time
 
 from prometheus_client import Counter, Histogram
+from celery import signals
+from prometheus_client import CollectorRegistry, multiprocess, start_http_server
 
 logger = logging.getLogger("contecflow.metrics")
 
@@ -54,7 +56,7 @@ def _nombre(tarea) -> str:
 def _al_empezar(task_id=None, task=None, **_kw) -> None:
     try:
         _inicios[task_id] = time.perf_counter()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la tarea
         logger.debug("metricas_celery: prerun best-effort", exc_info=True)
 
 
@@ -67,7 +69,7 @@ def _al_terminar(task_id=None, task=None, state=None, **_kw) -> None:
         resultado = {"SUCCESS": "ok", "FAILURE": "error", "RETRY": "reintento"}.get(str(state or ""), None)
         if resultado:
             celery_tareas_total.labels(tarea=nombre, resultado=resultado).inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la tarea
         logger.debug("metricas_celery: postrun best-effort", exc_info=True)
 
 
@@ -76,24 +78,22 @@ def _al_rechazar(message=None, **_kw) -> None:
         cabeceras = getattr(message, "headers", None) or {}
         celery_tareas_total.labels(tarea=str(cabeceras.get("task") or "desconocida")[:120],
                                    resultado="rechazada").inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la tarea
         logger.debug("metricas_celery: rejected best-effort", exc_info=True)
 
 
 def _al_publicar(sender=None, **_kw) -> None:
     try:
         celery_publicadas_total.labels(tarea=str(sender or "desconocida")[:120]).inc()
-    except Exception:
+    except Exception:  # motivo: metrica opcional; no debe afectar a la tarea
         logger.debug("metricas_celery: publish best-effort", exc_info=True)
 
 
 def _servidor(puerto: int, *, multiproceso: bool) -> None:
-    from prometheus_client import CollectorRegistry, start_http_server
     from app.core.config import settings
 
     directorio = settings.METRICS_MULTIPROC_DIR if multiproceso else None
     if directorio:
-        from prometheus_client import multiprocess
         registro = CollectorRegistry()
         multiprocess.MultiProcessCollector(registro, path=directorio)
         start_http_server(puerto, registry=registro)
@@ -125,7 +125,6 @@ def instalar() -> None:
     global _instalado
     if _instalado:
         return
-    from celery import signals
 
     signals.task_prerun.connect(_al_empezar, weak=False)
     signals.task_postrun.connect(_al_terminar, weak=False)

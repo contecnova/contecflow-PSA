@@ -23,6 +23,9 @@ from app.models.alm import ALMAsset
 from app.services.alm_historial import anotar_campo, historial_de_activo, texto_de_valor
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
+from app.services.service_desk.cmdb_service import get_scoped_ci_by_id
+from app.services.traduccion.textos_del_sistema import aplicar
 
 #: Fechas que vencen, en el orden en que se leen.
 VENCIMIENTOS = ("warranty_expiry", "eol_date", "lease_expiry", "next_maintenance_date")
@@ -59,7 +62,6 @@ def exigir_ci(db: Session, ci_id: Optional[str], current_user) -> None:
     """El CI tiene que existir y verse desde la organizacion de quien enlaza."""
     if not ci_id:
         return
-    from app.services.service_desk.cmdb_service import get_scoped_ci_by_id
     if get_scoped_ci_by_id(db, current_user, ci_id) is None:
         raise error(422, "no_encontrado", detail="El CI no existe", que="ci")
 
@@ -111,7 +113,6 @@ def proximos_vencimientos(db: Session, dias: Optional[int] = None, *, p=None) ->
 
 
 def _ticket_abierto(db: Session, activo: ALMAsset):
-    from app.models.service_desk import Ticket, TicketStatus
     if not activo.refresh_ticket_id:
         return None
     t = db.get(Ticket, activo.refresh_ticket_id)
@@ -126,7 +127,7 @@ def abrir_ticket_de_renovacion(db: Session, activo: ALMAsset, usuario_id: Option
     Nace en la organizacion del activo, con su CI, y por el mismo numerador
     que el resto de tickets.
     """
-    from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
+    # import tardío: los tests sustituyen `next_ticket_number`
     from app.services.sla_service import next_ticket_number
 
     abierto = _ticket_abierto(db, activo)
@@ -150,7 +151,6 @@ def abrir_ticket_de_renovacion(db: Session, activo: ALMAsset, usuario_id: Option
         source="asset_lifecycle",
     )
     # Traduccion en tiempo real: texto del sistema en el idioma de cada cual.
-    from app.services.traduccion.textos_del_sistema import aplicar
     aplicar(db, t, "alm_renewal", {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number,
                                    "field": campo, "due": fecha.isoformat() if fecha else None})
     db.add(t)

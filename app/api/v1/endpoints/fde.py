@@ -21,6 +21,7 @@ from app.models.user import User
 from app.schemas import fde as s
 from app.services.fde import (activos, campo, carrera, cuentas, despliegues, estancias, incorporacion, salud,
                               valor)
+from app.services.fde import comun
 
 router = APIRouter()
 
@@ -40,7 +41,6 @@ def mis_cuentas(todas: bool = False, db: Session = Depends(get_db),
 @router.get("/cuentas/{client_id}/salud", summary="Salud de la cuenta con sus componentes y tendencia mensual")
 def salud_de_cuenta(client_id: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("fde.trabajo"))):
-    from app.services.fde import comun
     comun.exigir_cuenta(db, current_user, client_id)
     org = current_user.organization_id
     return APIResponse.ok(data={**salud.calcular(db, org, client_id), "tendencia": salud.tendencia(db, org, client_id)})

@@ -27,6 +27,18 @@ from sqlalchemy.orm import Session
 from app.models.settings import AppSetting
 import logging
 from app.core.codigos_de_error import ErrorConCodigo
+import hmac
+import ipaddress
+from app.models.cab import GDPRRequest, GDPRRequestStatus, GDPRRequestType
+from app.models.expenses import Expense
+from app.models.imputation import Imputation
+from app.models.resources import Absence
+from app.models.service_desk import Ticket
+from app.models.user import User
+from app.services.etiquetas_legibles import etiquetas
+from app.services.supresion_service import exigir_sin_bloqueo_legal, suprimir_persona
+from datetime import timedelta
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +52,15 @@ def _plazo_dsr(db: Session, org_id: Optional[str]) -> int:
     Revisión 2026-11: era una constante de 30 días aquí y el ajuste sólo lo
     usaba el informe de cumplimiento.
     """
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, "COMPLIANCE_GDPR_MAX_DAYS", org_id))
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _get_setting(db: Session, key: str, org_id: Optional[str], default: Any) -> Any:
@@ -80,6 +95,7 @@ def _set_setting(db: Session, key: str, org_id: Optional[str], value: Any, commi
 def propositos_de_consentimiento() -> tuple[str, ...]:
     """Las finalidades por las que se registra un consentimiento (PENDIENTE 7b): las que aplica el punto de decisión
     (`rgpd_tratamiento`: analítica e IA) y las que solo se documentan (marketing, perfilado, investigación)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.rgpd_tratamiento import FINALIDADES
     return tuple(dict.fromkeys([f.proposito for f in FINALIDADES.values() if f.proposito]
                                + list(PROPOSITOS_DOCUMENTADOS)))
@@ -100,6 +116,8 @@ def record_consent(
     ip_address: Optional[str] = None,
 ) -> dict:
     """Record or revoke BI analytics consent for a user. Appends to audit history."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.rgpd_tratamiento import olvidar
     if purpose not in propositos_de_consentimiento():
         raise ErrorConCodigo("rgpd_proposito_no_valido", proposito=purpose)
     now = _iso_now()
@@ -131,7 +149,6 @@ def record_consent(
     # basta para la prueba y no identifica el equipo.
     history[user_id] = user_hist
     _set_setting(db, _KEY_CONSENT_HISTORY, org_id, history)
-    from app.services.rgpd_tratamiento import olvidar
     olvidar(db)   # PENDIENTE 7b: la decisión de tratamiento se recalcula con este consentimiento
 
     return entry
@@ -141,7 +158,6 @@ def _ip_minimizada(ip: Optional[str]) -> Optional[str]:
     """M55: IPv4 a /24 y IPv6 a /48 (minimización, art. 5.1.c RGPD)."""
     if not ip:
         return None
-    import ipaddress
     try:
         dir_ = ipaddress.ip_address(ip.strip())
     except ValueError:
@@ -163,9 +179,10 @@ def _consentimientos(db: Session, org_id: Optional[str]) -> dict:
 
 
 def get_consent(db: Session, *, user_id: str, org_id: Optional[str], purpose: str = "analytics") -> Optional[dict]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cab_service.gdpr import esta_limitado
     registro = _consentimientos(db, org_id).get(user_id, {}).get(purpose)
     # Migración 263 (PENDIENTE 7): con el tratamiento limitado (art. 18) no hay consentimiento que valga.
-    from app.services.cab_service.gdpr import esta_limitado
     if org_id and esta_limitado(db, org_id, user_id=user_id, email=user_id if "@" in str(user_id) else None,
                                 ref=user_id):
         return {**(registro or {"user_id": user_id, "purpose": purpose}), "consented": False, "restricted": True}
@@ -175,7 +192,6 @@ def get_consent(db: Session, *, user_id: str, org_id: Optional[str], purpose: st
 def list_consents(db: Session, *, org_id: Optional[str]) -> list[dict]:
     filas = [dict(e) for por_proposito in _consentimientos(db, org_id).values() for e in por_proposito.values()]
     # Sin ids a la vista (30-11-2026): el nombre de la persona junto a su id.
-    from app.services.etiquetas_legibles import etiquetas
     nombres = etiquetas(db, org_id, "user", [f.get("user_id") for f in filas])
     for f in filas:
         f["user_name"] = nombres.get(str(f.get("user_id") or ""))
@@ -199,7 +215,6 @@ def get_consent_history(db: Session, *, user_id: str, org_id: Optional[str]) -> 
 # solo existe en los consentimientos de BI por `subject_ref`. La migración pasó el blob a la tabla y lo borró.
 
 def _canonica(db: Session, dsr_id: str, org_id: Optional[str]):
-    from app.models.cab import GDPRRequest
     q = db.query(GDPRRequest).filter(GDPRRequest.id == dsr_id)
     if org_id:
         q = q.filter(GDPRRequest.organization_id == org_id)
@@ -239,9 +254,7 @@ def create_dsr(
     Si el interesado es una persona de la empresa va por `subject_user_id`; si es un correo, por
     `subject_email`; si solo existe en los consentimientos de BI, por `subject_ref` (migración 263).
     """
-    from types import SimpleNamespace
-    from app.models.cab import GDPRRequest, GDPRRequestType
-    from app.models.user import User
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cab_service.gdpr import create_gdpr_request
     try:
         tipo = GDPRRequestType(request_type)
@@ -265,9 +278,10 @@ def create_dsr(
 
 def completar_con_copia(db: Session, *, dsr_id: str, org_id: Optional[str], actor, copia: dict) -> dict:
     """Completa una solicitud del registro único guardando su copia (cifrada, con caducidad)."""
-    from app.models.cab import GDPRRequestStatus
-    from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `audit_log`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cab_service.gdpr import _guardar_copia
+    from app.services.audit import audit_log  # import tardío: ídem
     req = _canonica(db, dsr_id, org_id)
     if req is None:
         raise ErrorConCodigo("no_encontrado", que="solicitud_rgpd")
@@ -290,6 +304,8 @@ def resolve_dsr(
     execute_erasure_pipeline: bool = False,
     actor=None,
 ) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cab_service.gdpr import process_gdpr_request
     canonica = _canonica(db, dsr_id, org_id)
     if canonica is None:
         raise ErrorConCodigo("no_encontrado", detail=f"DSR '{dsr_id}' not found", que="solicitud_rgpd")
@@ -299,7 +315,6 @@ def resolve_dsr(
         raise ErrorConCodigo("rgpd_borrado_sin_ejecutar")
     if actor is None:
         raise ErrorConCodigo("sin_permiso")
-    from app.services.cab_service.gdpr import process_gdpr_request
     res = process_gdpr_request(canonica.id, actor, db)
     db.refresh(canonica)
     entrada = _de_canonica(canonica)
@@ -313,7 +328,6 @@ def resolve_dsr(
 
 def list_dsrs(db: Session, *, org_id: Optional[str], status: Optional[str] = None) -> list[dict]:
     """Las solicitudes del registro único (`gdpr_requests`)."""
-    from app.models.cab import GDPRRequest
     q = db.query(GDPRRequest)
     if org_id:
         q = q.filter(GDPRRequest.organization_id == org_id)
@@ -327,7 +341,6 @@ def _con_etiquetas(db: Session, org_id: Optional[str], dsrs: list[dict]) -> list
     """Sin ids a la vista (30-11-2026): `subject_label` es el nombre de la persona o su
     correo; tras una supresión (seudónimo de un solo sentido) queda None y la pantalla
     pinta «Persona no disponible», nunca el id ni el seudónimo."""
-    from app.services.etiquetas_legibles import etiquetas
     nombres = etiquetas(db, org_id, "user", [d.get("subject_id") for d in dsrs]
                         + [d.get("requester_user_id") for d in dsrs])
     for d in dsrs:
@@ -339,7 +352,6 @@ def _con_etiquetas(db: Session, org_id: Optional[str], dsrs: list[dict]) -> list
 
 def get_dsr_stats(db: Session, *, org_id: Optional[str]) -> dict:
     """Return dashboard summary: pending count, overdue DSRs, consent totals."""
-    from datetime import timedelta
     now = datetime.now(timezone.utc)
     dsrs = list_dsrs(db, org_id=org_id)
     pending = [d for d in dsrs if d["status"] in ("pending", "processing")]
@@ -361,7 +373,7 @@ def get_dsr_stats(db: Session, *, org_id: Optional[str]) -> dict:
                 overdue.append(d)
         # intentional: best-effort fallback, log noise outweighs diagnostic value
         except Exception:
-            logger.debug("get_dsr_stats: fallo best-effort ignorado", exc_info=True)
+            logger.warning("get_dsr_stats: no se pudieron calcular las estadisticas RGPD", exc_info=True)
     consents = list_consents(db, org_id=org_id)
     consented_count = sum(1 for c in consents if c.get("consented"))
     by_type: dict[str, int] = {}
@@ -397,8 +409,6 @@ def execute_portability(db: Session, *, subject_id: str, org_id: Optional[str]) 
     Returns an export package dict suitable for download.
     Does NOT delete any data.
     """
-    from app.models.user import User
-    from app.models.service_desk import Ticket
 
     export: dict[str, Any] = {
         "export_type": "portability",
@@ -450,9 +460,6 @@ def execute_portability(db: Session, *, subject_id: str, org_id: Optional[str]) 
     # persona aporta en el uso normal: imputaciones, gastos y ausencias (antes
     # solo ficha, tickets y consentimiento).
     if user:
-        from app.models.expenses import Expense
-        from app.models.imputation import Imputation
-        from app.models.resources import Absence
         export["data"]["time_entries"] = [
             {"date": str(i.date), "hours": i.hours, "project_id": i.project_id, "description": i.description}
             for i in db.query(Imputation).filter(Imputation.user_id == user.id, Imputation.is_active.is_(True)).all()]
@@ -523,7 +530,6 @@ def _anon_hash(value: str) -> str:
     correos de la empresa se deshacía por fuerza bruta. Ahora HMAC-SHA256 con la
     clave del servidor (16 hex): sin la clave no se puede recomputar.
     """
-    import hmac
     from app.core.config import settings
     return "[erased:" + hmac.new(str(settings.SECRET_KEY).encode(), value.encode(),
                                   hashlib.sha256).hexdigest()[:16] + "]"
@@ -551,8 +557,6 @@ def execute_erasure(db: Session, *, subject_id: str, org_id: Optional[str], comm
 
     Returns a report of operations performed.
     """
-    from app.models.user import User
-    from app.models.service_desk import Ticket
 
     report: dict[str, Any] = {
         "subject_id": subject_id,
@@ -568,7 +572,6 @@ def execute_erasure(db: Session, *, subject_id: str, org_id: Optional[str], comm
         user = user_q.filter(User.id == subject_id).first()
 
     if user:   # segunda auditoría 2026-11: bajo bloqueo legal no se reescribe nada (409)
-        from app.services.supresion_service import exigir_sin_bloqueo_legal
         exigir_sin_bloqueo_legal(db, user)
     user_id_for_tickets = user.id if user else subject_id
     original_email = user.email if user else subject_id
@@ -595,7 +598,6 @@ def execute_erasure(db: Session, *, subject_id: str, org_id: Optional[str], comm
 
     # ── La persona: ficha, copias exactas en todas las tablas, credenciales y almacén ──
     if user:
-        from app.services.supresion_service import suprimir_persona
         detalle = suprimir_persona(db, user)
         report["operations"].append({"table": "users", "row_id": user.id, "action": "anonymised"})
         report["operations"] += [{"table": t, "count": n, "action": "anonymised"} for t, n in detalle["tablas"].items()]

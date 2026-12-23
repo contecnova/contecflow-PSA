@@ -10,6 +10,8 @@ from sqlalchemy.orm import joinedload
 
 from app.services.client_portal_service.serializacion import msg_out
 from app.core.codigos_de_error import ErrorConCodigo
+import uuid
+from app.services.avisos_del_portal import avisar_mensaje_del_equipo
 
 
 # ── Messaging ─────────────────────────────────────────────────────────────────
@@ -43,7 +45,7 @@ def get_client_messages(thread_id: Optional[str], current_client, db: Session) -
         # enseñan al cliente (antes solo se filtraban los mensajes raíz).
         replies = db.query(ClientMessage).options(
             joinedload(ClientMessage.sender_client), joinedload(ClientMessage.sender_user)
-        ).filter(ClientMessage.parent_id == m.id, ClientMessage.is_internal == False  # noqa: E712
+        ).filter(ClientMessage.parent_id == m.id, ClientMessage.is_internal == False
                  ).order_by(ClientMessage.created_at).all()
         d["replies"] = [msg_out(r) for r in replies]
         result.append(d)
@@ -77,7 +79,6 @@ def get_team_messages(project_id: str, db: Session) -> list:
 
 
 def send_client_message(payload, current_client, db: Session) -> dict:
-    import uuid
 
     accessible = current_client.get_project_ids()
     if not accessible:
@@ -98,7 +99,7 @@ def send_client_message(payload, current_client, db: Session) -> dict:
         padre = db.query(ClientMessage).filter(
             ClientMessage.id == msg_data["parent_id"],
             ClientMessage.project_id == msg_project_id,
-            ClientMessage.is_internal == False,  # noqa: E712
+            ClientMessage.is_internal == False,
         ).first()
         if not padre:
             raise ErrorConCodigo("sin_acceso_proyecto")
@@ -127,7 +128,6 @@ def send_client_message(payload, current_client, db: Session) -> dict:
 
 
 def send_team_message(payload, current_user, db: Session) -> dict:
-    import uuid
 
     msg = ClientMessage(
         sender_user_id=current_user.id,
@@ -141,7 +141,6 @@ def send_team_message(payload, current_user, db: Session) -> dict:
     db.flush()
     # Campana del portal (16-11-2026): cada cliente del proyecto ve el mensaje
     # en su bandeja, no solo en la seccion de Mensajes.
-    from app.services.avisos_del_portal import avisar_mensaje_del_equipo
     avisar_mensaje_del_equipo(db, msg, current_user)
     db.commit()
     db.refresh(msg)

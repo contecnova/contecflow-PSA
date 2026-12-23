@@ -34,6 +34,18 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.models.portfolio import PortfolioCriterion, PortfolioGate, PortfolioProposal
 from app.core.codigos_de_error import error
+from app.core.paginacion import paginar
+from app.models.advanced_config import ProjectTemplate
+from app.models.billing_reports import ApprovalWorkflow
+from app.models.clients import Client
+from app.models.portfolio import Portfolio, PortfolioProject
+from app.models.project import Project
+from app.models.task import Task, TaskStatus
+from app.models.user import User
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.numbering import next_numbered_code
+from app.services.planificador.calendario import cargar_calendarios
+from app.services.plantillas_de_proyecto import instanciar
 
 TIPO_DE_APROBACION = "portfolio_gate"
 _VALOR_MAXIMO = 10.0
@@ -77,6 +89,7 @@ def fases(db: Session, user, solo_activas: bool = True) -> list[PortfolioGate]:
 
 
 def guardar_criterio(db: Session, user, datos: dict, criterio_id: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if datos.get("weight") is not None and datos["weight"] < 0:
         raise error(422, "peso_negativo")
@@ -93,7 +106,7 @@ def guardar_criterio(db: Session, user, datos: dict, criterio_id: Optional[str] 
 
 
 def guardar_fase(db: Session, user, datos: dict, fase_id: Optional[str] = None) -> dict:
-    from app.models.billing_reports import ApprovalWorkflow
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if datos.get("workflow_id") and db.query(ApprovalWorkflow.id).filter(
             ApprovalWorkflow.id == datos["workflow_id"]).first() is None:
@@ -138,12 +151,12 @@ def _cliente_de(db: Session, client_id: Optional[str]) -> dict:
     """Nombre y tipo (externo/interno, rev. 193) del cliente de la propuesta."""
     if not client_id:
         return {"client_name": None, "client_kind": None}
-    from app.models.clients import Client
     fila = db.query(Client.name, Client.kind).filter(Client.id == client_id).first()
     return {"client_name": fila[0] if fila else None, "client_kind": (fila[1] or "externo") if fila else None}
 
 
 def propuesta_dict(db: Session, p: PortfolioProposal, lista_fases: Optional[list] = None) -> dict:
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     fases_ = lista_fases or []
     actual = fases_[p.gate_index] if p.gate_index < len(fases_) else None
@@ -164,14 +177,11 @@ def propuesta_dict(db: Session, p: PortfolioProposal, lista_fases: Optional[list
 
 
 def listar(db: Session, user, estado: Optional[str] = None, pagina=None, client_kind: Optional[str] = None):
-    from app.core.paginacion import paginar
     q = db.query(PortfolioProposal).filter(PortfolioProposal.organization_id == _org(user))
     if estado:
         q = q.filter(PortfolioProposal.status == estado)
     if client_kind in ("externo", "interno"):
         # Clientes internos (rev. 193): propuestas de unidades internas o de clientes de fuera.
-        from sqlalchemy import or_
-        from app.models.clients import Client
         internos = db.query(Client.id).filter(Client.kind == "interno")
         q = q.filter(PortfolioProposal.client_id.in_(internos)) if client_kind == "interno" else             q.filter(or_(PortfolioProposal.client_id.is_(None), PortfolioProposal.client_id.notin_(internos)))
     return paginar(q.order_by(PortfolioProposal.created_at.desc()), pagina, "portfolio_proposals.list")
@@ -183,9 +193,6 @@ def obtener(db: Session, user, propuesta_id: str) -> PortfolioProposal:
 
 def ficha_de_propuesta(db: Session, user, propuesta_id: str) -> dict:
     """La propuesta con el nombre de quien la pide, su patrocinador, su cartera y su plantilla (solo en la ficha)."""
-    from app.models.portfolio import Portfolio
-    from app.models.user import User
-    from app.models.advanced_config import ProjectTemplate
     p = obtener(db, user, propuesta_id)
     personas = dict(db.query(User.id, User.full_name).filter(
         User.id.in_([i for i in (p.requested_by, p.sponsor_id) if i])).all())
@@ -203,6 +210,7 @@ _CAMPOS = ("title", "description", "portfolio_id", "sponsor_id", "client_id", "e
 
 
 def guardar(db: Session, user, datos: dict, propuesta_id: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if propuesta_id:
         p = obtener(db, user, propuesta_id)
@@ -232,8 +240,11 @@ def guardar(db: Session, user, datos: dict, propuesta_id: Optional[str] = None) 
 
 def enviar_a_fase(db: Session, user, propuesta_id: str) -> dict:
     """Envía la propuesta a su siguiente fase (abre la aprobación si hay flujo)."""
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
 
     p = obtener(db, user, propuesta_id)
@@ -262,6 +273,7 @@ def enviar_a_fase(db: Session, user, propuesta_id: str) -> dict:
 
 def aplicar_decision(db: Session, propuesta_id: str, aprobado: bool, actor, nota: Optional[str] = None) -> None:
     """La decisión de una fase (desde la bandeja o desde la pantalla)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     p = db.query(PortfolioProposal).filter(PortfolioProposal.id == propuesta_id).first()
     if p is None or p.status != "in_review":
@@ -281,12 +293,12 @@ def aplicar_decision(db: Session, propuesta_id: str, aprobado: bool, actor, nota
 
 def decidir_en_pantalla(db: Session, user, propuesta_id: str, aprobado: bool, nota: Optional[str]) -> dict:
     """Admin o PM deciden la fase cuando no la lleva una solicitud de la bandeja."""
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     p = obtener(db, user, propuesta_id)
     if fuentes.estado(db, TIPO_DE_APROBACION, p.id) == "pending":
         raise error(409, "fase_decide_flujo")
     # 30-11-2026 (inventario GRC/BPM): en pantalla, como en la bandeja, quien propuso no decide su fase.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, p.requested_by, user, TIPO_DE_APROBACION, p.id)
     aplicar_decision(db, p.id, aprobado, user, nota)
     db.refresh(p)
@@ -295,9 +307,9 @@ def decidir_en_pantalla(db: Session, user, propuesta_id: str, aprobado: bool, no
 
 def convertir_en_proyecto(db: Session, user, propuesta_id: str, datos: dict) -> dict:
     """Crea el proyecto de una propuesta aprobada (con su plantilla, si la tiene)."""
-    from app.models.project import Project
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.numbering import next_numbered_code
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
 
     p = obtener(db, user, propuesta_id)
@@ -305,7 +317,6 @@ def convertir_en_proyecto(db: Session, user, propuesta_id: str, datos: dict) -> 
         raise error(409, "propuesta_solo_aprobada_convertible")
     org = _org(user)
     if p.template_id:
-        from app.services.plantillas_de_proyecto import instanciar
         creado = instanciar(db, user, p.template_id, {
             "name": datos.get("name") or p.title, "description": p.description,
             "start_date": (p.wanted_start or timeutil.today()).isoformat(),
@@ -328,7 +339,6 @@ def convertir_en_proyecto(db: Session, user, propuesta_id: str, datos: dict) -> 
         proyecto_id = proyecto.id
     p.project_id, p.status = proyecto_id, "converted"
     if p.portfolio_id:
-        from app.models.portfolio import PortfolioProject
         db.add(PortfolioProject(organization_id=org, portfolio_id=p.portfolio_id, project_id=proyecto_id))
     audit_log(db, user, "CREATE_FROM_PROPOSAL", "projects", proyecto_id, p.title,
               new_values={"proposal_id": p.id})
@@ -340,9 +350,7 @@ def convertir_en_proyecto(db: Session, user, propuesta_id: str, datos: dict) -> 
 
 def capacidad(db: Session, user, propuesta_id: str) -> dict:
     """Horas que pide cada rol frente a las libres del equipo en la ventana."""
-    from app.models.task import Task, TaskStatus
-    from app.models.user import User
-    from app.services.planificador.calendario import cargar_calendarios
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     p = obtener(db, user, propuesta_id)

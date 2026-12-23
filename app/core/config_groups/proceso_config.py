@@ -64,6 +64,12 @@ class ProcesoSettingsMixin:
     AI_MODELS_CATALOG_PATH: str = Field(default="", description="AI model/price catalogue JSON; empty = app/core/ai_models.json.")
     APP_DB_USER: str = Field(default="", description="Non-owner DB role created by `python -m app.db.rls`.")
     APP_DB_PASSWORD: str = Field(default="", description="Password of APP_DB_USER.")
+    # PENDIENTE 130 (22-12-2026): rol del exportador de métricas de PostgreSQL (pg_monitor, sin superusuario), con
+    # tope por consulta y de ficheros temporales: medido, el exportador llegó a 95 s y 3,4 GB temporales en 1h14.
+    MONITOR_DB_USER: str = Field(default="", description="Monitoring role (pg_monitor) created by `python -m app.db.rls`; empty = not created.")
+    MONITOR_DB_PASSWORD: str = Field(default="", description="Password of MONITOR_DB_USER.")
+    MONITOR_DB_STATEMENT_TIMEOUT_MS: int = Field(default=15000, ge=0, description="statement_timeout of MONITOR_DB_USER (ms).")
+    MONITOR_DB_TEMP_FILE_LIMIT_MB: int = Field(default=256, ge=0, description="temp_file_limit of MONITOR_DB_USER (MB; 0 = unlimited).")
 
     # ── Seed inputs ──────────────────────────────────────────────────────────
     SEED_USERS_DATA_PATH: str = Field(default="seed_users_data.json", description="Seed — users JSON.")
@@ -78,11 +84,13 @@ class ProcesoSettingsMixin:
     COLLAB_S3_PREFIX: str = Field(default="collaboration/", description="Collaboration S3 key prefix.")
     COLLAB_S3_REGION: str = Field(default="eu-west-1", description="Collaboration S3 region.")
     COLLAB_S3_ENDPOINT: Optional[str] = Field(default=None, description="S3-compatible endpoint (MinIO, versitygw).")
-    CLAMAV_ENABLED: bool = Field(default=False, description="Scan collaboration uploads with clamd.")
+    CLAMAV_ENABLED: bool = Field(default=False, description="Scan every upload with clamd (app/core/antivirus.py).")
     CLAMAV_HOST: str = Field(default="localhost", description="clamd host.")
     CLAMAV_PORT: int = Field(default=3310, description="clamd port.")
     CLAMAV_SOCKET: Optional[str] = Field(default=None, description="clamd UNIX socket (wins over host/port).")
     CLAMAV_TIMEOUT: float = Field(default=30.0, description="clamd timeout (s).")
+    CLAMAV_SI_NO_RESPONDE: str = Field(
+        default="rechazar", description="If clamd gives no verdict (down, timeout, size limit): rechazar (fail closed, 503) | aceptar (accept unscanned, warning in log).")
     COLLAB_SEARCH_BACKEND: str = Field(default="auto", description="auto | simple | pg | opensearch.")
     OPENSEARCH_URL: str = Field(default="http://localhost:9200", description="OpenSearch URL.")
     OPENSEARCH_USER: Optional[str] = Field(default=None, description="OpenSearch user.")

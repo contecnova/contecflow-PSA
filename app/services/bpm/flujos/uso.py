@@ -16,6 +16,7 @@ import math
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Iterable, Optional
+from app.models.bpmn_process import BPMNInstance as I, BPMNInstanceStep as S
 
 LIMITE_FILAS = 5000
 DIAS_POR_DEFECTO = 90
@@ -49,7 +50,9 @@ class Uso:
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def utc(momento: Optional[datetime]) -> Optional[datetime]:
@@ -123,7 +126,6 @@ def de_instancias(db, org: str, tipo: str, origen_id: str, desde: datetime) -> t
     copiadas del motor viejo en la retirada (P6). Mismo criterio que antes: duración solo de las
     completadas y con fin posterior al inicio; la espera de un paso, hasta que se completó o hasta
     ahora si sigue pendiente."""
-    from app.models.bpmn_process import BPMNInstance as I, BPMNInstanceStep as S
     insts = (db.query(I.id, I.status, I.started_at, I.ended_at)
              .filter(I.organization_id == org, I.origen_tipo == tipo, I.origen_id == str(origen_id),
                      I.started_at >= desde)

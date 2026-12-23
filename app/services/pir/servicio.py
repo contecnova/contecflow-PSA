@@ -40,6 +40,24 @@ from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.models.pir import PirAccion, PirRevision
 from app.services.pir.plantillas import config, definir_cuestionario, org_de, resolver
+from app.models.clientes_internos import ProjectBenefit
+from app.models.financial import ProjectMilestone
+from app.models.formularios import FrmPlantilla, FrmVersion
+from app.models.lecciones import Leccion
+from app.models.project import Project
+from app.models.service_desk import ITSMChangeRequest, ITSMChangeRequest as Cambio, Ticket
+from app.models.task import Task
+from app.models.user import User
+from app.schemas.tasks import TaskCreate
+from app.services.formularios import adaptadores, modulos
+from app.services.formularios.ia_respuestas import registrar_decision
+from app.services.numbering import next_numbered_code
+from app.services.project_service import get_project_scoped_or_404
+from app.services.task_service import create_task_record
+from app.services.textos_de_salida import texto
+from datetime import time
+from sqlalchemy import func
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger("contecflow.pir")
 ORIGEN_FRM = "pir_revision"
@@ -67,6 +85,7 @@ def _es_gestor(usuario) -> bool:
 
 
 def _tiene(db: Session, usuario, capacidad: str) -> bool:
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     try:
         return tiene(db, usuario, capacidad)
@@ -91,7 +110,9 @@ def _hoy() -> date:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _valor(x):
@@ -127,7 +148,6 @@ def vencida(pir: PirRevision, hoy: Optional[date] = None) -> bool:
 
 
 def _usuarios_de_la_empresa(db: Session, org: Optional[str], ids) -> list[str]:
-    from app.models.user import User
     ids = [str(i) for i in (ids or []) if i]
     if not ids:
         return []
@@ -143,7 +163,6 @@ def _usuarios_de_la_empresa(db: Session, org: Optional[str], ids) -> list[str]:
 def _nombre(db: Session, user_id: Optional[str]) -> Optional[str]:
     if not user_id:
         return None
-    from app.models.user import User
     return db.query(User.full_name).filter(User.id == user_id).scalar()
 
 
@@ -164,11 +183,11 @@ def _avisar(db: Session, user_id: Optional[str], clave: str, pir: PirRevision, *
 # ── Origen ───────────────────────────────────────────────────────────────────
 
 def _cambio(db: Session, usuario, change_id: str):
-    from app.models.service_desk import ITSMChangeRequest
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.change_service import get_change_by_id
     if usuario is None:
         ch = db.get(ITSMChangeRequest, change_id)
     else:
-        from app.services.service_desk.change_service import get_change_by_id
         ch = get_change_by_id(db, usuario, change_id)
         if ch is not None and not getattr(usuario, "is_superadmin", False) and ch.organization_id \
                 and ch.organization_id != org_de(usuario):
@@ -179,13 +198,11 @@ def _cambio(db: Session, usuario, change_id: str):
 
 
 def _proyecto(db: Session, usuario, project_id: str):
-    from app.models.project import Project
     if usuario is None:
         p = db.get(Project, project_id)
         if p is None:
             raise error(404, "no_encontrado", que="proyecto")
         return p
-    from app.services.project_service import get_project_scoped_or_404
     p = get_project_scoped_or_404(db, project_id, usuario)
     if not getattr(usuario, "is_superadmin", False) and p.organization_id and p.organization_id != org_de(usuario):
         raise error(404, "no_encontrado", que="proyecto")
@@ -193,8 +210,6 @@ def _proyecto(db: Session, usuario, project_id: str):
 
 
 def _origen(db: Session, pir: PirRevision):
-    from app.models.project import Project
-    from app.models.service_desk import ITSMChangeRequest
     if pir.origen_tipo == "change" and pir.change_id:
         return db.get(ITSMChangeRequest, pir.change_id)
     if pir.project_id:
@@ -216,7 +231,6 @@ def implicados(db: Session, pir: PirRevision) -> set[str]:
 # ── Alta ─────────────────────────────────────────────────────────────────────
 
 def _beneficios_del_proyecto(db: Session, project_id: str) -> list[dict]:
-    from app.models.clientes_internos import ProjectBenefit
     filas = db.query(ProjectBenefit).filter(ProjectBenefit.project_id == project_id).order_by(ProjectBenefit.name).all()
     return [{"benefit_id": b.id, "nombre": b.name, "unidad": b.unit, "linea_base": b.baseline, "previsto": b.target,
              "conseguido": b.actual, "comentario": ""} for b in filas]
@@ -230,7 +244,6 @@ def _origen_de_la_pir(db: Session, usuario, origen_tipo: str, origen_id: str, mi
                 o.owner_id or o.implementer_id or o.requester_id, PirRevision.change_id == o.id)
     o = _proyecto(db, usuario, origen_id)
     if milestone_id:
-        from app.models.financial import ProjectMilestone
         if db.query(ProjectMilestone.id).filter(ProjectMilestone.id == milestone_id,
                                                 ProjectMilestone.project_id == o.id).first() is None:
             raise error(404, "no_encontrado", que="hito")
@@ -265,10 +278,10 @@ def crear(db: Session, usuario, origen_tipo: str, origen_id: str, *, motivo: str
     alcance de nadie. Una programación automática repetida (mismo origen, motivo
     e hito) devuelve la PIR que ya existe.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.numbering import next_numbered_code
-    from app.services.textos_de_salida import texto
     if origen_tipo not in ORIGENES:
         raise error(422, "pir_campo_no_valido", campo="origen_tipo")
     if motivo not in MOTIVOS:
@@ -363,7 +376,6 @@ def puede_aprobar(db: Session, usuario, pir: PirRevision) -> bool:
 
 
 def _acciones(db: Session, pir: PirRevision) -> list[dict]:
-    from app.models.task import Task
     salida = []
     for a in db.query(PirAccion).filter(PirAccion.pir_id == pir.id).order_by(PirAccion.created_at).all():
         tarea = db.get(Task, a.task_id) if a.task_id else None
@@ -377,14 +389,12 @@ def _acciones(db: Session, pir: PirRevision) -> list[dict]:
 
 
 def _lecciones(db: Session, pir: PirRevision) -> list[dict]:
-    from app.models.lecciones import Leccion
     return [{"id": l.id, "codigo": l.codigo, "titulo": l.titulo, "estado": l.estado, "tipo": l.tipo}
             for l in db.query(Leccion).filter(Leccion.origen_tipo == "pir", Leccion.origen_id == pir.id)
             .order_by(Leccion.created_at).all()]
 
 
 def _incidencias(db: Session, pir: PirRevision) -> list[dict]:
-    from app.models.service_desk import Ticket
     ids = [str(i) for i in _json(pir.incidencias, [])]
     if not ids:
         return []
@@ -456,9 +466,6 @@ def cambio_cerrado_desde(desde: date) -> tuple:
 
     `updated_at` no tiene valor al dar de alta (solo `onupdate`): sin actualización, vale el alta.
     """
-    from datetime import time
-    from sqlalchemy import func
-    from app.models.service_desk import ITSMChangeRequest as Cambio
     return (Cambio.status.in_(("closed_success", "closed_failed")),
             func.coalesce(Cambio.updated_at, Cambio.created_at) >= datetime.combine(desde, time.min, tzinfo=timezone.utc))
 
@@ -478,7 +485,6 @@ def listar(db: Session, usuario, *, origen_tipo: Optional[str] = None, origen_id
            page: int = 1, page_size: int = 50) -> dict:
     qry = visibles(db, usuario)
     if cerrado_desde:
-        from app.models.service_desk import ITSMChangeRequest
         qry = qry.join(ITSMChangeRequest, ITSMChangeRequest.id == PirRevision.change_id).filter(
             *cambio_cerrado_desde(cerrado_desde))
     if origen_tipo:
@@ -495,7 +501,6 @@ def listar(db: Session, usuario, *, origen_tipo: Optional[str] = None, origen_id
         qry = qry.filter(PirRevision.obligatorio.is_(True))
     if q:
         patron = f"%{q.strip().lower()}%"
-        from sqlalchemy import func
         qry = qry.filter(func.lower(PirRevision.titulo).like(patron) | func.lower(PirRevision.codigo).like(patron))
     total = qry.count()
     filas = qry.order_by(PirRevision.fecha_prevista.asc().nullslast(), PirRevision.created_at.desc()) \
@@ -545,6 +550,7 @@ def _resumen_de_cambio(filas: list[PirRevision]) -> dict:
 # ── Cuestionario ─────────────────────────────────────────────────────────────
 
 def _lengua(db: Session, pir: PirRevision) -> str:
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma as idioma_de
     return idioma_de(db, org_id=pir.organization_id) or IDIOMA_DE_RESPALDO
 
@@ -552,7 +558,6 @@ def _lengua(db: Session, pir: PirRevision) -> str:
 def cuestionario(db: Session, pir: PirRevision) -> tuple[list, list]:
     """(criterios, preguntas) de la PIR con sus respuestas, en la forma de siempre (del motor común); el texto
     en el idioma de la empresa si el cuestionario lo tiene (cierre de F7: los textos son por idioma)."""
-    from app.services.formularios import adaptadores, modulos
     e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id)
     if e is None:
         return [], []
@@ -562,8 +567,6 @@ def cuestionario(db: Session, pir: PirRevision) -> tuple[list, list]:
 def _iniciar_con_version(db: Session, pir: PirRevision, version_id: str, usuario):
     """Cierre de F7: la PIR nueva apunta a la versión vigente de su plantilla TAL CUAL (con sus traducciones),
     sin respuestas todavía. Antes se rehacía en un solo idioma y salía otra versión."""
-    from app.models.formularios import FrmVersion
-    from app.services.formularios import adaptadores, modulos
     version = db.get(FrmVersion, version_id)
     if version is None or version.organization_id != pir.organization_id:
         raise error(404, "no_encontrado", que="plantilla")
@@ -576,16 +579,14 @@ def _iniciar_con_version(db: Session, pir: PirRevision, version_id: str, usuario
 
 def formulario(db: Session, pir: PirRevision) -> dict:
     """Definición, respuestas y resultado para el ejecutor común de la pantalla (F7)."""
-    from app.services.formularios import modulos
     return modulos.ser_formulario(db, modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id))
 
 
 def _guardar_cuestionario(db: Session, pir: PirRevision, criterios: list, preguntas: list, usuario,
                           idioma: Optional[str] = None):
     """Versión (la de su plantilla o una propia de esta PIR si se añadieron criterios) y respuestas."""
-    from app.models.formularios import FrmPlantilla
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma as idioma_de
-    from app.services.formularios import adaptadores, modulos
     lengua = idioma or idioma_de(db, org_id=pir.organization_id) or IDIOMA_DE_RESPALDO
     e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id)
     plantilla_id = pir.plantilla_id
@@ -606,7 +607,6 @@ def _guardar_cuestionario(db: Session, pir: PirRevision, criterios: list, pregun
 
 def _respuestas_directas(db: Session, pir: PirRevision, respuestas: dict, usuario) -> None:
     """Respuestas en la forma del motor (las manda el ejecutor común de la pantalla)."""
-    from app.services.formularios import modulos
     e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id)
     if e is None or not isinstance(respuestas, dict):
         raise error(422, "pir_campo_no_valido", campo="respuestas")
@@ -677,7 +677,6 @@ def _kpis(items: list) -> list:
 
 
 def _tickets(db: Session, org: Optional[str], ids: list) -> list[str]:
-    from app.models.service_desk import Ticket
     ids = [str(i) for i in dict.fromkeys(ids or []) if i]
     if not ids:
         return []
@@ -708,7 +707,6 @@ def _satisfaccion(items: list) -> tuple[list, Optional[float]]:
 
 def _beneficios(db: Session, usuario, pir: PirRevision, items: list) -> list:
     """Conseguido frente a previsto; con `actualizar` escribe el valor real en el beneficio del proyecto."""
-    from app.models.clientes_internos import ProjectBenefit
     actuales = {b.get("benefit_id"): b for b in _json(pir.beneficios, []) if isinstance(b, dict)}
     salida = []
     for it in items or []:
@@ -729,6 +727,7 @@ def _beneficios(db: Session, usuario, pir: PirRevision, items: list) -> list:
         base["comentario"] = str(it.get("comentario") or "")[:2000]
         salida.append(base)
         if b is not None and it.get("actualizar") and base["conseguido"] is not None and b.actual != base["conseguido"]:
+            # import tardío: los tests sustituyen `audit_log`
             from app.services.audit import audit_log
             antes = b.actual
             b.actual, b.measured_at = base["conseguido"], _hoy()
@@ -804,7 +803,6 @@ def _g_marcha_atras(e: _Edicion, campo: str, valor) -> bool:
 def _g_respuestas(e: _Edicion, campo: str, valor) -> bool:
     _respuestas_directas(e.db, e.pir, valor, e.usuario)
     # PENDIENTE 49: qué respuestas tomadas de la propuesta de la IA se aceptaron tal cual y cuáles se editaron.
-    from app.services.formularios.ia_respuestas import registrar_decision
     registrar_decision(e.db, e.usuario, e.datos.get("ia"), org=e.pir.organization_id, recurso="pir",
                        ident=e.pir.id, nombre=e.pir.codigo, guardadas=valor if isinstance(valor, dict) else {})
     return True
@@ -876,6 +874,7 @@ def _aplicar_campos(e: _Edicion, campos) -> list[str]:
 
 
 def guardar(db: Session, usuario, pir_id: str, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if not puede_editar(db, usuario, pir):
@@ -901,8 +900,6 @@ def _faltan(pir: PirRevision) -> list[str]:
     if not pir.objetivos_cumplidos:
         faltan.append("objetivos_cumplidos")
     # F7: lo que falta del cuestionario lo dice la evaluación común (criterios obligatorios sin resultado).
-    from sqlalchemy.orm import object_session
-    from app.services.formularios import modulos
     db = object_session(pir)
     e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id) if db is not None else None
     if e is not None and (modulos.resultado(db, e) or {}).get("faltan"):
@@ -913,6 +910,7 @@ def _faltan(pir: PirRevision) -> list[str]:
 
 
 def enviar(db: Session, usuario, pir_id: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if pir.estado not in ABIERTOS:
@@ -937,6 +935,7 @@ def vencida_al_enviar(pir: PirRevision) -> bool:
 
 def _exigir_segregacion(db: Session, usuario, pir: PirRevision) -> None:
     if config(db, pir.organization_id).segregacion and usuario.id in implicados(db, pir):
+        # import tardío: ciclo con app.services.approval_engine._base
         from app.services.approval_engine._base import exigir_que_no_sea_suyo
         exigir_que_no_sea_suyo(db, usuario.id, usuario, "pir", pir.id)
 
@@ -957,6 +956,7 @@ def _efecto_en_modelo(db: Session, pir: PirRevision, usuario, aplicar: bool) -> 
 
 
 def aprobar(db: Session, usuario, pir_id: str, comentario: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if pir.estado != "enviado":
@@ -974,6 +974,7 @@ def aprobar(db: Session, usuario, pir_id: str, comentario: Optional[str] = None)
 
 
 def devolver(db: Session, usuario, pir_id: str, comentario: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if pir.estado != "enviado":
@@ -989,6 +990,7 @@ def devolver(db: Session, usuario, pir_id: str, comentario: str) -> dict:
 
 
 def cerrar(db: Session, usuario, pir_id: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if pir.estado != "aprobado":
@@ -1002,6 +1004,7 @@ def cerrar(db: Session, usuario, pir_id: str) -> dict:
 
 
 def reabrir(db: Session, usuario, pir_id: str, motivo: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if pir.estado not in ("aprobado", "cerrado", "descartado"):
@@ -1021,6 +1024,7 @@ def reabrir(db: Session, usuario, pir_id: str, motivo: str) -> dict:
 
 
 def descartar(db: Session, usuario, pir_id: str, motivo: str) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if pir.estado not in ABIERTOS:
@@ -1039,12 +1043,12 @@ def descartar(db: Session, usuario, pir_id: str, motivo: str) -> dict:
 
 def borrar(db: Session, usuario, pir_id: str) -> None:
     """Borrado real (solo `pir.administrar`). Un bloqueo legal lo impide (`before_flush`)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     _efecto_en_modelo(db, pir, usuario, aplicar=False)
     audit_log(db, usuario, "DELETE", "pir", pir.id, pir.codigo,
               old_values=serializar(db, pir), metadata={"acciones": db.query(PirAccion).filter(PirAccion.pir_id == pir.id).count()})
-    from app.services.formularios import modulos
     modulos.borrar_envio(db, pir.organization_id, ORIGEN_FRM, pir.id)   # F7: sus respuestas van con ella
     db.delete(pir)
     db.commit()
@@ -1063,6 +1067,7 @@ def _proyecto_de_la_accion(db: Session, pir: PirRevision, pedido: Optional[str])
 def crear_accion(db: Session, usuario, pir_id: str, datos: dict) -> dict:
     """Acción de mejora con responsable y fecha; nace como tarea en el proyecto de la PIR (o el elegido,
     o el de mejora continua de la configuración). Sin proyecto, se guarda sin tarea y se dice."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if not (_tiene(db, usuario, "pir.gestionar") or usuario.id == pir.responsable_id):
@@ -1083,9 +1088,7 @@ def crear_accion(db: Session, usuario, pir_id: str, datos: dict) -> dict:
     db.add(a)
     db.flush()
     if project_id:
-        from app.schemas.tasks import TaskCreate
-        from app.services.task_service import create_task_record
-        from app.services.textos_de_salida import texto
+        # import tardío: los tests sustituyen `idioma_de_salida`
         from app.services.formato_regional import idioma_de_salida
         idioma = idioma_de_salida(db, org_id=pir.organization_id)
         tarea = create_task_record(db, TaskCreate(
@@ -1104,6 +1107,7 @@ def crear_accion(db: Session, usuario, pir_id: str, datos: dict) -> dict:
 
 
 def editar_accion(db: Session, usuario, pir_id: str, accion_id: str, datos: dict) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     a = db.query(PirAccion).filter(PirAccion.id == accion_id, PirAccion.pir_id == pir.id).first()
@@ -1147,7 +1151,6 @@ def hechos_para_leccion(db: Session, usuario, pir_id: str) -> dict:
     ]
     ambito: dict = {"proyecto_id": pir.project_id}
     if pir.project_id:
-        from app.models.project import Project
         p = db.get(Project, pir.project_id)
         if p is not None:
             ambito.update(cliente_id=p.client_id, tipo_proyecto=p.project_type, etiquetas=p.tags)

@@ -4,9 +4,18 @@ from __future__ import annotations
 from app.db.buscar_texto import contiene
 from sqlalchemy import func
 
+from app.core import dinero
+
 from app.models.billing_reports import Invoice, ApprovalRequest
 from app.models.project import Project
 from app.services.ai_chat.tool_execution.politica import buscar_proyecto, por_proyecto_visible, proyectos_visibles
+from app.core.abac_enforce import enforce_abac
+from app.services.approval_engine._base import scope_request_query
+from app.services.billing_reports_service._comun import _scope_invoice_query
+from app.services.expense_service import query_team_expenses
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from datetime import date as _date
+from sqlalchemy import or_
 
 
 def _get_expenses(tool_input, db, user, now, is_financial_role):
@@ -16,8 +25,6 @@ def _get_expenses(tool_input, db, user, now, is_financial_role):
     # código) se busca entre los de la empresa, como el filtro `project_id` del
     # endpoint; antes se buscaba entre los que la persona dirige y un PM no veía
     # los gastos de un proyecto ajeno que el endpoint sí le enseña.
-    from app.core.abac_enforce import enforce_abac
-    from app.services.expense_service import query_team_expenses
     enforce_abac(db, user, "expense", action="read")
     pid = tool_input.get("project_id", "")
     proyecto_id = None
@@ -49,20 +56,20 @@ def _get_expenses(tool_input, db, user, now, is_financial_role):
 
 def _total_en_moneda(db, partidas) -> tuple[float, str, list]:
     """(total en la moneda de la empresa, moneda, tipos que faltaron) de [(importe, moneda, fecha)]."""
+    # import tardío: los tests sustituyen `tipo_o_aviso`
     from app.services.currency_rates_service import TablaDeTipos, TiposQueFaltan, tipo_o_aviso
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     moneda = moneda_de_empresa(db)
-    total = 0.0
+    total = dinero.CERO
     with TiposQueFaltan() as faltan, TablaDeTipos(db):
         for importe, de, fecha in partidas:
             de = (de or moneda).upper()
-            total += float(importe or 0) * (tipo_o_aviso(db, de, moneda, fecha) if de != moneda and fecha else 1.0)
-    return round(total, 2), moneda, sorted(faltan)
+            # PENDIENTE 105: cada importe convertido y redondeado en Decimal; la suma, exacta.
+            total += dinero.convertir(importe, tipo_o_aviso(db, de, moneda, fecha) if de != moneda and fecha else 1)
+    return dinero.a_float(total), moneda, sorted(faltan)
 
 
 def _proyecto_de_la_empresa(db, user, texto: str):
     """Proyecto por id, nombre o código entre los de la empresa de `user` (superadmin: todos)."""
-    from sqlalchemy import or_
     q = db.query(Project).filter(or_(Project.id == texto, contiene(Project.name, texto),
                                      contiene(Project.code, texto)))
     if not getattr(user, "is_superadmin", False) and getattr(user, "organization_id", None):
@@ -72,7 +79,6 @@ def _proyecto_de_la_empresa(db, user, texto: str):
 
 def _get_invoices(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: rol y matriz de `GET /invoices` (política) y su alcance.
-    from app.services.billing_reports_service._comun import _scope_invoice_query
     q = _scope_invoice_query(db)
     status = tool_input.get("status", "")
     if status and status != "all": q = q.filter(Invoice.status == status)
@@ -93,7 +99,7 @@ def _get_invoices(tool_input, db, user, now, is_financial_role):
         "invoices": [{
             "id": inv.id, "number": inv.number,
             "client_name": inv.client_name, "status": str(inv.status),
-            "total": inv.total, "currency": inv.currency,
+            "total": dinero.a_float(inv.total), "currency": inv.currency,
             "issue_date": str(inv.issue_date) if inv.issue_date else None,
             "due_date": str(inv.due_date) if inv.due_date else None,
             "paid_date": str(inv.paid_date) if inv.paid_date else None,
@@ -121,8 +127,9 @@ def _get_profitability(tool_input, db, user, now, is_financial_role):
     # últimos 12 meses), auditada y con recibo. El desglose sale del MISMO cálculo y periodo,
     # así que cuadra con la métrica. Si el catálogo no la sirve: el cálculo de siempre (toda
     # la vida del proyecto) y `origen` dice por qué.
-    from datetime import date as _date
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.analitica
     from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     r, sin_catalogo = cifra_del_catalogo(db, user, "margen_por_proyecto", pregunta="nexus: get_profitability")
     desde = hasta = None
@@ -148,7 +155,7 @@ def _get_profitability(tool_input, db, user, now, is_financial_role):
             "hours_logged": round(c["hours"], 1), "cost_labour": c["internal_cost"],
             "expenses": c["expenses_cost"], "subcontract": c["subcontract_cost"], "licenses": c["alm_cost"],
             "total_cost": c["total_cost"], "revenue": c["revenue"],
-            "invoiced": round(float(facturado.get(p.id) or 0), 2),
+            "invoiced": dinero.a_float(facturado.get(p.id)),
             "gross_margin": c["margin"], "margin_pct": c["margin_pct"],
             "currency": c["currency"], "fx_warnings": c["fx_warnings"],
         })
@@ -157,7 +164,6 @@ def _get_profitability(tool_input, db, user, now, is_financial_role):
 
 
 def _get_approvals(tool_input, db, user, now, is_financial_role):
-    from app.services.approval_engine._base import scope_request_query
     q = scope_request_query(db.query(ApprovalRequest), db, user)
     status = tool_input.get("status", "")
     if status and status != "all": q = q.filter(ApprovalRequest.status == status)

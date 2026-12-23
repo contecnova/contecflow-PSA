@@ -28,6 +28,8 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.service_desk import ChannelConversation, ChannelMessage, Ticket
+from app.models.service_desk import TicketComment
+from app.services.traduccion.salida import texto_para_cliente
 
 logger = logging.getLogger(__name__)
 
@@ -100,9 +102,7 @@ def al_comentar(db: Session, ticket: Ticket, comment_id: str) -> dict:
 
     No confirma (lo hace quien procesa el evento) y no lanza.
     """
-    from app.models.service_desk import TicketComment
     from app.services.service_desk import canales_en_vivo, conversaciones
-    from app.services.traduccion.salida import texto_para_cliente
 
     c = db.get(TicketComment, comment_id)
     if c is None or not c.is_public or not c.author_user_id or c.system_template:

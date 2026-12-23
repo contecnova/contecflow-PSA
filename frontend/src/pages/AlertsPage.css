@@ -62,6 +62,6 @@
   font-weight: 700;
 }
 
-@media (width <= 700px) {
+@media (width <= 640px) {
   .alr-item-head { flex-wrap: wrap; }
 }

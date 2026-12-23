@@ -21,7 +21,7 @@ anonimiza a la persona y que se pide aparte (Enterprise › RGPD).
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Optional
 
@@ -30,6 +30,17 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.client_portal import ClientUser
+import app.models  # noqa: F401 (registra todos los modelos)
+from app.core.errores import ErrorDeDominio
+from app.db.base import Base
+from app.db.session import sin_filtro_de_tenant
+from app.models.clients import ClientPortalConfig
+from app.services.client_portal_service.autenticacion import hash_password, verify_password
+from app.services.client_service import desvincular_usuario_del_portal
+from app.services.seguridad_de_cuentas.auditoria import auditar
+from app.services.seguridad_de_cuentas.contrasenas import comprobar_reglas
+from app.services.seguridad_de_cuentas.politica import leer
+from app.services.seguridad_de_cuentas.restablecimiento import cerrar_sesiones_del_portal
 
 #: Tablas que apuntan a `client_users` y NO son historial: permisos, sesiones,
 #: preferencias técnicas y avisos que recibe. Todas las demás (tickets y sus
@@ -56,7 +67,9 @@ _SE_BORRAN_AL_ARCHIVAR = frozenset({"collaboration_push_subscriptions", "collabo
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def referencias_a_usuarios_del_portal(db: Optional[Session] = None) -> list[tuple[str, str]]:
@@ -64,8 +77,6 @@ def referencias_a_usuarios_del_portal(db: Optional[Session] = None) -> list[tupl
 
     Con `db`, solo las tablas que existen en esa base (una tabla de un modelo
     aún sin migrar no rompe el borrado)."""
-    import app.models  # noqa: F401  (todas las tablas registradas)
-    from app.db.base import Base
     refs = []
     for tabla in Base.metadata.sorted_tables:
         for fk in tabla.foreign_keys:
@@ -79,8 +90,6 @@ def referencias_a_usuarios_del_portal(db: Optional[Session] = None) -> list[tupl
 
 def historial_de(db: Session, client_id: str) -> dict[str, int]:
     """Filas de negocio que apuntan al usuario, por `tabla.columna` (solo las > 0)."""
-    from app.db.base import Base
-    from app.db.session import sin_filtro_de_tenant
     cuenta: dict[str, int] = {}
     with sin_filtro_de_tenant(db):
         for tabla, columna in referencias_a_usuarios_del_portal(db):
@@ -94,8 +103,6 @@ def historial_de(db: Session, client_id: str) -> dict[str, int]:
 
 
 def _borrar_filas(db: Session, client_id: str, tablas: frozenset) -> None:
-    from app.db.base import Base
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         for tabla, columna in referencias_a_usuarios_del_portal(db):
             if tabla in tablas:
@@ -128,10 +135,6 @@ def validar_puesta_por_el_equipo(db: Session, cliente, clave: str) -> None:
     (es/en/zh), no del portal: los ve quien la escribe.
     """
     from app.core.config import settings
-    from app.core.errores import ErrorDeDominio
-    from app.services.client_portal_service.autenticacion import verify_password
-    from app.services.seguridad_de_cuentas.contrasenas import comprobar_reglas
-    from app.services.seguridad_de_cuentas.politica import leer
     p = leer(db, getattr(cliente, "organization_id", None))
     clave = clave or ""
     minimo = max(int(p.MIN_PASSWORD_LENGTH), int(getattr(settings, "MIN_PASSWORD_LENGTH", 0) or 0))
@@ -163,10 +166,8 @@ def validar_alta_con_contrasena(db: Session, *, email: str, full_name: str, orga
 def establecer_contrasena(db: Session, actor, client_id: str, clave: str, *, obligar_cambio: bool = True,
                           enviar: bool = False, origen=None) -> dict:
     """Pone la contraseña escrita por el equipo. Confirma. Nunca devuelve la contraseña."""
-    from app.services.client_portal_service.autenticacion import hash_password
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.client_portal_service.clientes import enviar_acceso
-    from app.services.seguridad_de_cuentas.auditoria import auditar
-    from app.services.seguridad_de_cuentas.restablecimiento import cerrar_sesiones_del_portal
     cliente = usuario_de_la_empresa(db, actor, client_id)
     if esta_archivado(cliente):
         raise error(409, "portal_usuario_archivado")
@@ -195,9 +196,6 @@ def eliminar_o_archivar(db: Session, actor, client_id: str, *, origen=None) -> d
 
     Devuelve `{"resultado": "eliminado" | "archivado", "historial": {...}, "total": n}`.
     """
-    from app.services.client_service import desvincular_usuario_del_portal
-    from app.services.seguridad_de_cuentas.auditoria import auditar
-    from app.services.seguridad_de_cuentas.restablecimiento import cerrar_sesiones_del_portal
     cliente = usuario_de_la_empresa(db, actor, client_id)
     historial = historial_de(db, cliente.id)
     total = sum(historial.values())
@@ -228,8 +226,6 @@ def eliminar_o_archivar(db: Session, actor, client_id: str, *, origen=None) -> d
 
 def restaurar(db: Session, actor, client_id: str, *, origen=None) -> dict:
     """Desarchiva al usuario: vuelve a poder entrar con su contraseña. Confirma."""
-    from app.models.clients import ClientPortalConfig
-    from app.services.seguridad_de_cuentas.auditoria import auditar
     cliente = usuario_de_la_empresa(db, actor, client_id)
     if not esta_archivado(cliente):
         raise error(409, "portal_usuario_no_archivado")
@@ -237,7 +233,7 @@ def restaurar(db: Session, actor, client_id: str, *, origen=None) -> dict:
         cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == cliente.client_org_id).first()
         if cfg and cfg.max_portal_users:
             activos = db.query(ClientUser).filter(ClientUser.client_org_id == cliente.client_org_id,
-                                                  ClientUser.is_active == True).count()  # noqa: E712
+                                                  ClientUser.is_active == True).count()
             if activos >= cfg.max_portal_users:
                 raise error(409, "portal_limite_usuarios", max=cfg.max_portal_users)
     antes = {"archived_at": cliente.archived_at.isoformat() if cliente.archived_at else None,

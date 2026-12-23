@@ -24,24 +24,27 @@ import logging
 from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
+import re
+import unicodedata
+from app.models.clients import Client
+from app.models.documents import Document
+from app.models.epics import Epic, WikiPage
+from app.models.pipeline import Contract, Opportunity, Risk
+from app.models.portfolio import PortfolioProposal
+from app.models.project import Project
+from app.models.resources import ChangeRequest, Deliverable
+from app.models.service_desk.changes import ITSMChangeRequest
+from app.models.service_desk.cmdb import ConfigurationItem
+from app.models.service_desk.problems import Problem
+from app.models.service_desk.tickets import Ticket
+from app.models.task import Task
+from app.models.user import User, UserOrganizationMembership
 
 _logger = logging.getLogger(__name__)
 
 
 def _modelos() -> dict:
     """tipo → (modelo, atributo de código o None, atributo de nombre). Import perezoso."""
-    from app.models.clients import Client
-    from app.models.pipeline import Contract, Opportunity, Risk
-    from app.models.project import Project
-    from app.models.resources import ChangeRequest, Deliverable
-    from app.models.service_desk.cmdb import ConfigurationItem
-    from app.models.service_desk.problems import Problem
-    from app.models.service_desk.tickets import Ticket
-    from app.models.service_desk.changes import ITSMChangeRequest
-    from app.models.task import Task
-    from app.models.portfolio import PortfolioProposal
-    from app.models.documents import Document
-    from app.models.epics import Epic, WikiPage
     return {
         "project": (Project, "code", "name"),
         "task": (Task, "code", "title"),
@@ -96,7 +99,6 @@ def _unir(codigo: Optional[str], nombre: Optional[str]) -> Optional[str]:
 
 
 def _personas(db: Session, org: Optional[str], ids: list) -> dict:
-    from app.models.user import User, UserOrganizationMembership
     q = db.query(User.id, User.full_name).filter(User.id.in_(ids))
     if org:
         miembros = db.query(UserOrganizationMembership.user_id).filter(
@@ -132,7 +134,7 @@ def etiquetas(db: Session, org: Optional[str], tipo: Optional[str], ids: Iterabl
             if etiqueta:
                 salida[str(fila[0])] = etiqueta
         return salida
-    except Exception:  # noqa: BLE001 - una etiqueta nunca rompe la respuesta
+    except Exception:  # una etiqueta nunca rompe la respuesta
         _logger.debug("etiquetas_legibles: no se pudo resolver %s", t, exc_info=True)
         return {}
 
@@ -176,8 +178,6 @@ def anotar(db: Session, org: Optional[str], filas: list, campo_id: str, tipo: Op
 
 def nombre_de_fichero(*partes, extension: str = "") -> str:
     """Nombre de descarga legible («presupuesto-2027-marketing.csv»): ASCII, sin ids. Nunca vacío."""
-    import re
-    import unicodedata
     trozos = []
     for p in partes:
         if p is None or str(p).strip() == "":

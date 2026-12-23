@@ -11,7 +11,7 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
 | Actualizaciones de la plataforma | UAT-PLA-033 a 050 |
 | Ajustes de la instalación | UAT-PLA-051 a 056 |
 | Métricas y observabilidad | UAT-PLA-057 a 068 |
-| Sin empresa elegida | UAT-PLA-069 |
+| Sin empresa elegida | UAT-PLA-069, UAT-PLA-072 |
 
 ## Empresas (alta, edición, estado)
 
@@ -663,4 +663,49 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
 - **Esperado:**
   - En la pantalla de plataforma no se abre ninguna ventana sola.
   - En `/tickets`, que necesita empresa, se abre «Elegir empresa».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Carga: tiempos límite y control de admisión (PENDIENTE 100 y 101, 22-12-2026)
+
+### UAT-PLA-070 · Bajo carga, 503 traducido con «vuelve a intentarlo» en vez de error
+- **Ruta:** cualquier pantalla de la API · **Rol:** cualquiera · **Tipo:** no funcional (rendimiento)
+- **Precondición:** copia de la demo; la API con `ADMISION_MAX_PETICIONES=2` y `ADMISION_ESPERA_MAX_MS=0` para
+  forzarlo (un worker).
+- **Pasos:**
+  1. Lanzar 20 peticiones a la vez a una ruta autenticada (p. ej. `GET /api/v1/projects`) con `hey` o `ab`.
+  2. Abrir la pantalla de Proyectos mientras dura la carga, en castellano, inglés y chino.
+  3. Pedir `/health` durante la carga.
+- **Esperado:**
+  - Las que no caben reciben **503** con cabecera `Retry-After` y `code: servidor_ocupado`; ninguna 500.
+  - La pantalla muestra el aviso traducido («vuelve a intentarlo en N s»), sin identificadores ni texto técnico.
+  - `/health` responde 200 siempre; `/metrics` cuenta los rechazos en
+    `contecflow_peticiones_rechazadas_por_carga_total{motivo="admision"}`; el log de la API tiene un aviso agrupado,
+    no uno por petición.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PLA-071 · Consulta demasiado larga: 503 traducido y la conexión vuelve al pool
+- **Ruta:** cualquier pantalla de la API · **Rol:** cualquiera · **Tipo:** no funcional (rendimiento)
+- **Precondición:** copia de la demo; la API con `DB_STATEMENT_TIMEOUT_MS=1`.
+- **Pasos:**
+  1. Abrir una pantalla con datos (p. ej. Proyectos).
+  2. En `psql`, `SELECT application_name, state FROM pg_stat_activity WHERE application_name LIKE 'contecflow%';`
+     y `SHOW statement_timeout;` desde una conexión con el mismo rol (o mirar `pg_settings` de la sesión).
+- **Esperado:**
+  - La pantalla muestra «La operación ha tardado demasiado y se ha cancelado…» en el idioma de quien la ve; 503 con
+    `code: operacion_demasiado_larga`, sin texto de la base; ninguna 500.
+  - Ninguna conexión queda `idle in transaction`. Con el valor por defecto (30000) todo funciona como antes.
+  - Las migraciones (`setup` o servicio `migrate`) terminan aunque tarden más de 30 s.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PLA-072 · Al entrar sin empresa elegida no salen errores de fondo
+- **Ruta:** `/` (entrada del superadmin) · **Rol:** superadmin · **Tipo:** negativo
+- **Precondición:** sin empresa elegida. Pestaña Red del navegador abierta. PENDIENTE 132.
+- **Pasos:**
+  1. Entrar como superadmin.
+  2. Abrir una pantalla de datos de empresa (p. ej. `/projects`).
+  3. Elegir una empresa con motivo.
+- **Esperado:**
+  - Paso 1: no hay 409 de `/settings/general`, `/ws/ticket` ni `/collaboration/notifications` (antes 3 en cada entrada); sí una sola consulta a `/plataforma/acceso-empresa`.
+  - Paso 2: la pantalla pide los datos y su 409 `empresa_requerida` abre el selector de empresa, como siempre.
+  - Paso 3: tras recargar, los avisos en vivo y el chat se conectan y se leen los ajustes de inactividad de esa empresa.
 - **Resultado:** ☐ OK ☐ KO — notas:

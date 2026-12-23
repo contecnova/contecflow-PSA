@@ -35,6 +35,7 @@ ESTADOS = ("approved", "approved", "rejected", "pending", "cancelled", "approved
 
 
 def sembrar(db, ctx) -> dict[str, int]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine.fuentes import TIPOS
     r, lote = Recuento(db, ctx), Lote()
     personas = plantilla(db, ctx)

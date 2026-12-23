@@ -12,6 +12,10 @@ from app.models.billing_reports import ApprovalWorkflow
 from app.models.billing_reports import ApprovalGroup
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.db.session import _miembros_de
+from app.models.enterprise import AuditLog
+from app.services.audit import metadatos
+from app.services.flujos_comunes import condiciones as C
 
 
 logger = logging.getLogger(__name__)
@@ -82,7 +86,6 @@ class EntradaFinanciera:
     """Un evento de la línea de tiempo leído de `audit_logs` (atributos de la fila antigua)."""
 
     def __init__(self, entrada):
-        from app.services.audit import metadatos
         meta = metadatos(entrada)
         self.id = entrada.id
         self.organization_id = entrada.organization_id
@@ -100,7 +103,6 @@ class EntradaFinanciera:
 
 def entradas_financieras(db: Session, request_id: str, action: Optional[str] = None) -> list:
     """Línea de tiempo de una solicitud, en orden de creación (y de cadena)."""
-    from app.models.enterprise import AuditLog
     q = db.query(AuditLog).filter(AuditLog.resource == RECURSO_APROBACION_FINANCIERA,
                                   AuditLog.resource_id == request_id)
     if action:
@@ -124,6 +126,7 @@ def log_financial_approval_event(
 ) -> None:
     if entity_type not in _FINANCIAL_ENTITY_TYPES:
         return
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     actor = db.get(User, actor_user_id) if actor_user_id else None
     audit_log(
@@ -147,6 +150,7 @@ def notify_approver(
     """
     if step is not None and step.approver_type == "cliente" and not explicit_user_id:
         # PENDIENTE 76: aprobador externo; el aviso va a la campana del portal del cliente.
+        # import tardío: ciclo con app.services.approval_engine.externo
         from app.services.approval_engine.externo import avisar_al_cliente_aprobador
         avisar_al_cliente_aprobador(request, step, db)
         return
@@ -200,13 +204,12 @@ def aprobadores_del_paso(request, step, db: Session) -> set:
     """Ids de los usuarios activos que pueden decidir el paso."""
     if step is None:
         return set()
-    q = db.query(User.id).filter(User.is_active == True)  # noqa: E712
+    q = db.query(User.id).filter(User.is_active == True)
     # Auditoria 2026-11 (#29): en un job o con sesion de superadmin no hay
     # filtro de tenant, y «aprueba el rol admin» avisaba a los admin de todas
     # las organizaciones. Se acota a la de la solicitud.
     org_de_la_solicitud = getattr(request, "organization_id", None)
     if org_de_la_solicitud:
-        from app.db.session import _miembros_de
         q = q.filter(_miembros_de(User, org_de_la_solicitud))
     ids = _aprobadores_por_tipo(request, step, db, q)
     if step.approver_group_id:
@@ -245,14 +248,18 @@ def _miembros_del_grupo(step, db: Session) -> set:
 
 def _correo_de_aprobacion(db: Session, user_id: str, titulo: str, cuerpo: str, request) -> None:
     from app.core.config import settings as _cfg
+    # import tardío: los tests sustituyen `quiere`
     from app.services.preferencias_de_aviso import quiere
     if not quiere(db, user_id, "approval_requested", "email"):
         return
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: los tests sustituyen `send_email_notification`
     from app.services.notification_service import send_email_notification
     fila = db.query(User.email).filter(User.id == user_id).first()
     if not fila or not fila[0]:
         return
+    # import tardío: ciclo con app.services.approval_engine.por_correo
     from app.services.approval_engine.por_correo import crear_enlace
     bandeja = f"{_cfg.FRONTEND_URL.rstrip('/')}/approvals?request={request.id}"
     encolar(  # auditoria 2026-11: el SMTP fuera de la peticion
@@ -299,7 +306,7 @@ def elegir_flujo(db: Session, entity_type: str, context: Optional[dict] = None):
     context = context or {}
     especificos = []
     for wf in db.query(ApprovalWorkflow).filter(ApprovalWorkflow.entity_type == entity_type,
-                                                ApprovalWorkflow.is_active == True).all():  # noqa: E712
+                                                ApprovalWorkflow.is_active == True).all():
         cond = _parse_trigger_conditions(wf.trigger_conditions)
         if cond and _matches_conditions(cond, context):
             especificos.append((len(cond), bool(wf.is_default), wf))
@@ -442,7 +449,7 @@ def _ausentes_que_me_delegan(current_user, db: Session) -> list:
     cache = db.info.setdefault("_ausentes_que_delegan", {})
     if current_user.id not in cache:
         candidatos = db.query(User).filter(User.away_delegate_id == current_user.id,
-                                           User.is_active == True).all()  # noqa: E712
+                                           User.is_active == True).all()
         cache[current_user.id] = [u for u in candidatos if ausente_hoy(u)]
     return cache[current_user.id]
 
@@ -465,7 +472,6 @@ def _matches_conditions(conditions: dict, context: dict) -> bool:
     """
     if not conditions:
         return True
-    from app.services.flujos_comunes import condiciones as C
     ctx = dict(context or {})
     ctx["amount"] = ctx.get("amount") or 0
     resultado, traza = C.evaluar(C.desde_aprobacion(conditions, disparo=True), ctx)
@@ -653,6 +659,7 @@ def _apply_entity_final_decision(req, final_decision: str, actor, db: Session) -
       - entity_type == "document": updates Document.approval_status, approved_by, approved_at
       - expense, timesheet, leave: la revision de su pantalla (`fuentes.aplicar`)
     """
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import fuentes
     if req.entity_type == "mcp_action":    # revisión 2026-11: escritura de un agente externo
         from app.services.mcp_service import aplicar_decision

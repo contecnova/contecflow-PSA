@@ -14,6 +14,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 import app.services.ai_modules as _svc
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.reuniones.consultas import obtener_gestionable
 
 router = APIRouter()
 
@@ -106,7 +107,6 @@ def create_tasks_from_meeting(
     _rol: User = Depends(requiere_capacidad("ia.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
 ):
     # 19-11-2026: solo quien gestiona la reunión (404 si no la ve, 403 si no la gestiona).
-    from app.services.reuniones.consultas import obtener_gestionable
     obtener_gestionable(db, current_user, meeting_id)
     try:
         return APIResponse.ok(data=_svc.create_tasks_from_meeting(db, meeting_id, payload, current_user))
@@ -154,7 +154,7 @@ def get_ai_contract(
     return APIResponse.ok(data=result)
 
 
-from app.schemas.ai_modules import ContractAnalyzePayload, ContractLinkPayload  # noqa: E402
+from app.schemas.ai_modules import ContractAnalyzePayload, ContractLinkPayload
 
 
 @router.patch("/contracts-ai/{contract_id}", summary="Enlazar un análisis con su contrato (o quitar el enlace)")
@@ -321,6 +321,7 @@ def transcribe_voice_audio(
         raise error_http(413, "ia_audio_demasiado_grande", detail="El archivo de audio no puede superar 25 MB.", max=25)
 
 
+    # import tardío: los tests sustituyen `transcribe_audio`
     from app.services.stt import transcribe_audio as _stt_transcribe, STTError as _STTError
 
     try:

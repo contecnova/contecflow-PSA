@@ -13,6 +13,7 @@ from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services.service_desk.duplicados import candidatos_a_duplicado
+from app.services.service_desk.customer_context_service import contexto_del_ticket
 
 router = APIRouter(tags=["Service Desk - IA del ticket"])
 
@@ -28,5 +29,4 @@ def duplicate_candidates(ticket_id: str, db: Session = Depends(get_db),
             summary="Contexto 360 del solicitante (tickets, cliente, contrato y equipos y licencias de ALM)")
 def customer_context(ticket_id: str, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.customer_context_service import contexto_del_ticket
     return APIResponse.ok(data=contexto_del_ticket(db, current_user, ticket_id))

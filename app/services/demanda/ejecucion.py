@@ -29,6 +29,19 @@ from app.core.codigos_de_error import error
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor, puede_gestionar
 from app.services.demanda.registro import ahora, datos_de, flujo_de, jload, registrar
+from app.models.demanda import DemandTransition
+from app.models.portfolio import PortfolioProposal
+from app.models.project import Project
+from app.models.resources import ChangeRequest, ChangeRequestStatus
+from app.models.service_desk._enums import TicketType
+from app.models.user import User
+from app.schemas.service_desk import TicketCreateIn
+from app.services.alm_integracion import _comun as alm
+from app.services.change_service import _next_code
+from app.services.flujos_comunes.acciones import crear_tarea
+from app.services.numbering import next_numbered_code
+from app.services.service_desk.change_service import create_change_record
+from app.services.service_desk.ticket_creation_service import build_internal_ticket
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +65,6 @@ def _descripcion(req) -> str:
 
 
 def _decisor_final(db: Session, req) -> Optional[str]:
-    from app.models.demanda import DemandTransition
     t = db.query(DemandTransition).filter(DemandTransition.request_id == req.id,
                                           DemandTransition.actor_user_id.isnot(None),
                                           DemandTransition.decision.in_(("approve", "complete", "fast_track",
@@ -62,15 +74,13 @@ def _decisor_final(db: Session, req) -> Optional[str]:
 
 
 def _usuario(db: Session, uid: Optional[str]):
-    from app.models.user import User
     return db.query(User).filter(User.id == uid).first() if uid else None
 
 
 # ── Acciones ────────────────────────────────────────────────────────────────
 
 def _crear_proyecto(db: Session, req, actor: Actor, params: dict) -> str:
-    from app.models.project import Project
-    from app.services.numbering import next_numbered_code
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     p = Project(organization_id=req.organization_id,
                 code=next_numbered_code(db, "project", prefix=_numeracion.PREFIJO_PROYECTO, padding=4),
@@ -85,8 +95,6 @@ def _crear_proyecto(db: Session, req, actor: Actor, params: dict) -> str:
 
 
 def _crear_cr(db: Session, req, actor: Actor, params: dict) -> str:
-    from app.models.resources import ChangeRequest, ChangeRequestStatus
-    from app.services.change_service import _next_code
     if not req.project_id:
         raise error(422, "dem_ejecucion_exige_proyecto")
     decisor = _decisor_final(db, req)
@@ -105,7 +113,6 @@ def _crear_cr(db: Session, req, actor: Actor, params: dict) -> str:
 
 
 def _crear_propuesta(db: Session, req, actor: Actor, params: dict) -> str:
-    from app.models.portfolio import PortfolioProposal
     p = PortfolioProposal(organization_id=req.organization_id, title=req.title[:255], description=_descripcion(req),
                           requested_by=req.requester_user_id, client_id=req.client_id,
                           estimated_budget=_valor(req, "coste"), estimated_hours=_valor(req, "esfuerzo"),
@@ -118,7 +125,6 @@ def _crear_propuesta(db: Session, req, actor: Actor, params: dict) -> str:
 
 def _crear_tarea(db: Session, req, actor: Actor, params: dict) -> str:
     # D-01 / FLUJOS_EN_BPM P5: la acción común de crear tarea (la misma que las reglas).
-    from app.services.flujos_comunes.acciones import crear_tarea
     proyecto = params.get("project_id") or req.project_id or req.result_project_id
     if not proyecto:
         raise error(422, "dem_ejecucion_exige_proyecto")
@@ -128,9 +134,6 @@ def _crear_tarea(db: Session, req, actor: Actor, params: dict) -> str:
 
 
 def _crear_ticket(db: Session, req, actor: Actor, params: dict) -> str:
-    from app.schemas.service_desk import TicketCreateIn
-    from app.models.service_desk._enums import TicketType
-    from app.services.service_desk.ticket_creation_service import build_internal_ticket
     solicitante = req.requester_user_id or (actor.id if actor.kind == "user" else None) or req.created_by_user_id
     if not solicitante:
         raise error(422, "dem_accion_sin_solicitante")
@@ -147,7 +150,6 @@ def _crear_ticket(db: Session, req, actor: Actor, params: dict) -> str:
 
 
 def _crear_cambio_itsm(db: Session, req, actor: Actor, params: dict) -> str:
-    from app.services.service_desk.change_service import create_change_record
     datos = datos_de(req)
     usuario = _usuario(db, _decisor_final(db, req)) or (actor.user if actor.kind == "user" else None) \
         or _usuario(db, req.requester_user_id)
@@ -171,6 +173,7 @@ def _crear_cambio_itsm(db: Session, req, actor: Actor, params: dict) -> str:
 
 
 def _resumen(db: Session, req, actor: Actor, params: dict) -> str:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.demanda.resumen_ejecutivo import generar
     docs = generar(db, req, actor, config=params or None)
     return ",".join(d.id for d in docs)
@@ -180,7 +183,6 @@ def _compra(db: Session, req, actor: Actor, params: dict) -> str:
     """Petición de compra: el mismo camino que ALM (ticket en la cola de compras
     `ALM_PURCHASE_GROUP_ID`, `alm_integracion._comun.abrir_ticket`), con el importe,
     el proveedor y el centro de coste del expediente en los campos del ticket."""
-    from app.services.alm_integracion import _comun as alm
     solicitante = req.requester_user_id or (actor.id if actor.kind == "user" else None) or req.created_by_user_id
     if not solicitante:
         raise error(422, "dem_accion_sin_solicitante")

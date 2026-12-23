@@ -19,8 +19,10 @@ import { useAuth } from './AuthContext'
 import { useToast } from './ToastContext'
 import { collabApi } from '../services/collaborationApi'
 import { wsApi, apiWsUrl } from '../services/api'
-import { POLL_DEFAULT_MS, WS_HEARTBEAT_MS, WS_RECONNECT_INITIAL_MS, WS_RECONNECT_MAX_MS } from '../constants/timings'
+import { POLL_CONTADORES_RESPALDO_MS, WS_HEARTBEAT_MS, WS_RECONNECT_INITIAL_MS, WS_RECONNECT_MAX_MS } from '../constants/timings'
 import { useMarcoAbierto } from '../lib/marcoDiferido'
+import { puedePedirDatosDeEmpresaAhora } from '../services/empresaActiva'
+import { registrarFallo } from '../utils/registrarFallo'
 
 // ── Public domain types ─────────────────────────────────────────────────
 
@@ -121,6 +123,8 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
   useEffect(() => { sinEmpresa.current = false }, [user?.id])
   const refresh = useCallback(async (): Promise<void> => {
     if (!user?.id || sinEmpresa.current) return
+    // PENDIENTE 132: se pregunta antes (antes se aprendía del primer 409 `empresa_requerida`).
+    if (!(await puedePedirDatosDeEmpresaAhora())) { sinEmpresa.current = true; return }
     try {
       const list: unknown[] = await collabApi.listNotifications(true, true)
       setUnread((list || []).length)
@@ -137,7 +141,11 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     }
     if (!marco) return
     refresh()
-    const t = setInterval(refresh, POLL_DEFAULT_MS)
+    // PENDIENTE 139 (22-12-2026): los mensajes nuevos llegan por el socket del chat (`message.created`,
+    // `notification.new`); el contador solo se sondea, despacio, mientras el socket está caído. Antes, cada minuto siempre.
+    const t = setInterval(() => {
+      if (wsRef.current?.readyState !== WebSocket.OPEN) void refresh()
+    }, POLL_CONTADORES_RESPALDO_MS)
     return () => clearInterval(t)
   }, [user?.id, refresh, marco])
 
@@ -150,7 +158,7 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     const KEY = 'collab-notif-asked'
     if (sessionStorage.getItem(KEY)) return
     sessionStorage.setItem(KEY, '1')
-    try { Notification.requestPermission().catch(() => {}) } catch { /* noop */ }
+    try { Notification.requestPermission().catch(registrarFallo('chat: permiso de notificaciones')) } catch { /* navegador sin la API de promesas */ }
   }, [user?.id])
 
   // Single WebSocket for the whole app
@@ -163,9 +171,12 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     let pingInterval: ReturnType<typeof setInterval> | undefined
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined
     let attempt = 0
+    let huboCaida = false
 
     const connect = async (): Promise<void> => {
       if (cancelled || stoppedByLogout || attempt >= 8) return
+      // PENDIENTE 132: sin empresa elegida (superadmin) no hay chat de empresa: el ticket daría 409.
+      if (!(await puedePedirDatosDeEmpresaAhora()) || cancelled) return
       attempt += 1
       try {
         // Por el cliente API: si la sesión caducó, refresca y reintenta.
@@ -180,7 +191,8 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
         if (!ticket || cancelled) return
         ws = new WebSocket(apiWsUrl(`/collaboration/ws?ticket=${encodeURIComponent(ticket)}`))
         wsRef.current = ws
-        ws.onopen = () => { attempt = 0 }
+        // Al volver el socket tras una caída se recupera el contador (lo que llegó mientras no estaba).
+        ws.onopen = () => { if (huboCaida) void refresh(); huboCaida = false; attempt = 0 }
         ws.onmessage = (event: MessageEvent) => {
           try {
             const ev = JSON.parse(event.data as string) as WSEvent
@@ -189,6 +201,7 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
         }
         ws.onclose = (closeEv: CloseEvent) => {
           wsRef.current = null
+          huboCaida = true
           if (cancelled || stoppedByLogout || closeEv.code === 1000) return
           // 4401 = ticket inválido/expirado · 4403 = usuario sin permiso (p.ej.
           // superadmin sin organización). Son rechazos definitivos: no
@@ -309,7 +322,7 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     if (location.pathname.startsWith('/chat') && !location.pathname.startsWith('/chat/admin')) {
       setUnread(0)
       collabApi.markAllRead()
-        .catch(() => {})
+        .catch(registrarFallo('chat: marcar todo como leído al abrir'))
         .finally(() => {
           qc.invalidateQueries({ queryKey: ['collab-notifications'] })
           refresh()

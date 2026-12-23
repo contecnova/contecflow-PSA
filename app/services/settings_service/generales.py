@@ -16,6 +16,7 @@ from app.services.settings_service.runtime import (
     get_runtime_float, get_runtime_int, get_runtime_str, invalidate_cache, monedas)
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.politica_de_visibilidad import Audiencia
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def get_general_settings(db: Session) -> list:
     (`key`, `organization_id`) → 500 en `GET /settings/general`, y cada empresa se
     quedaba con copias propias de los valores de fábrica.
     """
-    from sqlalchemy.exc import IntegrityError
+    # import tardío: ciclo con app.services.acceso_de_superadmin
     from app.services.acceso_de_superadmin import fila_de_plataforma
     faltan = [k for k in DEFAULT_SETTINGS if k not in ALIAS_DE_EJECUCION]  # 18-11-2026: los alias no se siembran
     if faltan:
@@ -196,11 +197,13 @@ def update_setting(key: str, value: str, org_id: Optional[str], db: Session) -> 
     if key in ALIAS_DE_EJECUCION:
         # 18-11-2026: una sola fuente (ver ALIAS_DE_EJECUCION). Valida el tipo y
         # deja la entrada de auditoría como la pantalla de Config. dinámica.
+        # import tardío: ciclo con app.services.settings_service.runtime
         from app.services.settings_service.runtime import set_runtime_value
         hecho = set_runtime_value(db, GRUPO_DE_LOS_ALIAS, ALIAS_DE_EJECUCION[key], value, org_id)
         return AppSetting(key=key, value=hecho["value"], organization_id=org_id,
                           description=DEFAULT_SETTINGS[key][1])
     # 29-11-2026 (multitenant §6.1): identificadores reclamables, únicos entre empresas.
+    # import tardío: ciclo con app.services.identificadores_reclamables
     from app.services.identificadores_reclamables import comprobar_ajuste
     comprobar_ajuste(db, key, value, org_id)
     setting = db.query(AppSetting).filter(
@@ -243,11 +246,13 @@ def defaults_de_organizacion(db: Session, org_id: Optional[str], audiencia: Audi
     datos["currencies"] = monedas(db, org_id)
     # 19-11-2026: umbrales de semáforo por métrica (`app/core/umbrales.py`); no
     # son sensibles y los pinta cualquier pantalla (useUmbrales()).
+    # import tardío: ciclo con app.core.umbrales
     from app.core.umbrales import umbrales_de_empresa
     datos["umbrales"] = umbrales_de_empresa(db, org_id)
     # 19-11-2026: valores de formulario que eran fijos (rampa canaria, retención
     # propuesta del chat, máximo de vacaciones); sólo para la plantilla interna.
     if audiencia >= Audiencia.INTERNA:
+        # import tardío: ciclo con app.services.settings_service.valores_de_negocio
         from app.services.settings_service.valores_de_negocio import propuestas_de_formulario
         datos["propuestas"] = propuestas_de_formulario(db, org_id)
     return datos

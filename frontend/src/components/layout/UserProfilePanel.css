@@ -191,7 +191,7 @@
   font-size: var(--text-sm);
 }
 .usprpa-texto-apagado {
-  color: var(--text-4);
+  color: var(--text-3);
 }
 .usprpa-casilla-fila {
   display: flex;

@@ -31,6 +31,13 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
+from app.core.resumen_de_error import resumen_de_error
+from app.models.billing_reports import ApprovalRequest as R
+from app.models.bookings import WorkflowQueueItem as Q
+from app.models.bpmn_process import BPMNInstanceStep as S
+from app.models.demanda import DemandRequest as D
+from app.models.workflow_designer import WorkflowRun as W, WorkflowRunStatus
+from app.services.sla_service import calendario_sla, horas_sla_entre, sumar_horas_sla
 
 logger = logging.getLogger(__name__)
 
@@ -105,9 +112,9 @@ def latido(ahora: Optional[datetime] = None, *, en_sesion: Callable, por_organiz
                 salida[r.clave] = por_organizacion(r.tarea_anterior or r.clave, funcion)
             else:
                 salida[r.clave] = en_sesion(funcion)
-        except Exception as exc:  # noqa: BLE001 — un motor no para a los demás
+        except Exception as exc:  # un motor no para a los demás
             logger.exception("reloj de flujos: falló %s (%s)", r.clave, r.motor)
-            salida[r.clave] = {"error": str(exc)[:300]}
+            salida[r.clave] = {**resumen_de_error(exc)}
             errores.append(r.clave)
     if errores:
         salida["_errores"] = errores
@@ -127,7 +134,7 @@ def laborable(db, org_id: Optional[str]) -> bool:
     try:
         from app.services.settings_service import get_runtime_bool
         return bool(get_runtime_bool(db, AJUSTE_LABORABLE, org_id))
-    except Exception:  # noqa: BLE001 — sin ajuste legible, horas de reloj (lo de siempre)
+    except Exception:  # sin ajuste legible, horas de reloj (lo de siempre
         logger.debug("ajuste %s ilegible; horas de reloj", AJUSTE_LABORABLE, exc_info=True)
         return False
 
@@ -137,7 +144,6 @@ def plazo(desde: datetime, horas: float, *, db=None, org_id: Optional[str] = Non
     desde = _aware(desde)
     if not laborable(db, org_id):
         return desde + timedelta(hours=float(horas))
-    from app.services.sla_service import calendario_sla, sumar_horas_sla
     return sumar_horas_sla(desde, float(horas), calendario_sla(db, None, org_id))
 
 
@@ -146,7 +152,6 @@ def horas_transcurridas(desde: datetime, hasta: datetime, *, db=None, org_id: Op
     desde, hasta = _aware(desde), _aware(hasta)
     if not laborable(db, org_id):
         return max(0.0, (hasta - desde).total_seconds() / 3600.0)
-    from app.services.sla_service import calendario_sla, horas_sla_entre
     return horas_sla_entre(desde, hasta, calendario_sla(db, None, org_id))
 
 
@@ -179,12 +184,10 @@ class _LectorDeVencimientos:
         return q.filter(modelo.organization_id == self.org_id) if self.org_id else q
 
     def _bpmn(self):
-        from app.models.bpmn_process import BPMNInstanceStep as S
         q = self.db.query(S.id, S.due_at, S.organization_id).filter(S.due_at.isnot(None), S.completed_at.is_(None))
         self._anadir("M1", "bpmn_temporizadores", "bpmn_instance_steps", self._org(q, S).limit(self.limite).all())
 
     def _aprobaciones(self):
-        from app.models.billing_reports import ApprovalRequest as R
         q = self.db.query(R.id, R.step_started_at, R.organization_id).filter(
             R.status == "pending", R.step_started_at.isnot(None))
         # El vencimiento exacto depende del paso (`timeout_hours`); aquí, cuándo empezó a correr.
@@ -192,18 +195,15 @@ class _LectorDeVencimientos:
                      self._org(q, R).limit(self.limite).all())
 
     def _cola(self):
-        from app.models.bookings import WorkflowQueueItem as Q
         q = self.db.query(Q.id, Q.execute_at, Q.organization_id).filter(Q.status == "pending")
         self._anadir("M4", "flujos_de_automatizacion_cola", "workflow_queue", self._org(q, Q).limit(self.limite).all())
 
     def _sd(self):
-        from app.models.workflow_designer import WorkflowRun as W, WorkflowRunStatus
         q = self.db.query(W.id, W.wake_at, W.organization_id).filter(
             W.status == WorkflowRunStatus.waiting, W.wake_at.isnot(None))
         self._anadir("M5", "disenador_sd_esperas", "sd_workflow_runs", self._org(q, W).limit(self.limite).all())
 
     def _demanda(self):
-        from app.models.demanda import DemandRequest as D
         q = self.db.query(D.id, D.sla_due_at, D.organization_id).filter(D.sla_due_at.isnot(None))
         self._anadir("M6", "demanda_plazos", "demand_requests", self._org(q, D).limit(self.limite).all())
 
@@ -222,7 +222,7 @@ def vencimientos(db, org_id: Optional[str] = None, limite: int = 500) -> list[Ve
         try:
             with db.begin_nested():
                 consulta()
-        except Exception:  # noqa: BLE001 — una tabla que falta no tapa las demás
+        except Exception:  # una tabla que falta no tapa las demás
             logger.warning("vencimientos: no se pudo leer %s", consulta.__name__, exc_info=True)
     lejano = datetime.max.replace(tzinfo=timezone.utc)
     return sorted(lector.salida, key=lambda v: v.vence_en or lejano)[:limite]

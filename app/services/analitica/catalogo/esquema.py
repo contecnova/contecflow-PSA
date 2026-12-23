@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Optional
+from app.services.analitica.catalogo.vistas import nombre_de_vista
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,6 @@ class Esquema:
 
 def desde_semilla(datos: dict) -> Esquema:
     """Esquema de la semilla de producto tal cual (tests y ensayo sin base)."""
-    from app.services.analitica.catalogo.vistas import nombre_de_vista
     entidades = {}
     for e in datos.get("entidades") or []:
         cols = tuple(Columna(c["columna"], c.get("tipo", "texto"), c.get("sensibilidad", "interna"),

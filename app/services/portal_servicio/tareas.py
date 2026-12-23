@@ -9,14 +9,19 @@
 from __future__ import annotations
 
 import logging
+from app.services.formato_regional import ahora_local
+from app.services.portal_servicio import (
+    alertas,
+    alertas_fuentes,
+    documentacion,
+    formacion_asignar,
+    formacion_informe,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def cada_hora(db, org) -> dict:
-    from app.services.formato_regional import ahora_local
-    from app.services.portal_servicio import alertas, alertas_fuentes, documentacion, formacion_asignar
-    from app.services.portal_servicio import formacion_informe
     org_id = getattr(org, "id", org)
     salida = {"alertas_caducadas": alertas.caducar(db, org_id),
               "alertas_reenviadas": alertas.reenvio_automatico(db, org_id)}

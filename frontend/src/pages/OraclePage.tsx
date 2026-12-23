@@ -30,6 +30,7 @@ import {
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import './OraclePage.css'
 import { LEYENDA_XS, TOOLTIP_SUPERFICIE_3_SM } from '../constants/estilosGrafico'
 
@@ -68,7 +69,7 @@ const METODOS: Record<string, string> = {
 type Prediccion = PrediccionDelOraculo
 
 export default function OraclePage() {
-  const isNarrow = useMediaQuery('(max-width: 900px)')
+  const isNarrow = useMediaQuery(hasta('tabletaAncha'))
   const t = useAppT()
   const qc = useQueryClient()
   const toast = useToast()

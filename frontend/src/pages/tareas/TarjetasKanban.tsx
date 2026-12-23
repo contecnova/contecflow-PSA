@@ -109,10 +109,11 @@ function AltaRapida({ onCrear }: { onCrear: (titulo: string) => Promise<unknown>
   )
 }
 
-export function KanbanColumn({ status, tasks, onTaskClick, onTaskDragStart, onColumnEnter, onColumnLeave, dragOver, wipLimit, onSetWip, onCrear }: { status: string; tasks: Task[]; onTaskClick: (t: Task) => void; onTaskDragStart?: DragStartHandler; onColumnEnter?: () => void; onColumnLeave?: () => void; dragOver?: boolean; wipLimit?: number | null; onSetWip?: (n: number | null) => void; onCrear?: (titulo: string) => Promise<unknown> }) {
+export function KanbanColumn({ status, tasks, total, onTaskClick, onTaskDragStart, onColumnEnter, onColumnLeave, dragOver, wipLimit, onSetWip, onCrear }: { status: string; tasks: Task[]; /** PENDIENTE 138: cuántas hay en el servidor con estos filtros (puede pasar de las cargadas). */ total?: number; onTaskClick: (t: Task) => void; onTaskDragStart?: DragStartHandler; onColumnEnter?: () => void; onColumnLeave?: () => void; dragOver?: boolean; wipLimit?: number | null; onSetWip?: (n: number | null) => void; onCrear?: (titulo: string) => Promise<unknown> }) {
   const t = useAppT()
   const nombreDeEstado = useNombreDeEstado()
-  const pasado = !!wipLimit && tasks.length > wipLimit
+  const cuantas = Math.max(total ?? 0, tasks.length)
+  const pasado = !!wipLimit && cuantas > wipLimit
   return (
     <div
       onPointerEnter={onColumnEnter}
@@ -123,9 +124,10 @@ export function KanbanColumn({ status, tasks, onTaskClick, onTaskDragStart, onCo
         <span className="tsk-col-title">
           {nombreDeEstado(status)}
         </span>
-        <span title={wipLimit ? t('tasks.kanban_wip_titulo', { n: wipLimit }) : undefined}
+        <span title={wipLimit ? t('tasks.kanban_wip_titulo', { n: wipLimit })
+            : cuantas > tasks.length ? t('tasks.kanban_se_ven_de', { n: tasks.length, total: cuantas }) : undefined}
           className={`tsk-col-count${pasado ? ' tsk-col-count--over' : ''}`}>
-          {tasks.length}{wipLimit ? ` / ${wipLimit}` : ''}
+          {cuantas}{wipLimit ? ` / ${wipLimit}` : ''}
         </span>
         {onSetWip && (
           <Button variant="link" aria-label={t('tasks.kanban_wip_editar')} title={t('tasks.kanban_wip_editar')}

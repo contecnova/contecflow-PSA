@@ -17,13 +17,18 @@ from typing import Iterable
 
 from app.core.codigos_de_error import error
 from app.services.portal_valor import comun
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.client_portal import ClientUser, FeatureRequest as F, FeatureRequestStatus
+from app.models.portal_valor import VotoDelPortal as V
+from app.services.avisos_del_portal import avisar_al_cliente
+from app.services.textos_de_salida import texto
+from sqlalchemy import func
 
 _OCULTAS = ("rejected",)
 
 
 def contar(db, org: str, ids: Iterable[str]) -> dict:
-    from sqlalchemy import func
-    from app.models.portal_valor import VotoDelPortal as V
     ids = [i for i in ids if i]
     if not ids:
         return {}
@@ -32,7 +37,6 @@ def contar(db, org: str, ids: Iterable[str]) -> dict:
 
 
 def _consulta(db, cliente):
-    from app.models.client_portal import FeatureRequest as F, FeatureRequestStatus
     client_id = comun.cliente_de(db, cliente)
     proyectos = [p.id for p in comun.proyectos_de_la_empresa(db, cliente.organization_id, client_id)] or [""]
     return db.query(F).filter(F.organization_id == cliente.organization_id, F.project_id.in_(proyectos),
@@ -40,7 +44,6 @@ def _consulta(db, cliente):
 
 
 def listar(db, cliente) -> list[dict]:
-    from app.models.portal_valor import VotoDelPortal as V
     filas = _consulta(db, cliente).limit(300).all()
     votos = contar(db, cliente.organization_id, [f.id for f in filas])
     mios = {i for (i,) in db.query(V.feature_request_id).filter(V.organization_id == cliente.organization_id,
@@ -59,8 +62,6 @@ def detalle(db, cliente, codigo: str) -> dict:
     Lo ven todos los usuarios de la empresa cliente (como la lista); las horas y el coste estimados, solo quien la
     pidió (`propia`), igual que en «Solicitudes y cambios». Nunca quién la pidió ni quién votó (dato personal).
     """
-    from app.models.client_portal import FeatureRequest as F
-    from app.models.portal_valor import VotoDelPortal as V
     f = _consulta(db, cliente).filter(F.code == codigo).first()
     if f is None:
         raise error(404, "no_encontrado", que="peticion")
@@ -80,8 +81,6 @@ def detalle(db, cliente, codigo: str) -> dict:
 
 def votar(db, cliente, codigo: str) -> dict:
     """Pone o quita el voto del usuario del portal en la petición `codigo`."""
-    from app.models.client_portal import FeatureRequest as F
-    from app.models.portal_valor import VotoDelPortal as V
     f = _consulta(db, cliente).filter(F.code == codigo).first()
     if f is None:
         raise error(404, "no_encontrado", que="peticion")
@@ -105,14 +104,10 @@ def votar(db, cliente, codigo: str) -> dict:
 
 def avisar_entregadas(db, org: str) -> int:
     """Aviso «ya está disponible» a quien votó una petición ya entregada (una vez por voto)."""
-    from app.models.client_portal import ClientUser, FeatureRequest as F, FeatureRequestStatus
-    from app.models.portal_valor import VotoDelPortal as V
-    from app.services.avisos_del_portal import avisar_al_cliente
-    from app.services.textos_de_salida import texto
     filas = (db.query(V, F.title, ClientUser.language).join(F, F.id == V.feature_request_id)
              .join(ClientUser, ClientUser.id == V.client_user_id)
              .filter(V.organization_id == org, V.avisado_at.is_(None), F.status == FeatureRequestStatus.done)
-             .limit(1000).all())
+             .limit(MAX_LISTA_COMPLETA).all())
     for voto, titulo, idioma in filas:
         avisar_al_cliente(db, organization_id=org, client_user_id=voto.client_user_id,
                           titulo=texto("pv.aviso.voto_hecho", idioma, titulo=titulo), tipo="system",
@@ -123,8 +118,6 @@ def avisar_entregadas(db, org: str) -> int:
 
 def purgar(db, org: str) -> int:
     """Retención: borra los votos más antiguos que `PORTAL_VOTOS_RETENCION_DIAS` (0 = no borrar)."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from app.models.portal_valor import VotoDelPortal as V
     dias = int(comun.ajustes(db, org).PORTAL_VOTOS_RETENCION_DIAS or 0)
     if dias <= 0:
         return 0

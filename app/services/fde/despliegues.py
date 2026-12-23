@@ -18,6 +18,13 @@ from app.core.codigos_de_error import error
 from app.models.fde import ALOJAMIENTOS, ENTORNOS, ESTADOS_DE_DESPLIEGUE
 from app.services.audit import audit_log
 from app.services.fde import comun
+from app.models.enterprise import AuditLog
+from app.models.fde import ClienteDespliegue as D
+from app.models.git_integration import GitDeployment as G
+from app.models.marketplace import IntegrationInstance as I
+from app.models.service_desk.knowledge import KBArticle
+from app.models.user import User
+from app.services.audit import valores
 
 #: Una referencia es un identificador (ruta del gestor, «pam://cofre/entrada»…): sin espacios ni «=». Lo que lleve
 #: palabras de secreto con valor, o sea largo y sin separadores (una clave pegada), se rechaza.
@@ -60,7 +67,6 @@ def _validar_configuracion(valor) -> Optional[dict]:
 
 
 def _integraciones(db, org: str, ids) -> list[str]:
-    from app.models.marketplace import IntegrationInstance as I
     ids = [i for i in (ids or []) if isinstance(i, str)]
     if not ids:
         return []
@@ -79,7 +85,6 @@ def _ver(db, org: str, d, nombres: dict, completo: bool = False) -> dict:
         "actualizado": comun.iso(d.updated_at or d.created_at),
     }
     if completo:
-        from app.models.marketplace import IntegrationInstance as I
         integ = []
         if d.integraciones:
             integ = [{"id": i.id, "nombre": i.name, "activa": bool(i.is_enabled),
@@ -87,7 +92,6 @@ def _ver(db, org: str, d, nombres: dict, completo: bool = False) -> dict:
                      for i in db.query(I).filter(I.organization_id == org, I.id.in_(d.integraciones))]
         kb = None
         if d.runbook_kb_id:
-            from app.models.service_desk.knowledge import KBArticle
             a = db.query(KBArticle).filter(KBArticle.organization_id == org, KBArticle.id == d.runbook_kb_id).first()
             if a is not None:
                 kb = {"id": a.id, "codigo": a.number, "titulo": a.title}
@@ -103,7 +107,6 @@ def resumen_de_cliente(db, org: str, client_id: str) -> list[dict]:
 
 def resumen_de_clientes(db, org: str, client_ids: list) -> dict:
     """Despliegues activos de varios clientes en UNA consulta (13-12-2026, N+1 de `/fde/cuentas`)."""
-    from app.models.fde import ClienteDespliegue as D
     salida: dict = {c: [] for c in client_ids}
     if not client_ids:
         return salida
@@ -115,7 +118,6 @@ def resumen_de_clientes(db, org: str, client_ids: list) -> dict:
 
 
 def listar(db, user, client_id: Optional[str] = None, incluir_retirados: bool = False) -> list[dict]:
-    from app.models.fde import ClienteDespliegue as D
     org = user.organization_id
     q = db.query(D).filter(D.organization_id == org)
     if client_id:
@@ -134,7 +136,6 @@ def listar(db, user, client_id: Optional[str] = None, incluir_retirados: bool = 
 
 
 def _despliegue(db, org: str, codigo: str):
-    from app.models.fde import ClienteDespliegue as D
     d = db.query(D).filter(D.organization_id == org, D.codigo == comun.codigo_dado(codigo)).first()
     if d is None:
         raise error(404, "no_encontrado", que="despliegue")
@@ -163,12 +164,10 @@ def _existe_o_404(db, modelo, org: str, ident, que: str):
 
 
 def _responsable(db, org, valor):
-    from app.models.user import User
     return _existe_o_404(db, User, org, valor, "usuario")
 
 
 def _articulo(db, org, valor):
-    from app.models.service_desk.knowledge import KBArticle
     return _existe_o_404(db, KBArticle, org, valor, "articulo")
 
 
@@ -200,7 +199,6 @@ def _sin_secreto(valores: Optional[dict]) -> Optional[dict]:
 
 def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
     """Crea (sin `codigo`) o cambia un despliegue. Un cambio de versión deja una entrada `DEPLOY` en la cadena."""
-    from app.models.fde import ClienteDespliegue as D
     org = user.organization_id
     d = _despliegue(db, org, codigo) if codigo else None
     c = comun.exigir_cuenta(db, user, d.client_id if d is not None else datos.get("client_id"))
@@ -233,7 +231,6 @@ def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
 def historial(db, org: str, d, limite: int = 50) -> list[dict]:
     """Despliegues de Git (si hay repositorio) o cambios de versión de la cadena de auditoría."""
     if d.repositorio:
-        from app.models.git_integration import GitDeployment as G
         entorno = d.entorno_git or {"pro": "production", "pre": "staging", "dev": "development"}.get(d.entorno, d.entorno)
         filas = (db.query(G).filter(G.organization_id == org, G.repo_full_name == d.repositorio,
                                     G.environment == entorno)
@@ -241,8 +238,6 @@ def historial(db, org: str, d, limite: int = 50) -> list[dict]:
         if filas:
             return [{"origen": "git", "fecha": comun.iso(g.deployed_at or g.created_at), "version": g.sha,
                      "estado": getattr(g.status, "value", g.status), "url": g.deploy_url} for g in filas]
-    from app.models.enterprise import AuditLog
-    from app.services.audit import valores
     filas = (db.query(AuditLog).filter(AuditLog.organization_id == org, AuditLog.resource == "cliente_despliegues",
                                        AuditLog.resource_id == d.id, AuditLog.action.in_(("DEPLOY", "CREATE")))
              .order_by(AuditLog.created_at.desc()).limit(limite).all())

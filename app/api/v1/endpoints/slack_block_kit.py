@@ -6,6 +6,8 @@ from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.models.user import User
 import app.services.integrations as _svc
 from app.core.codigos_de_error import error_http
+from app.services.settings_service import por_empresa as _pe
+from app.services.textos_de_salida import nombre_de_marca, texto
 
 router = APIRouter(tags=["Notifications", "Slack"])
 logger = logging.getLogger(__name__)
@@ -26,8 +28,8 @@ def send_slack_block_kit(
     data = payload.get("data", {})
 
     # 12d (01-12-2026): la tarjeta va al canal de la empresa, en su idioma y con su marca.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import nombre_de_marca
     org = getattr(current_user, "organization_id", None)
     block_kit = _build_block_kit_message(event_type, data, idioma_de_salida(db, org_id=org),
                                          nombre_de_marca(db, org))
@@ -46,6 +48,7 @@ def send_slack_block_kit(
     # el cuerpo (SSRF). Ahora la URL se valida (400 si es interna) y el envio
     # sale por `entrega_saliente.enviar_a_webhook`, el emisor comun.
     # D-13 (30-11-2026): el envio es el de la API unica de mensajeria.
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     validate_outbound_url(webhook_url, field="webhook_url")
@@ -64,13 +67,12 @@ def preview_block_kit(
 ):
     # 19-11-2026: sin nombres de demo (Alice Smith, Acme Corp…): la vista previa
     # usa a quien la pide, la moneda de su empresa y textos neutros de ejemplo.
+    # import tardío: los tests sustituyen `utcnow`
     from app.core.timeutil import utcnow
-    from app.services.settings_service import por_empresa as _pe
     hoy = utcnow().date().isoformat()
     quien = getattr(current_user, "full_name", None) or getattr(current_user, "email", "")
     moneda = _pe.moneda_de_empresa(None, current_user.organization_id)
     # 12d (01-12-2026): los datos de ejemplo, en el idioma de quien pide la vista previa (antes, fijos).
-    from app.services.textos_de_salida import texto
     tarea, proyecto = texto("slack.ejemplo.tarea"), texto("slack.ejemplo.proyecto")
     sample_data = {
         "task_overdue": {"task_title": tarea, "project_name": proyecto, "due_date": hoy, "assignee": quien, "task_id": "ejemplo"},

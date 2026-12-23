@@ -87,7 +87,7 @@ def _de_carpeta(carpeta: Path) -> list[dict]:
         fecha = ""
         try:
             fecha = json.loads((sub / MANIFIESTO).read_text(encoding="utf-8")).get("fecha", "")
-        except (OSError, ValueError):
+        except (OSError, ValueError):  # motivo: dato opcional ilegible: se ignora
             pass
         notas = (sub / NOTAS).read_text(encoding="utf-8") if (sub / NOTAS).exists() else ""
         activos = {f.name: f.resolve().as_uri() for f in sub.iterdir() if f.is_file()}

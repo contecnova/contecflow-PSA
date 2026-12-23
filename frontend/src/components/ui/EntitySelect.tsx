@@ -252,12 +252,9 @@ export function ProjectSelect({ value = '', onChange, placeholder, filterStatus,
   const id = idProp ?? generado
   const textoVacio = placeholder ?? t('uikit.sel_project')
   const { data: rawProjects = [], isLoading } = useQuery<ProjectEntity[]>({
+    // PENDIENTE 138: misma clave y misma petición que `useAllProjects` (`/projects/opciones`: todos, sin enriquecer).
     queryKey: ['projects'],
-    queryFn: () => projectsApi.list().then((r: { data: { items?: ProjectEntity[] } | ProjectEntity[] }) => {
-      const d = r.data
-      if (Array.isArray(d)) return d
-      return d?.items ?? []
-    }),
+    queryFn: () => projectsApi.opciones(),
     staleTime: STALE_REFERENCE_DATA_MS,
   })
 

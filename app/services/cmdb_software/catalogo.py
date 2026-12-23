@@ -15,7 +15,7 @@ dos entradas y no una.
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from app.core import timeutil
 from typing import Iterable, Any, Optional
 
@@ -29,6 +29,15 @@ from app.models.service_desk.cmdb import ConfigurationItem
 from app.services.audit import audit_log
 from app.services.cmdb_software import configuracion as cfg
 from app.services.cmdb_software import identificadores as ids
+from app.models.alm import ALMLicense, ALMSoftwareInstall
+from app.models.clients import Client
+from app.models.cmdb_software import VulnerabilityFinding
+from app.models.enterprise import Subcontractor
+from app.models.project import Project
+from app.models.user import User
+from app.services.approval_engine._base import exigir_que_no_sea_suyo
+from app.services.cmdb_software.versiones import en_rama
+from app.services.service_desk.historial_del_ci import anotar
 
 CATEGORIAS = ("application", "runtime", "language", "framework", "library", "web_server", "app_server", "database",
               "middleware", "os", "container_image", "tool", "other")
@@ -46,7 +55,9 @@ AMBITOS = ("required", "optional", "dev", "test")
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _json(v, defecto=None):
@@ -120,7 +131,6 @@ def _changelog_ci(db, ci_id: Optional[str], usuario, accion: str, campo: str, an
     """
     if not ci_id:
         return
-    from app.services.service_desk.historial_del_ci import anotar
     anotar(db, ci_id, accion, campo, antes, despues, actor_id=getattr(usuario, "id", None), clave=clave,
            params=params, largo=2000)
 
@@ -207,9 +217,6 @@ def _aplicar_producto(p: SoftwareProduct, datos: dict) -> None:
 
 
 def _comprobar_referencias(db, org, datos: dict) -> None:
-    from app.models.enterprise import Subcontractor
-    from app.models.project import Project
-    from app.models.user import User
     if datos.get("service_ci_id"):
         ci(db, org, datos["service_ci_id"])
     # D-19 (migración 255): el fabricante es un tercero de la ficha única (antes `alm_vendor_id`).
@@ -387,7 +394,6 @@ def _fusionar_licencias(db: Session, org, origen: SoftwareProduct, destino: Soft
 
 def fusionar_productos(db: Session, org, origen: SoftwareProduct, destino: SoftwareProduct, usuario=None) -> dict:
     """Funde `origen` en `destino`: versiones, componentes, instancias, hallazgos y licencias."""
-    from app.models.cmdb_software import VulnerabilityFinding
     if origen.id == destino.id:
         raise error(422, "sw_fusion_misma")
     movidas = {"versions": _fusionar_versiones(db, org, origen, destino),
@@ -478,7 +484,6 @@ def ciclo_de_vida(con_fechas: list, texto: Optional[str]):
     """La versión que da el ciclo de vida de una observada: la exacta, o la de su rama más concreta (o None).
 
     `con_fechas`: las versiones del producto que dicen cuándo acaban (`con_fin_de_vida`)."""
-    from app.services.cmdb_software.versiones import en_rama
     if not texto:
         return None
     exacta = next((f for f in con_fechas if f.version == texto), None)
@@ -624,8 +629,6 @@ def _puertos(valor) -> Optional[str]:
 
 def _aplicar_vinculos_de_instancia(db, org, i: SoftwareInstance, datos: dict) -> None:
     """CI (anfitrión, propio y de servicio), cliente, licencia e instalación ALM, validados en la empresa."""
-    from app.models.alm import ALMLicense, ALMSoftwareInstall
-    from app.models.clients import Client
     for k in _CIS_INSTANCIA:
         if k in datos:
             setattr(i, k, _ci_opcional(db, org, datos[k]))
@@ -734,7 +737,6 @@ def aprobar_linea_base_de_instancia(db: Session, i: SoftwareInstance, usuario=No
     if not i.config_json:
         raise error(422, "sw_sin_configuracion")
     # PENDIENTE 59 (09-12-2026, decisión del usuario): quien cargó la configuración no la aprueba como línea base.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, _autor_de_la_configuracion(db, i), usuario, "software_baseline", i.id)
     i.baseline_config_json = i.config_json
     i.baseline_approved_at = ahora()
@@ -788,7 +790,6 @@ def borrar_relacion(db: Session, org, relacion_id: str, usuario=None) -> None:
 # ── Licencias de ALM ─────────────────────────────────────────────────────────
 
 def vincular_licencia(db: Session, org, p: SoftwareProduct, license_id: str, usuario=None) -> SoftwareProductLicense:
-    from app.models.alm import ALMLicense
     lic = _q(db, ALMLicense, org).filter(ALMLicense.id == license_id).first()
     if lic is None:
         raise error(404, "sw_licencia_no_encontrada")
@@ -817,7 +818,6 @@ def desvincular_licencia(db: Session, org, p: SoftwareProduct, license_id: str, 
 
 
 def licencias_de(db: Session, org, p: SoftwareProduct) -> list[dict]:
-    from app.models.alm import ALMLicense
     filas = (db.query(ALMLicense).join(SoftwareProductLicense, SoftwareProductLicense.license_id == ALMLicense.id)
              .filter(SoftwareProductLicense.product_id == p.id))
     if org:
@@ -891,7 +891,6 @@ def producto_y_ci_de(db: Session, i: SoftwareInstance):
 
 def aprobar_linea_base(db: Session, b: SoftwareBaseline, usuario) -> None:
     # PENDIENTE 59 (09-12-2026, decisión del usuario): ni quien la creó ni quien cambió sus reglas la aprueba.
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, b.created_by, usuario, "software_baseline", b.id)
     exigir_que_no_sea_suyo(db, b.updated_by, usuario, "software_baseline", b.id)
     b.approved_by, b.approved_at = usuario.id, ahora()

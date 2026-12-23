@@ -19,8 +19,21 @@ from types import SimpleNamespace
 from typing import Optional
 
 from app.core.codigos_de_error import error
-from app.core.errores import ErrorDeDominio
 from app.services.portal_valor import comun
+import uuid
+from app.models.billing_reports import ApprovalRequest, ApprovalStep, ApprovalWorkflow
+from app.models.client_portal import ClientUser
+from app.models.clients import Client
+from app.models.enterprise import Notification, NotificationType
+from app.models.esign import ESignProvider, ESignStatus
+from app.models.portal_valor import AprobacionDelCliente as A, TIPOS_DE_APROBACION
+from app.models.project import Project
+from app.schemas.approvals import ApprovalRequestIn
+from app.services.approval_engine.externo import decidir_como_cliente
+from app.services.approval_engine.requests import create_approval_request
+from app.services.fde.comun import clientes_visibles, exigir_cuenta
+from app.services.notifications import texto_de_aviso
+from app.services.textos_de_salida import texto
 
 TIPO_DE_ENTIDAD = "portal_aprobacion"
 
@@ -28,9 +41,8 @@ TIPO_DE_ENTIDAD = "portal_aprobacion"
 # ── Flujo por defecto ───────────────────────────────────────────────────────────────────────────────────────────────
 def asegurar_flujo(db, org: str) -> None:
     """Si la empresa no tiene flujo activo para `portal_aprobacion`, crea el de un paso del cliente."""
-    from app.models.billing_reports import ApprovalStep, ApprovalWorkflow
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     hay = db.query(ApprovalWorkflow.id).filter(ApprovalWorkflow.organization_id == org,
                                                ApprovalWorkflow.entity_type == TIPO_DE_ENTIDAD,
                                                ApprovalWorkflow.is_active.is_(True)).first()
@@ -70,7 +82,6 @@ def ver(db, a, proyectos: Optional[dict] = None, *, para_cliente: bool = True, c
 
 
 def _de_la_empresa(db, org: str, codigo: str):
-    from app.models.portal_valor import AprobacionDelCliente as A
     a = db.query(A).filter(A.organization_id == org, A.codigo == codigo).first()
     if a is None:
         raise error(404, "no_encontrado", que="solicitud")
@@ -80,12 +91,8 @@ def _de_la_empresa(db, org: str, codigo: str):
 # ── Lado del equipo ─────────────────────────────────────────────────────────────────────────────────────────────────
 def crear(db, user, datos: dict) -> dict:
     """El equipo pide una aprobación al cliente: ficha + solicitud del motor (en la misma transacción)."""
-    from app.models.portal_valor import TIPOS_DE_APROBACION, AprobacionDelCliente as A
-    from app.models.project import Project
-    from app.schemas.approvals import ApprovalRequestIn
-    from app.services.approval_engine.requests import create_approval_request
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.fde.comun import exigir_cuenta
     org = user.organization_id
     client_id = datos["client_id"]
     exigir_cuenta(db, user, client_id)
@@ -120,9 +127,10 @@ def crear(db, user, datos: dict) -> dict:
 
 
 def retirar(db, user, codigo: str) -> dict:
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.fde.comun import exigir_cuenta
     a = _de_la_empresa(db, user.organization_id, codigo)
     exigir_cuenta(db, user, a.client_id)
     if a.estado != "pendiente":
@@ -135,9 +143,6 @@ def retirar(db, user, codigo: str) -> dict:
 
 
 def listar_del_equipo(db, user, client_id: Optional[str] = None, estado: Optional[str] = None) -> list[dict]:
-    from app.models.clients import Client
-    from app.models.portal_valor import AprobacionDelCliente as A
-    from app.services.fde.comun import clientes_visibles
     q = db.query(A).filter(A.organization_id == user.organization_id)
     visibles = clientes_visibles(db, user)
     if visibles is not None:
@@ -156,8 +161,6 @@ def listar_del_equipo(db, user, client_id: Optional[str] = None, estado: Optiona
 # ── Decisión (motor → ficha) ────────────────────────────────────────────────────────────────────────────────────────
 def aplicar_decision(db, req, aprobado: bool, nota: Optional[str], actor) -> None:
     """Decisión final del motor sobre la ficha (`fuentes._APLICAR["portal_aprobacion"]`). No confirma."""
-    from app.models.client_portal import ClientUser
-    from app.models.portal_valor import AprobacionDelCliente as A
     a = db.query(A).filter(A.id == req.entity_id, A.organization_id == req.organization_id).first()
     if a is None or a.estado != "pendiente":
         return
@@ -169,7 +172,6 @@ def aplicar_decision(db, req, aprobado: bool, nota: Optional[str], actor) -> Non
 
 # ── Lado del cliente ────────────────────────────────────────────────────────────────────────────────────────────────
 def listar_del_cliente(db, cliente, estado: Optional[str] = None) -> list[dict]:
-    from app.models.portal_valor import AprobacionDelCliente as A
     client_id = comun.cliente_de(db, cliente)
     q = db.query(A).filter(A.organization_id == cliente.organization_id, A.client_id == client_id)
     if estado:
@@ -181,19 +183,8 @@ def listar_del_cliente(db, cliente, estado: Optional[str] = None) -> list[dict]:
              "puede_decidir": a.estado == "pendiente" and bool(cliente.can_approve_deliverables)} for a in filas]
 
 
-def pendientes_del_cliente(db, cliente) -> int:
-    from app.models.portal_valor import AprobacionDelCliente as A
-    try:
-        client_id = comun.cliente_de(db, cliente)
-    except ErrorDeDominio:  # 403 portal_sin_cliente: sin empresa cliente no tiene nada pendiente
-        return 0
-    return db.query(A).filter(A.organization_id == cliente.organization_id, A.client_id == client_id,
-                              A.estado == "pendiente").count()
-
-
 def _sobre_firmado(db, a, cliente, evidencia: dict) -> Optional[str]:
     """Con documento: sobre `manual` de firma electrónica firmado por el cliente, con su evidencia."""
-    from app.models.esign import ESignProvider, ESignStatus
     from app.services import esign_service
     firmante = SimpleNamespace(name=evidencia["nombre"], email=cliente.email, routing_order=1, user_id=None)
     sobre = esign_service.create_envelope(
@@ -208,8 +199,6 @@ def _sobre_firmado(db, a, cliente, evidencia: dict) -> Optional[str]:
 def decidir(db, cliente, codigo: str, decision: str, nota: Optional[str], nombre: str, cargo: Optional[str],
             ip: Optional[str], agente: Optional[str]) -> dict:
     """El cliente aprueba o rechaza, firmando. Pasa por el motor (`externo.decidir_como_cliente`)."""
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine.externo import decidir_como_cliente
     comun.exigir(cliente, "can_approve_deliverables")
     client_id = comun.cliente_de(db, cliente)
     a = _de_la_empresa(db, cliente.organization_id, codigo)
@@ -247,9 +236,6 @@ def decidir(db, cliente, codigo: str, decision: str, nota: Optional[str], nombre
 
 def _avisar_al_equipo(db, a, decision: str) -> None:
     """Campana de quien la pidió, en su idioma."""
-    import uuid
-    from app.models.enterprise import Notification, NotificationType
-    from app.services.notifications import texto_de_aviso
     if not a.solicitado_por:
         return
     clave = "pv.equipo.aprobada" if decision == "aprobar" else "pv.equipo.rechazada"

@@ -18,6 +18,9 @@ from typing import Iterable, Optional
 from sqlalchemy.orm import Session
 
 from app.core.errores import ErrorDeDominio
+from app.core.memo_de_lectura import ambito, memo
+from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
+from datetime import timedelta
 
 
 @dataclass(frozen=True)
@@ -46,7 +49,6 @@ def _horas_restantes(asignaciones) -> Optional[float]:
 
 def ventanas(db: Session, user_ids: Iterable[str]) -> dict[str, Ventana]:
     """{user_id: Ventana} de los externos de la lista (los internos no salen)."""
-    from app.core.memo_de_lectura import ambito, memo
     ids = [u for u in set(user_ids) if u]
     if not ids:
         return {}
@@ -58,16 +60,15 @@ def ventanas(db: Session, user_ids: Iterable[str]) -> dict[str, Ventana]:
 
 
 def _cargar_ventanas(db: Session, ids: list) -> dict[str, Ventana]:
-    from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
     trabajadores = db.query(SubcontractorWorker).filter(
-        SubcontractorWorker.user_id.in_(ids), SubcontractorWorker.is_active == True,  # noqa: E712
+        SubcontractorWorker.user_id.in_(ids), SubcontractorWorker.is_active == True,
     ).all()
     if not trabajadores:
         return {}
     por_trabajador: dict[str, list] = {}
     for a in db.query(SubcontractorAssignment).filter(
         SubcontractorAssignment.worker_id.in_([w.id for w in trabajadores]),
-        SubcontractorAssignment.is_active == True,  # noqa: E712
+        SubcontractorAssignment.is_active == True,
     ).all():
         por_trabajador.setdefault(a.worker_id, []).append(a)
     return {w.user_id: Ventana(w.available_from, w.available_until, _horas_restantes(por_trabajador.get(w.id, [])))
@@ -97,7 +98,6 @@ def horas_disponibles(v: Optional[Ventana], inicio: date, fin: date, capacidad_s
     a, b = v.dias_dentro(inicio, fin)
     if a is None:
         return 0.0
-    from datetime import timedelta
     if horas_por_dia is not None:
         horas = sum(horas_por_dia.get(a + timedelta(days=i), 0.0) for i in range((b - a).days + 1))
     else:

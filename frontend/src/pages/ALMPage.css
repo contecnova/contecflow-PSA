@@ -311,7 +311,7 @@ textarea.alm-input { resize: vertical; }
 
 /* 30-11-2026: la separación de las pestañas la da el hueco de la página (sin margen propio que lo duplique). */
 
-@media (width <= 700px) {
+@media (width <= 640px) {
   .alm-dash-grid { grid-template-columns: minmax(0, 1fr); }
   .alm-toolbar--vendors { flex-wrap: wrap; }
   .alm-row-item { flex-wrap: wrap; }

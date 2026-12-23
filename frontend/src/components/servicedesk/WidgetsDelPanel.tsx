@@ -27,7 +27,7 @@ import { COLOR } from '../../constants/theme'
 import { useTono, useUmbrales } from '../../hooks/useOrgSettings'
 import { colorDeTono } from '../../utils/umbrales'
 import type { Tono } from '../../utils/umbrales'
-import { fmtDate, fmtDateTime, fmtRelative } from '../../utils/helpers'
+import { fmtDate, fmtDateTime, fmtRelative, fmtFijo } from '../../utils/helpers'
 import { useChartTheme } from '../../charts/useChartTheme'
 import { tooltipDelTemaConBorde } from '../../constants/estilosGrafico'
 import { etiquetaDeCodigo } from '../../lib/legible'
@@ -306,7 +306,7 @@ export function WidgetMetricasItil({ datos, previo }: PropsDeWidget<MetricasItil
         <KpiCard icon={<FolderOpen />} label={t('sd_mercado.panel.abiertos')} value={datos.volume?.open ?? 0} />
         <KpiCard icon={<CheckCircle2 />} label={t('sd_mercado.panel.resueltos')} value={datos.volume?.resolved ?? 0} sub={vs(datos.volume?.resolved, previo?.volume?.resolved)} />
         <KpiCard icon={<Timer />} label={t('sd_mercado.panel.mttr')} value={fmtMinutos(datos.mttr_minutes)} sub={vs(datos.mttr_minutes, previo?.mttr_minutes)} />
-        <KpiCard icon={<Star />} label={t('sd_mercado.panel.csat')} value={csat != null ? `${csat.toFixed(1)}/5` : '—'}
+        <KpiCard icon={<Star />} label={t('sd_mercado.panel.csat')} value={csat != null ? `${fmtFijo(csat, 1)}/5` : '—'}
           danger={csat != null && csat < 3} warning={csat != null && csat >= 3 && csat < 4} />
         <KpiCard icon={<AlertTriangle />} label={t('sd_mercado.panel.incumplimientos')} value={incumplidos} danger={incumplidos > 0}
           sub={vs(incumplidos, previo?.volume?.breached_sla)} />
@@ -381,7 +381,7 @@ export function WidgetRendimiento({ datos }: PropsDeWidget<RendimientoDeAgente[]
                 <td className="sdp-num">{a.total}</td>
                 <td><Barra pct={pct} color={colorDeTono(tono('sla', pct))} etiqueta={t('sd_mercado.panel.resolucion_aria', { pct: Math.round(pct) })} /></td>
                 <td className="sdp-num">{fmtMinutos(a.mttr_minutes)}</td>
-                <td className="sdp-num">{a.avg_csat != null ? Number(a.avg_csat).toFixed(1) : '—'}</td>
+                <td className="sdp-num">{a.avg_csat != null ? fmtFijo(a.avg_csat, 1) : '—'}</td>
                 <td className="sdp-num"><StatusBadge caps={false} kind={a.sla_breaches > 0 ? 'danger' : 'success'}>{a.sla_breaches}</StatusBadge></td>
               </tr>
             )

@@ -74,6 +74,7 @@ from app.services.bi_smart_alerts.metrics.gobierno import (
     _serie_sod_violations,
     _serie_workflow,
 )
+from app.services.analitica.catalogo.fichas import clave_de_alerta
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -303,7 +304,6 @@ def serie_con_meses(
 
     F5: acepta la clave del catálogo único (`serie_<clave>`) y la de siempre.
     """
-    from app.services.analitica.catalogo.fichas import clave_de_alerta
     metric_key = clave_de_alerta(metric_key)
     ctx = _construir_contexto(db, metric_key, organization_id)
     meses = [m["month"] for m in ctx.series]

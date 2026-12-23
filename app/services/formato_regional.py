@@ -31,10 +31,13 @@ logger = logging.getLogger(__name__)
 #: Lo que llevan las etiquetas estaticas en lugar del simbolo de una moneda concreta.
 MARCADOR_DE_MONEDA = "¤"
 
-from app.services.traduccion.idiomas import normalizar as _normalizar  # noqa: E402 (sin dependencias)
+from app.services.traduccion.idiomas import normalizar as _normalizar  # sin dependencias
 
 #: PENDIENTE 64: la constante de respaldo vive en `traduccion.idiomas` (sin dependencias); aqui se reexporta.
-from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO  # noqa: E402,F401
+from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO
+from app.services.traduccion.idiomas import IDIOMAS, normalizar
+from datetime import date, datetime, timezone as _tz
+from zoneinfo import ZoneInfo
 
 #: Region por defecto de cada idioma, para los proveedores de voz que piden BCP-47.
 _REGION_POR_DEFECTO = {
@@ -52,13 +55,14 @@ def codigo_de_moneda(db=None, org_id: Optional[str] = None) -> str:
         try:
             from app.services.settings_service import get_runtime_str
             codigo = get_runtime_str(db, "DEFAULT_CURRENCY", org_id)
-        except Exception:
+        except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
             logger.debug("codigo_de_moneda: ajuste no legible", exc_info=True)
     return str(codigo or settings.DEFAULT_CURRENCY or "EUR").strip().upper()
 
 
 def simbolo_de_moneda(db=None, org_id: Optional[str] = None, moneda: Optional[str] = None) -> str:
     """El simbolo de `moneda` (por defecto, la de la organizacion); sin simbolo, el codigo."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service import simbolos_de_moneda
     codigo = (moneda or codigo_de_moneda(db, org_id)).strip().upper()
     try:
@@ -166,6 +170,7 @@ def idioma_en_curso(idioma: Optional[str] = None, *, admitidos: Optional[Any] = 
 
     PENDIENTE 64: es el valor de los parametros `idioma=None` (antes, castellano fijo).
     """
+    # import tardío: ciclo con app.core.idioma_de_la_peticion
     from app.core.idioma_de_la_peticion import actual
     return resolver_idioma(idioma, actual(), admitidos=admitidos)
 
@@ -180,7 +185,7 @@ def idioma_de_la_empresa(db, org_id: Optional[str]) -> Optional[str]:
         elegido = _normalizar(idioma_elegido_de_empresa(db, org_id))
         if elegido:
             return elegido
-    except Exception:
+    except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
         logger.debug("idioma_de_la_empresa: ajuste no legible", exc_info=True)
     try:
         from app.models.mfa import Organization
@@ -202,7 +207,7 @@ def idioma(db=None, *, user_id: Optional[str] = None, org_id: Optional[str] = No
         try:
             from app.models.user import UserPreference
             elegido = db.query(UserPreference.language).filter(UserPreference.user_id == user_id).scalar()
-        except Exception:
+        except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
             logger.debug("idioma: preferencia de usuario no legible", exc_info=True)
     return resolver_idioma(elegido, navegador, idioma_de_la_empresa(db, org_id), admitidos=admitidos)
 
@@ -210,6 +215,7 @@ def idioma(db=None, *, user_id: Optional[str] = None, org_id: Optional[str] = No
 def idioma_de_quien_pide(db, usuario, *, admitidos: Optional[Any] = None) -> str:
     """La cadena entera para la persona que hace la peticion: lo que eligio → su navegador (`X-Idioma` /
     `Accept-Language`) → su empresa → la instalacion (PENDIENTE 64)."""
+    # import tardío: ciclo con app.core.idioma_de_la_peticion
     from app.core.idioma_de_la_peticion import actual
     return idioma(db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None),
                   navegador=actual(), admitidos=admitidos)
@@ -252,14 +258,13 @@ def idioma_de_salida(db=None, *, user_id: Optional[str] = None, org_id: Optional
     es un idioma admitido; si no, `idioma(db, user_id, org_id)`. Si se pasa
     `user_id` sin `org_id`, la empresa se toma del usuario.
     """
-    from app.services.traduccion.idiomas import normalizar
     if normalizar(preferido):
         return normalizar(preferido)
     if db is not None and user_id and not org_id:
         try:
             from app.models.user import User
             org_id = db.query(User.organization_id).filter(User.id == user_id).scalar()
-        except Exception:
+        except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
             logger.debug("idioma_de_salida: empresa del usuario no legible", exc_info=True)
     return idioma(db, user_id=user_id, org_id=org_id)
 
@@ -276,7 +281,7 @@ def idiomas_de_salida(db, usuarios) -> dict:
         from app.models.user import UserPreference
         prefs = dict(db.query(UserPreference.user_id, UserPreference.language)
                      .filter(UserPreference.user_id.in_([u.id for u in usuarios])).all())
-    except Exception:
+    except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
         logger.debug("idiomas_de_salida: preferencias no legibles", exc_info=True)
     por_empresa: dict = {}
     salida = {}
@@ -294,7 +299,6 @@ def idiomas_de_salida(db, usuarios) -> dict:
 
 def nombre_del_idioma(codigo: Optional[str]) -> str:
     """Nombre (en ingles, lo lee el modelo) del idioma `codigo`: `"zh"` → `"Chinese (Simplified)"`."""
-    from app.services.traduccion.idiomas import IDIOMAS, normalizar
     cod = normalizar(codigo) or _corto(codigo) or IDIOMA_DE_RESPALDO
     return IDIOMAS.get(cod, cod)
 
@@ -305,7 +309,6 @@ def instruccion_de_idioma(codigo: Optional[str], *, conversacional: bool = False
     `conversacional` (chats): manda el idioma en que escribe el usuario y
     `codigo` queda de respaldo. Si no, la salida va siempre en `codigo`.
     """
-    from app.services.traduccion.idiomas import normalizar
     cod = normalizar(codigo) or _corto(codigo) or IDIOMA_DE_RESPALDO
     nombre = nombre_del_idioma(cod)
     if conversacional:
@@ -340,7 +343,6 @@ _FORMATO_DE_FECHA = {
 
 def formato_de_fecha(codigo_idioma: Optional[str], *, con_hora: bool = False) -> str:
     """Patron `strftime` de la fecha (y hora, 24 h) para un idioma."""
-    from app.services.traduccion.idiomas import normalizar
     cod = normalizar(codigo_idioma) or _corto(codigo_idioma) or IDIOMA_DE_RESPALDO
     fmt = _FORMATO_DE_FECHA.get(cod) or _FORMATO_DE_FECHA[IDIOMA_DE_RESPALDO]
     return f"{fmt} %H:%M" if con_hora else fmt
@@ -348,28 +350,25 @@ def formato_de_fecha(codigo_idioma: Optional[str], *, con_hora: bool = False) ->
 
 def zona_horaria(db=None, org_id: Optional[str] = None):
     """`ZoneInfo` de la empresa (`DEFAULT_TIMEZONE`); UTC si no se puede leer."""
-    from zoneinfo import ZoneInfo
     nombre = None
     if db is not None:
         try:
             from app.services.settings_service import get_runtime_str
             nombre = get_runtime_str(db, "DEFAULT_TIMEZONE", org_id)
-        except Exception:
+        except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
             logger.debug("zona_horaria: ajuste no legible", exc_info=True)
     for candidato in (nombre, settings.DEFAULT_TIMEZONE, "UTC"):
         if not candidato:
             continue
         try:
             return ZoneInfo(str(candidato))
-        except Exception:
+        except Exception:  # motivo: ajuste regional ilegible: se usa el valor por defecto
             logger.debug("zona_horaria: zona %r no valida", candidato)
-    from datetime import timezone as _tz
     return _tz.utc
 
 
 def ahora_local(db=None, org_id: Optional[str] = None, zona=None):
     """La hora actual en la zona de la empresa (con `tzinfo`)."""
-    from datetime import datetime, timezone as _tz
     return datetime.now(_tz.utc).astimezone(zona or zona_horaria(db, org_id))
 
 
@@ -381,7 +380,6 @@ def formatear_fecha(valor: Any, codigo_idioma: Optional[str] = None, *, con_hora
     como UTC si se pide `zona`. `con_zona` añade la etiqueta de la zona
     (`CET`, `EST`...) detras de la hora.
     """
-    from datetime import date, datetime, timezone as _tz
     if valor is None or valor == "":
         return "—"
     if isinstance(valor, str):

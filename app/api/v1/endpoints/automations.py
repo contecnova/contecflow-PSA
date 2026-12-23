@@ -51,12 +51,12 @@ def list_rules(
     project_id: Optional[str] = None,
     is_active: Optional[bool] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("automatizacion.gestionar")),
 ):
     items = _svc.list_rules_for_user(db, current_user, project_id, is_active)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("", summary="Crear regla de automatización")
@@ -109,6 +109,7 @@ def test_rule(
 
 @router.get("/templates/list", summary="Plantillas de automatización predefinidas")
 def get_templates(current_user: User = Depends(requiere_capacidad("automatizacion.gestionar")), db: Session = Depends(get_db)):
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return APIListResponse.ok(items=_svc.get_automation_templates(
         idioma_de_salida(db, user_id=current_user.id, org_id=current_user.organization_id)))
@@ -122,7 +123,7 @@ def get_catalog(current_user: User = Depends(requiere_capacidad("automatizacion.
 @router.get("/{rule_id}/executions", summary="Historial de ejecuciones")
 def get_executions(
     rule_id: str,
-    limit: int = Query(20, le=100),
+    limit: int = Query(20, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("automatizacion.gestionar")),
 ):

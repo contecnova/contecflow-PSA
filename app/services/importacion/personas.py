@@ -20,6 +20,9 @@ from sqlalchemy.orm import Session
 from app.core.topes_de_texto import largo_de_columna
 from app.services.importacion import referencias as ref
 from app.services.importacion.motor import Columna, Fila, auditar_alta, en_la_fila, normalizar
+from app.models.user import User
+from app.schemas.users import UserCreate
+from app.services.user_service import create_user_record, set_manager_record
 
 TIPO = "personas"
 CAPACIDAD = "personas.administrar"
@@ -65,8 +68,6 @@ class Personas:
     # ── Alta ─────────────────────────────────────────────────────────────────
 
     def crear(self, db: Session, usuario, fila: Fila, memoria: dict) -> dict[str, int]:
-        from app.schemas.users import UserCreate
-        from app.services.user_service import create_user_record
         v = fila.valores
         datos = {"email": v["correo"], "username": fila.datos["usuario"], "full_name": v["nombre_completo"],
                  "role": v.get("rol") or "employee", "department": v.get("departamento"),
@@ -82,7 +83,6 @@ class Personas:
 
     def finalizar(self, db: Session, usuario, memoria: dict) -> None:
         """Los responsables, cuando ya están todas: uno puede ser otra persona del mismo fichero."""
-        from app.services.user_service import set_manager_record
         ids = memoria.get("ids", {})
         for numero, persona_id, (existente, correo) in memoria.get("responsables", []):
             with en_la_fila(numero):
@@ -91,7 +91,6 @@ class Personas:
 
 def _existentes(db: Session, filas: list[Fila]) -> tuple[dict[str, str], set[str]]:
     """({correo: id} de las personas de la empresa con esos correos o responsables, {usuarios ya usados})."""
-    from app.models.user import User
     correos = ref.valores(filas, "correo", "responsable")
     usuarios = ref.valores(filas, "usuario", "correo")
     if not correos:

@@ -9,20 +9,35 @@
  * Lo que tiene que estar al segundo ya lleva su `staleTime` o su sondeo propio (contadores, chat, cronómetro), y
  * toda escritura con éxito refresca lo que toca (`refrescoTrasEscritura.ts`): el valor general puede ser más largo.
  */
-import { GC_DEFAULT_MS, STALE_DEFAULT_MS } from '../constants/timings'
+import { GC_DEFAULT_MS, REINTENTO_BASE_MS, REINTENTO_MAX_MS, STALE_DEFAULT_MS } from '../constants/timings'
 
 /** Reintentos ante un fallo de red o del servidor (5xx); nunca ante un 4xx. */
 export const REINTENTOS_DE_CONSULTA = 1
 
-function estadoHttp(error: unknown): number | undefined {
-  return (error as { response?: { status?: number } } | null)?.response?.status
+type RespuestaDeError = { status?: number; data?: { code?: string }; headers?: Record<string, string | undefined> }
+
+function respuesta(error: unknown): RespuestaDeError | undefined {
+  return (error as { response?: RespuestaDeError } | null)?.response
 }
 
-/** Reintenta lo que puede arreglarse solo (red caída, 5xx, 408 y 429); un 4xx de verdad se muestra a la primera. */
+function estadoHttp(error: unknown): number | undefined {
+  return respuesta(error)?.status
+}
+
+/** Reintenta lo que puede arreglarse solo (red caída, 5xx, 408 y 429); un 4xx de verdad se muestra a la primera.
+ *  PENDIENTE 100: tampoco `operacion_demasiado_larga` (la base la cortó por tiempo: repetirla tardaría lo mismo). */
 export function reintentarConsulta(fallos: number, error: unknown): boolean {
   const estado = estadoHttp(error)
   if (estado !== undefined && estado >= 400 && estado < 500 && estado !== 408 && estado !== 429) return false
+  if (respuesta(error)?.data?.code === 'operacion_demasiado_larga') return false
   return fallos < REINTENTOS_DE_CONSULTA
+}
+
+/** PENDIENTE 101: espera antes del reintento; si el servidor dice `Retry-After` (503 `servidor_ocupado`), la suya. */
+export function esperaAntesDeReintentar(fallos: number, error: unknown): number {
+  const segundos = Number(respuesta(error)?.headers?.['retry-after'])
+  if (Number.isFinite(segundos) && segundos > 0) return Math.min(segundos * 1000, REINTENTO_MAX_MS)
+  return Math.min(REINTENTO_BASE_MS * 2 ** fallos, REINTENTO_MAX_MS)
 }
 
 export const OPCIONES_DE_CONSULTAS = {
@@ -30,4 +45,5 @@ export const OPCIONES_DE_CONSULTAS = {
   gcTime: GC_DEFAULT_MS,                  // lo visitado sigue en memoria y se pinta al instante al volver
   refetchOnWindowFocus: true,             // al volver a la pestaña, solo lo caducado (más de staleTime)
   retry: reintentarConsulta,
+  retryDelay: esperaAntesDeReintentar,
 } as const

@@ -19,6 +19,7 @@ from app.services.dashboard_service import (
 )
 
 from app.api.v1.ruta_rgpd import RutaConRgpd
+from app.services.clientes_internos.unidades import filtrar_por_proyecto
 router = APIRouter(route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 #: Periodo libre (16-11-2026): imputaciones por día de calendario (sin hora),
@@ -50,7 +51,6 @@ def projects_health_endpoint(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("panel.gestionar")),
 ):
-    from app.services.clientes_internos.unidades import filtrar_por_proyecto
     with sesion_de_lectura(db, "dashboard.projects-health") as lectura:
         items = filtrar_por_proyecto(lectura, svc_get_projects_health(lectura, current_user), client_kind)
         return APIListResponse.ok(items=items, total=len(items))

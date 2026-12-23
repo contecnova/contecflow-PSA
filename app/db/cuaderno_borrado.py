@@ -25,6 +25,7 @@ _CLAVE = "cuaderno_pendiente_de_borrar"
 
 
 def _apuntar(session, flush_context) -> None:
+    # import tardío: ciclo con app.models.cuaderno
     from app.models.cuaderno import NotebookPage
     paginas = [obj.id for obj in session.deleted if isinstance(obj, NotebookPage)]
     if paginas:
@@ -47,7 +48,7 @@ def _tras_borrar(session) -> None:
                     s.query(DocumentCollabSnapshot).filter(
                         DocumentCollabSnapshot.document_id.in_(pendiente["paginas"])).delete(synchronize_session=False)
                 s.commit()
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.warning("cuaderno: no se pudieron borrar las instantáneas", exc_info=True)
 
 

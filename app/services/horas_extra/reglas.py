@@ -11,6 +11,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.services.horas_extra import calculo
+from app.core.timeutil import zone_for_user
+from app.models.advanced_config import Office
+from app.models.user import User
+from app.services.ausencias.reglas import grupos_de
 
 
 def _rol(u):
@@ -33,14 +37,10 @@ def _inicio(p, m, zona=timezone.utc) -> datetime:
 
 
 def _zona(u):
-    from app.core.timeutil import zone_for_user
     return zone_for_user(u) if u is not None else timezone.utc
 
 
 def contexto(db: Session, p) -> dict:
-    from app.models.advanced_config import Office
-    from app.models.user import User
-    from app.services.ausencias.reglas import grupos_de
     u = db.query(User).filter(User.id == p.user_id).first()
     m = medir_cache(db, p)
     rol = _rol(u)
@@ -91,6 +91,6 @@ def medir_cache(db: Session, p) -> dict:
     m = calculo.medir(db, p)
     try:
         p._medida = (clave, m)
-    except AttributeError:
+    except AttributeError:  # motivo: atributo ausente: se ignora
         pass
     return m

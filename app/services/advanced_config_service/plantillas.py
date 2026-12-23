@@ -18,6 +18,9 @@ from app.models.marketplace import TemplateRole
 from app.services.advanced_config_service._comun import NotFoundError
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
+from app.core.tenancy import assert_same_org
+from app.models.user import User
+from app.services.plantillas_de_proyecto import aplicar, borrar, crear, crear_desde_proyecto, listar
 
 
 # ── Project template application ──────────────────────────────────────────────
@@ -27,8 +30,6 @@ def apply_template_to_project(
     start_date: Optional[str], user_id: str, user_role: str, db: Session,
 ) -> dict:
     """Rev. 173: delega en `plantillas_de_proyecto.aplicar` (una sola implementación)."""
-    from app.models.user import User
-    from app.services.plantillas_de_proyecto import aplicar
 
     if user_role not in (UserRole.admin, UserRole.pm):
         raise error(403, "sin_permiso", detail="Acceso denegado")
@@ -44,14 +45,11 @@ def apply_template_to_project(
 
 def list_templates(db: Session, user=None) -> list:
     """Rev. 173: delega en `plantillas_de_proyecto.listar`."""
-    from app.services.plantillas_de_proyecto import listar
     return listar(db, user)
 
 
 def create_template(data: dict, user_id: str, user_role: str, db: Session) -> dict:
     """Rev. 173: delega en `plantillas_de_proyecto.crear`."""
-    from app.models.user import User
-    from app.services.plantillas_de_proyecto import crear
 
     if user_role not in (UserRole.admin, UserRole.pm):
         raise error(403, "sin_permiso", detail="Acceso denegado")
@@ -62,7 +60,6 @@ def create_template(data: dict, user_id: str, user_role: str, db: Session) -> di
 
 def delete_template(template_id: str, db: Session, user=None) -> dict:
     """Rev. 173: delega en `plantillas_de_proyecto.borrar` (404 si no es de la empresa)."""
-    from app.services.plantillas_de_proyecto import borrar
     try:
         return borrar(db, user, template_id)
     except ErrorDeDominio as exc:
@@ -121,7 +118,6 @@ def plantilla_propia(db: Session, current_user, template_id: str) -> ProjectTemp
     colgaban las dos altas. Anadir un documento o un rol a la plantilla de otro
     cliente era una escritura cruzada.
     """
-    from app.core.tenancy import assert_same_org
 
     tmpl = (
         db.query(ProjectTemplate)
@@ -280,7 +276,5 @@ def export_project_as_template(
     `plantillas_de_proyecto.crear_desde_proyecto`, que además lleva fases,
     dependencias, rol y duración de cada tarea, entregables, documentos y roles.
     (La comprobación de empresa la hace `proyecto_visible`.)"""
-    from app.models.user import User
-    from app.services.plantillas_de_proyecto import crear_desde_proyecto
     usuario = current_user or db.query(User).filter(User.id == user_id).first()
     return crear_desde_proyecto(db, usuario, project_id, name, description)

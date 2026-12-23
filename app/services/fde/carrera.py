@@ -22,6 +22,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.services.audit import audit_log
+from app.models.advanced_config import CustomRole
+from app.models.performance import PerformanceReview, ReviewCycle, ReviewCycleStatus
+from app.models.resources import Skill, SkillCategory, UserSkill
+from app.models.training import Course, CourseEnrollment
+from app.services.advanced_config_service import DEFAULT_MODULES
+from app.services.performance_service import motor
+from app.services.settings_service import menu_por_defecto as menu
 
 _CATALOGO = Path(__file__).resolve().parents[2] / "core" / "fde_catalogo.json"
 
@@ -32,6 +39,7 @@ def catalogo() -> dict:
 
 
 def _idioma(db, org: str) -> str:
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma
     lengua = idioma(db, org_id=org) or IDIOMA_DE_RESPALDO
     return lengua if lengua in ("es", "en", "zh") else "en"
@@ -46,7 +54,6 @@ def _todas(textos: dict) -> set[str]:
 
 
 def _competencias(db, org: str, lengua: str) -> int:
-    from app.models.resources import Skill, SkillCategory
     nuevas = 0
     for c in catalogo()["competencias"]:
         if db.query(Skill.id).filter(Skill.organization_id == org, Skill.name.in_(_todas(c["nombre"]))).first():
@@ -58,7 +65,6 @@ def _competencias(db, org: str, lengua: str) -> int:
 
 
 def _cursos(db, org: str, lengua: str) -> int:
-    from app.models.training import Course
     cat = catalogo()["categoria_de_curso"]
     nuevos = 0
     for c in catalogo()["cursos"]:
@@ -72,8 +78,6 @@ def _cursos(db, org: str, lengua: str) -> int:
 
 
 def _evaluacion(db, user, org: str, lengua: str) -> int:
-    from app.models.performance import ReviewCycle, ReviewCycleStatus
-    from app.services.performance_service import motor
     ev = catalogo()["evaluacion"]
     if db.query(ReviewCycle.id).filter(ReviewCycle.organization_id == org,
                                        ReviewCycle.name.in_(_todas(ev["nombre"]))).first():
@@ -90,9 +94,6 @@ def _evaluacion(db, user, org: str, lengua: str) -> int:
 
 
 def _rol_y_menu(db, user, org: str, lengua: str) -> int:
-    from app.models.advanced_config import CustomRole
-    from app.services.advanced_config_service import DEFAULT_MODULES
-    from app.services.settings_service import menu_por_defecto as menu
     rol = catalogo()["rol"]
     hechos = 0
     if not db.query(CustomRole.id).filter(CustomRole.organization_id == org, CustomRole.name == rol["nombre"]).first():
@@ -123,6 +124,7 @@ def preparar(db, user) -> dict:
     db.commit()
     # El rol y el menú por defecto son ajustes de la empresa: solo con `org.administrar` (si no, `None`: lo hace
     # dirección después con el mismo botón).
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     hecho["rol_y_menu"] = _rol_y_menu(db, user, org, lengua) if tiene(db, user, "org.administrar") else None
     db.commit()
@@ -131,9 +133,6 @@ def preparar(db, user) -> dict:
 
 def carrera(db, user) -> dict:
     """Mis competencias FDE, mi ruta formativa y el ciclo de evaluación FDE."""
-    from app.models.performance import PerformanceReview, ReviewCycle
-    from app.models.resources import Skill, UserSkill
-    from app.models.training import Course, CourseEnrollment
     org = user.organization_id
     cat = catalogo()
     nombres = set().union(*(_todas(c["nombre"]) for c in cat["competencias"]))

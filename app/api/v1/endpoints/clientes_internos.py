@@ -27,6 +27,8 @@ from app.services.clientes_internos import unidades as U
 from app.services.clientes_internos.presupuesto import estado as estado_de_presupuesto
 from app.core.topes_de_texto import largo_de_columna
 from app.schemas._fechas import FechaOpcional
+from app.core.idioma_de_la_peticion import actual
+from app.services.dashboard_service import con_cache_del_panel
 
 router = APIRouter()
 
@@ -91,7 +93,6 @@ def _lista(items: list):
 @router.get("/overview", summary="Cuadro de dirección: coste por unidad y fuente, presupuesto frente a real, cartera")
 def overview(year: Optional[int] = Query(None, ge=2000, le=2100), db: Session = Depends(get_db),
              u: User = Depends(requiere_capacidad("interno.gestionar"))):
-    from app.services.dashboard_service import con_cache_del_panel
     return APIResponse.ok(data=con_cache_del_panel(
         "internos.cuadro", db, u.organization_id, lambda: paneles.overview(db, u, year), ejercicio=year))
 
@@ -123,7 +124,6 @@ def exportar(period: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
                                             "`legible` (cabecera en el idioma de quien descarga; no cambia nada)"),
              db: Session = Depends(get_db),
              u: User = Depends(requiere_capacidad("interno.cargos"))):
-    from app.core.idioma_de_la_peticion import actual
     contenido = K.exportar(db, u, period, reexportar=reexport, formato=formato, idioma=actual())
     sufijo = "-legible" if formato == "legible" else ""
     return Response(content=contenido, media_type="text/csv; charset=utf-8",

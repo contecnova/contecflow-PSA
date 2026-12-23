@@ -41,6 +41,14 @@ from app.core.config import settings
 from app.models.marketplace import IntegrationConnector
 from app.models.marketplace import IntegrationInstance
 from app.core.codigos_de_error import error
+from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
+from app.services.conectores_marketplace.proveedores import SLUGS
+from app.services.integration_credentials_service import (
+    CONEXION_MARKETPLACE,
+    guardar_secreto_de_conexion,
+    secreto_de_conexion,
+)
+from app.services.textos_de_salida import TEXTOS, texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +63,10 @@ FRECUENCIAS_DE_SINCRONIZACION = {"realtime", "hourly", "daily", "manual"}
 #: tres (salesforce_service.SENTIDOS_IMPLEMENTADOS); los 7 de `conectores_marketplace` solo traen
 #: datos (entrada): lo que leen de RR. HH., ERP, DevOps o Google es la fuente de verdad.
 def sentidos_del_conector(slug: Optional[str]) -> tuple:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.salesforce_service import SENTIDOS_IMPLEMENTADOS
     if slug == "salesforce":
-        from app.services.salesforce_service import SENTIDOS_IMPLEMENTADOS
         return SENTIDOS_IMPLEMENTADOS
-    from app.services.conectores_marketplace.proveedores import SLUGS
     if slug in SLUGS:
         return ("inbound",)
     return tuple(sorted(SENTIDOS_DE_SINCRONIZACION))
@@ -77,8 +85,16 @@ def sentido_para(slug: Optional[str], pedido: Optional[str]) -> str:
 #: El orden con el que el Service Desk destaca los conectores de su dominio.
 #: Estaba en duro en el cuerpo del endpoint.
 CONECTORES_DESTACADOS = [
-    "jira", "servicenow", "zendesk", "slack", "teams", "pagerduty",
+    "jira", "slack", "teams", "pagerduty",
 ]
+
+#: PENDIENTE 133 (22-12-2026): conectores del catálogo de serie que nunca tuvieron código en el marketplace
+#: (medido: ninguna línea lee una instalación suya; solo `salesforce` y los 7 de `conectores_marketplace`).
+#: Salen de `CONNECTOR_CATALOG` y, en las bases ya sembradas, `_conectores_visibles` esconde sus filas
+#: globales: no se listan ni se pueden instalar (404). Las filas no se borran (ni las instalaciones que
+#: hubiera, que nunca hicieron nada). Sus datos para analítica siguen en los conectores ETL de BI
+#: (`app/integrations/bi_etl_connectors.py`), que dicen ellos mismos si les falta algo.
+CONECTORES_SIN_CODIGO = frozenset({"hubspot", "zendesk", "servicenow"})
 
 #: 19-11-2026: base de los logos configurable (CONNECTOR_LOGO_BASE_URL): una
 #: instalación sin salida a internet o con su propio CDN los sirve desde su host.
@@ -121,10 +137,6 @@ CONNECTOR_CATALOG = [
      "description": "Imports users, calendar events and Drive file metadata.",
      "auth_scheme": "oauth2", "is_certified": True,
      "logo_url": f"{_LOGOS}/google.svg"},
-    {"name": "HubSpot CRM", "slug": "hubspot", "category": "crm",
-     "description": "Sync deals, contacts and pipeline stages with HubSpot.",
-     "auth_scheme": "oauth2", "is_certified": True,
-     "logo_url": f"{_LOGOS}/hubspot.svg"},
     {"name": "Jira Software", "slug": "jira", "category": "devops",
      "description": "Bidirectional issue sync, sprint import and webhook events.",
      "auth_scheme": "api_key", "is_certified": True,
@@ -165,14 +177,6 @@ CONNECTOR_CATALOG = [
      "description": "Store project documents and backups in S3 buckets.",
      "auth_scheme": "api_key", "is_certified": True,
      "logo_url": f"{_LOGOS}/awss3.svg"},
-    {"name": "Zendesk", "slug": "zendesk", "category": "service_desk",
-     "description": "Ticket sync between Contecflow Service Desk and Zendesk.",
-     "auth_scheme": "api_key", "is_certified": False,
-     "logo_url": f"{_LOGOS}/zendesk.svg"},
-    {"name": "ServiceNow", "slug": "servicenow", "category": "service_desk",
-     "description": "ITSM integration: incidents, changes and CMDB items.",
-     "auth_scheme": "api_key", "is_certified": False,
-     "logo_url": f"{_LOGOS}/servicenow.svg"},
     {"name": "Okta", "slug": "okta", "category": "iam",
      "description": "SSO, SCIM user provisioning and group sync.",
      "auth_scheme": "api_key", "is_certified": True,
@@ -188,8 +192,6 @@ def _descripcion(db: Session, conector, *, user_id: Optional[str] = None,
     clave (`marketplace.desc.<slug>`) mientras siga siendo la sembrada; si la
     empresa la cambió, o el conector es propio, sale como se guardó.
     """
-    from app.services.textos_de_salida import TEXTOS
-    from app.services.textos_de_salida import texto_para
     clave = f"marketplace.desc.{conector.slug}"
     sembrada = next((i["description"] for i in CONNECTOR_CATALOG if i["slug"] == conector.slug), None)
     if clave in TEXTOS and conector.description == sembrada:
@@ -200,7 +202,6 @@ def _descripcion(db: Session, conector, *, user_id: Optional[str] = None,
 def config_de_instancia(db: Session, inst) -> dict:
     """La configuración de una instancia instalada (con sus secretos), del almacén común de
     credenciales (D-16 resto, migración 253: antes `integration_instances.encrypted_config`)."""
-    from app.services.integration_credentials_service import CONEXION_MARKETPLACE, secreto_de_conexion
     texto = secreto_de_conexion(db, CONEXION_MARKETPLACE, inst.id, "config") if inst is not None else None
     try:
         datos = json.loads(texto or "{}")
@@ -211,7 +212,6 @@ def config_de_instancia(db: Session, inst) -> dict:
 
 def _seed_connectors(db: Session) -> None:
     # 30-11-2026 (multitenant.md §7.5): el catálogo de serie es global, nunca de la empresa que abre.
-    from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
     sembrar_globales_si_faltan(db, IntegrationConnector, (dict(item) for item in CONNECTOR_CATALOG))
 
 
@@ -243,7 +243,9 @@ def _conectores_visibles(db: Session, organization_id: Optional[str]):
     no habia fuga, pero el modelo permite crearlos y entonces la habria.
     """
     q = db.query(IntegrationConnector).filter(
-        IntegrationConnector.is_active == True  # noqa: E712
+        IntegrationConnector.is_active == True,
+        # PENDIENTE 133: los de serie sin código no se ofrecen (los propios de una empresa, sí).
+        ~(IntegrationConnector.organization_id.is_(None) & IntegrationConnector.slug.in_(CONECTORES_SIN_CODIGO)),
     )
     if organization_id:
         return q.filter(
@@ -263,7 +265,7 @@ def _instancias_con_conector(db: Session, organization_id: str):
         )
         .filter(
             IntegrationInstance.organization_id == organization_id,
-            IntegrationInstance.is_enabled == True,  # noqa: E712
+            IntegrationInstance.is_enabled == True,
         )
         .all()
     )
@@ -302,7 +304,6 @@ def crear_instancia(
     db.flush()
     # D-16 resto (migración 253): la configuración (con sus secretos) va cifrada al almacén común de
     # credenciales (`conexion.marketplace`, `conexion_id` = id de la instancia), con auditoría.
-    from app.services.integration_credentials_service import CONEXION_MARKETPLACE, guardar_secreto_de_conexion
     guardar_secreto_de_conexion(db, proveedor=CONEXION_MARKETPLACE, conexion_id=instancia.id, clave="config",
                                 valor=config_json, organization_id=instancia.organization_id, actor_id=user_id)
     db.commit()
@@ -331,7 +332,7 @@ def catalogo_para_service_desk(
     if category:
         q = q.filter(IntegrationConnector.category == category)
     if certified_only:
-        q = q.filter(IntegrationConnector.is_certified == True)  # noqa: E712
+        q = q.filter(IntegrationConnector.is_certified == True)
 
     filas = q.all()
     filas.sort(key=lambda c: (
@@ -427,7 +428,7 @@ def list_marketplace_connectors(
     if category:
         q = q.filter(IntegrationConnector.category == category.lower())
     if certified_only:
-        q = q.filter(IntegrationConnector.is_certified == True)  # noqa: E712
+        q = q.filter(IntegrationConnector.is_certified == True)
     connectors = q.order_by(IntegrationConnector.name).all()
 
     installed_slugs: set = set()
@@ -460,6 +461,7 @@ def list_marketplace_connectors(
 
 
 def _capacidades(slug: str) -> dict:
+    # import tardío: ciclo con app.services.conectores_marketplace.sincronizacion
     from app.services.conectores_marketplace import sincronizacion as sinc
     return {"con_codigo": sinc.tiene_codigo(slug), "campos": sinc.campos(slug), "entidades": sinc.entidades(slug),
             "sentidos": list(sentidos_del_conector(slug))}
@@ -544,7 +546,9 @@ def uninstall_integration_connector(
         raise error(404, "no_encontrado", detail="Integration instance not found", que="integracion")
     inst.is_enabled = False
     # PENDIENTE 42: fuera lo traído por la instalación (salvo bloqueo legal) y sus credenciales.
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.conectores_marketplace.sincronizacion
     from app.services.conectores_marketplace.sincronizacion import al_desinstalar
     borrados = al_desinstalar(db, inst, getattr(user, "id", None))
     audit_log(db, user, "DELETE", "integration_instance", inst.id, inst.name,

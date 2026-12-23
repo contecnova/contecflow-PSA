@@ -157,6 +157,7 @@ def acceso(g) -> dict:
 
 
 def _roles(s) -> list:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.proveedores.terceros import roles_de
     return roles_de(s)
 

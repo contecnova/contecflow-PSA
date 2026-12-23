@@ -28,6 +28,14 @@ from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 from app.models.service_desk import KBArticle, KBStatus, Ticket
 from app.services.ai_modules._base import call_ai_unified, log_action
 from app.services.textos_de_salida import texto
+import re
+from app.core.codigos_de_error import error
+from app.services.conocimiento import ajustes, indice
+from app.services.conocimiento.fuentes import kb
+from app.services.service_desk.kb_calidad import cerrar_al_publicar
+from app.services.service_desk.kb_service import _snapshot_kb_version
+from app.services.service_desk.kb_sugerencias import al_indice, sugerir
+from app.services.sla_service import next_kb_number
 
 _log = logging.getLogger(__name__)
 
@@ -65,11 +73,7 @@ def list_kb(db: Session, published_only: bool = False, category=None):
 
 
 def generate_kb_from_ticket(db: Session, ticket_id: str, current_user) -> dict:
-    import re
 
-    from app.services.service_desk.kb_service import _snapshot_kb_version
-    from app.services.service_desk.kb_sugerencias import al_indice
-    from app.services.sla_service import next_kb_number
 
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
@@ -82,7 +86,6 @@ def generate_kb_from_ticket(db: Session, ticket_id: str, current_user) -> dict:
     # PENDIENTE 7b: el solicitante tiene limitado (o no consintió) el tratamiento con IA.
     from app.services import rgpd_tratamiento as rt
     if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/kb-desde-ticket", current_user):
-        from app.core.codigos_de_error import error
         raise error(422, "rgpd_ia_excluida")
 
     try:
@@ -137,7 +140,6 @@ Responde SOLO con JSON:
 
 
 def search_kb(db: Session, query: str, current_user=None) -> list:
-    from app.services.service_desk.kb_sugerencias import sugerir
     encontrados = sugerir(db, query, solo_publico=False, limite=10, user=current_user)
     por_id = {a.id: a for a in db.query(KBArticle).filter(KBArticle.id.in_([e["id"] for e in encontrados] or [""]))}
     salida = []
@@ -156,8 +158,6 @@ def search_kb(db: Session, query: str, current_user=None) -> list:
 def rebuild_kb_embeddings(db: Session) -> dict:
     """Reindexa la KB de la empresa en el índice común (forzado). Lo que pase del lote queda
     pendiente y lo termina la tarea `conocimiento-reintentar`."""
-    from app.services.conocimiento import ajustes, indice
-    from app.services.conocimiento.fuentes import kb
     org = db.info.get("organization_id")
     if not org:
         return {"rebuilt": 0, "failed": 0, "pending": 0}
@@ -172,7 +172,7 @@ def rebuild_kb_embeddings(db: Session) -> dict:
                 rehechos += 1
             else:
                 fallidos += 1
-        except Exception:  # noqa: BLE001  uno roto no frena el resto
+        except Exception:  # uno roto no frena el resto
             db.rollback()
             _log.warning("kb: no se pudo reindexar %s", i, exc_info=True)
             fallidos += 1
@@ -183,9 +183,6 @@ def rebuild_kb_embeddings(db: Session) -> dict:
 
 
 def update_kb(db: Session, article_id: str, payload: dict, current_user) -> dict:
-    from app.services.service_desk.kb_calidad import cerrar_al_publicar
-    from app.services.service_desk.kb_service import _snapshot_kb_version
-    from app.services.service_desk.kb_sugerencias import al_indice
     article = db.query(KBArticle).filter(KBArticle.id == article_id, KBArticle.is_ai_generated.is_(True)).first()
     if not article:
         raise ValueError("not_found")

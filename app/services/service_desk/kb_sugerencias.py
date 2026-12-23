@@ -29,6 +29,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.service_desk import KBArticle, KBStatus
+import unicodedata
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ def texto_de(article: KBArticle) -> str:
 
 def al_indice(db: Session, article: KBArticle) -> None:
     """El índice común (re)indexa el artículo tras confirmar (o lo retira si se archivó o borró)."""
+    # import tardío: ciclo con app.services.conocimiento.eventos
     from app.services.conocimiento.eventos import fuente_cambiada
     fuente_cambiada(db, "kb", getattr(article, "id", None), getattr(article, "organization_id", None))
 
@@ -53,7 +55,6 @@ _VACIAS = frozenset({
 
 
 def _sin_tildes(texto: str) -> str:
-    import unicodedata
     return unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
 
 
@@ -93,6 +94,7 @@ def _por_palabras(q, texto: str, limite: int) -> list[tuple[float, KBArticle]]:
 def _por_indice(db: Session, q, texto: str, *, solo_publico: bool, limite: int, user=None
                 ) -> Optional[tuple[list[tuple[float, KBArticle]], str]]:
     """`(puntuados, método)` desde el índice común, o None si el índice no da nada."""
+    # import tardío: ciclo con app.services.conocimiento.buscar
     from app.services.conocimiento.buscar import buscar
     org = getattr(user, "organization_id", None) or db.info.get("organization_id")
     if not org:
@@ -130,7 +132,7 @@ def sugerir(db: Session, texto: str, *, solo_publico: bool, limite: int = 5, use
         return []
     q = db.query(KBArticle).filter(KBArticle.status == KBStatus.published)
     if solo_publico:
-        q = q.filter(KBArticle.is_public == True)  # noqa: E712
+        q = q.filter(KBArticle.is_public == True)
     resultado = None
     try:
         resultado = _por_indice(db, q, texto, solo_publico=solo_publico, limite=limite, user=user)

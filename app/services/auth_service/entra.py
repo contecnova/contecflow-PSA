@@ -28,6 +28,9 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from app.core.codigos_de_error import error
+import jwt
+from app.core.encryption import decrypt_value
+from app.services.auth_service.saml import certificado_pem
 
 _GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 #: Ámbitos de una configuración SSO.
@@ -106,18 +109,20 @@ def _b64url(datos: bytes) -> str:
 
 
 def cargar_certificado(pem: str):
+    # import tardío: cryptography no se carga al arrancar
     from cryptography import x509
-    from app.services.auth_service.saml import certificado_pem
     return x509.load_pem_x509_certificate(certificado_pem(pem).encode())
 
 
 def cargar_clave_privada(pem: str):
+    # import tardío: cryptography.hazmat.primitives.serialization no se carga al arrancar
     from cryptography.hazmat.primitives.serialization import load_pem_private_key
     return load_pem_private_key(pem.strip().encode(), password=None)
 
 
 def validar_par_de_certificado(cert_pem: Optional[str], clave_pem: Optional[str]) -> None:
     """422 si el certificado o la clave no se leen, o si la clave no es la del certificado."""
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import serialization
     try:
         cert = cargar_certificado(cert_pem) if cert_pem else None
@@ -139,9 +144,8 @@ def asercion_de_cliente(config, token_url: str) -> str:
 
     Cabecera con `x5t` (huella SHA-1) y `x5t#S256`; `aud` = endpoint de token; vida corta (5 min).
     """
-    import jwt
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import hashes
-    from app.core.encryption import decrypt_value
 
     cert = cargar_certificado(config.oidc_client_certificate)
     clave = cargar_clave_privada(decrypt_value(config.oidc_client_private_key))
@@ -158,6 +162,7 @@ def huella_del_certificado(pem: Optional[str]) -> Optional[str]:
     """Huella SHA-1 en hexadecimal (la que enseña Entra en «Certificados y secretos»)."""
     if not pem:
         return None
+    # import tardío: cryptography.hazmat.primitives no se carga al arrancar
     from cryptography.hazmat.primitives import hashes
     try:
         return cargar_certificado(pem).fingerprint(hashes.SHA1()).hex().upper()  # noqa: S303

@@ -41,6 +41,24 @@ from app.models.task import TaskStatus, TaskPriority
 from app.models.user import User
 from sqlalchemy import func
 from app.services.textos_de_salida import texto
+import httpx
+import json as _json
+import re
+import uuid
+from app.core.errores import ErrorDeDominio
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization, SlackConfig
+from app.models.settings import AppSetting
+from app.services.entrega_saliente import mensaje_de_slack, tarjeta_de_teams
+from app.services.formato_regional import formatear_importe
+from app.services.identificadores_reclamables import espacio_de_ajuste, organizacion_unica
+from app.services.integration_credentials_service import config_de_conexion
+from app.services.rotulos import nombre_de_estado_de_tarea
+from app.services.textos_de_salida import nombre_de_marca, rotulo
+from collections import defaultdict
+from sqlalchemy.orm import object_session
+from sqlalchemy.orm.exc import UnmappedInstanceError
+from urllib.parse import quote
 
 
 # ── Slack ──────────────────────────────────────────────────────────────────────
@@ -55,6 +73,7 @@ def _resultado(r, servicio: str) -> dict:
 def send_slack_payload(webhook_url: str, payload: dict, *, estados_ok: Optional[tuple] = None,
                        timeout: Optional[float] = None) -> dict:
     """Envía a un Incoming Webhook de Slack un cuerpo ya montado (Block Kit)."""
+    # import tardío: los tests sustituyen `enviar_a_webhook`
     from app.services.entrega_saliente import enviar_a_webhook
 
     opciones = {}
@@ -76,7 +95,6 @@ def send_slack_message(
     """Envía un mensaje a Slack via Incoming Webhook (`entrega_saliente.enviar_a_webhook`).
 
     `username`/`icon_emoji` a None: no se mandan (el webhook usa los suyos)."""
-    from app.services.entrega_saliente import mensaje_de_slack
 
     return send_slack_payload(webhook_url, mensaje_de_slack(text, blocks, username=username, icon_emoji=icon_emoji),
                               estados_ok=estados_ok)
@@ -89,17 +107,16 @@ def send_slack_with_config(config, text: str, channel: Optional[str] = None) -> 
     `slack_service.send_slack_message` (mismo nombre que el de arriba y otra
     firma: D-13). Las dos vías salen por `entrega_saliente.enviar_a_webhook`.
     """
-    from app.services.entrega_saliente import enviar_a_webhook
-    from app.services.textos_de_salida import nombre_de_marca
+    # import tardío: los tests sustituyen `enviar_a_webhook`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.slack_service import secreto_de
+    from app.services.entrega_saliente import enviar_a_webhook  # import tardío: ídem
 
     ch = channel or config.default_channel or settings.SLACK_CANAL_POR_DEFECTO
 
     # D-16 (30-11-2026): el token y el webhook son la credencial cifrada de la empresa
     # (`slack.bot_token`, `slack.webhook_url` o `microsoft.teams_webhook`), ya no columnas
     # de `slack_configs`: una sola fuente para este envío, el canal del SD y los cambios.
-    from sqlalchemy.orm import object_session
-    from sqlalchemy.orm.exc import UnmappedInstanceError
-    from app.services.slack_service import secreto_de
     try:
         sesion = object_session(config)
     except UnmappedInstanceError:   # una configuración sin fila (pruebas): sin secretos
@@ -163,6 +180,7 @@ def build_slack_blocks(title: str, fields: list, color: str = "#00d4ff", url: st
 def send_teams_card(webhook_url: str, card: dict, *, estados_ok: Optional[tuple] = None,
                     timeout: Optional[float] = None) -> dict:
     """Envía a un Incoming Webhook de Teams una tarjeta ya montada (MessageCard o Adaptive Card)."""
+    # import tardío: los tests sustituyen `enviar_a_webhook`
     from app.services.entrega_saliente import enviar_a_webhook
 
     opciones = {}
@@ -183,7 +201,6 @@ def send_teams_message(
     estados_ok: Optional[tuple] = None,
 ) -> dict:
     """Envía un mensaje a Microsoft Teams via Incoming Webhook (`entrega_saliente`)."""
-    from app.services.entrega_saliente import tarjeta_de_teams
 
     return send_teams_card(webhook_url, tarjeta_de_teams(title, text, url=url, hechos=facts, color=color),
                            estados_ok=estados_ok)
@@ -197,7 +214,6 @@ def _jira_request(config_dict: dict, method: str, path: str, body: Optional[dict
     Auditoria 2026-11 (#34): tenia su propio cliente (urllib + Basic armado a
     mano) y devolvia hasta 300 caracteres del cuerpo de la respuesta remota.
     """
-    import httpx
     from app.services import jira_service
 
     base_url   = config_dict.get("base_url", "").rstrip("/")
@@ -255,7 +271,6 @@ def create_jira_issue(
 
 def _clave(issue_key: str) -> str:
     """M95: la clave va a la ruta: se escapa (antes `../` o `?` cambiaban la URL)."""
-    from urllib.parse import quote
     return quote(str(issue_key or ""), safe="")
 
 
@@ -306,7 +321,6 @@ def get_jira_projects(config_dict: dict) -> dict:
 def _rotulado(prefijo: str):
     """Valor de un campo que es un código (prioridad, estado, tipo): su rótulo del catálogo."""
     def _valor(v, idioma):
-        from app.services.textos_de_salida import rotulo
         return rotulo(prefijo, v, idioma) if v not in (None, "", "—") else "—"
     return _valor
 
@@ -367,7 +381,6 @@ _PLANTILLA_GENERICA = ("🔔", "slack.evento.generico", (("resumen", "summary", 
 
 def campos_del_evento(campos, entidad: dict, idioma: Optional[str], *, sin_vacios: bool = False) -> list:
     """[(rótulo, valor)] de una plantilla en `idioma`; los códigos, con su rótulo del catálogo."""
-    from app.services.textos_de_salida import texto
     salida = []
     for clave, dato, pintar in campos:
         valor = entidad.get(dato)
@@ -410,11 +423,10 @@ def notify_event(
     # genérica (antes se perdía: `policy.matched`, `alm.license_reclaim`).
     emoji, clave_del_titulo, campos = EVENT_TEMPLATES.get(event_type) or _PLANTILLA_GENERICA
     # 12d (01-12-2026): en el idioma de la empresa (el canal es de la empresa).
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, org_id=org_id)
     # M95: un campo que falta en `entity` ya no corta el envío con KeyError.
-    from collections import defaultdict
     title  = f"{emoji} " + texto(clave_del_titulo, idioma).format_map(
         defaultdict(lambda: "—", {"event_type": event_type, **entity}))
     fields = campos_del_evento(campos, entity, idioma, sin_vacios=campos is _PLANTILLA_GENERICA[2])
@@ -428,7 +440,6 @@ def notify_event(
     results = []
     for cfg in configs:
         # D-16 resto: `webhook_url` es un secreto de la conexión (almacén común).
-        from app.services.integration_credentials_service import config_de_conexion
         cfg_dict = config_de_conexion(db, cfg)
 
         # Verificar que el evento está suscrito
@@ -487,7 +498,7 @@ def _abrir_respetando_limites(req, timeout):
     n = int(settings.CONECTOR_REINTENTOS)
     for intento in range(n + 1):
         try:
-            return abrir(req, timeout=timeout)  # noqa: S310
+            return abrir(req, timeout=timeout)
         except urllib.error.HTTPError as e:
             if e.code not in (429, 503) or intento >= n:
                 raise
@@ -502,7 +513,7 @@ def _avisar_renovacion(config_dict: dict) -> None:
     if callable(guardar):
         try:
             guardar({k: config_dict.get(k) for k in ("access_token", "refresh_token")})
-        except Exception:  # noqa: BLE001 - la llamada sigue; queda en el log
+        except Exception:  # la llamada sigue; queda en el log
             logger.exception("No se pudieron guardar los tokens renovados")
 
 
@@ -510,7 +521,6 @@ def _xero_request(config_dict: dict, method: str, path: str, body=None) -> dict:
     """Ejecuta una petición a la API de Xero."""
     import urllib.request
     import urllib.parse
-    import json as _json
 
     base_url    = settings.XERO_API_BASE
     access_token = config_dict.get("access_token", "")
@@ -551,7 +561,6 @@ def _xero_request(config_dict: dict, method: str, path: str, body=None) -> dict:
 def _refrescar_token_xero(config_dict: dict) -> bool:
     """Renueva el access token de Xero con el refresh token (rotatorio: Xero
     devuelve también un refresh token nuevo). True si se renovó."""
-    import json as _json
     import urllib.request
     rt, cid, sec = (config_dict.get("refresh_token"), config_dict.get("client_id"),
                     config_dict.get("client_secret"))
@@ -564,7 +573,7 @@ def _refrescar_token_xero(config_dict: dict) -> bool:
         headers={"Authorization": cabecera_basic(cid, sec),
                  "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:
             datos = _json.loads(resp.read())
     except Exception:
         logger.warning("Xero: no se pudo renovar el token", exc_info=True)
@@ -594,7 +603,7 @@ def _refrescar_token_qb(config_dict: dict) -> bool:
         headers={"Authorization": cabecera_basic(cid, sec),
                  "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:
             datos = json.loads(resp.read())
     except Exception:
         logger.warning("QuickBooks: no se pudo renovar el token", exc_info=True)
@@ -611,7 +620,6 @@ def _refrescar_token_qb(config_dict: dict) -> bool:
 def _qb_request(config_dict: dict, method: str, path: str, body=None) -> dict:
     """Ejecuta una petición a la API de QuickBooks Online."""
     import urllib.request
-    import json as _json
 
     base_url     = f"{settings.QB_API_BASE}/{config_dict.get('realm_id','')}"
     access_token = config_dict.get("access_token", "")
@@ -705,7 +713,6 @@ def _cliente_de_quickbooks(config_dict: dict, nombre: Optional[str], correo: Opt
     API de QuickBooks Online: `GET /query?query=select * from Customer where
     DisplayName = '…'` (comillas simples escapadas con barra) y `POST /customer`.
     """
-    from urllib.parse import quote
     if not nombre:
         return {"ok": False, "error": texto("int.externa.factura_sin_cliente")}
     literal = str(nombre).replace("\\", "\\\\").replace("'", "\\'")
@@ -854,16 +861,16 @@ def get_slack_webhook_url(db, org_id: str | None) -> str | None:
     transforma un error en un resultado plausible. Se retira el `try`: si algun
     dia `SlackConfig` deja de estar donde esta, tiene que verse.
     """
-    from app.models.mfa import SlackConfig
     # M95 (auditoría 22-11-2026): sin empresa no hay webhook (antes, el de
     # cualquier empresa: el aviso salía por el Slack de otra).
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.slack_service import secreto_de
     if not org_id:
         return None
     cfg = db.query(SlackConfig).filter(SlackConfig.organization_id == org_id).first()
     if cfg is None:
         return None
     # D-16 (30-11-2026): de la credencial de la empresa (`slack.webhook_url`), no de una columna.
-    from app.services.slack_service import secreto_de
     return secreto_de(db, cfg, "webhook_url")
 
 
@@ -911,8 +918,6 @@ def _organizacion_vinculada(db, clave: str, valor: Optional[str], canal: str) ->
     Segunda auditoria 2026-11 (#8): vinculado a MAS de una organizacion ya no
     cae a la busqueda global — lanza `VinculoAmbiguo` y la peticion se rechaza.
     """
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import AppSetting
 
     if valor:
         with sin_filtro_de_tenant(db):
@@ -924,7 +929,6 @@ def _organizacion_vinculada(db, clave: str, valor: Optional[str], canal: str) ->
         if len(orgs) > 1:
             # 29-11-2026 (multitenant §6.1): entre varias, la ÚNICA que ha probado la
             # propiedad (`verificar <código>` escrito al bot); si no, ninguna.
-            from app.services.identificadores_reclamables import espacio_de_ajuste, organizacion_unica
             elegida = organizacion_unica(db, espacio_de_ajuste(clave), valor, orgs)
             if elegida:
                 return elegida
@@ -951,8 +955,6 @@ def _organizacion_para_buscar_usuario(db, clave: str, valor: Optional[str], cana
     org = _organizacion_vinculada(db, clave, valor, canal)
     if org:
         return org
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.mfa import Organization
     with sin_filtro_de_tenant(db):
         activas = [o for (o,) in db.query(Organization.id).filter(Organization.is_active.is_(True)).limit(2).all()]
     if len(activas) == 1:
@@ -975,6 +977,7 @@ def secreto_de_firma_de_slack(db, org_id: Optional[str]) -> Optional[str]:
     migración 258 ya no un ajuste) y, si no tiene, el global.
     """
     from app.core.config import settings as _settings
+    # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
 
     propio = secreto_propio_de_la_organizacion(
@@ -988,7 +991,7 @@ def find_user_by_slack_name(db, user_name: str, team_id: Optional[str] = None):
     if not nombre:
         return None
     consulta = db.query(User).filter(
-        User.is_active == True,  # noqa: E712
+        User.is_active == True,
         (func.lower(User.username) == nombre) | (empieza_por(func.lower(User.email), f"{nombre}@")),
     )
     try:
@@ -1009,8 +1012,6 @@ def find_user_by_slack_name(db, user_name: str, team_id: Optional[str] = None):
 
 def slack_create_task_from_text(db, text: str, user) -> dict:
     """Parse text, create a Task in the db, and return a Slack response dict."""
-    import re
-    import uuid
 
     project_match = re.search(r'#(\S+)', text)
     title = re.sub(r'#\S+', '', text).strip() or texto("int.externa.slack_tarea")
@@ -1048,8 +1049,7 @@ def slack_log_time_from_text(db, text: str, user) -> dict:
     son el primer número FUERA del código, y el alta pasa por
     `imputation_service.crear_imputacion_validada` (las reglas del formulario).
     """
-    import re
-    from app.core.errores import ErrorDeDominio
+    # import tardío: los tests sustituyen `crear_imputacion_validada`
     from app.services.imputation_service.alta import crear_imputacion_validada
 
     if not user:
@@ -1087,9 +1087,8 @@ def slack_get_status_by_code(db, code: str) -> dict:
 
     # PENDIENTE 35 (09-12-2026): estado y prioridad con su nombre (antes el código en crudo, y un estado
     # propio de la empresa también) y en el idioma de la empresa (Slack no manda el de la persona).
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.rotulos import nombre_de_estado_de_tarea
-    from app.services.textos_de_salida import rotulo
     task = db.query(Task).filter(Task.code.ilike(code.upper())).first()
     if task:
         idioma = idioma_de_salida(db, org_id=task.organization_id)
@@ -1129,8 +1128,6 @@ def build_block_kit_message(event_type: str, payload: dict, idioma: Optional[str
     el tipo de elemento salía en crudo (`expense` → «Expense») y el pie decía «NexusPM» (otra marca).
     Ahora salen del catálogo (`slack.tarjeta.*`, `slack.campo.*`, `etiqueta.entidad.*`) y con la marca
     de la empresa; quien envía pasa el idioma de la empresa."""
-    from app.services.formato_regional import formatear_importe
-    from app.services.textos_de_salida import rotulo, texto
     base_url = settings.FRONTEND_URL  # 19-11-2026: sin respaldo localhost:3000 (FRONTEND_URL se valida en producción)
 
     def t(clave: str, **datos) -> str:

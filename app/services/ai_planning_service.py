@@ -25,6 +25,12 @@ from app.models.mfa import (
     AITaskEstimate, AITicketTriage,
 )
 from sqlalchemy import or_ as sql_or
+from app.core.abac_enforce import enforce_abac
+from app.models.imputation import Imputation
+from app.services.service_desk.ticket_update_service import cambiar_prioridad
+from app.services.task_service import project_for_user
+from app.services.textos_de_salida import texto as _texto
+from sqlalchemy.orm import joinedload
 
 _logger = logging.getLogger(__name__)
 
@@ -41,7 +47,6 @@ def _tareas_similares(db: Session, task, task_id: str) -> list[tuple]:
     del título: la parte de «basado en tareas similares completadas» no se
     ejecutó nunca.
     """
-    from app.models.imputation import Imputation
 
     palabras = [w for w in (task.title or "").lower().split() if len(w) > 3]
     if not palabras:
@@ -89,7 +94,6 @@ def _estimar_por_historial(similares: list[tuple], idioma: str | None = None) ->
     peso_total = sum(w for _, w in estimaciones)
     horas = round(sum(h * w for h, w in estimaciones) / peso_total, 1)
     confianza = min(round(len(similares) / 10 * 70 + 20), 85)
-    from app.services.textos_de_salida import texto as _texto
     return horas, confianza, _texto("planificacion.razon_historial", idioma, n=len(similares)), ids
 
 
@@ -113,7 +117,6 @@ def _estimar_por_heuristica(task, idioma: str | None = None) -> tuple[float, int
     for palabras, modo, valor in _HEURISTICA_DE_TITULO:
         if any(w in titulo for w in palabras):
             horas = horas + valor if modo == "suma" else valor
-    from app.services.textos_de_salida import texto as _texto
     return round(horas, 1), 30, _texto("planificacion.razon_heuristica", idioma), []
 
 
@@ -229,7 +232,6 @@ def _guardar_estimacion(db: Session, task_id: str, *, horas, confianza, razon,
 
 def estimate_task_hours(task_id: str, db: Session) -> dict:
     """Estima las horas de una tarea con el historial, o con heurística si no hay."""
-    from sqlalchemy.orm import joinedload
 
     task = (
         db.query(Task).options(joinedload(Task.project))
@@ -238,6 +240,7 @@ def estimate_task_hours(task_id: str, db: Session) -> dict:
     if not task:
         raise ValueError("task_not_found")
 
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     idioma = idioma_de_salida(db, org_id=getattr(task.project, "organization_id", None) if task.project else None)
     similares = _tareas_similares(db, task, task_id)
@@ -274,8 +277,6 @@ def accept_task_estimate(task_id: str, accepted: bool, db: Session, current_user
     # pertenencia al proyecto); antes, cualquier interno cambiaba las horas
     # estimadas de cualquier tarea.
     if current_user is not None and accepted:
-        from app.core.abac_enforce import enforce_abac
-        from app.services.task_service import project_for_user
         task = db.query(Task).filter(Task.id == task_id).first()
         if not task or not project_for_user(db, task.project_id, current_user):
             raise ValueError("estimate_not_found")
@@ -454,8 +455,8 @@ def triage_ticket(ticket_id: str, db: Session) -> dict:
     texto = f"{(ticket.title or '').lower()} {(ticket.description or '').lower()}"
     prioridad = _primera_que_encaje(texto, _PALABRAS_DE_PRIORIDAD, "medium")
     categoria = _primera_que_encaje(texto, _PALABRAS_DE_CATEGORIA, "General")
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _texto
     razonamiento = _texto("planificacion.razon_triaje", idioma_de_salida(db, org_id=ticket.organization_id))
 
     agente_id = _agente_menos_cargado(db, ticket.organization_id)
@@ -500,7 +501,6 @@ def accept_ticket_triage(ticket_id: str, accepted: bool, current_user_id: str, d
         ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
         if ticket:
             if triage.suggested_priority:
-                from app.services.service_desk.ticket_update_service import cambiar_prioridad
                 # Auditoria 2026-11: el triaje sugiere critical/high/medium/low y
                 # los tickets usan p1_critical…; aceptar daba KeyError (500).
                 cambiar_prioridad(db, ticket, prioridad_de_ticket(triage.suggested_priority))

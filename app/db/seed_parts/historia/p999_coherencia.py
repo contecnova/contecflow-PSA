@@ -14,6 +14,8 @@ Regla (la de `app/services/epics_service.py`: estados `open`, `in_progress`, `do
 from __future__ import annotations
 
 from sqlalchemy import case, func, select, update
+from app.models.epics import Epic, EpicTask
+from app.models.task import Task
 
 ORDEN = 1000
 SIEMPRE = True
@@ -28,8 +30,6 @@ def estado_por_avance(total: int, hechas: int, empezadas: int) -> str:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.models.epics import Epic, EpicTask
-    from app.models.task import Task
     empezada = Task.status.notin_(ESTADOS_SIN_EMPEZAR)
     filas = db.execute(
         select(Epic.id, Epic.status, func.count(Task.id),

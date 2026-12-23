@@ -48,6 +48,7 @@ import {
 } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { POLL_JOB_STATUS_MS } from '../constants/timings'
 import './NexusAgentPage.css'
 
@@ -238,7 +239,7 @@ export default function ContecflowAgentPage() {
   const t = useAppT()
   const puedeConfigurarIa = usePuedeConfigurar('ai-hub')
   const navegar = useNavigate()
-  const isNarrow = useMediaQuery('(max-width: 900px)')
+  const isNarrow = useMediaQuery(hasta('tabletaAncha'))
   const toast = useToast()
   const [instruction, setInstruction] = useState('')
   const [result, setResult] = useState<ResultadoDeAgente | null>(null)

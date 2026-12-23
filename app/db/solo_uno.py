@@ -10,6 +10,18 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from sqlalchemy import text
+from sqlalchemy import create_engine
+from sqlalchemy.pool import NullPool
+
+
+def _motor_directo():
+    """PENDIENTE 118: con PgBouncer en modo transaction, el cerrojo y su liberación podrían caer en conexiones
+    distintas del servidor (el cerrojo quedaría tomado). `DATABASE_DIRECT_URL` va directo a PostgreSQL; sin pool."""
+    from app.core.config import settings
+    url = (settings.DATABASE_DIRECT_URL or "").strip()
+    if not url:
+        return None
+    return create_engine(url, poolclass=NullPool)
 
 
 @contextmanager
@@ -23,7 +35,8 @@ def solo_uno(nombre: str) -> Iterator[bool]:
     if engine.dialect.name != "postgresql":
         yield True
         return
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conexion:
+    motor = _motor_directo() or engine
+    with motor.connect().execution_options(isolation_level="AUTOCOMMIT") as conexion:
         clave = {"k": f"solo_uno:{nombre}"}
         mio = bool(conexion.execute(text("SELECT pg_try_advisory_lock(hashtext(:k))"), clave).scalar())
         try:

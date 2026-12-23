@@ -23,6 +23,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.portfolio import PortfolioProposal
+from datetime import date
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +63,6 @@ def listar(db: Session, usuario, unidad) -> dict:
             return {"source": "demanda", "items": [_item(d) for d in m.listar(db, _solicitante(m, usuario, unidad))]}
         except Exception:
             logger.warning("flujo de demanda: no se pudieron listar las peticiones de %s", unidad.id, exc_info=True)
-    from app.models.portfolio import PortfolioProposal
     filas = db.query(PortfolioProposal).filter(PortfolioProposal.client_id == unidad.id) \
         .order_by(PortfolioProposal.created_at.desc()).limit(200).all()
     return {"source": "cartera", "items": [{"id": p.id, "title": p.title, "status": p.status,
@@ -103,7 +104,6 @@ def _num(v) -> Optional[float]:
 
 
 def _fecha(v):
-    from datetime import date
     if not v:
         return None
     if isinstance(v, date):

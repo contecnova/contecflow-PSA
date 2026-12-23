@@ -8,6 +8,12 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.services.ai_provider_service import call_ai
 from app.models.imputation import Imputation
+import json as __json
+import re as __re
+from app.core.escalas import nivel_por_probabilidad
+from app.models.user_cost import UserCostProfile
+from app.services.ai_chat.core_service import log_action as _log_action
+from sqlalchemy import and_, case, func, or_
 
 _log = logging.getLogger(__name__)
 
@@ -31,7 +37,7 @@ def _default_model(db=None, org_id: Optional[str] = None) -> str:
             ui_val = get_runtime_str(db, "CONTECFLOW_AI_MODEL", org_id)
             if ui_val:
                 return ui_val
-        except Exception:
+        except Exception:  # motivo: modelo por defecto opcional: se usa el de respaldo
             _log.debug("_default_model: fallo best-effort ignorado", exc_info=True)
     return settings.CONTECFLOW_AI_MODEL
 
@@ -74,8 +80,6 @@ def _parse_llm_json(raw: str, pattern: str = r"\{.*\}"):
     Devuelve ``None`` si no encuentra match. Lanza ``json.JSONDecodeError``
     solo si el saneado también falla → el caller puede capturarlo.
     """
-    import json as __json
-    import re as __re
     if not raw:
         return None
     # Item #74: strip markdown fences. El LLM a veces envuelve el JSON en
@@ -103,7 +107,6 @@ def log_action(db, user_id, module, action_type, input_s=None, output_s=None,
                entities=None, tokens=0, latency=0, status="success"):
     """Baja (auditoría 22-11-2026): una sola implementación (`ai_chat.core_service.log_action`);
     esta era una copia literal."""
-    from app.services.ai_chat.core_service import log_action as _log_action
     return _log_action(db, user_id, module, action_type, input_s, output_s, entities, tokens, latency, status)
 
 
@@ -295,7 +298,6 @@ def _costes_internos(db: Session, project_ids: list) -> dict:
     de coste (dos consultas por proyecto, y dos veces por proyecto en el Oracle). Ahora solo las columnas que usa el
     cálculo, de todos los proyectos a la vez, y los perfiles de todas las personas implicadas.
     """
-    from app.models.user_cost import UserCostProfile
     from app.core.config import settings as _s
 
     fallback_rate = float(getattr(_s, "AI_REVENUE_HOURLY_RATE_FALLBACK", 85.0) or 85.0)
@@ -318,8 +320,6 @@ def _costes_internos_sumados(db: Session, project_ids: list) -> dict:
     da el equipo; a Python solo llegan las que necesitan perfil de coste o tarifa de respaldo, con la misma regla
     (`_coste_de_una_imputacion`). Mismo resultado, redondeado a céntimos como `cost_eur`.
     """
-    from sqlalchemy import and_, case, func, or_
-    from app.models.user_cost import UserCostProfile
     from app.core.config import settings as _s
 
     ids = list(dict.fromkeys(project_ids))
@@ -396,5 +396,4 @@ def _severity_from_probability(probability: float, db=None, org_id=None) -> str:
     Segunda auditoría 2026-11 (hallazgo 17): eran `> 0.75` / `> 0.5` propios;
     ahora `>=` RISK_PROBABILITY_* (0,75/0,50 por defecto) y suelo «medium».
     """
-    from app.core.escalas import nivel_por_probabilidad
     return nivel_por_probabilidad(probability, db=db, org_id=org_id, suelo="medium")

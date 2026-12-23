@@ -5,6 +5,7 @@ from app.models.pipeline import Risk
 from app.models.project import Project
 from app.services.ai_chat.tool_execution.politica import buscar_proyecto, proyectos_visibles
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.schemas.risks import RiskIn
 
 
 def _get_project_risks(tool_input, db, user, now, is_financial_role):
@@ -66,7 +67,6 @@ def _get_all_risks(tool_input, db, user, now, is_financial_role):
 def _create_risk(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: como `POST /risks/{project_id}` (admin o PM, en
     # un proyecto que ve) y por el mismo servicio (`risk_service.create_risk`).
-    from app.schemas.risks import RiskIn
     from app.services import risk_service
     p = buscar_proyecto(db, user, tool_input.get("project_id", ""))
     if not p: return {"error": _msg(db, user, "proyecto_no_encontrado")}

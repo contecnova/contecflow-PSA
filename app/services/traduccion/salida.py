@@ -32,6 +32,11 @@ from app.services.traduccion import cache as _cache
 from app.services.traduccion import glosario as _glosario
 from app.services.traduccion.idiomas import detectar_si_seguro, normalizar
 from app.services.traduccion.servicio import TRADUCIDO, traducir_uno
+from app.models.client_portal import ClientUser
+from app.models.clients import ClientPortalConfig
+from app.models.service_desk import ChannelMessage, Ticket, TicketComment
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
+from app.services.traduccion.mensajes import canal_del_ticket, guardar, idioma_de_usuario
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +48,6 @@ SEPARADOR_DEL_ORIGINAL = "\n\n----\n"
 
 def idioma_del_cliente(db: Session, *, ticket=None, conv=None) -> tuple[Optional[str], Optional[str]]:
     """`(idioma, de_donde)`; `de_donde` es `contact`, `portal` o `detected`. `(None, None)` si no se sabe."""
-    from app.models.client_portal import ClientUser
-    from app.models.clients import ClientPortalConfig
 
     cliente = None
     if conv is not None and conv.client_user_id:
@@ -71,7 +74,6 @@ def idioma_del_cliente(db: Session, *, ticket=None, conv=None) -> tuple[Optional
 
 
 def _ultimo_idioma_del_cliente(db: Session, *, ticket=None, conv=None) -> Optional[str]:
-    from app.models.service_desk import ChannelMessage, TicketComment
     if conv is not None:
         fila = db.query(ChannelMessage.language).filter(
             ChannelMessage.conversation_id == conv.id, ChannelMessage.direction == "in",
@@ -79,7 +81,6 @@ def _ultimo_idioma_del_cliente(db: Session, *, ticket=None, conv=None) -> Option
         if fila and normalizar(fila[0]):
             return normalizar(fila[0])
         if conv.ticket_id and ticket is None:
-            from app.models.service_desk import Ticket
             ticket = db.get(Ticket, conv.ticket_id)
     if ticket is not None:
         fila = db.query(TicketComment.language).filter(
@@ -114,9 +115,9 @@ class Contexto:
 
 def contexto(db: Session, usuario, tipo: str, id_: str) -> Contexto:
     if tipo == "ticket":
-        from app.services.service_desk.scoping import get_scoped_ticket_or_404
         return Contexto("ticket", ticket=get_scoped_ticket_or_404(db, usuario, id_))
     if tipo == "conversation":
+        # import tardío: ciclo con app.services.service_desk.conversaciones
         from app.services.service_desk.conversaciones import _de_la_empresa
         return Contexto("conversation", conv=_de_la_empresa(db, id_, usuario.organization_id))
     raise ErrorDeDominio(422, "trad_tipo_desconocido")
@@ -125,7 +126,6 @@ def contexto(db: Session, usuario, tipo: str, id_: str) -> Contexto:
 # ── Vista previa ─────────────────────────────────────────────────────────────
 
 def _idioma_del_texto(db: Session, org_id, texto: str, usuario) -> Optional[str]:
-    from app.services.traduccion.mensajes import idioma_de_usuario
     return detectar_si_seguro(texto, ajustes.confianza_minima(db, org_id)) or (
         idioma_de_usuario(db, usuario) if usuario is not None else None)
 
@@ -206,8 +206,8 @@ def anotar_autor(db: Session, org_id, tipo: str, mensaje_id: str, salida: Salida
     """Guarda lo que escribio el operador y lo audita. Nada si no se tradujo."""
     if salida.original is None:
         return
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.traduccion.mensajes import guardar
     idioma_autor = salida.idioma_original or "und"
     guardar(db, org_id, tipo, mensaje_id, "body", salida.idioma, idioma_autor, salida.original,
             "author", salida.proveedor, getattr(usuario, "id", None))
@@ -223,7 +223,6 @@ def publicar_texto_del_operador(db: Session, ticket, usuario, texto: str, crear)
     cliente como una respuesta sin vista previa (`preparar`), y lo escrito
     queda en `message_translations`. `crear(cuerpo, idioma)` devuelve el
     `TicketComment`; se anade a la sesion y se devuelve (16-11-2026)."""
-    from app.services.traduccion.mensajes import canal_del_ticket
     s = preparar(db, ticket.organization_id, canal_del_ticket(ticket), texto, usuario=usuario, ticket=ticket)
     comentario = crear(s.cuerpo, s.idioma)
     db.add(comentario)

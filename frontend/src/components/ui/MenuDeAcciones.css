@@ -1,0 +1,8 @@
+/* MenuDeAcciones (kit, PENDIENTE 152): antes .cdn-menu del cuaderno. Solo tokens de index.css. */
+.ui-menu { position: relative; display: inline-flex; }
+.ui-menu__lista { position: fixed; z-index: calc(var(--z-modal) + 1); /* en portal: también sobre un panel o un modal */ min-width: 220px; max-height: 360px; overflow: auto; padding: var(--space-1);
+  background: var(--surface-1); border: 1px solid var(--surface-4); border-radius: var(--radius-md); box-shadow: var(--shadow-menu); display: flex; flex-direction: column; }
+.ui-menu__item { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-sm); text-align: left; color: var(--text-1); font-size: var(--text-sm); }
+.ui-menu__item:hover, .ui-menu__item:focus-visible { background: var(--surface-2); }
+.ui-menu__item--peligro { color: var(--danger); }
+.ui-menu__item:disabled { color: var(--text-3); }

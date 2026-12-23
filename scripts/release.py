@@ -69,7 +69,7 @@ def _salida_utf8() -> None:
     for flujo in (sys.stdout, sys.stderr):
         try:
             flujo.reconfigure(encoding="utf-8")
-        except Exception:
+        except Exception:  # noqa: S110 - consola que no se puede reconfigurar: se queda con su codificación
             pass
 
 
@@ -507,7 +507,14 @@ def _auditoria_pip(destino: Path) -> dict:
     deps = datos.get("dependencies", []) if isinstance(datos, dict) else datos
     vulns = [{"paquete": d.get("name"), "version": d.get("version"), "id": x.get("id"),
               "corregida_en": x.get("fix_versions")} for d in deps for x in (d.get("vulns") or [])]
-    return {"ejecutado": True, "vulnerabilidades": len(vulns), "detalle": vulns[:50]}
+    # PENDIENTE 103: las aceptadas con motivo y sin caducar (docs/seguridad/vulnerabilidades_aceptadas.json) quedan
+    # en el informe pero no bloquean.
+    from scripts.vulnerabilidades_aceptadas import ids_vigentes
+    aceptadas_ids = ids_vigentes()
+    bloquean = [v for v in vulns if v["id"] not in aceptadas_ids]
+    aceptadas = [v for v in vulns if v["id"] in aceptadas_ids]
+    return {"ejecutado": True, "vulnerabilidades": len(bloquean), "detalle": bloquean[:50],
+            "aceptadas": len(aceptadas), "detalle_aceptadas": aceptadas[:50]}
 
 
 def _auditoria_npm(destino: Path) -> dict:

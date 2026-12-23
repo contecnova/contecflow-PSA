@@ -6,6 +6,9 @@ from app.models.resources import ChangeRequest, ChangeRequestStatus
 from app.services.numbering import next_numbered_code
 import logging
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.codigos_de_error import error
+from app.models.client_portal import FeatureRequest, FeatureRequestStatus
+from app.models.project import Project
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +38,6 @@ TRANSICIONES = {
 
 
 def _pasar(cr: ChangeRequest, nuevo) -> None:
-    from app.core.codigos_de_error import error
     actual = getattr(cr.status, "value", cr.status) or "draft"
     destino = getattr(nuevo, "value", nuevo)
     if destino not in TRANSICIONES.get(actual, set()):
@@ -51,7 +53,6 @@ def _hoy():
 
 def get_all_pending(db: Session) -> list[ChangeRequest]:
     # M74: solo las de la empresa de la sesión (antes sin filtro explícito).
-    from app.models.project import Project
     org = (getattr(db, "info", {}) or {}).get("organization_id")
     q = db.query(ChangeRequest)
     if org and not (db.info or {}).get("is_superadmin"):
@@ -73,7 +74,7 @@ def get_one(db: Session, cr_id: str) -> Optional[ChangeRequest]:
     """Una solicitud sin saber su proyecto (los enlaces `/changes?id=`). La RLS limita la empresa."""
     return (db.query(ChangeRequest)
             .options(joinedload(ChangeRequest.requester), joinedload(ChangeRequest.approver_user), joinedload(ChangeRequest.project))
-            .filter(ChangeRequest.id == cr_id, ChangeRequest.is_active == True).first())  # noqa: E712
+            .filter(ChangeRequest.id == cr_id, ChangeRequest.is_active == True).first())
 
 
 def list_by_project(
@@ -133,13 +134,14 @@ def update_change_request(db: Session, cr: ChangeRequest, **fields) -> ChangeReq
 
 
 def submit_change_request(db: Session, cr: ChangeRequest) -> ChangeRequest:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     _pasar(cr, ChangeRequestStatus.submitted)
     cr.submitted_at = _hoy()
     # Auditoria 2026-11: con flujo por defecto, a la bandeja de aprobaciones.
     # M74 (auditoría 22-11-2026): la solicitud de aprobación se abre en la MISMA
     # transacción (antes se confirmaba el envío y, si abrirla fallaba, la CR
     # quedaba «enviada» sin nadie que la aprobara).
-    from app.services.approval_engine import fuentes
     solicitante = cr.requested_by or getattr(db.info.get("current_user"), "id", None)
     if solicitante:
         fuentes.abrir(db, "change_request", cr.id, f"{cr.code} — {cr.title}", solicitante,
@@ -156,12 +158,13 @@ def review_change_request(
     reviewer_id: str,
     resolution_notes: Optional[str] = None,
 ) -> ChangeRequest:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
     _pasar(cr, ChangeRequestStatus.approved if approved else ChangeRequestStatus.rejected)
     cr.reviewed_by = reviewer_id
     cr.approved_by = reviewer_id if approved else None
     cr.approved_at = _hoy() if approved else None
     cr.resolution_notes = resolution_notes
-    from app.services.approval_engine import fuentes
     fuentes.cerrar(db, "change_request", cr.id, "approved" if approved else "rejected",
                    resolution_notes or "Revisado en Cambios")
     if not approved:
@@ -176,7 +179,6 @@ def _rechazar_solicitud_del_portal(db: Session, cr: ChangeRequest, nota: Optiona
     La decisión del cliente (`client_approved`) se conserva: son dos decisiones
     distintas, cada una con su actor. La nota va como respuesta del equipo.
     """
-    from app.models.client_portal import FeatureRequest, FeatureRequestStatus
     for fr in db.query(FeatureRequest).filter(FeatureRequest.change_request_id == cr.id).all():
         if getattr(fr.status, "value", fr.status) not in ("done", "rejected"):
             fr.status = FeatureRequestStatus.rejected

@@ -30,6 +30,13 @@ from sqlalchemy import func
 
 from app.services.conocimiento import ajustes, buscar as _buscar, preguntar as _preguntar
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.core.codigos_de_error import error
+from app.core.errores import ErrorDeDominio
+from app.core.modulos_ia import comprobar_modulo
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.conocimiento import ConocimientoPregunta, ConocimientoPregunta as P
+from app.services.documentos.comun import auditar, tope_ia_externa
+from app.services.textos_de_salida import texto as _texto
 
 CANAL = "portal"
 FUENTES_DEL_PORTAL = ("kb", "wiki", "portal_documento")
@@ -51,14 +58,12 @@ def _para_el_cliente(cita: dict) -> dict:
 
 
 def _idioma(db, org, cliente, lang: Optional[str]) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, org_id=org, preferido=lang or getattr(cliente, "language", None)) or IDIOMA_DE_RESPALDO
 
 
 def _comprobar(db, org, cliente) -> None:
-    from app.core.codigos_de_error import error
-    from app.core.modulos_ia import comprobar_modulo
-    from app.models.conocimiento import ConocimientoPregunta as P
     if not activo(db, org):
         raise error(403, "conocimiento_portal_desactivado")
     por_minuto = ajustes.entero(db, "CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO", org)
@@ -79,11 +84,6 @@ def preguntar_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None, 
 
     `apuntar_hueco=False` cuando quien llama ya apuntó la pregunta sin respuesta (asistente único del portal, PENDIENTE
     91): si no, la misma pregunta contaba dos veces en los huecos de la base de conocimiento."""
-    from app.core.codigos_de_error import error
-    from app.models.conocimiento import ConocimientoPregunta
-    from app.services.documentos.comun import tope_ia_externa
-    from app.services.documentos.comun import auditar
-    from app.services.textos_de_salida import texto as _texto
 
     consulta = (pregunta or "").strip()[:2000]
     if not consulta:
@@ -133,8 +133,6 @@ def citas_del_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None) 
     a la IA por pregunta; aquí no se llama a la IA (las citas son lo que el cliente ya ve publicado, como el modo
     `extractos`). [] si la empresa no lo tiene activo, el módulo `conocimiento` está apagado o no hay nada relevante.
     El hueco de la base de conocimiento lo apunta quien llama (una vez)."""
-    from app.core.modulos_ia import comprobar_modulo
-    from app.core.errores import ErrorDeDominio
     org = getattr(cliente, "organization_id", None)
     consulta = (pregunta or "").strip()[:2000]
     if not consulta or not activo(db, org):
@@ -152,7 +150,6 @@ def citas_del_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None) 
 
 
 def mis_preguntas(db, cliente, *, pagina: int = 1, tam: int = 25) -> dict:
-    from app.models.conocimiento import ConocimientoPregunta as P
     q = db.query(P).filter(P.organization_id == cliente.organization_id, P.client_user_id == cliente.id,
                            P.canal == CANAL)
     total = q.count()
@@ -166,9 +163,6 @@ def mis_preguntas(db, cliente, *, pagina: int = 1, tam: int = 25) -> dict:
 
 def valorar(db, cliente, pregunta_id: str, valor: int, comentario: Optional[str] = None) -> dict:
     """+1/−1 del propio cliente (vale la última); −1 apunta un hueco. Auditado sin el comentario."""
-    from app.core.codigos_de_error import error
-    from app.models.conocimiento import ConocimientoPregunta as P
-    from app.services.documentos.comun import auditar
     if valor not in (1, -1):
         raise error(422, "conocimiento_valoracion_no_valida")
     org = cliente.organization_id
@@ -191,7 +185,6 @@ def valorar(db, cliente, pregunta_id: str, valor: int, comentario: Optional[str]
 
 def portal_rgpd_copia(db, client_user_id: str) -> list[dict]:
     """Sus preguntas al portal con respuesta, citas y valoración (acceso y portabilidad)."""
-    from app.models.conocimiento import ConocimientoPregunta as P
     return [{"id": p.id, "pregunta": p.pregunta, "respuesta": p.respuesta, "citas": p.citas or [],
              "valoracion": p.valoracion, "valoracion_comentario": p.valoracion_comentario,
              "created_at": p.created_at.isoformat() if p.created_at else None}
@@ -200,8 +193,6 @@ def portal_rgpd_copia(db, client_user_id: str) -> list[dict]:
 
 def portal_rgpd_suprimir(db, client_user_id: str) -> int:
     """Borra sus preguntas; las bloqueadas por bloqueo legal quedan anonimizadas (sin persona ni texto)."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.models.conocimiento import ConocimientoPregunta as P
     filas = db.query(P).filter(P.client_user_id == client_user_id).all()
     bloqueos_por_org: dict = {}
     n = 0

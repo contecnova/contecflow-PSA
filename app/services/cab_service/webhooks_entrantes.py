@@ -16,6 +16,11 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.webhooks_entrantes import DESTINO_FLUJO, WebhookEntrante
 
 from app.core.codigos_de_error import error, ErrorConCodigo
+import secrets as _secrets
+from app.core.encryption import decrypt_value, encrypt_value
+from app.db.session import exigir_organizacion_activa
+from app.services.webhooks_entrantes import firma as _firma, historial
+from datetime import timedelta
 
 
 def _disparadores(db: Session):
@@ -43,7 +48,6 @@ def list_webhook_triggers(db: Session) -> list:
 
 
 def create_webhook_trigger(payload, current_user_id: str, db: Session) -> dict:
-    import secrets as _secrets
     # El slug es la URL pública: único entre TODOS los webhooks del registro.
     existing = db.query(WebhookEntrante).filter(WebhookEntrante.slug == payload.slug).first()
     if existing:
@@ -51,7 +55,6 @@ def create_webhook_trigger(payload, current_user_id: str, db: Session) -> dict:
     secret = payload.secret or _secrets.token_hex(32)
     # 23-11-2026 (02 M67): el secreto HMAC se guardaba en claro; ahora cifrado
     # (se devuelve en claro solo esta vez, al crearlo).
-    from app.core.encryption import encrypt_value
     t = WebhookEntrante(
         destino=DESTINO_FLUJO,
         name=payload.name, slug=payload.slug,
@@ -74,7 +77,6 @@ def get_active_webhook_trigger_by_slug(db: Session, slug: str) -> WebhookEntrant
     if not trigger:
         raise error(404, "no_encontrado", detail="Webhook trigger no encontrado", que="disparador")
     # Una empresa desactivada no recibe webhooks (revision multitenant 2026-11b).
-    from app.db.session import exigir_organizacion_activa
     exigir_organizacion_activa(db, trigger.organization_id)
     if trigger.slug_expires_at and trigger.slug_expires_at < datetime.now(timezone.utc):
         raise error(410, "webhook_slug_caducado", detail="Webhook trigger slug expirado — rota el slug para reactivarlo")
@@ -87,8 +89,6 @@ def verificar_firma_del_disparador(trigger: WebhookEntrante, cuerpo: bytes, firm
     Todos los disparadores van firmados: `X-Contecflow-Signature: sha256=<HMAC-SHA256 hex>`. Sin
     secreto o sin firma, el MISMO código (01 B8: respuestas distintas permitían enumerar slugs).
     """
-    from app.core.encryption import decrypt_value
-    from app.services.webhooks_entrantes import firma as _firma
     secreto = decrypt_value(trigger.secret) if trigger.secret else None
     if not secreto or not firma:
         return "webhook_no_autorizado"
@@ -103,7 +103,6 @@ def rotate_webhook_trigger_slug(trigger_id: str, expires_in_days: int | None, db
     expires_in_days: if provided, sets slug_expires_at that many days from now.
                      Pass None (or omit) for a non-expiring slug.
     """
-    import secrets as _secrets
     t = _disparadores(db).filter(WebhookEntrante.id == trigger_id).first()
     if not t:
         raise ErrorConCodigo("no_encontrado", detail="Trigger no encontrado", que="disparador")
@@ -114,7 +113,6 @@ def rotate_webhook_trigger_slug(trigger_id: str, expires_in_days: int | None, db
     t.slug = new_slug
     t.slug_rotated_at = datetime.now(timezone.utc)
     if expires_in_days is not None:
-        from datetime import timedelta
         t.slug_expires_at = t.slug_rotated_at + timedelta(days=expires_in_days)
     else:
         t.slug_expires_at = None
@@ -128,7 +126,6 @@ def rotate_webhook_trigger_slug(trigger_id: str, expires_in_days: int | None, db
 
 
 def get_webhook_logs(trigger_id: str, db: Session) -> list:
-    from app.services.webhooks_entrantes import historial
     if not _disparadores(db).filter(WebhookEntrante.id == trigger_id).first():
         return []
     return historial(db, trigger_id)

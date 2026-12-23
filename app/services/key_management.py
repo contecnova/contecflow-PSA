@@ -14,6 +14,7 @@ import logging
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from app.core.timeutil import utcnow_aware as _utcnow_aware
 from typing import Optional
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
@@ -22,6 +23,18 @@ from app.db.session import SessionLocal
 from app.models.settings import AppSetting
 from app.core.encryption import decrypt_value, encrypt_value
 from app.core.codigos_de_error import ErrorConCodigo
+import secrets as _secrets
+import time as _t
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+from app.db.session import is_postgres
+from app.models.alm import ALMLicense
+from app.models.cab import GDPRRequest
+from app.models.service_desk.datos_propios import VoiceSession
+from app.models.settings import IntegrationCredential
+from app.models.user import User
+from app.models.webhooks_entrantes import WebhookEntrante
+from app.services.cifrado.sobres import recifrar_texto
+from sqlalchemy import text
 
 logger = logging.getLogger("contecflow.key_management")
 
@@ -48,13 +61,12 @@ _cargado_en: dict[str, float] = {"jwt": 0.0}
 
 
 def _cache_caducada() -> bool:
-    import time as _t
     ttl = float(getattr(settings, "JWT_KEYRING_CACHE_SECONDS", 60) or 0)
     return _cache["jwt"] is None or (ttl > 0 and _t.monotonic() - _cargado_en["jwt"] > ttl)
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+# PENDIENTE 146: un único reloj (app/core/timeutil.py); el nombre local se conserva por compatibilidad.
+_now = _utcnow_aware
 
 
 def _dt_to_str(value: datetime) -> str:
@@ -70,6 +82,7 @@ def _kms_enabled() -> bool:
 
 
 def _kms_client():
+    # import tardío: boto3 no se carga al arrancar
     import boto3
 
     kwargs = {}
@@ -211,7 +224,6 @@ def refresh_caches(db=None) -> None:
     own_session = False
     if db is None:
         db = SessionLocal()
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "llavero JWT (global)")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         own_session = True
     try:
@@ -286,20 +298,18 @@ def _nuevo_kid() -> str:
     """Baja (auditoría 22-11-2026): el kid lleva un sufijo aleatorio (antes solo
     el segundo: dos rotaciones en el mismo segundo daban el mismo kid). Sigue
     empezando por la fecha, así que ordenar por kid sigue siendo cronológico."""
-    import secrets as _secrets
     return f"k-{_now().strftime('%Y%m%d%H%M%S')}-{_secrets.token_hex(3)}"
 
 
 def _rotate_jwt_keyring(db) -> bool:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     rotation_days = get_runtime_int(db, "JWT_KEY_ROTATION_DAYS") or settings.JWT_KEY_ROTATION_DAYS
     retention     = get_runtime_int(db, "JWT_KEY_RETENTION_COUNT") or settings.JWT_KEY_RETENTION_COUNT
 
     # Baja (auditoría 22-11-2026): la web y el worker podían rotar a la vez y
     # perder una clave. Se serializa con un bloqueo de transacción y se relee.
-    from app.db.session import is_postgres
     if is_postgres():
-        from sqlalchemy import text
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext('jwt_keyring_rotation'))"))
     state = ensure_jwt_keyring(db)
     due_at = state.last_rotated_at + timedelta(days=rotation_days)
@@ -400,12 +410,6 @@ def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
     El modo "colab" se retiró con la migración 253 (D-16 resto) y el "json" (blobs de
     `app_settings`) con la 258 (D-16 resto completo).
     """
-    from app.models.alm import ALMLicense
-    from app.models.cab import GDPRRequest
-    from app.models.webhooks_entrantes import WebhookEntrante  # D-17: antes WebhookTrigger
-    from app.models.service_desk.datos_propios import VoiceSession
-    from app.models.settings import IntegrationCredential
-    from app.models.user import User
 
     return (
         # D-16 resto (01-12-2026, migración 253): los tokens y los secretos de `config` de
@@ -427,7 +431,7 @@ def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
     )
 
 
-_PREFIJOS_CIFRADOS = ("v2:", "kmsv1:", "env1:")  # env1: sobre por empresa (PENDIENTE 54)
+from app.core.encryption import PREFIJOS_CIFRADOS as _PREFIJOS_CIFRADOS
 
 
 def _todas_las_empresas(db, consulta) -> list:
@@ -472,10 +476,9 @@ def _recifrar_campo(fila, campo: str, nombre_modelo: str) -> bool:
         return False
     if str(valor).startswith("env1:"):
         # PENDIENTE 54: un sobre no depende de SECRET_KEY; se pasa a la clave activa de SU empresa (si cambió).
-        from app.services.cifrado.sobres import recifrar_texto
         try:
             nuevo = recifrar_texto(str(valor))
-        except Exception:  # noqa: BLE001 — KMS caído: se deja intacto y se avisa, como abajo
+        except Exception:  # KMS caído: se deja intacto y se avisa, como abajo
             logger.warning("Rotación: %s.%s del registro %s (sobre) no se puede recifrar; se deja intacto.",
                            nombre_modelo, campo, getattr(fila, "id", "?"))
             return False
@@ -530,6 +533,7 @@ def _fecha_de_ajuste(row) -> Optional[datetime]:
 
 def _rotacion_activada(db) -> bool:
     """Si la rotación automática está encendida, con el ajuste de fichero como respaldo."""
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
 
     try:
@@ -542,6 +546,7 @@ def _rotacion_activada(db) -> bool:
 
 def _rotar_secretos_si_toca(db) -> int:
     """Vuelve a cifrar los secretos de integración si ha pasado el intervalo."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     row = _get_setting(db, INTEGRATION_ROTATION_KEY)
@@ -569,7 +574,6 @@ def rotate_due_materials(db=None) -> dict:
     propia = db is None
     db = db or SessionLocal()
     if propia:  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "rotación de claves y secretos (global)")
     try:
         if not _rotacion_activada(db):
@@ -614,7 +618,7 @@ def _avisar_de_rotacion_vencida(db, ahora: datetime, ultima, vence) -> None:
     """
     fila = _get_setting(db, INTEGRATION_ROTATION_ALERT_KEY)
     ultimo_aviso = _fecha_de_ajuste(fila)
-    if ultimo_aviso is not None and ahora < ultimo_aviso + timedelta(hours=24):
+    if ultimo_aviso is not None and ahora < ultimo_aviso + timedelta(hours=settings.KEY_ROTATION_AVISO_CADA_HORAS):
         return
 
     logger.warning(
@@ -634,12 +638,12 @@ def _avisar_de_rotacion_vencida(db, ahora: datetime, ultima, vence) -> None:
 
 def get_integration_rotation_status(db=None) -> dict:
     """Estado de la rotación de secretos, con aviso limitado cuando está vencida."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     propia = db is None
     db = db or SessionLocal()
     if propia:  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "rotación de claves y secretos (global)")
     try:
         ahora = _now()
@@ -667,7 +671,6 @@ def get_integration_rotation_status(db=None) -> dict:
                 # global desde ella (`valor_sistema_no_editable`).
                 aparte = SessionLocal()
                 try:
-                    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
                     _declarar_sistema(aparte, "rotación de claves y secretos (global)")
                     _avisar_de_rotacion_vencida(aparte, ahora, ultima, vence)
                 finally:

@@ -12,7 +12,7 @@
 |---|---|
 | Panel ejecutivo (/executive) | UAT-BI-001 a UAT-BI-004, UAT-BI-082 |
 | Preguntar a los datos (/preguntar) | UAT-BI-005 a UAT-BI-012 |
-| Métricas (/metricas) | UAT-BI-013 a UAT-BI-019 |
+| Métricas (/metricas) | UAT-BI-013 a UAT-BI-019, UAT-BI-191 |
 | Capa semántica (/metricas/catalogo) | UAT-BI-020 a UAT-BI-025 |
 | Informes (/reports) | UAT-BI-026 a UAT-BI-031 |
 | Constructor de informes (/informes) | UAT-BI-032 a UAT-BI-036 |
@@ -69,7 +69,7 @@ Total de casos: 86.
 
 ### UAT-BI-082 · Resumen ejecutivo con métricas sin certificar
 - **Ruta:** `/executive` · **Rol:** pm · **Tipo:** negativo
-- **Precondición:** sin proveedor de IA y con las métricas de la empresa en borrador.
+- **Precondición:** sin proveedor de IA y con «Proyectos activos» en borrador (editada por la empresa: desde el PENDIENTE 102 las de serie vienen certificadas).
 - **Pasos:**
   1. Abrir «Panel ejecutivo» y leer «Resumen ejecutivo IA».
   2. Certificar «Proyectos activos» y pulsar el botón de regenerar.
@@ -1013,4 +1013,20 @@ Total de casos: 86.
   - Las direcciones de Slack y Teams no se enseñan («Configurada (no se muestra)»); vacías se conservan.
   - El siguiente envío sale por correo, Slack y Teams con el PDF adjunto.
   - Un informe programado que no es de BI no enseña «Entrega del informe».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-191 · Las métricas de serie vienen certificadas por el producto; las de la empresa, con separación de funciones (PENDIENTE 102)
+- **Ruta:** `/metricas` y el registro de auditoría · **Rol:** admin y pm (ana.torres) · **Tipo:** seguridad
+- **Precondición:** instalación recién hecha con `setup`, o una ya sembrada antes del 22-12-2026 con las métricas en borrador, tras reiniciar.
+- **Pasos:**
+  1. Como admin abrir «Métricas», filtrar «Estado: Certificada» y abrir la ficha de «Horas imputadas».
+  2. En el registro de auditoría buscar el evento de aprobación de las métricas del arranque.
+  3. Como ana.torres crear una métrica nueva; como admin editar la definición de «Horas imputadas».
+  4. Reiniciar la aplicación y volver a mirar las dos.
+  5. Como admin retirar «Tickets abiertos», reiniciar y mirarla.
+- **Esperado:**
+  - Paso 1: todas las de serie salen «Certificada»; la ficha dice «Certificada: El producto (definición de fábrica), el <fecha>» (en inglés «The product (factory definition)», en chino «产品（出厂定义）»).
+  - Paso 2: un solo «APPROVE» por empresa y arranque con el motivo «definición de fábrica sin cambios de la empresa y comprobada: la certifica el producto», sin persona; la lista completa de métricas y huellas va en el detalle.
+  - Pasos 3 y 4: la nueva y la editada están en «Borrador» y siguen así tras reiniciar; solo las certifica un administrador distinto de quien las creó (UAT-BI-016). El informe de cumplimiento cuenta aparte «certificadas por el producto».
+  - Paso 5: sigue «Retirada» (el arranque no la vuelve a certificar).
 - **Resultado:** ☐ OK ☐ KO — notas:

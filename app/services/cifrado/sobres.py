@@ -25,6 +25,8 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.core.config import settings
 from app.services.cifrado import proveedores
+from app.models.claves_de_cifrado import ClaveDeCifrado
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,7 @@ def olvidar(org: Optional[str] = None) -> None:
 
 @contextmanager
 def _sesion(org: str):
+    # import tardío: los tests sustituyen `worker_db_session`
     from app.db.session import publicar_empresa, worker_db_session
     with worker_db_session() as db:
         publicar_empresa(db, org)
@@ -62,7 +65,6 @@ def _sesion(org: str):
 
 
 def _fila(db, org: str, version: Optional[int] = None):
-    from app.models.claves_de_cifrado import ClaveDeCifrado
     q = db.query(ClaveDeCifrado).filter(ClaveDeCifrado.organization_id == org)
     q = q.filter(ClaveDeCifrado.version == version) if version is not None else q.filter(ClaveDeCifrado.estado == "activa")
     return q.order_by(ClaveDeCifrado.version.desc()).first()
@@ -72,7 +74,7 @@ def desenvolver(fila) -> bytes:
     """La DEK en claro de una fila, comprobada con su huella."""
     try:
         dek = proveedores.proveedor(fila.proveedor, fila.referencia).desenvolver(base64.b64decode(fila.dek_envuelta))
-    except Exception as exc:  # noqa: BLE001 — el SDK de cada nube lanza sus propias excepciones
+    except Exception as exc:  # el SDK de cada nube lanza sus propias excepciones
         if getattr(exc, "status_code", None):
             raise
         raise error(502, "kms_desenvolver_fallo", proveedor=fila.proveedor) from exc
@@ -110,7 +112,6 @@ def version_activa(org: Optional[str], db=None) -> Optional[int]:
         guardada = _activas.get(org)
     if guardada and guardada[0] > ahora:
         return guardada[1]
-    from sqlalchemy.exc import OperationalError, ProgrammingError
     try:
         if db is not None:
             fila = _fila(db, org)
@@ -138,6 +139,7 @@ def cifrar_texto(org: str, texto: str, db=None) -> Optional[str]:
     version = version_activa(org, db)
     if version is None:
         return None
+    # import tardío: cryptography.hazmat.primitives.ciphers.aead no se carga al arrancar
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     nonce = os.urandom(12)
     cifrado = AESGCM(_dek(org, version, db)).encrypt(nonce, texto.encode(), _aad(org, version))
@@ -153,7 +155,9 @@ def partes(valor: str) -> tuple[str, int, bytes]:
 
 
 def descifrar_texto(valor: str, db=None) -> str:
+    # import tardío: cryptography.exceptions no se carga al arrancar
     from cryptography.exceptions import InvalidTag
+    # import tardío: cryptography.hazmat.primitives.ciphers.aead no se carga al arrancar
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     org, version, cuerpo = partes(valor)
     try:
@@ -184,6 +188,7 @@ def cifrar_bytes(org: Optional[str], datos: bytes) -> bytes:
     version = version_activa(org)
     if version is None:
         return datos
+    # import tardío: cryptography.hazmat.primitives.ciphers.aead no se carga al arrancar
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     nonce = os.urandom(12)
     cifrado = AESGCM(_dek(org, version)).encrypt(nonce, datos, _aad(org, version))
@@ -200,7 +205,9 @@ def cabecera_de(datos: bytes) -> tuple[str, int]:
 def descifrar_bytes(datos: bytes) -> bytes:
     if not es_fichero_cifrado(datos):
         return datos
+    # import tardío: cryptography.exceptions no se carga al arrancar
     from cryptography.exceptions import InvalidTag
+    # import tardío: cryptography.hazmat.primitives.ciphers.aead no se carga al arrancar
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     org, version = cabecera_de(datos)
     resto = datos[len(CABECERA_FICHERO) + _LARGO_EMPRESA + 4:]
@@ -214,13 +221,12 @@ def descifrar_bytes(datos: bytes) -> bytes:
 
 def crear_version(db, org: str, proveedor: str, referencia: Optional[str], user_id: Optional[str]):
     """Nueva DEK envuelta por el KMS indicado; la activa anterior pasa a `retirada`. No confirma."""
-    from app.models.claves_de_cifrado import ClaveDeCifrado
     if proveedor not in proveedores.nombres():
         raise error(422, "kms_proveedor_no_valido", proveedor=proveedor, validos=", ".join(proveedores.nombres()))
     dek = os.urandom(32)
     try:
         sobre = proveedores.proveedor(proveedor, referencia).envolver(dek)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if getattr(exc, "status_code", None):
             raise
         raise error(502, "kms_envolver_fallo", proveedor=proveedor) from exc

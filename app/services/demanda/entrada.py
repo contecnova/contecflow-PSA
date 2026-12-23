@@ -30,14 +30,16 @@ from app.core.codigos_de_error import error
 from app.services.demanda import config, consultas, documentos, expediente, serializacion
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor
-from app.services.demanda.motor import flujo_de, jload
+from app.services.demanda.motor import jload
 from app.services.formato_regional import idioma_en_curso
+from app.models.demanda import DemandFlow, DemandRequest, DemandRequestType
+from app.services.demanda.acceso import de_cliente, de_usuario
+from app.services.demanda.motor import decidir as decidir_paso
 
 
 def tipos_del_canal(db: Session, canal: str, org_id: Optional[str], idioma: Optional[str] = None) -> list[dict]:
     """Tipos activos ofrecidos en el canal, con los campos que rellena el solicitante."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.models.demanda import DemandFlow, DemandRequestType
     salida = []
     for t in db.query(DemandRequestType).filter(DemandRequestType.organization_id == org_id,
                                                 DemandRequestType.is_active.is_(True)) \
@@ -84,7 +86,6 @@ def opciones_de_alcance(db: Session, org_id: Optional[str], tipo: str, q: Option
 
 def obtener_propio(db: Session, actor: Actor, req_id: str):
     """El expediente si es del solicitante (cliente o usuario); si no, 404."""
-    from app.models.demanda import DemandRequest
     req = db.query(DemandRequest).filter(DemandRequest.id == req_id).first()
     if req is None or not expediente.es_solicitante(actor, req):
         raise error(404, "dem_expediente_no_encontrado")
@@ -120,7 +121,6 @@ CANAL_DE_SOLICITANTE = {"internal_user": "internal_portal", "employee": "operato
 def _actor(s) -> Actor:
     if isinstance(s, Actor):
         return s
-    from app.services.demanda.acceso import de_cliente, de_usuario
     return de_cliente(s.user) if s.kind == "client_user" else de_usuario(s.user)
 
 
@@ -143,7 +143,6 @@ def tipo_por_defecto(db: Session, canal: str, org_id: Optional[str], pista: Opti
 def _rellenar(db: Session, canal: str, org_id: Optional[str], datos: dict) -> dict:
     """Pasa los datos genéricos de un canal (description, estimated_budget…) a los
     campos del flujo del tipo elegido."""
-    from app.models.demanda import DemandFlow, DemandRequestType
     tipos = {t["key"]: t for t in tipos_del_canal(db, canal, org_id)}
     clave = datos.get("type_key") or tipo_por_defecto(db, canal, org_id, datos.get("kind"))
     if not clave or clave not in tipos:
@@ -204,7 +203,6 @@ def listar(db: Session, solicitante, idioma: Optional[str] = None) -> list[dict]
     filas = consultas.listar_del_solicitante(db, _actor(solicitante), idioma)
     cliente = getattr(solicitante, "client_id", None)
     if cliente and getattr(solicitante, "kind", "") != "client_user":
-        from app.models.demanda import DemandRequest
         ids = {i for (i,) in db.query(DemandRequest.id).filter(DemandRequest.client_id == cliente).all()}
         filas = [f for f in filas if f["id"] in ids]
     return filas
@@ -242,10 +240,6 @@ def descargar(db: Session, actor: Actor, req_id: str, doc_id: str, ip: Optional[
 def decidir(db: Session, actor: Actor, req_id: str, paso: str, decision: str,
             justificacion: Optional[str] = None, destino: Optional[str] = None) -> None:
     """Paso cuyo responsable es el propio solicitante (p. ej. «el cliente confirma el presupuesto»)."""
-    from app.services.demanda.motor import decidir as decidir_paso
     decidir_paso(db, obtener_propio(db, actor, req_id), actor, paso, decision, destino=destino,
                  justificacion=justificacion)
 
-
-def fases_del_expediente(req) -> list:
-    return [f["key"] for f in D.fases(flujo_de(req))]

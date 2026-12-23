@@ -79,7 +79,8 @@ def test_5_la_fila_de_preferencias_no_congela_el_castellano(db):
 
 def test_5_constantes_del_frontend():
     # PENDIENTE 64: el literal vive solo en `cadenaDeIdioma.ts`; el portal y la aplicación lo toman de ahí.
-    portal = (FRONT / "i18n" / "portalTranslations.ts").read_text(encoding="utf-8")
+    # PENDIENTE 131 (22-12-2026): las constantes del portal viven en `portalIdiomas.ts` (textos cargados por idioma).
+    portal = (FRONT / "i18n" / "portalIdiomas.ts").read_text(encoding="utf-8")
     assert "export const IDIOMA_POR_DEFECTO = IDIOMA_DE_RESPALDO as PortalLangCode" in portal
     assert "export const IDIOMA_FUENTE: PortalLangCode = 'es'" in portal
     app = (FRONT / "i18n" / "appTranslations.ts").read_text(encoding="utf-8")

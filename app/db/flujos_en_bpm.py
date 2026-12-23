@@ -25,9 +25,11 @@ mano o lo encienden explícitamente.
 from __future__ import annotations
 
 import logging
+import sys
 
 from sqlalchemy import event
 from sqlalchemy.orm import Session
+from app.core.entorno import en_pruebas
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,7 @@ def _vigilados() -> dict:
     """{clase: [(tipo, función que da la clave), …]} a partir de los adaptadores (perezoso: modelos cargados)."""
     global _VIGILADOS
     if _VIGILADOS is None:
+        # import tardío: ciclo con app.services.bpm.flujos.adaptadores
         from app.services.bpm.flujos.adaptadores import ADAPTADORES
         mapa: dict = {}
         for tipo, adaptador in ADAPTADORES.items():
@@ -70,7 +73,7 @@ def _apuntar(session, flush_context) -> None:
                     if pendientes is None:
                         pendientes = session.info.setdefault(_CLAVE, set())
                     pendientes.add((str(org), tipo, str(clave)))
-    except Exception:  # noqa: BLE001 - el enganche nunca rompe una escritura; lo recoge la reconciliación
+    except Exception:  # el enganche nunca rompe una escritura; lo recoge la reconciliación
         logger.warning("flujos en BPM: no se pudo apuntar el cambio", exc_info=True)
 
 
@@ -78,15 +81,16 @@ def _tras_confirmar(session) -> None:
     pendientes = session.info.pop(_CLAVE, None)
     if not pendientes:
         return
-    from app.core.entorno import en_pruebas
     if en_pruebas() and not SINCRONIZAR_EN_PRUEBAS:
         return
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: ciclo con app.services.bpm.flujos.registro
     from app.services.bpm.flujos.registro import sincronizar_en_fondo
     for org, tipo, clave in sorted(pendientes):
         try:
             encolar(sincronizar_en_fondo, tipo, clave, _organizacion=org)
-        except Exception:  # noqa: BLE001 - lo recoge la reconciliación diaria
+        except Exception:  # lo recoge la reconciliación diaria
             logger.warning("flujos en BPM: no se pudo sincronizar %s %s de %s", tipo, clave, org, exc_info=True)
 
 
@@ -94,6 +98,27 @@ def _tras_deshacer(session, previous_transaction=None) -> None:
     if session.in_transaction():
         return                         # se deshizo un punto de guardado; la transacción sigue
     session.info.pop(_CLAVE, None)
+
+
+def precargar(desde: str = "app.models") -> bool:
+    """Carga los adaptadores fuera de cualquier evento de sesión (22-12-2026). Devuelve si quedaron cargados.
+
+    Sus módulos registran escuchadores globales de sesión (`after_flush`, `do_orm_execute`…). Si se cargan dentro
+    de un evento (antes, en el primer `_apuntar`), SQLAlchemy está recorriendo esa misma lista y el proceso falla
+    con «deque mutated during iteration» (scripts y workers recién arrancados; la API ya lo tenía todo importado).
+    Se llama al final de `app/models/__init__.py`, `app/main.py` y `app/worker.py`. Si hay otro módulo `app.*`
+    importándose a medias (p. ej. `app.core.deps` importa los modelos), no se hace: crearía un ciclo; entonces lo
+    hace después `app/main.py` o `app/worker.py`.
+    """
+    if _VIGILADOS is not None:
+        return True
+    a_medias = [n for n, m in list(sys.modules.items())
+                if n.startswith("app.") and n != desde
+                and getattr(getattr(m, "__spec__", None), "_initializing", False)]
+    if a_medias:
+        return False
+    _vigilados()
+    return True
 
 
 def registrar() -> None:

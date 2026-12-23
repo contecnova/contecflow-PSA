@@ -28,6 +28,9 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.analitica.salida.cifras import cifras_del_periodo  # 02-12-2026: antes aquí (capa API sin base)
 from app.services.analitica.salida.exportar import Panel, SerieDePanel, auditar_exportacion, exportar_panel
+from app.services.etiquetas_legibles import nombre_de_fichero
+from app.services.textos_de_salida import texto
+from datetime import datetime
 
 router = APIRouter(prefix="/bi/export", tags=["BI Export"])
 
@@ -45,10 +48,9 @@ def _panel(db: Session, org_id: str, p: Periodo, titulo: str, formato: str, user
     30-11-2026 (F5b): todos los rótulos (hojas, indicadores, series, subtítulo, «Valor», «TOTAL») salen en el
     idioma de quien descarga (`idioma_de_salida` con su `user_id`), no en castellano fijo.
     """
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import (formatear_fecha, formatear_importe, idioma_de_salida,
                                                simbolo_de_moneda)
-    from app.services.textos_de_salida import texto
-    from datetime import datetime
 
     idioma = idioma_de_salida(db, user_id=user_id, org_id=org_id)
     simbolo = simbolo_de_moneda(db, org_id)
@@ -99,7 +101,6 @@ def _descargar(formato: str, p: Periodo, title: str, db: Session, current_user: 
     org_id = str(current_user.organization_id or "global")
     panel = _panel(db, org_id, p, title, formato, user_id=current_user.id)
     # Sin ids a la vista (30-11-2026): el fichero lleva el título del informe y el periodo, no «bi_report».
-    from app.services.etiquetas_legibles import nombre_de_fichero
     descarga = exportar_panel(formato, nombre=nombre_de_fichero(title, p.fecha_desde, p.fecha_hasta), panel=panel)
     auditar_exportacion(db, current_user, "bi_panel", formato, len(panel.categorias), objeto="bi_report",
                         extra={"desde": str(p.fecha_desde), "hasta": str(p.fecha_hasta)}, confirmar=True)
@@ -134,7 +135,6 @@ def download_pptx(
 @router.get("/formats", summary="Listar formatos de exportación de paneles")
 def list_export_formats(current_user: User = Depends(requiere_capacidad("bi.gestionar"))):
     # 12d (01-12-2026): nombre y descripción en el idioma de la petición (antes, castellano fijo).
-    from app.services.textos_de_salida import texto
     return APIResponse.ok(data={
         "formats": [
             {"id": "excel", "name": texto("bi_export.formato.excel"), "extension": "xlsx",

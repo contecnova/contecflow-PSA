@@ -17,6 +17,11 @@ from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus
 from app.models.user import User
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.umbrales import tono_de
+from app.models.advanced_config import RateTable
+from app.services.currency_rates_service import TiposQueFaltan, tipos_de_la_empresa
+from app.services.evm_service import evm_de_proyecto
+from app.services.rate_card_service import tarifa_de_facturacion
 
 # ── FX helper ──────────────────────────────────────────────────────────────────
 
@@ -47,6 +52,7 @@ def get_fx_rate(
     # Auditoría 22-11-2026 (A41): un solo resolutor (directo, inverso o cruzado
     # por EUR). Sin tipo ya no es 1,0 en silencio: se anota en
     # `currency_rates_service.TiposQueFaltan` y la respuesta lo avisa.
+    # import tardío: los tests sustituyen `tipo_o_aviso`
     from app.services.currency_rates_service import tipo_o_aviso
     rate = tipo_o_aviso(db, from_currency, to_currency, as_of, organization_id)
     if _cache is not None:
@@ -80,7 +86,7 @@ def get_fx_rate(
 # `test_la_tabla_de_pesos_cubre_todos_los_estados` lo comprueba para que un
 # estado nuevo no entre valiendo cero sin que nadie lo decida.
 # Rev. 173: la tabla de pesos es la del valor ganado (una sola).
-from app.services.evm_service import progresos_por_tareas  # noqa: E402
+from app.services.evm_service import progresos_por_tareas
 
 
 def coste_de_imputacion_en_moneda(db: Session, coste, moneda_usuario: Optional[str], moneda_proyecto: str,
@@ -101,7 +107,6 @@ def coste_de_imputacion_en_moneda(db: Session, coste, moneda_usuario: Optional[s
 
 
 def _hay_tarifas(db: Session, project: Project) -> bool:
-    from app.models.advanced_config import RateTable
     return db.query(RateTable.id).filter(RateTable.is_active.is_(True),
                                          RateTable.organization_id == project.organization_id).first() is not None
 
@@ -124,7 +129,6 @@ def partidas_de_ingreso(db: Session, project: Project, imputaciones: list, hitos
             hay_tarifas = _hay_tarifas(db, project)
         if hay_tarifas:
             if tarifa is None:   # `tarifa`: la precargada del cálculo en bloque (misma regla)
-                from app.services.rate_card_service import tarifa_de_facturacion
                 cache: dict = {}
 
                 def tarifa(u, pr, f):
@@ -182,7 +186,6 @@ def _indicadores_evm(project: Project, db: Session, total_cost: float, precarga=
     en la cartera. Antes aquí había una tercera copia con PV lineal y EV por
     el porcentaje de tareas terminadas.
     """
-    from app.services.evm_service import evm_de_proyecto
     d = evm_de_proyecto(db, project, ac=total_cost, precarga=precarga)
     return _IndicadoresEVM(
         pv=d["pv"], ev=d["ev"], ac=d["ac"], cpi=d["cpi"], spi=d["spi"], eac=d["eac"],
@@ -199,7 +202,6 @@ def _bandera_de_riesgo(cpi: Optional[float], margen_al_cierre: float, db=None, o
     """
     # 19-11-2026: el CPI con los cortes de EVM_INDEX_* de la empresa
     # (`app.core.umbrales`, métrica «evm»); antes 0,8/0,95 fijos aquí.
-    from app.core.umbrales import tono_de
     tono = tono_de("evm", cpi, db, org_id) if cpi else None
     if tono == "danger" or margen_al_cierre < 0:
         return "critical"
@@ -226,10 +228,10 @@ def calc_project_profitability(
     proyecto para el dinero). `imputation_totals` y `billed_milestones_total`
     se aceptan por compatibilidad y ya no se usan: venían sin convertir.
     """
-    from app.services.currency_rates_service import TiposQueFaltan, tipos_de_la_empresa
     # PENDIENTE 20 (06-12-2026): los tipos de cambio son los de la empresa del proyecto, sea cual sea la sesión.
     with TiposQueFaltan() as faltan, tipos_de_la_empresa(getattr(project, "organization_id", None)):
         if cifras is None:
+            # import tardío: los tests sustituyen `margen_en_bloque`
             from app.services.margen_de_proyectos import margen_en_bloque
             cifras = margen_en_bloque(db, [project], desde, hasta)[project.id]
         res = _calc_project_profitability(project, db, cifras, precarga)

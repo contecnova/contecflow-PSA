@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -53,7 +54,7 @@ class AssignmentRequestIn(BaseModel):
     "/incidents/{ticket_id}/assign/recommend",
     summary="Recomendación ML de asignación de ticket (compat)",
 )
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_IA_ANALISIS)
 def recommend_ticket_assignment(
     request: Request,
     ticket_id: str,
@@ -79,7 +80,7 @@ def recommend_ticket_assignment(
 # `/incidents/assign/stats` (docs/integraciones/RUTAS_OBSOLETAS.md lo da como sustituto de ESTA ruta), pero se llevó
 # también la ruta buena y el panel de asignación del service desk (`IncidentAssignmentPanel`) recibía 404.
 @router.get("/assignment/stats", summary="Estadísticas del motor de asignación ML")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def assignment_stats(
     request: Request,
     db: Session = Depends(get_db),

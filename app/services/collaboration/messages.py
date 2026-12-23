@@ -40,6 +40,21 @@ from app.core.background import spawn
 from app.core.errores import ErrorDeDominio
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.codigos_de_error import error
+from app.db.session import sin_filtro_de_tenant
+from app.models.client_portal import ClientUser
+from app.models.collaboration import (
+    CollaborationBotApp,
+    CollaborationChannelMember,
+    CollaborationNotificationRule,
+    CollaborationTeamMember,
+)
+from app.models.pipeline import Risk
+from app.models.resources import Deliverable
+from app.models.service_desk.tickets import Ticket
+from app.models.task import Task
+from app.services.collaboration import _push as push_svc
+from app.services.collaboration._permissions import is_client_conversation_participant
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +64,6 @@ MENTION_RE = re.compile(r"@([a-zA-Z0-9_.\-]+)")
 
 def _titulo_de_aviso(db, destinatario, organization_id, mencionado: bool) -> str:
     """Título del aviso de chat en el idioma de quien lo recibe (30-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto_para
     clave = "chat.aviso.mencion" if mencionado else "chat.aviso.mensaje"
     return texto_para(db, clave, user_id=getattr(destinatario, "user_id", None), org_id=organization_id)
 
@@ -134,7 +148,6 @@ def _destinatarios_de_canal(db: Session, conv: CollaborationConversation) -> lis
         return []
 
     if ch.channel_type in {"public", "announcement", "project"}:
-        from app.models.collaboration import CollaborationTeamMember
         return [
             _Destinatario(tm.user_id, None, "all", False)
             for tm in db.query(CollaborationTeamMember)
@@ -142,7 +155,6 @@ def _destinatarios_de_canal(db: Session, conv: CollaborationConversation) -> lis
                         .all()
         ]
 
-    from app.models.collaboration import CollaborationChannelMember
     return [
         _Destinatario(cm.user_id, None, cm.notify_level or "all", bool(cm.is_muted))
         for cm in db.query(CollaborationChannelMember)
@@ -192,7 +204,6 @@ _DESTINATARIOS_POR_TIPO = {
 
 def _reglas_por_conversacion(db: Session, organization_id: str, conv_id: str) -> dict:
     """`{user_id: notify_messages}` de las reglas con alcance de conversacion."""
-    from app.models.collaboration import CollaborationNotificationRule
 
     filas = db.query(CollaborationNotificationRule).filter(
         CollaborationNotificationRule.organization_id == organization_id,
@@ -298,9 +309,6 @@ def _autorizar_envio(db: Session, user, conv, *, client_user_id, bot_id) -> None
     dado de alta, y eso ocurre antes de llegar aquí.
     """
     if client_user_id:
-        from app.services.collaboration._permissions import (
-            is_client_conversation_participant,
-        )
         if not is_client_conversation_participant(db, user, conv.id):
             # 16-11-2026: con codigo, lo ve el cliente del portal (`err_srv.*`).
             raise ErrorDeDominio(403, "No tienes acceso a esta conversación", code="sin_acceso_conversacion")
@@ -365,11 +373,6 @@ def _crear_menciones(
 def _exigir_enlaces_de_la_org(db: Session, org, tarea, ticket, entregable, riesgo) -> None:
     """Auditoria 2026-11: un mensaje solo enlaza tareas, tickets, entregables y
     riesgos de su organizacion (antes los ids se guardaban sin comprobar)."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.pipeline import Risk
-    from app.models.resources import Deliverable
-    from app.models.service_desk.tickets import Ticket
-    from app.models.task import Task
     for modelo, valor, nombre in ((Task, tarea, "tarea"), (Ticket, ticket, "ticket"),
                                   (Deliverable, entregable, "entregable"), (Risk, riesgo, "riesgo")):
         if not valor:
@@ -507,7 +510,6 @@ def send_message(
     }
     _publish_async(conv_channel(conv.id), event)
     # User channels for unread badges + Web Push
-    from app.services.collaboration import _push as push_svc
     for n in db.query(CollaborationNotification).filter(CollaborationNotification.message_id == msg.id).all():
         if n.user_id:
             _publish_async(user_channel(n.user_id), {"type": "notification.new", "payload": {"id": n.id}})
@@ -522,7 +524,7 @@ def send_message(
                 if delivered:
                     n.delivered_push = True
             # intentional: best-effort fallback, log noise outweighs diagnostic value
-            except Exception:
+            except Exception:  # motivo: los bots son opcionales; el mensaje ya esta guardado
                 logger.debug("send_message: fallo best-effort ignorado", exc_info=True)
         if n.client_user_id:
             _publish_async(client_user_channel(n.client_user_id), {"type": "notification.new", "payload": {"id": n.id}})
@@ -845,13 +847,11 @@ def _serialize_message(db: Session, msg: CollaborationMessage) -> dict:
             author_name = u.full_name or u.username or u.email
             author_avatar = getattr(u, "avatar_url", None)
     elif msg.bot_id:
-        from app.models.collaboration import CollaborationBotApp
         b = db.query(CollaborationBotApp).filter(CollaborationBotApp.id == msg.bot_id).first()
         if b:
             author_name = b.display_name
             author_avatar = b.avatar_url
     elif msg.client_user_id:
-        from app.models.client_portal import ClientUser
         c = db.query(ClientUser).filter(ClientUser.id == msg.client_user_id).first()
         if c:
             author_name = c.full_name or c.email
@@ -900,7 +900,6 @@ def _cita(db: Session, msg: CollaborationMessage) -> Optional[dict]:
         u = db.query(User).filter(User.id == padre.user_id).first()
         nombre = (u.full_name or u.username or u.email) if u else None
     elif padre.client_user_id:
-        from app.models.client_portal import ClientUser
         c = db.query(ClientUser).filter(ClientUser.id == padre.client_user_id).first()
         nombre = (c.full_name or c.email) if c else None
     borrado = padre.status == "deleted"
@@ -1025,7 +1024,6 @@ def link_message(db: Session, user, message_id: str, *, kind: str, linked_id) ->
     el nombre de la columna: sin esa validacion, un `kind` arbitrario escribiria
     en cualquier atributo del modelo.
     """
-    from app.services.collaboration import audit_log
 
     org = _org(user)
     msg = _mensaje_accesible(db, user, message_id)
@@ -1061,8 +1059,6 @@ def link_candidates(db: Session, user, message_id: str, *, kind: str, q: str,
     msg = _mensaje_accesible(db, user, message_id)
 
     if kind == "task":
-        from app.models.collaboration import CollaborationChannel
-        from app.models.task import Task
 
         canal = (
             db.query(CollaborationChannel)
@@ -1088,9 +1084,6 @@ def link_candidates(db: Session, user, message_id: str, *, kind: str, q: str,
 
     if kind in ("deliverable", "risk"):
         # Auditoria 2026-11: se podian anclar pero no se ofrecian candidatos.
-        from app.models.collaboration import CollaborationChannel
-        from app.models.pipeline import Risk
-        from app.models.resources import Deliverable
 
         modelo, texto = (Deliverable, Deliverable.name) if kind == "deliverable" else (Risk, Risk.title)
         canal = (

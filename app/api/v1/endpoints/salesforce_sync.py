@@ -5,6 +5,7 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.services import salesforce_service
+from app.services.marketplace_service import sentido_para
 
 router = APIRouter(tags=["Integrations", "Salesforce"])
 
@@ -41,7 +42,6 @@ def sync_salesforce_opportunities(
 ):
     org_id = getattr(current_user, "organization_id", None)
     # 09-12-2026 (PENDIENTE 42): «outbound» y «bidirectional» hacen lo que dicen (salesforce_service).
-    from app.services.marketplace_service import sentido_para
     direction = sentido_para("salesforce", direction)
     # Las comprobaciones (instancia, conector, credenciales) siguen en la
     # peticion: sus 404/400/503 los necesita quien pulsa el boton.
@@ -51,6 +51,7 @@ def sync_salesforce_opportunities(
     # volcado al pipeline van al worker. Con cola: 202 `{status: "queued"}`;
     # el resultado queda en el estado de sincronizacion de la instancia. Las
     # credenciales no viajan por la cola: el worker las vuelve a leer.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     resultado = encolar(salesforce_service.sincronizar_oportunidades,
                         instance_id=instance_id, direction=direction, org_id=org_id,

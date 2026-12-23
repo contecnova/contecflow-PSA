@@ -19,6 +19,7 @@ from functools import lru_cache
 from typing import Any, Optional
 
 from app.core.codigos_de_error import error
+from app.db.base import Base
 
 _CODIGO = ("code", "codigo", "number", "numero")
 _NOMBRE = ("name", "nombre", "title", "titulo", "description")
@@ -41,8 +42,8 @@ def _columna(columnas: set, preferida: Optional[str], candidatas: tuple) -> Opti
 @lru_cache(maxsize=1)
 def registro() -> dict[str, Entrada]:
     """Los modelos con `__ficha__` propio (no heredado) y columna `organization_id`."""
+    # import tardío: ciclo con app.models
     import app.models  # noqa: F401  carga todos los modelos
-    from app.db.base import Base
     salida: dict[str, Entrada] = {}
     for mapper in Base.registry.mappers:
         cls = mapper.class_

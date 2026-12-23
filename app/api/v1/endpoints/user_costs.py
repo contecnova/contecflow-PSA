@@ -35,6 +35,7 @@ import app.services.cost_service as svc
 from app.services.presets_de_pais import actualizar_preset_de_pais
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
 from pydantic import Field
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 router = APIRouter(tags=["User Costs"])
 
@@ -118,7 +119,6 @@ def create_country(
 ):
     datos = _con_costes_por_defecto(db, current_user, payload.model_dump())
     if not datos.get("currency"):
-        from app.services.settings_service.por_empresa import moneda_de_empresa
         datos["currency"] = moneda_de_empresa(db, registro=current_user)
     row = svc.guardar_preset_de_pais(db, current_user, datos)
     return APIResponse.ok(data=svc.serialize_country(row))

@@ -9,13 +9,16 @@ from app.models.clients import Client
 from app.models.pipeline import ETAPAS_ABIERTAS, ETAPAS_CERRADAS, Opportunity, etapa_de
 from app.models.project import Project
 from app.services.ai_chat.tool_execution.politica import proyectos_visibles
+from app.services.cab_service.busqueda import MODULO_DE_OPORTUNIDADES
+from app.services.client_service import scoped_client_query
+from app.services.pipeline_service import scope_opportunity_query
+from app.services.politica_de_visibilidad import ve_datos_de_contacto_de_clientes
+from app.services.service_desk.ticket_query_service import escapar_like
 
 
 def _get_pipeline(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: las guardas y el alcance de `GET /pipeline/...`.
     from app.services import politica_de_visibilidad as _vis
-    from app.services.pipeline_service import scope_opportunity_query
-    from app.services.cab_service.busqueda import MODULO_DE_OPORTUNIDADES
     if not _vis.ve_modulo_financiero(db, user, MODULO_DE_OPORTUNIDADES):
         return {"error": _msg(db, user, "pipeline_denegado")}
     q = scope_opportunity_query(db.query(Opportunity), db, user)
@@ -29,6 +32,7 @@ def _get_pipeline(tool_input, db, user, now, is_financial_role):
     # catálogo (la misma cifra que BI, auditada y con recibo), de TODAS las oportunidades de las
     # etapas pedidas (abiertas por defecto) y no solo de las listadas. Si el catálogo no la sirve,
     # el cálculo operativo de siempre (auditoría 04b M9: solo abiertas) y `origen` dice por qué.
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.analitica
     from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de, valor_unico
     etapas = [stage] if stage and stage != "all" else list(ETAPAS_ABIERTAS)
     r, sin_catalogo = cifra_del_catalogo(db, user, "pipeline_ponderado",
@@ -59,9 +63,6 @@ def _get_clients(tool_input, db, user, now, is_financial_role):
     # M109 (auditoría 22-11-2026): el mismo alcance y el mismo recorte que
     # `GET /clients` (antes, con política sin capacidad, el asistente daba el
     # correo y el teléfono de todos los clientes y de sus contactos a cualquiera).
-    from app.services.client_service import scoped_client_query
-    from app.services.politica_de_visibilidad import ve_datos_de_contacto_de_clientes
-    from app.services.service_desk.ticket_query_service import escapar_like
     ve_contacto = ve_datos_de_contacto_de_clientes(user)
     q = scoped_client_query(db, user)
     status = tool_input.get("status", "")

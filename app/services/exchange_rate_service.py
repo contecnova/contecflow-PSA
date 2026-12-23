@@ -30,6 +30,15 @@ from sqlalchemy.orm import Session
 
 from app.db.buscar_texto import contiene
 from app.models.bookings import ExchangeRate
+from app.core.resumen_de_error import resumen_de_error
+import uuid
+from app.core.reintentos_http import con_reintentos
+from app.db.estadisticas import analizar_tablas
+from app.db.resumen_de_imputaciones import invalidar_conversion
+from app.db.rls import tenant_de
+from app.db.session import sin_filtro_de_tenant
+from app.services.settings_service import outbound_http_timeout
+from sqlalchemy import func as f
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +50,6 @@ ECB_NS  = "http://www.ecb.int/vocabulary/2002-08-01/eurofxref"
 
 def org_de_la_sesion(db: Session):
     """La empresa a la que pertenece lo que se escribe ahora (None: global)."""
-    from app.db.rls import tenant_de
     return tenant_de(getattr(db, "info", {}) or {}) or None
 
 
@@ -69,7 +77,6 @@ def _escritura_de_tipos_publicos(db: Session):
     declarada (el administrador de divisas lo hace para todas, como antes): se
     escribe sin filtro, y lo que se escribe es solo `organization_id IS NULL`.
     """
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         yield
 
@@ -91,7 +98,7 @@ def sync_ecb_rates(db: Session, force: bool = False) -> dict:
             resp.raise_for_status()
     except Exception as exc:
         logger.error("ECB rate fetch failed: %s", exc)
-        return {"ok": False, "error": str(exc), "source": "ecb"}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="BCE"), "source": "ecb"}
 
     try:
         root = _xml_fromstring(resp.content)  # noqa: S314
@@ -145,7 +152,7 @@ def sync_ecb_rates(db: Session, force: bool = False) -> dict:
     except Exception as exc:
         db.rollback()
         logger.error("ECB rate parse/upsert failed: %s", exc)
-        return {"ok": False, "error": str(exc), "source": "ecb"}
+        return {"ok": False, **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio="BCE"), "source": "ecb"}
 
 
 def _upsert_pair(db: Session, from_c: str, to_c: str, rate: float,
@@ -194,7 +201,6 @@ def sync_openexchangerates(db: Session, app_id: str,
     # distinta de USD en el plan gratuito…) en vez del texto de la excepción, y la fecha del
     # `timestamp` de la respuesta (antes, la de hoy aunque el dato fuera de ayer).
     from app.core.config import settings
-    from app.core.reintentos_http import con_reintentos
     url = f"{settings.OPEN_EXCHANGE_RATES_URL.rstrip('/')}/latest.json"
     try:
         from app.services.settings_service import outbound_http_timeout
@@ -235,21 +241,8 @@ def sync_openexchangerates(db: Session, app_id: str,
             "skipped": 0, "source": "openexchangerates"}
 
 
-def get_rate(db: Session, from_c: str, to_c: str,
-             as_of: Optional[date] = None) -> Optional[float]:
-    """Return the latest exchange rate for a pair, optionally as of a given date."""
-    from_c = from_c.upper()
-    to_c   = to_c.upper()
-    if from_c == to_c:
-        return 1.0
-
-    # Some test/session setups disable autoflush; flush explicitly so newly upserted
-    # rates in the same transaction are visible to this read.
-    db.flush()
-
-    # Auditoría 22-11-2026 (A41): delega en el resolutor único (None si no hay).
-    from app.services.currency_rates_service import tipo_de_cambio
-    return tipo_de_cambio(db, from_c, to_c, as_of or timeutil.today())
+# PENDIENTE 129 (22-12-2026): `get_rate` (que solo delegaba en el resolutor) se retiró. Leer un tipo:
+# `currency_rates_service.tipo_exacto` (Decimal, para dinero) o `tipo_de_cambio` (float, para agregados).
 
 
 # ── Histórico del BCE y estado (PENDIENTE 77, docs/PRESUPUESTOS_Y_DIVISAS.md) ─────────────────────
@@ -279,6 +272,7 @@ def _cubos_por_dia(root) -> list[tuple[date, list[tuple[str, float]]]]:
 
 
 def _desde_por_defecto(db: Session) -> Optional[date]:
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     valor = (get_runtime_str(db, "EXCHANGE_RATES_HISTORY_FROM") or "").strip()
     try:
@@ -298,7 +292,6 @@ def _ya_cargados(db: Session, desde: Optional[date]) -> set:
 
 def _filas_nuevas(dias, existentes: set) -> list[dict]:
     """Las filas globales EUR→moneda y moneda→EUR (y EUR→EUR) que aún no están."""
-    import uuid
     filas = []
     for dia, pares in dias:
         for de, a, valor in [("EUR", "EUR", 1.0)] + [p for m, v in pares for p in (("EUR", m, v), (m, "EUR", 1.0 / v))]:
@@ -315,8 +308,6 @@ def cargar_historico_bce(db: Session, desde: Optional[str] = None) -> dict:
     empresa). `desde` (AAAA-MM-DD) o `EXCHANGE_RATES_HISTORY_FROM` acotan el primer día. Devuelve
     `{"ok", "dias", "insertados", "desde", "hasta"}`; un fallo de descarga, `{"ok": False, "error"}`."""
     from app.core.config import settings
-    from app.core.reintentos_http import con_reintentos
-    from app.services.settings_service import outbound_http_timeout
     primero = date.fromisoformat(desde) if desde else _desde_por_defecto(db)
     try:
         with httpx.Client(timeout=outbound_http_timeout(db, default=60.0)) as client:
@@ -335,12 +326,10 @@ def cargar_historico_bce(db: Session, desde: Optional[str] = None) -> dict:
         if filas:
             # PENDIENTE 79: la inserción en bloque no pasa por el guardado del ORM; los meses cerrados del resumen de
             # imputaciones que conviertan con estas monedas se marcan para reconvertir (mientras, se calculan en vivo).
-            from app.db.resumen_de_imputaciones import invalidar_conversion
             invalidar_conversion(db.connection(), desde=min(f["effective_date"] for f in filas),
                                  monedas={m for f in filas for m in (f["from_currency"], f["to_currency"])})
         db.commit()
     logger.info("Histórico del BCE: %d filas nuevas en %d días", len(filas), len(dias))
-    from app.db.estadisticas import analizar_tablas  # PENDIENTE 79, pieza 7: carga en bloque → estadísticas ya
     analizar_tablas(["exchange_rates"], len(filas))
     return {"ok": True, "source": "ecb", "dias": len(dias), "insertados": len(filas),
             "desde": str(min(d for d, _ in dias)), "hasta": str(max(d for d, _ in dias))}
@@ -352,8 +341,8 @@ def estado(db: Session) -> dict:
     Última fecha publicada por el BCE (tipos globales), cuándo se escribió, primera fecha, monedas,
     filas, si la actualización automática está activa y si los tipos son antiguos (más de
     `EXCHANGE_RATES_STALE_DAYS` días)."""
-    from sqlalchemy import func as f
 
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool, get_runtime_int
     globales = solo_de(db.query(ExchangeRate), None).filter(ExchangeRate.source == "ecb")
     ultima, primera, escrita, filas = globales.with_entities(
@@ -373,7 +362,9 @@ def estado(db: Session) -> dict:
 def pedir_sincronizacion_bce(db: Session, usuario, *, force: bool = False):
     """Petición de Configuración → Divisas: deja rastro en la cadena (PENDIENTE 77), confirma y encola la descarga del
     BCE en el worker (sin cola, la hace aquí). Devuelve lo de `encolar` (`EN_COLA` o el resultado)."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, "SYNC", "exchange_rates", None, "BCE", new_values={"force": force})
     db.commit()
@@ -382,7 +373,9 @@ def pedir_sincronizacion_bce(db: Session, usuario, *, force: bool = False):
 
 def pedir_historico_bce(db: Session, usuario, desde: Optional[date] = None):
     """Como `pedir_sincronizacion_bce`, para el histórico del BCE desde `desde` (idempotente)."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     texto = str(desde) if desde else None
     audit_log(db, usuario, "SYNC", "exchange_rates", None, "BCE histórico", new_values={"desde": texto})
@@ -397,7 +390,7 @@ def buscar(db: Session, q: str = "", pagina: int = 1, por_pagina: int = 50) -> d
     if len(texto) == 10 and texto[4] == "-":
         try:
             consulta = consulta.filter(ExchangeRate.effective_date == date.fromisoformat(texto))
-        except ValueError:
+        except ValueError:  # motivo: valor no valido: se ignora
             pass
     elif texto:
         consulta = consulta.filter(contiene(ExchangeRate.from_currency, texto) | contiene(ExchangeRate.to_currency, texto))

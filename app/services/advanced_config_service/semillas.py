@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from app.models.advanced_config import AlertConfig
 from app.models.advanced_config import NumberingSequence
 from app.models.advanced_config import CustomRole
+from app.db.contexto_de_tenant import con_empresa
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
 
 
 DEFAULT_ALERT_CONFIGS = [
@@ -100,7 +103,6 @@ def seed_system_roles(db: Session, org_id: Optional[str] = None):
     org_id = org_id or db.info.get("organization_id")
     if not org_id:
         return
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         existentes = {n for (n,) in db.query(CustomRole.name).filter(CustomRole.organization_id == org_id)}
     all_modules = {m: True for m in DEFAULT_MODULES}
@@ -123,9 +125,6 @@ def sembrar_roles_de_sistema_en_todas(db: Session) -> int:
     que tuviera empresa; el superadmin entra sin empresa activa y veía la lista
     vacía. Se llama al arrancar.
     """
-    from app.db.session import sin_filtro_de_tenant
-    from app.db.contexto_de_tenant import con_empresa
-    from app.models.mfa import Organization
     with sin_filtro_de_tenant(db):
         orgs = [o for (o,) in db.query(Organization.id).filter(Organization.is_active.is_(True)).all()]
     for org in orgs:

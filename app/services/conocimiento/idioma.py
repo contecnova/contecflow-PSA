@@ -17,6 +17,7 @@ import logging
 
 import re
 from typing import Optional
+from app.services.conocimiento import ajustes
 
 _PALABRA = re.compile(r"[^\W\d_]+", re.UNICODE)
 _CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯]")
@@ -84,7 +85,6 @@ def mapa_de_configuraciones(valor: Optional[str]) -> dict[str, str]:
 
 def configuracion(db, org: Optional[str], idioma: Optional[str]) -> Optional[str]:
     """La configuración de texto completo del idioma en la empresa, o `None` (se usa solo `simple`)."""
-    from app.services.conocimiento import ajustes
     return mapa_de_configuraciones(ajustes.texto(db, "CONOCIMIENTO_TEXTO_POR_IDIOMA", org)).get(corto(idioma) or "")
 
 
@@ -98,6 +98,6 @@ def de_la_empresa(db, org: Optional[str]) -> Optional[str]:
         with sin_filtro_de_tenant(db):
             fila = db.query(Organization.locale).filter(Organization.id == org).first()
         return corto(fila[0]) if fila and fila[0] else None
-    except Exception:  # noqa: BLE001  sin tabla o sin columna: sin idioma por defecto
+    except Exception:  # sin tabla o sin columna: sin idioma por defecto
         logging.getLogger(__name__).warning("de_la_empresa: excepcion ignorada", exc_info=True)
         return None

@@ -30,6 +30,13 @@ from app.db.session import publicar_contexto_de_tenant
 from app.core.async_db import run_db, run_db_y_soltar, soltar_transaccion
 from sqlalchemy.orm import Session as _Sesion
 from app.core.codigos_de_error import error_http
+from app.core.security import create_access_token
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+from app.services.acceso_de_superadmin import aplicar_a_la_conexion
+from app.services.cuaderno.acceso import permiso_en_pagina_por_id
+from app.services.documents_service import check_document_access, get_document_or_404
+from app.services.entrada_service import fijar_organizacion_activa
+from datetime import timedelta
 
 router = APIRouter(prefix="/ws", tags=["WebSocket"])
 log    = logging.getLogger(__name__)
@@ -220,6 +227,7 @@ from app.services.textos_de_salida import texto
 
 async def _validate_jwt(token: str, db) -> str:
     """Valida el token JWT y verifica que el usuario exista y esté activo en BD."""
+    # import tardío: los tests sustituyen `decode_token`
     from app.core.security import decode_token
     payload = decode_token(token)
     if not payload or payload.get("type") != "access":
@@ -240,12 +248,10 @@ def usuario_en_su_organizacion_activa(db, user, org: Optional[str]):
     Segunda auditoría 2026-11 (#7). Sin pertenencia vigente vuelve a la de
     ficha (igual que una petición HTTP con un `org` retirado).
     """
-    from app.services.entrada_service import fijar_organizacion_activa
 
     if user is not None and getattr(user, "is_superadmin", False):
         # 30-11-2026 (multitenant.md §7.5): el superadmin, como en HTTP: la empresa elegida
         # (elección abierta y sin caducar de la empresa del ticket) o ninguna; nunca `libre`.
-        from app.services.acceso_de_superadmin import aplicar_a_la_conexion
         aplicar_a_la_conexion(db, user, org)
         return user
     if user is not None and org:
@@ -398,9 +404,9 @@ async def get_portal_ws_ticket(
     if not token:
         raise error_http(401, "no_autenticado", detail="Autenticación requerida")
 
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "ws: identidad del cliente del portal")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         client = await run_db(verify_client_token, token, db)
@@ -539,11 +545,11 @@ async def ws_notifications(
     El parámetro ?token=<JWT> está deshabilitado en production/staging — los JWT
     en URLs quedan registrados en logs de proxy y en el historial del navegador.
     """
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
 
     user_id: Optional[str] = None
     with SessionLocal() as db:
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "ws: identidad por ticket")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         try:
             user_id, org_activa = separar_identidad(await _identidad_de_la_conexion(
@@ -611,11 +617,11 @@ async def ws_portal_notifications(
     ticket: Optional[str] = Query(default=None),
 ):
     """WebSocket notifications for client portal users."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
 
     client_id = None
     with SessionLocal() as db:
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "ws: identidad por ticket")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         try:
             client_id = await _identidad_de_la_conexion(
@@ -677,9 +683,9 @@ async def ws_portal_notifications(
                                 from app.services.collaboration import portal_chat as chat_colaboracion
                                 if not await chat_del_portal.mensaje_del_portal(en_sesion, db, cliente, msg):
                                     await chat_colaboracion.mensaje_del_portal(en_sesion, db, cliente, msg)
-                    except Exception:
+                    except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                         log.debug("Portal WS received non-JSON or malformed message", exc_info=True)
-            except (WebSocketDisconnect, RuntimeError):
+            except (WebSocketDisconnect, RuntimeError):  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 pass
             finally:
                 poll_task.cancel()
@@ -699,7 +705,6 @@ async def ws_stats(current_user=Depends(get_current_user)):
     la plataforma. Son datos de plataforma: solo el superadmin.
     """
     if not getattr(current_user, "is_superadmin", False):
-        from app.core.codigos_de_error import error_http
         raise error_http(403, "solo_superadmin")
     return {
         "connected_users":   manager.connected_users(),
@@ -710,8 +715,6 @@ async def ws_stats(current_user=Depends(get_current_user)):
 @router.get("/token", summary="Obtener token de corta duración para WebSocket")
 def get_ws_token(current_user=Depends(get_current_user)):
     """Returns a short-lived JWT (5 min) to authenticate WebSocket connections."""
-    from datetime import timedelta
-    from app.core.security import create_access_token
     # 29-11-2026 (revisión multitenant): con la empresa ACTIVA (`org`). Sin ella, el
     # WebSocket caía en la empresa de la ficha del usuario, no en la de su sesión.
     # 30-11-2026 (multitenant.md §7.5): también la del superadmin, que aquí ya es la que ha
@@ -765,7 +768,7 @@ async def _doc_redis_subscriber() -> None:
             try:
                 msg = json.loads(raw["data"])
                 await _broadcast_doc_local(doc_id, msg)
-            except Exception as exc:
+            except Exception as exc:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 log.debug("Doc Redis subscriber parse error: %s", exc)
     except Exception as exc:
         log.warning("Doc collab Redis subscriber crashed: %s", exc)
@@ -781,7 +784,7 @@ async def _broadcast_doc_local(doc_id: str, message: dict, exclude: WebSocket = 
             continue
         try:
             await ws.send_text(text)
-        except Exception:
+        except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
             log.debug("Doc collab broadcast send_text failed for doc=%s", doc_id, exc_info=True)
 
 
@@ -824,10 +827,10 @@ async def _bucle_de_documento(
                     # pero sus update se descartan (antes se reenviaban a todos: editaba sin permiso).
                     out = {"type": msg_type, "data": msg.get("data"), "from": user_id}
                     await _broadcast_doc(doc_id, out, exclude=websocket)
-            except Exception:
+            except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 log.debug("Doc collab WS received malformed message for doc=%s user=%s", doc_id, user_id, exc_info=True)
     # intentional: cleanup path, logging would cascade
-    except WebSocketDisconnect:
+    except WebSocketDisconnect:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
         pass
 
 
@@ -858,12 +861,11 @@ async def ws_doc_collab(
         { "type": "left",      "user_id": "...", "peers": <count> }
         { "type": "pong" }
     """
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.services.documents_service import get_document_or_404, check_document_access
 
     user_id: Optional[str] = None
     with SessionLocal() as db:
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "ws: identidad por ticket")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         try:
             user_id, org_activa = separar_identidad(await _identidad_de_la_conexion(
@@ -940,7 +942,6 @@ async def ws_doc_collab(
 # persiste con el guardado automático (`/notebook/pages/{id}/content`, `yjs_state`).
 
 def _permiso_en_pagina_de_cuaderno(db, user, page_id: str):
-    from app.services.cuaderno.acceso import permiso_en_pagina_por_id
     return permiso_en_pagina_por_id(db, user, page_id)
 
 
@@ -960,9 +961,9 @@ async def _bucle_de_cuaderno(websocket: WebSocket, sala: str, user_id: str, pued
                 elif tipo == "awareness" or (tipo == "update" and puede_editar):
                     await _broadcast_doc(sala, {"type": tipo, "data": msg.get("data"), "from": user_id},
                                          exclude=websocket)
-            except Exception:
+            except Exception:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
                 log.debug("Notebook WS mensaje malformado sala=%s user=%s", sala, user_id, exc_info=True)
-    except WebSocketDisconnect:
+    except WebSocketDisconnect:  # motivo: conexion WebSocket ya cerrada o mensaje invalido del cliente: sin consecuencia
         pass
 
 
@@ -974,12 +975,12 @@ async def ws_notebook_collab(
     token: Optional[str] = Query(default=None),
 ):
     """Edición simultánea de una página de «Mi cuaderno» (Yjs). Ticket de un solo uso: GET /ws/ticket."""
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
     user_id: Optional[str] = None
     sala = f"nb:{page_id}"
     unido = False
     with SessionLocal() as db:
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "ws: identidad por ticket")
         try:
             user_id, org_activa = separar_identidad(await _identidad_de_la_conexion(

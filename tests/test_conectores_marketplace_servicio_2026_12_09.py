@@ -79,7 +79,9 @@ def test_listado_dice_campos_entidades_y_sentidos(db):
     assert lista["bamboohr"]["entidades"] == ["persona", "ausencia"] and lista["bamboohr"]["sentidos"] == ["inbound"]
     assert {c["clave"] for c in lista["sap_s4"]["campos"]} >= {"base_url", "contrasena", "crear_clientes"}
     assert lista["salesforce"]["sentidos"] == ["bidirectional", "inbound", "outbound"]
-    assert lista["hubspot"]["con_codigo"] is False
+    assert lista["gitlab"]["con_codigo"] is False
+    # PENDIENTE 133 (22-12-2026): los de serie sin código del marketplace no se ofrecen.
+    assert not {"hubspot", "zendesk", "servicenow"} & set(lista)
 
 
 # ── Configuración (credenciales por empresa) ─────────────────────────────

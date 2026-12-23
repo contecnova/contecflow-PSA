@@ -21,6 +21,13 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.documentos.comun import CLASIFICACIONES, clasificacion_por_defecto, maxima
+from app.models.clasificacion import NivelDeClasificacion as N
+from app.models.project import Project
+from app.models.service_desk.tickets import Ticket
+from app.services.conocimiento import proveedores
+from app.services.project_service import scope_projects_query
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.textos_de_salida import texto
 
 RECURSO = "niveles_de_clasificacion"
 #: Tono del kit (StatusBadge) por defecto de cada nivel D6.
@@ -31,6 +38,7 @@ _CLAVE = re.compile(r"[a-z][a-z0-9_]{1,19}")
 
 def _max_exportacion(db, org) -> str:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     nivel = get_runtime_str(db, "CLASIFICACION_MAX_EXPORTACION", org) or settings.CLASIFICACION_MAX_EXPORTACION
     return nivel if nivel in CLASIFICACIONES else "confidencial"
@@ -45,7 +53,6 @@ def _fila_a_dict(fila, propio: bool) -> dict:
 
 def catalogo(db, org) -> list[dict]:
     """Los niveles de la empresa: los cuatro de D6 (con lo que la empresa cambió) y los propios, ordenados."""
-    from app.models.clasificacion import NivelDeClasificacion as N
     filas = {f.clave: f for f in db.query(N).filter(N.organization_id == org).all()} if org else {}
     niveles = []
     for i, clave in enumerate(CLASIFICACIONES):
@@ -115,7 +122,6 @@ def nombre_de(db, org, clave: Optional[str]) -> str:
     d = nivel(db, org, clave)
     if d["nombre"]:
         return d["nombre"]
-    from app.services.textos_de_salida import texto
     return texto(f"clasificacion.{d['base']}")
 
 
@@ -127,7 +133,6 @@ def exportable(db, org, *claves: Optional[str]) -> bool:
 
 def para_ia(db, org, *claves: Optional[str]):
     """La elección de proveedor de IA (regla única de D6) para datos de estos niveles; 409 si no hay IA permitida."""
-    from app.services.conocimiento import proveedores
     base = base_efectiva(db, org, *claves)
     eleccion = proveedores.para_clasificacion(db, org, base)
     if not eleccion.permitido:
@@ -148,8 +153,6 @@ def registrar_lectura(db, user, recurso: str, objeto_id: str, nombre: str, *clav
 # ── Catálogo: administrar ─────────────────────────────────────────────────────
 
 def _en_uso(db, org, clave: str) -> int:
-    from app.models.project import Project
-    from app.models.service_desk.tickets import Ticket
     return (db.query(Project).filter(Project.organization_id == org, Project.clasificacion == clave).count()
             + db.query(Ticket).filter(Ticket.organization_id == org, Ticket.clasificacion == clave).count())
 
@@ -163,7 +166,6 @@ def admin(db, org) -> dict:
 
 
 def guardar(db, user, clave: str, datos: dict) -> dict:
-    from app.models.clasificacion import NivelDeClasificacion as N
     org = user.organization_id
     clave = (clave or "").strip().lower()
     if not _CLAVE.fullmatch(clave):
@@ -199,7 +201,6 @@ def guardar(db, user, clave: str, datos: dict) -> dict:
 
 def borrar(db, user, clave: str) -> None:
     """Un nivel propio sin uso se borra; un nivel D6 vuelve a su forma por defecto."""
-    from app.models.clasificacion import NivelDeClasificacion as N
     org = user.organization_id
     fila = db.query(N).filter(N.organization_id == org, N.clave == clave).first()
     if fila is None:
@@ -222,13 +223,9 @@ def asignar(db, user, tipo: str, codigo: str, clave: Optional[str]) -> dict:
     org = user.organization_id
     clave = validar(db, org, clave)
     if tipo == "proyecto":
-        from app.models.project import Project
-        from app.services.project_service import scope_projects_query
         objeto = scope_projects_query(db.query(Project), db, user).filter(Project.organization_id == org, Project.code == codigo).first()
         recurso, nombre = "projects", lambda o: f"{o.code} · {o.name}"
     elif tipo == "ticket":
-        from app.models.service_desk.tickets import Ticket
-        from app.services.service_desk.scoping import scope_ticket_query
         objeto = scope_ticket_query(db.query(Ticket), db, user).filter(Ticket.organization_id == org, Ticket.number == codigo).first()
         recurso, nombre = "sd_tickets", lambda o: f"{o.number} · {o.title}"
     else:

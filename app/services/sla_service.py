@@ -28,6 +28,16 @@ from app.models.service_desk import ConfigurationItem
 import jwt
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
+from app.db.session import sin_filtro_de_tenant
+from app.models.cmdb import SLACalendar, V21SLAHoliday
+from app.models.settings import Holiday
+from app.services.numbering import siguiente_codigo
+from app.services.service_desk.historial_del_ticket import anotar, serializar as _historial
+from app.services.service_desk.ticket_events import CAMPOS_VIGILADOS, VALOR_PREVIO
+from app.services.textos_de_salida import rotulo
+from app.services.traduccion.salida import texto_para_cliente
+from sqlalchemy import event
+from sqlalchemy.orm import object_session
 
 if TYPE_CHECKING:
     from app.models.service_desk import SLAPolicy, Ticket
@@ -294,10 +304,9 @@ def parse_hora(raw: str) -> dt_time:
 
 
 def _festivos_del_calendario(db: Session, calendar_id: str) -> set:
-    from app.models.cmdb import V21SLAHoliday
     dias = set()
     for r in db.query(V21SLAHoliday).filter(
-        V21SLAHoliday.calendar_id == calendar_id, V21SLAHoliday.is_active == True,  # noqa: E712
+        V21SLAHoliday.calendar_id == calendar_id, V21SLAHoliday.is_active == True,
     ).all():
         try:
             dias.add(date.fromisoformat(r.holiday_date))
@@ -317,7 +326,6 @@ def festivos_de_empresa(db: Optional[Session], org_id: Optional[str]) -> frozens
     """
     if db is None or not org_id:
         return frozenset()
-    from app.models.settings import Holiday
     q = db.query(Holiday.date, Holiday.applies_to, Holiday.office_id).filter(Holiday.organization_id == org_id)
     return frozenset(
         d for d, destino, sede in q.all()
@@ -327,7 +335,6 @@ def festivos_de_empresa(db: Optional[Session], org_id: Optional[str]) -> frozens
 
 def _calendario_de_servicio(db: Session, policy: "SLAPolicy", org_id: Optional[str]) -> Optional[CalendarioSLA]:
     """El calendario de servicio que la política tiene elegido, si sigue activo."""
-    from app.models.cmdb import SLACalendar
     cal = db.get(SLACalendar, policy.calendar_id)
     if cal is None or not cal.is_active:
         logger.warning("la política SLA %s apunta a un calendario que ya no existe; usa su propio horario",
@@ -356,7 +363,6 @@ def _festivos(db: Session, policy: "Optional[SLAPolicy]", org_id: Optional[str])
     calendarios SLA. Sus filas pasaron a un calendario «festivos generales»
     por empresa, con la politica en el festivo cuando era de una politica.
     """
-    from app.models.cmdb import SLACalendar, V21SLAHoliday
     q = (db.query(V21SLAHoliday.id, V21SLAHoliday.holiday_date)
          .join(SLACalendar, SLACalendar.id == V21SLAHoliday.calendar_id)
          .filter(SLACalendar.applies_to_all.is_(True), SLACalendar.is_active.is_(True),
@@ -563,8 +569,6 @@ def _siguiente_numero(db: Session, modelo, prefijo: str, org_id: Optional[str], 
     ESA empresa (filtro explicito: en una sesion de worker no hay filtro de
     tenant). `existe` salta un codigo ya usado (altas a mano o semillas).
     """
-    from app.db.session import sin_filtro_de_tenant
-    from app.services.numbering import siguiente_codigo
 
     col = getattr(modelo, columna)
 
@@ -624,11 +628,9 @@ def log_history(
     antes, despues = _texto_historial(old_val), _texto_historial(new_val)
     if antes == despues:
         return
-    from app.services.service_desk.ticket_events import CAMPOS_VIGILADOS, VALOR_PREVIO
     if field in CAMPOS_VIGILADOS:
         db.info.setdefault(VALOR_PREVIO, {})[(ticket_id, field)] = getattr(old_val, "value", old_val)
         return
-    from app.services.service_desk.historial_del_ticket import anotar
     anotar(db, ticket_id, field, antes, despues, user_id)
 
 
@@ -695,7 +697,7 @@ def _estado_mostrado(due, pause_minutes, guardado, paused_at, now, ticket=None) 
             sesion = object_session(ticket)
             if sesion is not None:
                 cal = calendario_del_ticket(sesion, ticket)
-        except Exception:
+        except Exception:  # motivo: sin calendario: se usa el reloj de pared
             logger.debug("_estado_mostrado: sin calendario; pausa en reloj de pared", exc_info=True)
     efectivo = vencimiento_efectivo(due, pause_minutes, cal)
     if efectivo is not None and now > efectivo:
@@ -720,7 +722,6 @@ def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bo
     """Serialize a Ticket ORM object to a response dict."""
     # 13-12-2026: `rotulo` y no `texto(f"...{t.priority}")`: recién creado, `t.priority` es el enum y su
     # `format` daba la clave `ticket.prioridad.TicketPriority.p3_medium` (la clave salía en pantalla).
-    from app.services.textos_de_salida import rotulo
     pri = ({**PRIORITY_LABELS[t.priority], "label": rotulo("ticket.prioridad", t.priority)} if t.priority in PRIORITY_LABELS
            else {"label": t.priority, "color": "#7a8aaa"})
     sta = {**STATUS_LABELS.get(t.status, {"color": "#7a8aaa"}), "label": rotulo("ticket.estado", t.status)}
@@ -858,8 +859,6 @@ def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bo
         if not include_internal:
             # El portal ve lo que recibio el cliente: la respuesta en su idioma y,
             # si la empresa lo quiere, el original del agente debajo.
-            from sqlalchemy.orm import object_session
-            from app.services.traduccion.salida import texto_para_cliente
             sesion = object_session(t)
             para_cliente = (lambda c: texto_para_cliente(sesion, t.organization_id, "ticket_comment", c.id, c.body)
                             if c.author_user_id else c.body) if sesion is not None else None
@@ -890,8 +889,6 @@ def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bo
         ]
         # Migracion 256: el historial vive en la auditoria comun encadenada; misma forma
         # (`historial_del_ticket.serializar`, con las claves de texto de la migracion 192).
-        from sqlalchemy.orm import object_session
-        from app.services.service_desk.historial_del_ticket import serializar as _historial
         sesion = object_session(t)
         result["history"] = _historial(sesion, t) if sesion is not None else []
 
@@ -926,7 +923,7 @@ def _olvidar_calendarios(session, *_args) -> None:
 
 
 def _registrar_olvido_de_calendarios() -> None:
-    from sqlalchemy import event
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session
     if not event.contains(Session, "after_commit", _olvidar_calendarios):
         event.listen(Session, "after_commit", _olvidar_calendarios)

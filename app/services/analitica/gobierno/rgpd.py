@@ -19,10 +19,12 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.analitica import AnaliticaConversacion, AnaliticaPregunta, AnaliticaValoracion
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.services.analitica.ajustes import cargar
 
 
 def _texto_de_respuesta(raw) -> Optional[str]:
-    from app.services.analitica.ajustes import cargar
     datos = cargar(raw, None)
     if isinstance(datos, dict):
         return datos.get("texto") or (datos.get("error") or {}).get("codigo")
@@ -30,7 +32,6 @@ def _texto_de_respuesta(raw) -> Optional[str]:
 
 
 def copia(db: Session, user_id: str, org: Optional[str] = None) -> dict:
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         def _q(M):
             q = db.query(M).filter(M.user_id == user_id)
@@ -55,8 +56,6 @@ def copia(db: Session, user_id: str, org: Optional[str] = None) -> dict:
 
 
 def suprimir(db: Session, user) -> dict:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.db.session import sin_filtro_de_tenant
     informe = {"conversaciones": 0, "preguntas": 0, "valoraciones": 0, "held": 0}
     bloqueos: dict = {}
 

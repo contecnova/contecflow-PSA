@@ -16,6 +16,7 @@ import { useTextoUi } from './useTextoUi'
 import { alpha } from '../../constants/theme'
 import { STALE_5_MIN_MS } from '../../constants/timings'
 import './ProjectRiskBadge.css'
+import { fmtFijo } from '../../utils/helpers'
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
 
@@ -96,12 +97,12 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
             {([
               ['CPI', data.cpi],
               ['SPI', data.spi],
-              [t('uikit.presupuesto'), `${data.budget_used_pct?.toFixed(0)}%`],
-              [t('uikit.avance'), `${data.elapsed_pct?.toFixed(0)}%`],
+              [t('uikit.presupuesto'), `${fmtFijo(data.budget_used_pct, 0)}%`],
+              [t('uikit.avance'), `${fmtFijo(data.elapsed_pct, 0)}%`],
             ] as Array<[string, number | string | undefined]>).map(([k, v]) => (
               <div key={k}>
                 <span className="u-text3">{k}: </span>
-                <span className="uiprriba-valor-senal">{typeof v === 'number' ? v.toFixed(2) : v}</span>
+                <span className="uiprriba-valor-senal">{typeof v === 'number' ? fmtFijo(v, 2) : v}</span>
               </div>
             ))}
           </div>

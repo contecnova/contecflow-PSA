@@ -31,6 +31,8 @@ from app.models.auditorias import NIVELES_DE_AMBITO, AudAmbito, AudAuditoria
 from app.services.auditorias.comun import auditar, nombre_de, org_de, propio, usuario_de_la_empresa
 from app.services.auditorias.datos import crear_ambito
 from app.services.auditorias.nucleo import ahora, fecha_hora, iso
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION
+from app.core.paginacion import avisar_si_tope
 
 #: Ruta de la pantalla que abre el QR (la etiqueta lleva la dirección completa).
 RUTA_QR = "/auditorias/qr/"
@@ -65,7 +67,7 @@ def listar(db: Session, usuario, *, todos: bool = False) -> list[dict]:
     q = db.query(AudAmbito).filter(AudAmbito.organization_id == org)
     if not todos:
         q = q.filter(AudAmbito.activo.is_(True))
-    filas = q.order_by(AudAmbito.ruta).limit(5000).all()
+    filas = avisar_si_tope(q.order_by(AudAmbito.ruta).limit(MAX_EXPORTACION_POR_PETICION).all(), MAX_EXPORTACION_POR_PETICION, "ambitos.filas")
     padres = {a.id: a for a in filas}
     return [ser(db, a, padres) for a in filas]
 

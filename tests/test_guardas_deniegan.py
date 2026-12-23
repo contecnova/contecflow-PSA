@@ -371,7 +371,10 @@ RUTAS = _rutas_guardadas()
 # no se sondean; las de clientes pasan de clientes.gestionar a clientes.dirigir (siguen sondeándose con empleado).
 # Medido en la prueba final: 1713, no 1714 (el +2 del 97 contaba el GET de /settings/portal-languages, y aquí
 # solo cuentan las escrituras: era +1). Antes 1716.
-RUTAS_ESPERADAS = 1713
+# 22-12-2026 (PENDIENTE 133): -1 = fuera POST /m365/teams/webhooks/incoming (integraciones.administrar), el falso
+# bot de Teams con sesión de usuario; el bot real es /integrations/teams/commands.
+RUTAS_ESPERADAS = 1712
+# Anterior: 1713
 # Anterior: 1714
 # Anterior: 1716
 # Anterior: 1708

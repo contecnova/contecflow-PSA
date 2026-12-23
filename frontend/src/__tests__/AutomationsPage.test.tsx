@@ -10,7 +10,7 @@ const regla = {
   actions: [{ type: 'notify_user', params: { message: 'Vencida' } }], run_count: 1,
 }
 vi.mock('../services/api', () => ({
-  projectsApi: { list: () => Promise.resolve({ data: [] }) },
+  projectsApi: { list: () => Promise.resolve({ data: [] }), opciones: () => Promise.resolve([]) },
   automationsApi: {
     list: () => Promise.resolve({ data: [regla] }),
     templates: () => Promise.resolve({ data: [] }),

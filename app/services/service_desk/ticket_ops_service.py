@@ -12,10 +12,18 @@ from app.core.errores import ErrorDeDominio
 # La guarda vive en `scoping.py`, junto a `scope_ticket_query`, de la que
 # depende. Se reexporta con el mismo nombre para que ningun sitio de llamada
 # cambie: estaba copiada literalmente en este modulo y en dos mas.
-from app.services.service_desk.scoping import (  # noqa: E402,F401
+from app.services.service_desk.scoping import (  # noqa: F401
     get_scoped_ticket_or_404,
 )
-from app.services.textos_de_salida import texto  # noqa: E402
+from app.services.textos_de_salida import texto
+import logging as _logging
+from app.core.codigos_de_error import error
+from app.models.service_desk import TicketHoldSnapshot
+from app.schemas.imputations import ImputationCreate
+from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado, cambiar_prioridad
+from app.services.traduccion.textos_del_sistema import comentario, idioma_para_comentario
+from datetime import datetime, timezone
+from sqlalchemy.orm import joinedload
 
 
 def _to_minutes(value: int, unit: str, horas_por_dia: float = 8.0) -> int:
@@ -63,7 +71,7 @@ def add_ticket_time(
 
 def list_ticket_time(db: Session, ticket: Ticket, current_user) -> list[dict]:
     """Quién ha dedicado tiempo al ticket, cuándo y cuánto; `puede_corregir` dice si quien mira puede tocarlo."""
-    from sqlalchemy.orm import joinedload
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     admin = tiene(db, current_user, "sd.administrar")
     filas = db.query(TicketTimeLog).options(joinedload(TicketTimeLog.user)).filter(
@@ -77,8 +85,8 @@ def list_ticket_time(db: Session, ticket: Ticket, current_user) -> list[dict]:
 
 def _tiempo_corregible(db: Session, ticket: Ticket, log_id: str, usuario) -> TicketTimeLog:
     """El apunte, si lo corrige su autor o quien administra el Service Desk y no está ya en los partes."""
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
-    from app.core.codigos_de_error import error
     fila = db.query(TicketTimeLog).filter(TicketTimeLog.id == log_id, TicketTimeLog.ticket_id == ticket.id).first()
     if not fila:
         raise ErrorDeDominio(404)
@@ -91,6 +99,7 @@ def _tiempo_corregible(db: Session, ticket: Ticket, log_id: str, usuario) -> Tic
 
 def update_ticket_time(db: Session, ticket: Ticket, log_id: str, usuario, cambios: dict) -> dict:
     """Corrige un apunte de tiempo que no ha pasado a los partes y ajusta el total del ticket."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = _tiempo_corregible(db, ticket, log_id, usuario)
     antes = {k: getattr(fila, k) for k, v in cambios.items() if getattr(fila, k) != v}
@@ -105,6 +114,7 @@ def update_ticket_time(db: Session, ticket: Ticket, log_id: str, usuario, cambio
 
 
 def delete_ticket_time(db: Session, ticket: Ticket, log_id: str, usuario) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = _tiempo_corregible(db, ticket, log_id, usuario)
     ticket.time_spent_minutes = max(0, (ticket.time_spent_minutes or 0) - fila.minutes)
@@ -123,8 +133,8 @@ def _a_partes(db: Session, ticket: Ticket, user, minutos: int, descripcion: Opti
     impide, el tiempo se queda en el ticket y se dice por que.
     """
     from app.core import timeutil
-    from app.schemas.imputations import ImputationCreate
     from app.services import settings_service as _ss
+    # import tardío: ciclo con app.services.imputation_service
     from app.services.imputation_service import validate_and_create_imputation
 
     if not _ss.get_runtime_bool(db, "SD_TIME_TO_TIMESHEET", ticket.organization_id):
@@ -150,7 +160,6 @@ def save_pending_snapshot(db: Session, ticket: Ticket) -> None:
     Antes era una clave de `AppSetting` por ticket (`sd.ticket.pending_snapshot.<id>`)
     que nunca se borraba; ahora una fila por ticket que se borra al reanudar.
     """
-    from app.models.service_desk import TicketHoldSnapshot
     snapshot = {
         "status": str(ticket.status.value) if hasattr(ticket.status, "value") else str(ticket.status),
         "assigned_to_user_id": ticket.assigned_to_user_id,
@@ -168,7 +177,6 @@ def save_pending_snapshot(db: Session, ticket: Ticket) -> None:
 
 
 def restore_pending_snapshot(db: Session, ticket: Ticket, current_user_id: str) -> dict:
-    from app.models.service_desk import TicketHoldSnapshot
     row = db.get(TicketHoldSnapshot, ticket.id)
     if not row or not row.snapshot_json:
         return {"ok": False, "restored": False, "detail": "No pending snapshot"}
@@ -188,8 +196,6 @@ def restore_pending_snapshot(db: Session, ticket: Ticket, current_user_id: str) 
     # Auditoria 2026-11: antes se ponia `sla_paused_at = None` sin sumar los
     # minutos en pausa, y ese tiempo contaba contra el SLA. Y si la prioridad
     # vuelve a otra, sus vencimientos tambien.
-    from datetime import datetime, timezone
-    from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado, cambiar_prioridad
     _reanudar_sla_pausado(ticket, datetime.now(timezone.utc))
     cambiar_prioridad(db, ticket, snap.get("priority") or ticket.priority)
     _log_history(db, ticket.id, "status", old_status, str(ticket.status), current_user_id)
@@ -213,7 +219,6 @@ def escalate_ticket_level(
         # 16-11-2026: plantilla del sistema (`textos_del_sistema.COMENTARIOS`),
         # guardada en el idioma de la empresa y con sus datos para pintarla en
         # el de quien la lea.
-        from app.services.traduccion.textos_del_sistema import comentario, idioma_para_comentario
         db.add(
             TicketComment(
                 ticket_id=ticket_id,
@@ -230,7 +235,6 @@ def escalate_ticket_level(
 # ── Transaction helper ─────────────────────────────────────────────────────────
 
 def commit_or_rollback(db, detail: str = "Error de transacción") -> None:
-    import logging as _logging
     _logger = _logging.getLogger(__name__)
     try:
         db.commit()

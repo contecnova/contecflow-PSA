@@ -18,6 +18,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.models.document_collab import DocumentCollabSnapshot
 
 _META = json.dumps({"kind": "notebook_page"})
 
@@ -30,7 +31,6 @@ def _tope() -> int:
 def guardar(db: Session, usuario, pagina, estado_b64: str) -> None:
     """Guarda el estado Yjs de la página (base64). No confirma."""
     from app.core.config import settings
-    from app.models.document_collab import DocumentCollabSnapshot
     try:
         datos = base64.b64decode(estado_b64, validate=True)
     except (binascii.Error, ValueError):
@@ -59,7 +59,6 @@ def guardar(db: Session, usuario, pagina, estado_b64: str) -> None:
 
 def cargar(db: Session, pagina_id: str) -> Optional[str]:
     """El estado Yjs vigente en base64 (o None)."""
-    from app.models.document_collab import DocumentCollabSnapshot
     s = db.query(DocumentCollabSnapshot).filter(DocumentCollabSnapshot.document_id == pagina_id,
                                                 DocumentCollabSnapshot.is_current.is_(True)) \
         .order_by(desc(DocumentCollabSnapshot.clock)).first()
@@ -68,6 +67,5 @@ def cargar(db: Session, pagina_id: str) -> Optional[str]:
 
 def invalidar(db: Session, pagina_id: str) -> None:
     """El servidor cambió el JSON de la página: la próxima apertura parte del JSON, no del estado Yjs."""
-    from app.models.document_collab import DocumentCollabSnapshot
     db.query(DocumentCollabSnapshot).filter(DocumentCollabSnapshot.document_id == pagina_id) \
         .delete(synchronize_session=False)

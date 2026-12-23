@@ -250,7 +250,7 @@ class Siembra:
                      "new_values": json.dumps({"estado": "despues", "n": seq}), "metadata": None, "created_at": cuando}
             huella = cadena.huella(clave, datos, seq, anterior)
             fila = {k: v for k, v in datos.items() if k != "metadata"}
-            fila.update(id=hashlib.sha1(f"{self.org}-{seq}".encode()).hexdigest()[:32], user_id=rnd.choice(personas),
+            fila.update(id=hashlib.sha1(f"{self.org}-{seq}".encode(), usedforsecurity=False).hexdigest()[:32], user_id=rnd.choice(personas),
                         seq=seq, prev_hash=anterior, entry_hash=huella, chain_key_id=clave_id)
             filas.append(fila)
             anterior = huella
@@ -646,7 +646,7 @@ def levantar(cfg: dict) -> dict:
               "usuario": "volumen", "clave": secrets.token_urlsafe(16), "app_usuario": "volumen_app",
               "app_clave": secrets.token_urlsafe(16), "redis": e["contenedor_redis"], "puerto_redis": e["puerto_redis"]}
     for c in (estado["contenedor"], estado["redis"]):
-        _docker("rm", "-f", c, comprobar=False)
+        _docker("rm", "-fv", c, comprobar=False)
     t0 = _paso(f"levantar {estado['contenedor']} ({e['imagen_postgres']}, puerto {estado['puerto']})")
     parametros = ["shared_preload_libraries=pg_stat_statements,auto_explain", *e["parametros_postgres"]]
     _docker("run", "-d", "--name", estado["contenedor"], "-p", f"127.0.0.1:{estado['puerto']}:5432",
@@ -743,7 +743,7 @@ def rol_de_aplicacion(estado: dict) -> None:
 def limpiar_contenedores(cfg: dict) -> None:
     e = cfg["entorno"]
     for c in (e["contenedor_postgres"], e["contenedor_redis"]):
-        _docker("rm", "-f", c, comprobar=False)
+        _docker("rm", "-fv", c, comprobar=False)  # PENDIENTE 151: -v, sin dejar volúmenes anónimos (~450 MB por pasada)
     ESTADO.unlink(missing_ok=True)
     print("· contenedores borrados", flush=True)
 

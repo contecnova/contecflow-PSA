@@ -8,11 +8,11 @@ Convenciones: `BASE=http://localhost:8080`; las pruebas con `curl` se hacen con 
 |---|---|---|
 | Idiomas del operador | todas las pantallas, API | UAT-TRV-001 a UAT-TRV-010 (10) |
 | Portal de clientes en 8 idiomas | `/portal` | UAT-TRV-011 a UAT-TRV-013 (3) |
-| Temas y contraste | perfil → Apariencia | UAT-TRV-014 a UAT-TRV-018 (5) |
+| Temas y contraste | perfil → Apariencia | UAT-TRV-014 a UAT-TRV-018, UAT-TRV-077 a UAT-TRV-078 (7) |
 | Accesibilidad | todas las pantallas | UAT-TRV-019 a UAT-TRV-026 (8) |
 | Diseño estándar | todas las pantallas | UAT-TRV-027 a UAT-TRV-038 (12) |
 | Adaptación a la pantalla | todas las pantallas | UAT-TRV-039 a UAT-TRV-044 (6) |
-| PWA y sin conexión | todas las pantallas | UAT-TRV-045 a UAT-TRV-048 (4) |
+| PWA y sin conexión | todas las pantallas | UAT-TRV-045 a UAT-TRV-048, UAT-TRV-079 (5) |
 | Rendimiento | todas las pantallas, API | UAT-TRV-049 a UAT-TRV-054, UAT-TRV-076 (7) |
 | Errores | `/403`, rutas inexistentes, API | UAT-TRV-055 a UAT-TRV-061 (7) |
 | Aviso de actualización | cabecera | UAT-TRV-062 a UAT-TRV-064 (3) |
@@ -970,4 +970,77 @@ Total: 72 casos.
 - **Esperado:**
   - Todos se guardan; las fechas en blanco salen como «—».
   - Al borrar una fecha, se queda sin fecha.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-077 · Cifras con la coma del idioma
+- **Ruta:** `/profitability`, `/resources`, `/work-dashboard`, `/projects`, `/risk-scores` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** idioma castellano; datos de la demo. PENDIENTE 110.
+- **Pasos:**
+  1. Abrir cada pantalla y mirar márgenes, CPI/SPI, horas y cargas.
+  2. Cambiar el idioma a inglés y repetir.
+- **Esperado:**
+  - En castellano: «35,8 %», «1,00», «12,5h»; nunca «35.8». En inglés, con punto («35.8 %»); en chino, con punto.
+  - Sin dato sale «—», no «NaN» ni «undefined».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-078 · El contador del menú se lee en los seis temas
+- **Ruta:** menú lateral (contador de un grupo) · perfil → Apariencia · **Rol:** admin · **Tipo:** accesibilidad
+- **Precondición:** un grupo del menú con contador. PENDIENTE 111.
+- **Pasos:**
+  1. Elegir los temas slate, midnight, claro, oscuro, freight y alto contraste y mirar el contador en cada uno.
+  2. Mirar también las migas de pan, el pie de la pantalla de entrada y el separador de migas del portal.
+- **Esperado:**
+  - El número del contador se lee en todos (contraste ≥ 4,5:1; antes 1:1 en slate, invisible).
+  - Los separadores y textos de pie se leen igual que el resto del texto secundario.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-079 · Fallo al subir auditorías hechas sin conexión: se avisa
+- **Ruta:** `/audits` (PWA sin conexión) · **Rol:** auditor · **Tipo:** negativo
+- **Precondición:** una auditoría rellenada sin conexión pendiente de subir; el servidor rechaza la subida (p. ej. la auditoría se cerró mientras tanto o el servicio está caído). PENDIENTE 153.
+- **Pasos:**
+  1. Volver a tener red.
+- **Esperado:**
+  - Sale un aviso «N auditorías hechas sin conexión no se han podido subir: siguen guardadas en este navegador…» (inglés y chino también) y el contador de pendientes sigue mostrándolas.
+  - Antes no salía nada y parecía que se habían subido.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Menú por rol y pantallas estrechas (PENDIENTE 143 y 144, 22-12-2026)
+
+### UAT-TRV-080 · Menú lateral corto: «Lo esencial», categorías del rol y «Más»
+- **Ruta:** menú lateral, espacio «Todo», barra ancha (≥ 1280 px) · **Rol:** pm (ana.torres), employee (luis.vega), admin · **Tipo:** funcional
+- **Precondición:** la persona no tiene menú propio («Personalizar menú» → «Restablecer») y su rol no tiene menú por defecto en Configuración › «Menú por defecto».
+- **Pasos:**
+  1. Entrar con cada rol y contar lo que se ve en el menú sin desplegar nada.
+  2. Abrir «Más» y desplegar sus categorías.
+  3. Abrir una pantalla de «Lo esencial» (p. ej. «Proyectos») y después una que solo está dentro de «Más» (p. ej. Service Desk para la pm).
+  4. Buscar con ⌘K una pantalla de «Más» y abrirla.
+- **Esperado:**
+  - Arriba «Lo esencial» con las pantallas del día a día del rol; debajo sus categorías principales y «Más». Como mucho 15 entradas (pm 14, empleado 13, admin 14).
+  - Dentro de «Más» están todas las demás categorías con todas sus pestañas: no falta ninguna pantalla que el rol pudiera abrir antes.
+  - Al abrir una pantalla de «Lo esencial» no se despliega además su categoría; al abrir una de «Más», «Más» se abre solo con su categoría desplegada.
+  - Textos en es/en/zh («Lo esencial», «Más»); ningún identificador técnico.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-081 · El menú corto respeta el menú propio y el del rol
+- **Ruta:** menú lateral → «Personalizar menú»; Configuración › «Menú por defecto» · **Rol:** pm; admin · **Tipo:** funcional
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Como pm, ocultar «Bandeja de entrada» en «Personalizar menú» y subir «Clientes y finanzas» al principio. Pulsar «Hecho».
+  2. Como admin, fijar un menú por defecto para el rol employee con una pestaña oculta; entrar como employee sin menú propio.
+  3. Plegar la barra a iconos (⌘B) y elegir un espacio de trabajo concreto (p. ej. «Proyectos»).
+- **Esperado:**
+  - La pestaña oculta tampoco sale en «Lo esencial»; las categorías principales siguen el orden elegido. Ocultar no quita el acceso (⌘K la abre).
+  - El employee ve el menú por defecto de su rol aplicado igual. Los permisos no cambian.
+  - Con la barra a iconos o un espacio de trabajo concreto se ven todas las categorías como antes (sin «Lo esencial» ni «Más»).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-082 · Pantallas en teléfono (360×740) y anchos de la escala
+- **Ruta:** `/work-dashboard`, `/tasks`, `/time`, `/absences`, `/expenses`, `/projects`, `/service-desk`, `/budgets`, `/chat` · **Rol:** employee y pm · **Tipo:** funcional
+- **Precondición:** navegador con la vista de dispositivo a 360×740 (o un teléfono). Alternativa automática: `python scripts/e2e.py --movil`.
+- **Pasos:**
+  1. Abrir cada pantalla y el menú (botón del menú, primero de la barra).
+  2. Repetir a 768, 1024, 1280 y 1440 px de ancho.
+- **Esperado:**
+  - A 360 px nada se sale por la derecha ni se monta; los formularios van a una columna; el menú es superpuesto con «Lo esencial» arriba.
+  - A 768/1024/1280/1440 px las pantallas se ven igual que antes del cambio (los puntos de corte solo se movieron en anchos intermedios no habituales).
 - **Resultado:** ☐ OK ☐ KO — notas:

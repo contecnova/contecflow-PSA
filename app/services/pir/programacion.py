@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.models.pir import PirRevision
 from app.services.pir.plantillas import config, resolver
+from app.models.project import Project
 
 logger = logging.getLogger("contecflow.pir")
 
@@ -58,12 +59,13 @@ def _obligatoria(db: Session, org, ambito: str, tipo) -> bool:
 
 def al_cambiar_estado_de_cambio(db: Session, change, nuevo: str, usuario=None) -> Optional[PirRevision]:
     """Hook de `change_service._aplicar_estado` (y del despliegue por fases)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.pir import servicio
     nuevo = _valor(nuevo)
     if nuevo not in (_IMPLANTADO,) + _CIERRES:
         return None
 
     def _programar(db, change, nuevo, usuario):
-        from app.services.pir import servicio
         c = config(db, change.organization_id)
         if not _obligatoria(db, change.organization_id, "change", _valor(change.change_type)):
             return None
@@ -81,12 +83,12 @@ def al_cambiar_estado_de_cambio(db: Session, change, nuevo: str, usuario=None) -
 
 def al_completar_hito(db: Session, milestone, usuario=None) -> Optional[PirRevision]:
     """Hook de `milestone_service.complete_milestone`: puesta en marcha (go-live) del proyecto."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.pir import servicio
     if not getattr(milestone, "is_go_live", False):
         return None
 
     def _programar(db, milestone, usuario):
-        from app.models.project import Project
-        from app.services.pir import servicio
         p = db.get(Project, milestone.project_id)
         if p is None:
             return None
@@ -101,8 +103,9 @@ def al_completar_hito(db: Session, milestone, usuario=None) -> Optional[PirRevis
 
 def al_cerrar_proyecto(db: Session, project, usuario=None) -> Optional[PirRevision]:
     """Hook de `project_service.update_and_save_project` al pasar a `completed` o `closed`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.pir import servicio
     def _programar(db, project, usuario):
-        from app.services.pir import servicio
         if config(db, project.organization_id).momento_proyecto not in ("cierre", "ambos"):
             return None
         if not _obligatoria(db, project.organization_id, "project", project.project_type):
@@ -116,8 +119,9 @@ def al_cerrar_proyecto(db: Session, project, usuario=None) -> Optional[PirRevisi
 
 def revisar_vencidas(db: Session, org_id: str) -> dict:
     """Aviso previo y aviso de vencida (una vez cada uno) de las PIR abiertas de la empresa."""
-    from app.core import timeutil
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.pir import servicio
+    from app.core import timeutil  # import tardío: ídem
     c = config(db, org_id)
     hoy = timeutil.today()
     ahora = datetime.now(timezone.utc)
@@ -142,6 +146,7 @@ def revisar_vencidas(db: Session, org_id: str) -> dict:
 
 
 def _gestor_del_origen(db: Session, pir: PirRevision) -> set:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.pir.servicio import _origen
     o = _origen(db, pir)
     if o is None:

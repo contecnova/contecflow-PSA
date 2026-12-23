@@ -25,7 +25,7 @@ Sign in with it. Before you go on, the portal asks you to change it: enter the {
 
 ## Taking your first steps
 
-When you sign in you see {{portal:ps.srv.primeros_pasos}}, a short guide to get everything ready.
+When you sign in you see, below the greeting, {{portal:ps.srv.primeros_pasos}}, a short guide to get everything ready.
 
 1. At each step, press {{portal:ps.srv.ir}} to open that screen.
 2. When you finish, press {{portal:ps.srv.marcar_hecho}}.

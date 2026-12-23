@@ -22,6 +22,18 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.proveedores import serializar as ser
 from app.services.proveedores.tipos import UNIDADES_HORAS, UNIDADES_RECUENTO, UNIDADES_TICKETS
+from app.models.enterprise import SubcontractorAssignment
+from app.models.proveedores import (
+    SupplierContract,
+    SupplierPricingLine,
+    SupplierService,
+    SupplierUsageRecord,
+    SupplierUsageRecord as U,
+)
+from app.services.externos.conciliacion import _esperado
+from app.services.proveedores import servicios as srv
+from app.services.settings_service.por_empresa import jornada_de_empresa
+from sqlalchemy import or_
 
 
 def meses(desde: date, hasta: date) -> float:
@@ -48,7 +60,6 @@ def _solape(a1: Optional[date], a2: Optional[date], desde: date, hasta: date) ->
 # ── Consumo registrado ───────────────────────────────────────────────────────
 
 def listar(db: Session, sub_id: str, contrato_id: Optional[str] = None) -> list:
-    from app.models.proveedores import SupplierUsageRecord as U
     q = db.query(U).filter(U.subcontractor_id == sub_id)
     if contrato_id:
         q = q.filter(U.contract_id == contrato_id)
@@ -56,7 +67,6 @@ def listar(db: Session, sub_id: str, contrato_id: Optional[str] = None) -> list:
 
 
 def _validar(db: Session, sub_id: str, datos: dict) -> dict:
-    from app.models.proveedores import SupplierContract, SupplierPricingLine
     if datos["period_end"] < datos["period_start"]:
         raise error(422, "proveedor_fechas_no_validas")
     if datos.get("contract_id") and not db.query(SupplierContract.id).filter(
@@ -72,7 +82,6 @@ def _validar(db: Session, sub_id: str, datos: dict) -> dict:
 
 
 def registrar(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierUsageRecord
     datos = _validar(db, sub.id, datos)
     u = SupplierUsageRecord(subcontractor_id=sub.id, created_by=actor.id, **datos)
     db.add(u)
@@ -87,7 +96,6 @@ def registrar(db: Session, sub, datos: dict, actor) -> dict:
 
 def _abierto(db: Session, uso_id: str):
     """El consumo, si aún no está en un estado de cuenta cerrado."""
-    from app.models.proveedores import SupplierUsageRecord
     u = db.query(SupplierUsageRecord).filter(SupplierUsageRecord.id == uso_id).first()
     if u is None:
         raise error(404, "no_encontrado", detail="Consumo no encontrado", que="consumo")
@@ -123,9 +131,7 @@ def borrar(db: Session, uso_id: str, actor) -> dict:
 
 
 def _registros(db: Session, contrato, linea, desde: date, hasta: date, unidad: Optional[str] = None) -> list:
-    from sqlalchemy import or_
 
-    from app.models.proveedores import SupplierUsageRecord as U
     q = db.query(U).filter(U.subcontractor_id == contrato.subcontractor_id, U.period_start >= desde,
                            U.period_end <= hasta)
     if linea is not None:
@@ -139,7 +145,6 @@ def _registros(db: Session, contrato, linea, desde: date, hasta: date, unidad: O
 # ── Medicion automatica ──────────────────────────────────────────────────────
 
 def _asignaciones(db: Session, contrato, linea) -> list:
-    from app.models.enterprise import SubcontractorAssignment
     q = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.subcontractor_id == contrato.subcontractor_id,
                                                  SubcontractorAssignment.worker_id.isnot(None))
     if linea.rate_id:
@@ -150,7 +155,6 @@ def _asignaciones(db: Session, contrato, linea) -> list:
 
 
 def horas(db: Session, contrato, linea, desde: date, hasta: date) -> tuple[float, Optional[str], dict]:
-    from app.services.externos.conciliacion import _esperado
     asig = _asignaciones(db, contrato, linea)
     if not asig:
         return 0.0, None, {"assignments": 0}
@@ -170,7 +174,6 @@ def meses_persona(db: Session, contrato, linea, desde: date, hasta: date) -> flo
 
 
 def _servicio_de(db: Session, contrato, linea):
-    from app.models.proveedores import SupplierService
     if linea.service_id:
         return db.get(SupplierService, linea.service_id)
     servicios = db.query(SupplierService).filter(SupplierService.contract_id == contrato.id).all()
@@ -179,8 +182,6 @@ def _servicio_de(db: Session, contrato, linea):
 
 def medir(db: Session, contrato, linea, desde: date, hasta: date, unidad: Optional[str] = None) -> dict:
     """Cantidad de la unidad en el periodo: {quantity, source, detail, project_id, warning}."""
-    from app.services.proveedores import servicios as srv
-    from app.services.settings_service.por_empresa import jornada_de_empresa
     unidad = unidad or linea.unit
     registros = _registros(db, contrato, linea, desde, hasta, unidad)
     if registros and unidad not in UNIDADES_HORAS + UNIDADES_TICKETS:

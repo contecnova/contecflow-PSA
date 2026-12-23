@@ -10,6 +10,12 @@ from app.models.project import Project
 from app.services.ai_chat.context_service import build_tenant_context
 from app.services.ai_chat.tool_execution.politica import buscar_proyecto, proyectos_visibles
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.models.pipeline import ETAPAS_ABIERTAS
+from app.models.user import UserRole
+from app.schemas import ProjectUpdate
+from app.services.gastos_avanzados import totales_por_proyecto
+from app.services.project_service import contar_tareas, scope_projects_query, update_and_save_project
+from datetime import timedelta
 
 
 def _get_project_status(tool_input, db, user, now, is_financial_role):
@@ -17,7 +23,6 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
     p = buscar_proyecto(db, user, pid)
     if not p: return {"error": _msg(db, user, "proyecto_no_encontrado")}
     # Punto 41 (09-12-2026, caso 5): contadas en SQL (antes, las tareas enteras con imputaciones y comentarios).
-    from app.services.project_service import contar_tareas
     c = contar_tareas(db, [p.id], now.date()).get(p.id, {})
     done, overdue_count = c.get("hechas", 0), c.get("vencidas", 0)
     hours = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
@@ -25,10 +30,11 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
         Risk.project_id == p.id, Risk.status.notin_(["closed"])
     ).scalar() or 0
     # D-32 (01-12-2026): el riesgo calculado sale de la fuente única (estado actual + previsión).
+    # import tardío: los tests sustituyen `vigente`
     from app.services.riesgo_de_proyecto import vigente
     try:
         riesgo = vigente(db, p)
-    except Exception:  # noqa: BLE001 - Nexus responde sin el riesgo calculado antes que fallar
+    except Exception:  # Nexus responde sin el riesgo calculado antes que fallar
         logging.getLogger(__name__).debug("_get_project_status: excepcion ignorada", exc_info=True)
         riesgo = {}
     return {
@@ -48,7 +54,6 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
 
 def _search_projects(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: los proyectos que ve el usuario, no toda la empresa.
-    from app.services.project_service import scope_projects_query
     q = scope_projects_query(db.query(Project), db, user)
     if tool_input.get("query"):
         term = f"%{tool_input['query']}%"
@@ -81,8 +86,7 @@ def _get_dashboard_summary(tool_input, db, user, now, is_financial_role):
     # F4 del motor analítico: los totales (proyectos activos, tickets sin cerrar, horas de la
     # semana y pipeline ponderado) son las métricas del catálogo, la misma cifra que BI, cada
     # una con su recibo en `cifras`. El detalle (listas) sigue siendo el contexto operativo.
-    from datetime import timedelta
-    from app.models.pipeline import ETAPAS_ABIERTAS
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.analitica
     from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de, valor_unico
     ctx = build_tenant_context(db, user)
     lunes = (now.date() - timedelta(days=now.weekday())).isoformat()
@@ -119,6 +123,7 @@ def _get_budget_status(tool_input, db, user, now, is_financial_role):
     # F4 del motor analítico (29-11-2026): las horas son la métrica `horas_imputadas` del
     # catálogo por proyecto (la cifra de BI, auditada y con recibo); si el catálogo no la
     # sirve, la suma operativa de siempre y `origen` dice por qué.
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.analitica
     from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de, por_clave
     r, sin_catalogo = (None, None) if not project_ids else cifra_del_catalogo(
         db, user, "horas_imputadas", dimensiones=["proyecto_id"],
@@ -134,7 +139,6 @@ def _get_budget_status(tool_input, db, user, now, is_financial_role):
               .group_by(Imputation.project_id).all()
         }
         origen = sin_catalogo
-    from app.services.gastos_avanzados import totales_por_proyecto
     expenses_by_project = totales_por_proyecto(db, project_ids)
     for p in projects:
         hours = hours_by_project.get(p.id) or 0
@@ -154,9 +158,6 @@ def _get_budget_status(tool_input, db, user, now, is_financial_role):
 def _update_project_status(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: como `PATCH /projects/{id}` (admin o su PM) y por
     # el mismo servicio; antes cambiaba cualquier proyecto de la empresa.
-    from app.models.user import UserRole
-    from app.schemas import ProjectUpdate
-    from app.services.project_service import update_and_save_project
     p = buscar_proyecto(db, user, tool_input.get("project_id", ""))
     if not p: return {"error": _msg(db, user, "proyecto_no_encontrado")}
     if user.role == UserRole.pm and p.pm_id is not None and p.pm_id != user.id:

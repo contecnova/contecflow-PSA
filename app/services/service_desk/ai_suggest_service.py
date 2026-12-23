@@ -6,11 +6,15 @@ from sqlalchemy.orm import Session
 from app.models.service_desk import CannedResponse
 from app.models.user import User
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+from app.core.codigos_de_error import error
+from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+from app.services.service_desk.kb_sugerencias import sugerir
+from app.services.service_desk.scoping import get_scoped_ticket_or_404
+from app.services.traduccion.salida import idioma_del_cliente
 
 
 def _compute_kb_matches(db: Session, query_text: str, current_user=None):
     """Articulos parecidos desde el índice común (F4 del gestor documental), con el permiso de quien pide."""
-    from app.services.service_desk.kb_sugerencias import sugerir
     return sugerir(db, query_text, solo_publico=False, limite=5, user=current_user)
 
 
@@ -23,7 +27,7 @@ def _compute_doc_matches(db: Session, current_user, query_text: str) -> list:
     try:
         from app.services.conocimiento.buscar import buscar_auditado
         return buscar_auditado(db, current_user, (query_text or "")[:1000], canal="service_desk", limite=5)["items"]
-    except Exception:  # noqa: BLE001
+    except Exception:
         db.rollback()
         logging.getLogger(__name__).debug("sugerencia: sin documentos del índice", exc_info=True)
         return []
@@ -31,7 +35,6 @@ def _compute_doc_matches(db: Session, current_user, query_text: str) -> list:
 
 def _para_el_prompt(db: Session, doc_matches: list) -> list:
     """D6: al proveedor de IA (que puede ser externo) solo van los extractos hasta el tope de la empresa."""
-    from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
     tope = tope_ia_externa(db, (getattr(db, "info", None) or {}).get("organization_id"))
     return [d for d in doc_matches if d.get("extracto") and not (
         d.get("clasificacion") in CLASIFICACIONES and por_encima(d["clasificacion"], tope))]
@@ -62,12 +65,10 @@ def _compute_canned_matches(db: Session, query_text: str):
 def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[dict], current_user: User) -> dict:
     # Con el acotado de tickets: sin el, un empleado leia por aqui el
     # contenido de un ticket que no puede abrir.
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
     ticket = get_scoped_ticket_or_404(db, current_user, ticket_id)
     # PENDIENTE 7b: el solicitante tiene limitado (o no consintió) el tratamiento con IA.
     from app.services import rgpd_tratamiento as rt
     if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/sugerencia-ticket", current_user):
-        from app.core.codigos_de_error import error
         raise error(422, "rgpd_ia_excluida")
 
     # PENDIENTE 54: la clasificación del ticket (y de su proyecto) decide si sale a la IA externa (regla D6).
@@ -97,8 +98,8 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
     # 18-11-2026: la respuesta va en el idioma del cliente (contacto, portal o
     # detectado), luego el del ticket y, si no, el de la empresa; antes, siempre
     # en castellano.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, instruccion_de_idioma
-    from app.services.traduccion.salida import idioma_del_cliente
     try:
         idioma_cliente = idioma_del_cliente(db, ticket=ticket)[0]
     except Exception:

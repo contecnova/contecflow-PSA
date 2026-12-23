@@ -3,7 +3,8 @@
 Parte de `app.services.portal_conversation_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
-from datetime import datetime, timezone
+from datetime import datetime
+from app.core.timeutil import utcnow_aware as _utcnow_aware
 from app.core.timeutil import utcnow
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
@@ -22,13 +23,14 @@ from app.models.user import User
 from app.services.notifications import notify_user
 import logging
 from app.core.codigos_de_error import ErrorConCodigo
+from sqlalchemy.orm import selectinload
 
 
 logger = logging.getLogger("app.services.portal_conversation_service")
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+# PENDIENTE 146: un único reloj (app/core/timeutil.py); el nombre local se conserva por compatibilidad.
+_now = _utcnow_aware
 
 
 def _is_past(dt: Optional[datetime]) -> bool:
@@ -71,6 +73,7 @@ def _audit(db: Session, conversation: PortalConversation, action_type: str, *, a
     cliente que actuo (solo su id: dato seudonimo, sin nombre) y el detalle. El
     historico se copio en la migracion 229.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     nombre = None
     if actor_user_id:
@@ -160,7 +163,6 @@ def _get_client_conversation(conversation_id: str, current_client: ClientUser, d
 
 def _conversacion_ligera(db: Session, conversation_id: str) -> Optional[PortalConversation]:
     """La conversación con sus participantes, sin mensajes (avisos en vivo, llamadas, adjuntos)."""
-    from sqlalchemy.orm import selectinload
     return db.query(PortalConversation).options(
         selectinload(PortalConversation.participants),
         joinedload(PortalConversation.policy),
@@ -261,6 +263,7 @@ def _equipo_participa(db: Session, conversation: PortalConversation, current_use
         return True
     if conversation.created_by_user_id == current_user.id:
         return True
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     return bool(getattr(current_user, "is_superadmin", False)) or tiene(db, current_user, "org.administrar")
 

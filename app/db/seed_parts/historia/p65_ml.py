@@ -38,6 +38,7 @@ from sqlalchemy import text
 
 from app.db.seed_parts.historia._util_b import M
 from app.db.seed_parts.historia._util_c import RecuentoC, cargar_base
+from app.models.project import Project
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,7 @@ class _Fases:
         try:
             with self.db.begin_nested():
                 res = fn(*a, **k)
-        except Exception as exc:  # noqa: BLE001 — se informa y se sigue con la siguiente fase
+        except Exception as exc:  # se informa y se sigue con la siguiente fase
             logger.debug("siembra p65_ml: excepción tolerada", exc_info=True)
             self.fallos.append(f"{nombre}: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}")
             print(f"    p65.{nombre}: FALLÓ ({self.fallos[-1]})")
@@ -141,6 +142,7 @@ def sembrar(db, ctx) -> dict[str, int]:
 
 # ── 1. Catálogo de la analítica (lo siembra el propio servicio) ───────────────
 def _catalogo_analitica(db, ctx):
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.analitica.catalogo.semilla import sincronizar_empresa
     hay = db.execute(text("SELECT count(*) FROM analitica_entidades WHERE organization_id = :o"),
                      {"o": ctx.org_id}).scalar()
@@ -154,6 +156,8 @@ VECINA = {"critical": "high", "high": "medium", "medium": "low", "low": "medium"
 
 
 def _predicciones_tickets(db, ctx, r, q):
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.predictive_analytics_service import recompute_predictive_baselines
     rng = ctx.rng
     desde = ctx.hoy - timedelta(days=730)
     filas = q("SELECT id, priority, ticket_type, support_level, resolution_minutes, created_at, status "
@@ -181,14 +185,13 @@ def _predicciones_tickets(db, ctx, r, q):
     db.execute(text("UPDATE sd_tickets SET predicted_resolution_minutes = :p, predicted_severity = :s, "
                     "escalation_risk_score = :e, prediction_generated_at = :g WHERE id = :i"), cambios)
     r.sumar("sd_tickets_con_prediccion", len(cambios))
-    from app.services.service_desk.predictive_analytics_service import recompute_predictive_baselines
     recompute_predictive_baselines(db, organization_id=ctx.org_id)
     try:
         from app.services.predictive_retraining_service import evaluate_itsm_model_health
         salud = evaluate_itsm_model_health(db, organization_id=ctx.org_id)
         print(f"    p65: evaluación ITSM = {salud.get('status')} (evaluados {salud.get('evaluated_resolution')}, "
               f"MAE {salud.get('mae_minutes')} min, acierto de severidad {salud.get('severity_accuracy')})")
-    except Exception as exc:  # noqa: BLE001 — solo informativo
+    except Exception as exc:  # solo informativo
         logger.debug("siembra p65_ml: excepción tolerada", exc_info=True)
         print(f"    p65: evaluación ITSM no disponible ({type(exc).__name__})")
 
@@ -589,7 +592,6 @@ def _modelo_sobrecoste(db, ctx, r, q, base):
 
 
 def _riesgo_vigente(db, ctx, q):
-    from app.models.project import Project
     from app.services import riesgo_de_proyecto
     hechos = 0
     for (pid,) in q("SELECT id FROM projects WHERE organization_id = :o AND status IN ('active', 'on_hold')"):
@@ -598,7 +600,7 @@ def _riesgo_vigente(db, ctx, q):
             with db.begin_nested():
                 riesgo_de_proyecto.vigente(db, proyecto, refrescar=True, confirmar=False)
                 hechos += 1
-        except Exception as exc:  # noqa: BLE001 — un proyecto sin datos no impide el resto
+        except Exception as exc:  # un proyecto sin datos no impide el resto
             logger.debug("siembra p65_ml: excepción tolerada", exc_info=True)
             print(f"    p65: riesgo de {proyecto.code} no calculado ({type(exc).__name__})")
     print(f"    p65: riesgo vigente calculado en {hechos} proyectos")

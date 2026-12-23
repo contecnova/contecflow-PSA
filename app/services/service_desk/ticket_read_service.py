@@ -20,6 +20,12 @@ from app.services.service_desk.dynamic_ticket_fields_service import (
 import logging
 from app.core.codigos_de_error import error as error_con_codigo
 from app.services.textos_de_salida import texto
+from app.core.archivo import filtrar as filtrar_archivo
+from app.services.service_desk.fulfillment_service import estado_de_las_tareas
+from app.services.service_desk.incident_intelligence_service import score_auto_resolution
+from app.services.textos_guardados import pintar
+from app.services.traduccion.mensajes import idioma_de_usuario
+from app.services.traduccion.textos_del_sistema import comentarios_en_idioma
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +39,6 @@ def pintar_historial(payload: dict, idioma: Optional[str]) -> dict:
     guardado. Las columnas internas (`new_value_key`, `new_value_params`) no
     salen.
     """
-    from app.services.textos_guardados import pintar
     for h in payload.get("history") or []:
         clave = h.pop("new_value_key", None)
         datos = h.pop("new_value_params", None)
@@ -62,7 +67,6 @@ def list_tickets_payload(
     desde: Optional[datetime] = None,
     hasta: Optional[datetime] = None,
 ) -> dict:
-    from app.core.archivo import filtrar as filtrar_archivo
     query = build_ticket_list_query(
         db=db,
         current_user=current_user,
@@ -176,6 +180,7 @@ def my_queue_prioritized_payload(db: Session, current_user: User, ticket_out) ->
 
     # Peso del riesgo de SLA frente al valor de negocio (ajuste por empresa,
     # `SD_QUEUE_SLA_RISK_WEIGHT`; antes 0,65 fijo en el codigo).
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     peso_sla = get_runtime_float(db, "SD_QUEUE_SLA_RISK_WEIGHT", getattr(current_user, "organization_id", None))
     peso_sla = min(1.0, max(0.0, float(peso_sla if peso_sla is not None else 0.65)))
@@ -233,6 +238,7 @@ def client_ticket_detail_payload(db: Session, client_id: str, ticket_id: str, ti
     if not ticket:
         raise error_con_codigo(404, "ticket_no_encontrado")
 
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return pintar_historial({
         **ticket_out(ticket, include_comments=True),
@@ -298,8 +304,6 @@ def ticket_detail_payload(db: Session, current_user: User, ticket_id: str, ticke
     # 16-11-2026: los comentarios automaticos (plantillas de
     # `textos_del_sistema.COMENTARIOS`) en el idioma del operador que mira (sus
     # preferencias o el de la empresa), no en el que se guardaron.
-    from app.services.traduccion.mensajes import idioma_de_usuario
-    from app.services.traduccion.textos_del_sistema import comentarios_en_idioma
     comentarios_en_idioma(payload, ticket, idioma_de_usuario(db, current_user))
     # Migracion 192: los textos del sistema del historial, tambien en su idioma.
     pintar_historial(payload, idioma_de_usuario(db, current_user))
@@ -350,6 +354,7 @@ def candidatos_de_asignacion(
     db: Session, current_user: User, ticket_id: str
 ) -> dict:
     """Los agentes del grupo del ticket, ordenados por su score."""
+    # import tardío: los tests sustituyen `get_routing_candidates`
     from app.services.service_desk.ml_routing_service import get_routing_candidates
 
     ticket = get_scoped_ticket_or_404(db, current_user, ticket_id)
@@ -379,9 +384,7 @@ def explicacion_de_decision_de_ia(
     cambia es que ahora un ticket de otro cliente responde lo mismo que uno que
     no existe.
     """
-    from app.services.service_desk.incident_intelligence_service import (
-        score_auto_resolution,
-    )
+    # import tardío: los tests sustituyen `get_routing_candidates`
     from app.services.service_desk.ml_routing_service import get_routing_candidates
 
     ticket = (
@@ -424,5 +427,4 @@ def _plan_de_tareas(db: Session, ticket: Ticket) -> list[dict]:
     """Las tareas del servicio de la peticion y su estado (mejoras de mercado 16-11-2026)."""
     if not ticket.service_item_id or ticket.source == "fulfillment":
         return []
-    from app.services.service_desk.fulfillment_service import estado_de_las_tareas
     return estado_de_las_tareas(db, ticket)

@@ -34,6 +34,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.outbound_url import es_fallo_de_confianza_tls
 
 #: Modos de descarga del código (por empresa y, si se quiere, por repositorio).
 MODOS_DE_DESCARGA = ("archive", "partial_clone")
@@ -79,6 +80,7 @@ def _fijar_ip(url: str, protocolos: tuple[str, ...]) -> Optional[str]:
         raise _error("ticket_pr_git_clonado", paso="url")
     if p.scheme not in ("http", "https"):
         return None                          # `file` (solo tests)
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url, validar_host_saliente
     validate_outbound_url(url, field="git_url")
     ips = validar_host_saliente(p.hostname or "", field="git_url")
@@ -117,13 +119,12 @@ def _git(git_bin: str, args: list[str], cwd: str, env: dict, hasta: float, paso:
     except subprocess.TimeoutExpired:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except ProcessLookupError:  # motivo: proceso ya terminado: objetivo cumplido
             pass
         proc.communicate()
         raise _error("ticket_pr_git_clonado_tiempo", segundos=timeout_s) from None
     if proc.returncode != 0:
         # El mensaje de git no sale: puede llevar la URL interna; solo el paso y el código.
-        from app.core.outbound_url import es_fallo_de_confianza_tls
         if es_fallo_de_confianza_tls(err or b""):
             raise _error("ticket_pr_tls_no_confiable", paso=f"git {paso}")
         raise _error("ticket_pr_git_clonado", paso=f"{paso} ({proc.returncode})")

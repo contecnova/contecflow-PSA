@@ -37,6 +37,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import LargeBinary, String, Text, or_
+import app.models  # noqa: F401 (registra todos los modelos)
+from app.db.base import Base
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +99,6 @@ def tiene_datos_personales(tabla) -> bool:
 
 def modelos_de_la_copia() -> dict[str, type]:
     """Tabla → clase de los modelos que recorre la copia genérica."""
-    import app.models  # noqa: F401 - registra todos los modelos
-    from app.db.base import Base
     salida: dict[str, type] = {}
     for m in Base.registry.mappers:
         tabla = getattr(m.class_, "__table__", None)
@@ -129,7 +129,7 @@ def _clave(Modelo, columna):
     """Nombre del atributo ORM de una columna (puede no ser el de la columna: `metadata_`)."""
     try:
         return Modelo.__mapper__.get_property_by_column(columna).key
-    except Exception:  # noqa: BLE001 - columna sin atributo mapeado
+    except Exception:  # columna sin atributo mapeado
         logger.debug("_clave: excepcion ignorada", exc_info=True)
         return None
 
@@ -175,7 +175,7 @@ def copia_generica(db, user, *, tope: int = TOPE_POR_TABLA) -> dict:
         try:
             with db.begin_nested():
                 filas = db.query(Modelo).filter(or_(*condiciones)).limit(tope + 1).all()
-        except Exception:  # noqa: BLE001 - se informa en la copia; no rompe la solicitud
+        except Exception:  # se informa en la copia; no rompe la solicitud
             logger.warning("copia RGPD genérica: no se pudo leer %s", nombre, exc_info=True)
             fallidas.append(nombre)
             continue

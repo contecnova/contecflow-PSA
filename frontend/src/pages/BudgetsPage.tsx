@@ -17,6 +17,7 @@ import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { extractErr, fmtMonth } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import FichaDePresupuesto, { colorDeEstado } from '../components/presupuestos/FichaDePresupuesto'
@@ -41,7 +42,7 @@ export default function BudgetsPage() {
   const [nuevo, setNuevo] = useState(false)
   const [vista, setVista] = useState('presupuestos')
   // En estrecho, una fila compacta: ocho columnas escondían el plan y el real tras un desplazamiento.
-  const estrecho = useMediaQuery('(max-width: 760px)')
+  const estrecho = useMediaQuery(hasta('movilGrande'))
   const lista = useQuery({ queryKey: ['presupuestos', 'lista', year, ambito], queryFn: () => presupuestosApi.listar({ year, ambito: ambito || undefined }) })
   const resumen = useQuery({ queryKey: ['presupuestos', 'resumen', year], queryFn: () => presupuestosApi.resumen(year) })
   const todos = useQuery({ queryKey: ['presupuestos', 'nombres'], queryFn: () => presupuestosApi.nombres() })

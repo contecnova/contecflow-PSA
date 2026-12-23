@@ -37,6 +37,7 @@ def submit_ticket_csat(
     ticket.csat_comment = comment
     if ticket.status == "resolved":
         # PENDIENTE 55 [A2]: por la máquina de estados (historial y auditoría encadenada).
+        # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
         from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
         cambiar_estado_por_automatismo(db, ticket, TicketStatus.closed.value, origen="encuesta_csat")
 

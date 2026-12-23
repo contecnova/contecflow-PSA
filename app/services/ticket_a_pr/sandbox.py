@@ -53,6 +53,14 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Optional
+import io
+import json as _json
+import re
+import tarfile
+from app.core.outbound_url import _hosts_privados_permitidos
+from app.services.ticket_a_pr.config import RANGOS
+from datetime import datetime
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -205,7 +213,6 @@ def salud() -> dict:
     agente que hay ahora y si la imagen del proxy y la del ayudante están. `ok` = responde y,
     si se exige dedicado, lo es. Nunca devuelve rutas de certificados ni direcciones.
     """
-    import json as _json
     s = _settings()
     dedicado = es_dedicado()
     exigido = bool(getattr(s, "TICKET_PR_DOCKER_HOST_REQUIRED", False))
@@ -252,7 +259,6 @@ def descargar_imagen(imagen: str, timeout: float = 600) -> bool:
 
 def _proxy_superior(url: str) -> Optional[tuple[str, int]]:
     """(host, puerto) de `TICKET_PR_UPSTREAM_PROXY` (`http://host:puerto`); `None` si está vacío."""
-    from urllib.parse import urlparse
     if not (url or "").strip():
         return None
     p = urlparse(url if "://" in url else f"http://{url}")
@@ -409,8 +415,6 @@ def leer_ca(ruta: str) -> bytes:
 
 
 def _tar_de_un_fichero(nombre: str, datos: bytes) -> bytes:
-    import io
-    import tarfile
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
         info = tarfile.TarInfo(nombre)
@@ -421,8 +425,6 @@ def _tar_de_un_fichero(nombre: str, datos: bytes) -> bytes:
 
 def _edad_min(creado: str, ahora: float) -> Optional[float]:
     """Minutos desde `creado` (RFC 3339 de `inspect`, con nanosegundos); `None` si no se entiende."""
-    import re
-    from datetime import datetime
     m = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)?", (creado or "").strip())
     if not m:
         return None
@@ -435,7 +437,6 @@ def limpiar_huerfanos(max_edad_min: Optional[int] = None) -> dict:
     """Borra contenedores, redes y volúmenes del agente (etiqueta `ETIQUETA`) más viejos que
     `max_edad_min` (por defecto `TICKET_PR_ORPHAN_MAX_AGE_MIN`, nunca menos que el BUILD más largo
     admitido): lo que dejó un worker caído a mitad. Devuelve cuántos de cada uno."""
-    from app.services.ticket_a_pr.config import RANGOS
     minimo = int(RANGOS["build_timeout_min"][1]) + 5
     limite = max(int(max_edad_min if max_edad_min is not None
                      else getattr(_settings(), "TICKET_PR_ORPHAN_MAX_AGE_MIN", 300)), minimo)
@@ -465,7 +466,7 @@ def limpiar_huerfanos_si_hay_docker() -> Optional[dict]:
     PENDIENTE 62): el worker solo envuelve servicios y no traga errores."""
     try:
         return limpiar_huerfanos() if disponible()[0] else None
-    except Exception:   # noqa: BLE001 — la limpieza no para la sincronización
+    except Exception:  # la limpieza no para la sincronización
         logger.warning("ticket_pr: limpieza de restos del agente fallida", exc_info=True)
         return None
 
@@ -479,7 +480,7 @@ def _fichero_de_entorno(entorno: dict[str, str]) -> Optional[str]:
     try:
         os.chmod(ruta, 0o600)
     except OSError:
-        logger.debug("ticket_pr: chmod del fichero de entorno", exc_info=True)
+        logger.warning("ticket_pr: no se pudo restringir los permisos del fichero de entorno (secretos)", exc_info=True)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         for k, v in entorno.items():
             f.write(f"{k}={str(v).replace(chr(10), ' ')}\n")
@@ -491,7 +492,7 @@ def _borrar(ruta: Optional[str]) -> None:
         try:
             os.remove(ruta)
         except OSError:
-            logger.debug("ticket_pr: no se pudo borrar %s", ruta, exc_info=True)
+            logger.warning("ticket_pr: no se pudo borrar el fichero de entorno (secretos) %s", ruta, exc_info=True)
 
 
 def _exigir(r: subprocess.CompletedProcess, paso: str) -> None:
@@ -510,7 +511,6 @@ def ejecutar(pedido: Pedido) -> Resultado:
     ruta_ca = str(getattr(s, "TICKET_PR_EXTRA_CA_FILE", "") or "").strip()
     ca = leer_ca(ruta_ca) if ruta_ca and pedido.hosts_permitidos else None
     superior = _proxy_superior(str(getattr(s, "TICKET_PR_UPSTREAM_PROXY", "") or ""))
-    from app.core.outbound_url import _hosts_privados_permitidos
     inicio = time.monotonic()
     try:
         red, volumen, relleno = ordenes_de_preparacion(nombres, helper)

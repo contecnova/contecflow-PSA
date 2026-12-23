@@ -18,10 +18,12 @@ from __future__ import annotations
 from datetime import date
 
 from ._registro import register_metric
+from app.services.auditorias.lpa import cobertura_de, nc_repetidas_de
+from app.services.auditorias.planificacion import cumplimiento_de
+from app.services.textos_de_salida import texto
 
 def _aviso_empresa() -> dict:
     """Aviso en el idioma de la petición (30-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto
     return {"aviso": texto("metricas.cifra_de_empresa")}
 
 
@@ -39,7 +41,6 @@ def metric_auditorias_cumplimiento_plan(db, d_from: date, d_to: date, top_n: int
     """% del plan de auditorías hecho a tiempo en el periodo (la cifra de la pestaña Planificación › Cumplimiento)."""
     if project_ids is not None:
         return [], _aviso_empresa()
-    from app.services.auditorias.planificacion import cumplimiento_de
     r = cumplimiento_de(db, _org(db, kwargs), d_from, d_to, agrupar="tipo")
     total = r["total"]
     return _fila("cumplimiento_plan", total["cumplimiento"]), {
@@ -52,7 +53,6 @@ def metric_auditorias_nc_repetidas(db, d_from: date, d_to: date, top_n: int, pro
     """No conformidades repetidas: la misma pregunta fallada en dos o más auditorías del mismo ámbito."""
     if project_ids is not None:
         return [], _aviso_empresa()
-    from app.services.auditorias.lpa import nc_repetidas_de
     return _fila("nc_repetidas", nc_repetidas_de(db, _org(db, kwargs), d_from, d_to)), {"chart_type": "kpi"}
 
 
@@ -61,7 +61,6 @@ def metric_auditorias_lpa_por_capa(db, d_from: date, d_to: date, top_n: int, pro
     """Cumplimiento del plan LPA por capa (nivel): una fila por nivel con su nombre."""
     if project_ids is not None:
         return [], _aviso_empresa()
-    from app.services.auditorias.lpa import cobertura_de
     r = cobertura_de(db, _org(db, kwargs), d_from, d_to)
     filas = []
     for n in r["niveles"][: max(1, int(top_n or 50))]:

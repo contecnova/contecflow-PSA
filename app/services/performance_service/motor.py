@@ -34,6 +34,10 @@ from sqlalchemy.orm import Session
 
 from app.models.formularios import FrmPlantilla, FrmPregunta, FrmVersion
 from app.services.formularios import adaptadores, modulos
+from app.core.codigos_de_error import error
+from app.models.performance import ReviewCycle, ReviewCycleStatus
+from app.services.formularios import esquema
+from sqlalchemy.orm import object_session
 
 #: Tipos del motor que admite el cuestionario de un ciclo (el constructor común solo ofrece estos) y la
 #: clase del módulo que les corresponde (la escala, según su clase anterior o su máximo).
@@ -63,6 +67,7 @@ class PreguntaDeCiclo:
 
 
 def _idioma(db: Session, ciclo) -> str:
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma
     return idioma(db, org_id=getattr(ciclo, "organization_id", None)) or IDIOMA_DE_RESPALDO
 
@@ -85,7 +90,6 @@ def version(db: Session, ciclo, *, para_editar: bool = False) -> Optional[FrmVer
         actual = modulos.vigente(db, p)
         v = modulos._nueva_version(db, p, None)
         if actual is not None:
-            from app.services.formularios import esquema
             esquema.copiar(db, actual, v)
     return v or modulos.vigente(db, p)
 
@@ -148,7 +152,6 @@ def preguntas_por_ciclo(db: Session, ciclos: Iterable) -> dict:
 
 def pregunta_por_id(db: Session, org: Optional[str], pregunta_id: str):
     """(fila del motor, ciclo) de una pregunta de cuestionario de desempeño de la empresa, o (None, None)."""
-    from app.models.performance import ReviewCycle
     fila = db.query(FrmPregunta).filter(FrmPregunta.id == pregunta_id, FrmPregunta.organization_id == org).first()
     if fila is None or not fila.version_id:
         return None, None
@@ -161,7 +164,6 @@ def pregunta_por_id(db: Session, org: Optional[str], pregunta_id: str):
 
 
 def a_pregunta(fila: FrmPregunta, ciclo) -> PreguntaDeCiclo:
-    from sqlalchemy.orm import object_session
     db = object_session(fila)
     return _de_filas(ciclo.id, [fila], _idioma(db, ciclo) if db is not None else None)[0]
 
@@ -171,6 +173,7 @@ def escribir_pregunta(db: Session, ciclo, datos: dict, fila: Optional[FrmPregunt
     """Crea o pone al día una pregunta en el BORRADOR del ciclo con los campos de siempre."""
     v = version(db, ciclo, para_editar=True)
     s = modulos.seccion_unica(db, v, SECCION, dict(adaptadores.SECCIONES["desempeno"]))
+    # import tardío: los tests sustituyen `idioma`
     from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma
     lengua = idioma(db, org_id=ciclo.organization_id) or IDIOMA_DE_RESPALDO
     actual = adaptadores.desempeno_desde_pregunta(
@@ -231,7 +234,6 @@ def activar(db: Session, ciclo, usuario_id: Optional[str] = None) -> None:
 def formulario(db: Session, ciclo) -> dict:
     """El cuestionario del ciclo para el constructor común: `{version_id, version, estado, editable, definicion}`.
     Editable solo con el ciclo en borrador (activo o cerrado = congelado)."""
-    from app.models.performance import ReviewCycleStatus
     v = version(db, ciclo)
     return {"version_id": v.id if v is not None else None, "version": v.numero if v is not None else None,
             "estado": v.estado if v is not None else None,
@@ -256,8 +258,6 @@ def guardar_formulario(db: Session, ciclo, preguntas_: list, usuario_id: Optiona
     """Escribe todo el cuestionario del ciclo desde el constructor común (en su borrador). Quien llama ha
     comprobado que el ciclo está en borrador. Las preguntas que traen `id` de una pregunta del borrador
     la conservan (mismo id: las respuestas ya dadas siguen casando); las que faltan se quitan."""
-    from app.core.codigos_de_error import error
-    from app.services.formularios import esquema
     if not isinstance(preguntas_, list):
         raise error(422, "frm_contenido_no_valido", motivo="preguntas", donde=SECCION)
     limpia = esquema.normalizar({"secciones": [{"clave": SECCION, "titulos": dict(adaptadores.SECCIONES["desempeno"]),
@@ -304,7 +304,6 @@ def guardar_formulario(db: Session, ciclo, preguntas_: list, usuario_id: Optiona
 
 def _definicion(db: Session, ciclo_id: str, cache: dict) -> dict:
     if ciclo_id not in cache:
-        from app.models.performance import ReviewCycle
         c = db.get(ReviewCycle, ciclo_id)
         cache[ciclo_id] = modulos.definicion(db, version(db, c)) if c is not None else {"secciones": []}
     return cache[ciclo_id]
@@ -354,7 +353,6 @@ def resultado_de(db: Session, evaluacion) -> Optional[dict]:
 def guardar_respuestas(db: Session, evaluacion, answers: dict, usuario_id: Optional[str] = None,
                        estado: Optional[str] = None):
     """Mezcla `answers` (forma de siempre) con lo guardado y lo evalúa con la evaluación común."""
-    from app.models.performance import ReviewCycle
     ciclo = db.get(ReviewCycle, evaluacion.cycle_id)
     v = version(db, ciclo) if ciclo is not None else None
     d = modulos.definicion(db, v)

@@ -9,6 +9,10 @@ import json
 import logging
 from difflib import SequenceMatcher
 from typing import Any
+import uuid
+from app.core.encryption import decrypt_value
+from app.models.cmdb import CMDBAgentRegistration
+from app.services.integration_credentials_service import CONEXION_CMDB_DISCOVERY, guardar_secreto_de_conexion
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +30,7 @@ def load_config(provider) -> dict[str, Any]:
     # Mejoras de mercado 16-11-2026: la configuracion (con credenciales) se
     # guarda cifrada. D-16 resto completo (01-12-2026, migración 258): en el almacén
     # común (`conexion.cmdb_discovery`/`config`); `config_json` la lee de ahí, cifrada.
-    if raw.startswith(("v1:", "v2:", "kms:")) or not raw.lstrip().startswith("{"):
-        from app.core.encryption import decrypt_value
+    if raw.startswith(("v1:", "v2:", "v3:", "kms:")) or not raw.lstrip().startswith("{"):
         raw = decrypt_value(raw) or "{}"
     try:
         return json.loads(raw)
@@ -42,9 +45,6 @@ def guardar_config(db, provider, config: dict | None, *, actor_id=None) -> None:
     cifrado para la columna `config_json`, que ya no existe. Mismo cifrado (`encrypt_value`),
     rotación de clave común y auditoría del cambio (`guardar_secreto_de_conexion`).
     """
-    import uuid
-    from app.services.integration_credentials_service import (CONEXION_CMDB_DISCOVERY,
-                                                              guardar_secreto_de_conexion)
     if not provider.id:
         provider.id = str(uuid.uuid4())
     guardar_secreto_de_conexion(db, proveedor=CONEXION_CMDB_DISCOVERY, conexion_id=provider.id, clave="config",
@@ -114,7 +114,6 @@ def resolve_agent_by_token(db, raw_token: str):
 
     Returns the registration object or None if token is invalid/revoked.
     """
-    from app.models.cmdb import CMDBAgentRegistration
 
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
     return (
@@ -137,6 +136,7 @@ def normalize_agent_payload(payload: dict, agent_id: str) -> dict:
         services: [str],
         tags: {k: v},
     """
+    # import tardío: ciclo con app.services.cmdb.utils
     from app.services.cmdb.utils import utcnow, AGENT_CI_TYPE_MAP, PROVIDER_AGENT
 
     os_type = (payload.get("os_type") or "").lower()
@@ -248,7 +248,7 @@ def snmp_get_interfaces(ip: str, port: int, auth_data, engine) -> list[dict]:
                     interfaces[idx] = {"ifIndex": idx}
                 interfaces[idx][field] = val_str
 
-    except Exception as exc:
+    except Exception as exc:  # motivo: tabla SNMP no legible: se sigue con lo obtenido
         logger.debug("SNMP ifTable walk %s: %s", ip, exc)
 
     return list(interfaces.values())

@@ -32,6 +32,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
+import yaml
+from sqlalchemy import create_engine, inspect, text
 
 DIR_SEMILLA = Path(__file__).resolve().parents[3] / "data" / "analitica"
 PREFIJO_VISTA = "ana_v_"
@@ -49,7 +51,6 @@ def _leer(nombre: str) -> dict:
     """La semilla leída una vez por proceso. PENDIENTE 78 (13-12-2026): con el cargador en C de libyaml si está
     (`CSafeLoader`, las mismas reglas que `safe_load`): la primera consulta de analítica de cada worker tardaba
     ~0,8 s solo en leer esta semilla con el cargador en Python."""
-    import yaml
     cargador = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     with open(DIR_SEMILLA / f"{nombre}.yaml", encoding="utf-8") as f:
         return yaml.load(f, Loader=cargador) or {}  # noqa: S506 - cargador seguro (Safe), en C si está
@@ -163,7 +164,6 @@ def sentencias_del_rol(miembros: list[str], datos: Optional[dict] = None) -> lis
 
 def aplicar(conexion, datos: Optional[dict] = None) -> int:
     """(Re)crea las vistas y, en Postgres, el rol. Devuelve cuántas vistas. No confirma."""
-    from sqlalchemy import inspect, text
     dialecto = conexion.dialect.name
     # F6 de Auditorías: solo las entidades cuyas tablas ya existen (la 215 corre antes que las tablas de la 225).
     datos = solo_con_tablas(datos or semilla("entidades"), set(inspect(conexion).get_table_names()))
@@ -177,21 +177,20 @@ def aplicar(conexion, datos: Optional[dict] = None) -> int:
             from app.core.config import settings
             if (settings.APP_DB_USER or "").strip():
                 miembros.append(settings.APP_DB_USER.strip())
-        except Exception:  # noqa: BLE001  la migración también corre sin la app configurada
+        except Exception:  # la migración también corre sin la app configurada
             logging.getLogger(__name__).debug("aplicar: excepcion ignorada", exc_info=True)
         for sentencia in sentencias_del_rol(miembros, datos):
             punto = conexion.begin_nested()
             try:
                 conexion.execute(text(sentencia))
                 punto.commit()
-            except Exception:  # noqa: BLE001  sin permiso para roles: se sigue con las otras capas
+            except Exception:  # sin permiso para roles: se sigue con las otras capas
                 logging.getLogger(__name__).warning("aplicar: excepcion ignorada", exc_info=True)
                 punto.rollback()
     return n
 
 
 def main() -> int:
-    from sqlalchemy import create_engine
     from app.core.config import settings
     motor = create_engine(settings.DATABASE_MIGRATIONS_URL or settings.DATABASE_URL)
     with motor.begin() as conexion:

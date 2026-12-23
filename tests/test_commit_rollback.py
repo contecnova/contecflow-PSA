@@ -283,7 +283,7 @@ class TestGuardiaDeAutoResolucion:
         cerrojo.release()
 
     def test_EL_HALLAZGO_el_error_real_no_queda_tapado(
-            self, client, admin_token, db, monkeypatch):
+            self, client, admin_token, db, monkeypatch, caplog):
         """El defecto, por su efecto observable.
 
         Antes el `except` escribia el registro sobre una sesion posiblemente
@@ -302,10 +302,12 @@ class TestGuardiaDeAutoResolucion:
         res = self._correr(client, admin_token, run_async=False, limit=5)
         assert res.status_code == 500
 
+        # PENDIENTE 112 (22-12-2026): el estado (que ve el panel) lleva el texto del catálogo con su código, no el
+        # texto crudo de la excepción; el error real va al registro de la aplicación, que es donde no se pierde.
         estado = self._estado(db)
-        assert estado.get("error") == "EL-ERROR-DE-VERDAD", (
-            "el registro no lleva el error real, lleva: %r" % estado.get("error")
-        )
+        assert estado.get("status") == "failed" and estado.get("code") == "error_interno", estado
+        assert "EL-ERROR-DE-VERDAD" not in str(estado)
+        assert "EL-ERROR-DE-VERDAD" in caplog.text, "el error real no ha llegado al registro"
 
     def test_tras_un_fallo_el_panel_no_se_queda_diciendo_running(
             self, client, admin_token, db, monkeypatch):

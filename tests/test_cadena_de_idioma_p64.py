@@ -134,5 +134,6 @@ def test_frontend_una_constante_y_la_cadena():
     assert "eslabones.elegido, ...navegador, eslabones.empresa, eslabones.instalacion" in cadena
     prefs = (FRONT / "hooks" / "useUserPreferences.ts").read_text(encoding="utf-8")
     assert "idiomaDeOperador({ elegido: prefs.language, empresa: prefs.idioma_de_la_empresa" in prefs
-    portal = (FRONT / "i18n" / "portalTranslations.ts").read_text(encoding="utf-8")
+    # PENDIENTE 131 (22-12-2026): la cadena del portal vive en `portalIdiomas.ts` (los textos se cargan por idioma).
+    portal = (FRONT / "i18n" / "portalIdiomas.ts").read_text(encoding="utf-8")
     assert "resolverIdioma({ elegido, empresa: datos?.idioma_de_la_empresa" in portal

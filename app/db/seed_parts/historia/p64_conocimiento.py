@@ -39,6 +39,10 @@ from app.db.seed_parts.historia._util_b import M, Recuento
 from app.db.seed_parts.historia._util_c import (
     MIME, ajustar_numeracion, cargar_base, fichero, guardar_fichero, siguiente_numero,
 )
+import io
+import time
+import zipfile
+from xml.sax.saxutils import escape
 
 ORDEN = 64
 
@@ -68,13 +72,10 @@ def _dt(d: date, hora: int = 9, minuto: int = 0) -> datetime:
 # ── DOCX y XLSX mínimos (OOXML válido, ~2 KB, sin plantillas): ~100 veces más rápidos que
 #    python-docx/openpyxl, que cargan su plantilla en cada fichero. PDF y PPTX, con `_util_c.fichero`.
 def _esc(texto) -> str:
-    from xml.sax.saxutils import escape
     return escape(str(texto))
 
 
 def _zip(partes: dict[str, str]) -> bytes:
-    import io
-    import zipfile
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for nombre, contenido in partes.items():
@@ -107,6 +108,7 @@ def _docx(titulo: str, parrafos: list[str], tabla) -> bytes:
 
 
 def _xlsx(titulo: str, parrafos: list[str], tabla) -> bytes:
+    # import tardío: openpyxl.utils no se carga al arrancar
     from openpyxl.utils import get_column_letter
     filas = [[titulo]] + [list(f) for f in (tabla or [[p] for p in parrafos])]
     xml_filas = []
@@ -1237,6 +1239,7 @@ class _Gen:
                 self._kb_articulo(titulo, resumen, cuerpo, previos, creado, None, False, categoria, "cliente,procedimiento")
 
     def _calidad_kb(self, articulos: list[dict]) -> None:
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.service_desk.kb_calidad import clave_de
         ctx = self.ctx
         publicados = [a for a in articulos if a["status"] == "published"]
@@ -1368,6 +1371,7 @@ class _Gen:
     # Cuaderno
     # ══════════════════════════════════════════════════════════════════════════
     def cuaderno(self) -> None:
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.cuaderno import contenido as cc
         ctx = self.ctx
         plantillas = []
@@ -1577,6 +1581,7 @@ class _Gen:
         """Las carpetas de ficha (proyecto/cliente) como las crea `documentos.carpetas.carpeta_de_ficha` (contenedor
         «Proyectos»/«Clientes», entidad e id de la ficha, nombre de la ficha), pero por lotes: las que ya existan se
         reutilizan y las demás se añaden a `carpetas`."""
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.documentos import carpetas as svc
         ctx, db = self.ctx, self.db
         salida = {}
@@ -1613,6 +1618,7 @@ class _Gen:
     def _carpetas_documentales(self) -> tuple[dict, list, dict, dict]:
         """Árbol de carpetas (áreas, corporativo, fichas de proyecto y cliente) con sus permisos.
         Devuelve (subcarpetas corporativas, proyectos, carpetas por proyecto, carpetas por cliente)."""
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.documentos import carpetas as svc
         ctx, db = self.ctx, self.db
         raiz = svc.raiz(db, ctx.org_id)
@@ -1878,7 +1884,6 @@ def sembrar(db, ctx) -> dict[str, int]:
     g = _Gen(db, ctx)
     if not g.base.personas:
         return {}
-    import time
     for paso in (g.plantillas_wiki, g.wikis, g.kb, g.lecciones, g.cuaderno, g.documentos, g.preguntas):
         t0 = time.monotonic()
         paso()

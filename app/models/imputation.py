@@ -40,7 +40,9 @@ class Imputation(Base):
     task_id = Column(String(36), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True)
     project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
 
-    # When
+    # When. PENDIENTE 148 (migración 386): columna de partición en PostgreSQL (`app/db/particiones.py`); la clave
+    # primaria allí es `(id, date)` y las claves ajenas que apuntan aquí (`timer_sessions`, `sd_ticket_time_logs`) son
+    # disparadores con la misma semántica. El ORM sigue identificando por `id`.
     date = Column(Date, nullable=False, index=True)
 
     # How much

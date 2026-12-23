@@ -12,6 +12,7 @@ from app.models.user import User
 from app.services import bi_intelligence_service
 from app.services.service_desk import predictive_analytics_service
 import logging
+from app.db.contexto_de_tenant import con_empresa
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,9 @@ LAST_EVAL_KEY = "predictive.retraining.last_eval"
 
 
 def _iso_now() -> str:
-    return datetime.now(tz=timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _parse_dt(raw: Optional[str]) -> Optional[datetime]:
@@ -309,7 +312,6 @@ def run_periodic_evaluation_and_retraining(db: Session) -> dict[str, Any]:
     # PENDIENTE 57 (09-12-2026): el superadmin la lanza en `modo_plataforma` (sesión `libre`); cada
     # empresa se evalúa y reentrena DENTRO de su empresa (filtro y RLS), como el worker. Antes corría
     # todo en `libre` y con `[None]` (sin empresas) evaluaba sin filtro alguno.
-    from app.db.contexto_de_tenant import con_empresa
     orgs = [r[0] for r in db.query(User.organization_id).filter(User.organization_id.isnot(None)).distinct().all()]
     resultados = []
     for o in orgs:

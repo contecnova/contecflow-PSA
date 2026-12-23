@@ -19,6 +19,7 @@ from typing import Optional
 from app.core import timeutil as _timeutil
 
 from app.services.politicas.registro import Campo, Dominio, Opcion, registrar
+from app.models.demanda import DemandRequest
 
 _NUM = ("gt", "gte", "lt", "lte", "eq", "ne", "between")
 
@@ -41,8 +42,10 @@ CAMPOS = [
 
 
 def contexto(db, req) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.demanda import definicion as D
-    from app.services.demanda.motor import datos_de, flujo_de
+    from app.services.demanda.motor import datos_de  # import tardío: ídem
+    from app.services.demanda.motor import flujo_de  # import tardío: ídem
     defn = flujo_de(req)
     datos = datos_de(req)
 
@@ -66,12 +69,10 @@ def contexto(db, req) -> dict:
 
 
 def cargar(db, entidad_id: str):
-    from app.models.demanda import DemandRequest
     return db.query(DemandRequest).filter(DemandRequest.id == entidad_id).first()
 
 
 def historicos(db, desde: Optional[date], hasta: Optional[date], limite: int) -> list:
-    from app.models.demanda import DemandRequest
     q = db.query(DemandRequest).filter(DemandRequest.status != "draft")
     if desde:
         q = q.filter(DemandRequest.created_at >= desde)

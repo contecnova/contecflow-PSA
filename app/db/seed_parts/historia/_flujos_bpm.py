@@ -10,15 +10,16 @@ idempotente por huella) y se dan instancias a todo proceso activo que no tenga (
 Lo llama `zz_relleno` al acabar (es el último: después ya nadie crea definiciones en la siembra).
 """
 from __future__ import annotations
+from app.db.seed_parts.historia._util_b import M, Recuento, plantilla
+from app.db.seed_parts.historia.p61_cobertura import _procesos_sin_instancias
+from sqlalchemy import func, select
 
 
 def completar_flujos_en_bpm(db, ctx) -> dict[str, int]:
-    from sqlalchemy import func, select
 
-    from app.db.seed_parts.historia._util_b import M, Recuento, plantilla
-    from app.db.seed_parts.historia.p61_cobertura import _procesos_sin_instancias
+
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.bpm.flujos.registro import sincronizar_empresa
-
     P = M("bpmn_processes")
     antes = db.execute(select(func.count()).select_from(P).where(P.organization_id == ctx.org_id)).scalar() or 0
     resumen = sincronizar_empresa(db, ctx.org_id)          # confirma por origen (como la reconciliación)

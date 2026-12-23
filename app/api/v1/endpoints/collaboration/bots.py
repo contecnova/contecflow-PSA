@@ -25,6 +25,7 @@ from app.services.collaboration import bots as bot_svc
 from app.services.collaboration import webhooks as svc
 from app.services.collaboration._permissions import _org, assert_conversation_access
 from app.services.key_management import get_integration_rotation_status
+from app.core.async_db import run_db
 
 router = APIRouter()
 
@@ -194,7 +195,6 @@ async def incoming_webhook(token: str, request: Request, db: Session = Depends(s
     request.json()`, pero toda la parte de base va al pool de hilos con
     `run_db` — ninguna operacion de base puede correr en el bucle de eventos.
     """
-    from app.core.async_db import run_db
 
     payload = await request.json()
     # D-17: la llamada se anota en el sitio común de webhooks entrantes (recepción, auditoría y

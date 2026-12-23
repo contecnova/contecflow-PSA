@@ -50,6 +50,13 @@ from app.core.errores import ErrorDeDominio
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.core.encryption import decrypt_value
+from app.db.session import sin_filtro_de_tenant
+from app.models.service_desk import ChannelMessage
+from app.models.settings import IntegrationCredential
+from app.services.identificadores_reclamables import organizacion_unica
+from app.services.settings_service import outbound_http_timeout
+from app.services.webhooks_entrantes import anotar
 
 logger = logging.getLogger(__name__)
 
@@ -67,23 +74,22 @@ _HOSTS_DE_MEDIOS = (".fbsbx.com", ".facebook.com", ".whatsapp.net", ".fbcdn.net"
 
 def _cliente(timeout: float):
     """Cliente HTTP saliente con proteccion SSRF (redirecciones e IP final validadas)."""
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx
     return cliente_httpx(timeout=timeout, follow_redirects=False)
 
 
 def _espera(db: Session) -> float:
-    from app.services.settings_service import outbound_http_timeout
     return outbound_http_timeout(db, default=10)
 
 
 def _version(db: Session, org_id: str) -> str:
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
     return get_credential(db, PROVEEDOR, "api_version", org_id) or VERSION_POR_DEFECTO
 
 
 def _filas(db: Session, clave: str):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import IntegrationCredential
     with sin_filtro_de_tenant(db):
         return db.query(IntegrationCredential).filter(IntegrationCredential.provider == PROVEEDOR,
                                                       IntegrationCredential.key == clave,
@@ -91,6 +97,7 @@ def _filas(db: Session, clave: str):
 
 
 def _secreto(db: Session, clave: str, org_id: str) -> Optional[str]:
+    # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
     return secreto_propio_de_la_organizacion(db, PROVEEDOR, clave, f"WHATSAPP_{clave.upper()}", org_id)
 
@@ -102,20 +109,18 @@ def organizacion_del_numero(db: Session, phone_number_id: Optional[str]) -> Opti
     orgs = {f.organization_id for f in _filas(db, "phone_number_id") if (f.value or "").strip() == str(phone_number_id)}
     if len(orgs) > 1:
         # 29-11-2026 (multitenant §6.1): la ÚNICA que lo ha verificado con su token.
-        from app.services.identificadores_reclamables import organizacion_unica
         return organizacion_unica(db, "whatsapp_numero", str(phone_number_id), orgs)
     return orgs.pop() if orgs else None
 
 
 # D-17: la verificación común de webhooks entrantes.
-from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token  # noqa: E402
+from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token
 
 
 def comprobar_alta(db: Session, verify_token: Optional[str]) -> bool:
     """El token del alta del webhook coincide con el de alguna empresa."""
     if not verify_token:
         return False
-    from app.core.encryption import decrypt_value
     for f in _filas(db, "verify_token"):
         valor = decrypt_value(f.value_encrypted) if f.value_encrypted else f.value
         if valor and verificar_token(str(valor), str(verify_token)):
@@ -199,7 +204,6 @@ def procesar(db: Session, cuerpo: bytes, firma: Optional[str], payload: dict) ->
             db.info["organization_id"], db.info["is_superadmin"] = org, False
             # D-17: la llamada queda anotada en el sitio común (una vez por empresa).
             if org not in anotadas:
-                from app.services.webhooks_entrantes import anotar
                 anotar(db, proveedor="whatsapp", organization_id=org, evento=cambio.get("field"), cuerpo=cuerpo,
                        confirmar=False)
                 anotadas.add(org)
@@ -225,7 +229,6 @@ def _ya_visto(db: Session, conv, mensaje_id: Optional[str]) -> bool:
     """Meta reintenta: un mensaje ya guardado no se vuelve a descargar."""
     if not mensaje_id:
         return False
-    from app.models.service_desk import ChannelMessage
     return db.query(ChannelMessage.id).filter(ChannelMessage.conversation_id == conv.id,
                                               ChannelMessage.external_message_id == mensaje_id).first() is not None
 
@@ -240,6 +243,7 @@ def _aware(dt: Optional[datetime]) -> Optional[datetime]:
 
 def plantilla(db: Session, org_id: str) -> Optional[tuple[str, str]]:
     """(nombre, idioma) de la plantilla para escribir fuera de la ventana, o None."""
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
     nombre = (get_credential(db, PROVEEDOR, "template_name", org_id) or "").strip()
     if not nombre:
@@ -264,6 +268,7 @@ def _parametro(texto: str) -> str:
 
 
 def _enviar(db: Session, org_id: str, cuerpo: dict) -> Optional[str]:
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
     numero = get_credential(db, PROVEEDOR, "phone_number_id", org_id)
     token = _secreto(db, "access_token", org_id)
@@ -307,6 +312,7 @@ def _tipo_de_medio(mime: str) -> str:
 
 def enviar_adjunto(db: Session, conv, fichero, caption: str = "") -> tuple[Optional[str], str]:
     """Sube el fichero a los medios de WhatsApp y lo envia. Solo dentro de la ventana."""
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
     if not ventana_abierta(conv):
         return None, "outside_window"

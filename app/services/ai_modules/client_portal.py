@@ -23,6 +23,10 @@ _log = logging.getLogger(__name__)
 
 
 from app.services.ai_modules._base import log_action
+from app.models.billing_reports import Invoice
+from app.services.planificador import sin_fecha
+from app.services.portal_valor.comun import ids_de_proyectos
+from app.services.project_service import contar_tareas
 
 def get_client_project_data(client_user, db: Session) -> dict:
     """Datos de SUS proyectos (herramienta `cuenta_proyectos` del asistente único del portal).
@@ -32,14 +36,12 @@ def get_client_project_data(client_user, db: Session) -> dict:
     de la organizacion y el modelo recibia los de otros clientes. Ahora son los
     proyectos asignados al usuario del portal, como en el resto del portal.
     """
-    from app.services.portal_valor.comun import ids_de_proyectos
     ids = ids_de_proyectos(db, client_user) if hasattr(client_user, "get_project_ids") else []
     # Punto 41 (09-12-2026, casos 4 y 5 de RENDIMIENTO): los proyectos por sus columnas y las tareas contadas con un
     # `GROUP BY` (antes, las tareas enteras de cada proyecto, con sus imputaciones y comentarios: 3 consultas por
     # proyecto, y los proyectos otra vez con sus fases).
     projects = db.query(Project.id, Project.name, Project.status, Project.start_date, Project.end_date_planned) \
         .filter(Project.id.in_(ids)).limit(5).all() if ids else []
-    from app.services.project_service import contar_tareas
     cuentas = contar_tareas(db, [p.id for p in projects])
 
     result = []
@@ -85,7 +87,6 @@ def revenue_forecast(db: Session, months_ahead: int = 3) -> dict:
         SQLite el query rompía. Sustituido por extracción YYYY-MM en
         Python para compatibilidad dialect-agnóstica.
     """
-    from app.models.billing_reports import Invoice
 
     now   = utcnow()
     start = (now.replace(day=1) - timedelta(days=365)).replace(day=1)
@@ -177,7 +178,6 @@ def smart_schedule(db: Session, payload, current_user) -> dict:
     horario efectivo y la carga de cada responsable; la respuesta conserva la
     forma de siempre (`scheduled`, `unscheduled_count`) y el motivo va en datos.
     """
-    from app.services.planificador import sin_fecha
 
     plan = sin_fecha.proponer(db, current_user, project_id=payload.project_id,
                               max_tareas=int(payload.max_tasks or 20))
@@ -189,5 +189,5 @@ def smart_schedule(db: Session, payload, current_user) -> dict:
             status="success",
         )
     except Exception:
-        _log.debug("Best-effort audit log_action failed for smart_schedule", exc_info=True)
+        _log.warning("smart_schedule: no se pudo registrar la auditoria", exc_info=True)
     return plan

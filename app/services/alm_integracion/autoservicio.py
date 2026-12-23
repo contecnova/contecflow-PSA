@@ -17,6 +17,9 @@ from app.models.alm import ALMActa, ALMAsignacion, ALMAsset, ALMLicense
 from app.models.alm_integracion import ALMDevolucion
 from app.services.alm_integracion import _comun as c
 from app.services.alm_integracion import bajas, catalogo
+from app.models.alm_integracion import ALMItemDeCatalogo
+from app.services.alm_integracion.kits import TIPOS_DE_EQUIPO
+from app.services.traduccion.textos_del_sistema import aplicar, renderizar
 
 #: Urgencias que puede marcar la persona al comunicar una avería.
 URGENCIAS = ("low", "medium", "high", "critical")
@@ -100,8 +103,6 @@ def opciones_de_peticion(db: Session, usuario=None) -> dict:
     19-11-2026: si la empresa aún no tiene ítems de ALM en el catálogo, se crean
     los de por defecto (`catalogo.asegurar_items`) para que siempre se pueda pedir.
     """
-    from app.models.alm_integracion import ALMItemDeCatalogo
-    from app.services.alm_integracion.kits import TIPOS_DE_EQUIPO
     org = (db.info or {}).get("organization_id") or getattr(usuario, "organization_id", None)
     catalogo.asegurar_items(db, org, usuario)
     tipos = {m.tipo for m in db.query(ALMItemDeCatalogo).all()}
@@ -150,7 +151,6 @@ def averia(db: Session, user, asignacion_id: str, descripcion: str, urgencia: st
     c.exigir(urgencia in URGENCIAS, "almint_urgencia_invalida")
     activo = a.asset
     # 30-11-2026: título y descripción, de la plantilla del sistema (antes castellano fijo).
-    from app.services.traduccion.textos_del_sistema import renderizar
     datos = {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number, "text": texto}
     titulo, descripcion = renderizar("alm_breakdown", datos, None)
     t = c.abrir_ticket(
@@ -158,7 +158,6 @@ def averia(db: Session, user, asignacion_id: str, descripcion: str, urgencia: st
         descripcion=descripcion,
         solicitante_id=user.id, grupo_ajuste="ALM_BREAKDOWN_GROUP_ID", org_id=activo.organization_id,
         enlace=(c.ENLACE_ACTIVO, activo.id), ci_id=activo.ci_id)
-    from app.services.traduccion.textos_del_sistema import aplicar
     aplicar(db, t, "alm_breakdown", {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number,
                                      "text": texto})
     db.commit()

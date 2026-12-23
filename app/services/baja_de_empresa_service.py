@@ -31,11 +31,17 @@ from app.models.mfa import Organization
 from app.models.user import User, UserOrganizationMembership
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
+import base64
+from app.db.auditoria_inmutable import purgar_registro_de_empresa
+from app.db.bloqueo_legal import bloqueos_activos
+from app.db.session import sin_filtro_de_tenant
+from app.services.trabajos_de_fondo import FalloEnOrganizaciones
 
 _log = logging.getLogger(__name__)
 
 
 def _dias_de_cuarentena(db: Session) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, "TENANT_DELETION_QUARANTINE_DAYS") or settings.TENANT_DELETION_QUARANTINE_DAYS)
 
@@ -121,7 +127,6 @@ def _a_json(valor):
     if isinstance(valor, Decimal):
         return str(valor)
     if isinstance(valor, (bytes, bytearray, memoryview)):
-        import base64
         return {"base64": base64.b64encode(bytes(valor)).decode()}
     return valor
 
@@ -134,7 +139,6 @@ def _fila(f) -> dict:
 
 def exportar(db: Session, org_id: str) -> bytes:
     """ZIP con un JSON por tabla con todas las filas de la empresa."""
-    from app.db.session import sin_filtro_de_tenant
     borrar, _ = _usuarios_que_se_van(db, org_id)
     buf = io.BytesIO()
     with sin_filtro_de_tenant(db), zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -234,7 +238,8 @@ def _mover_superadmins(db: Session, org_id: str) -> None:
 def _borrar_tablas_de_la_empresa(db: Session, org_id: str, borrar: set, borrados: dict) -> None:
     """Las tablas de la empresa, de hijas a madres (de `users`, solo los que se van)."""
     for t in reversed(_tablas_con_organizacion()):
-        if t.name in ("organizations", "audit_log_purge_permits"):
+        # `audit_logs` ya la borró `purgar_registro_de_empresa` (PENDIENTE 107); los permisos son de la purga.
+        if t.name in ("organizations", "audit_log_purge_permits", "audit_logs"):
             continue
         cond = t.c.organization_id == org_id
         if t.name == "users":
@@ -267,20 +272,21 @@ def purgar(db: Session, org_id: str) -> dict:
     barren sus carpetas. Un fichero que no se puede borrar no deshace la purga: queda registrado y contado.
     """
     from app.services import ficheros_de_empresa
-    from app.db.session import sin_filtro_de_tenant
-    from app.db.bloqueo_legal import bloqueos_activos
     activos = bloqueos_activos(db, org_id)
     if activos:
         raise BloqueoLegalImpidePurga(", ".join(sorted({b.case_reference for b in activos})))
     borrados: dict = {}
     # 23-11-2026: `audit_logs` es de solo añadir en la base (triggers de la
     # migración 199, `app/db/auditoria_inmutable.py`). La purga es el único
-    # borrado: abre un permiso para esta empresa en esta transacción.
-    from app.db.auditoria_inmutable import abrir_permiso_de_purga, cerrar_permiso_de_purga
+    # borrado. PENDIENTE 107 (22-12-2026): en PostgreSQL lo hace la función del
+    # dueño del esquema (el rol de la aplicación ya no tiene DELETE sobre
+    # `audit_logs` ni puede abrir permisos), que exige la baja vencida.
     with sin_filtro_de_tenant(db):
         recogido = ficheros_de_empresa.recoger(db, org_id)
         destinos = ficheros_de_empresa.destinos(db, org_id)
-        abrir_permiso_de_purga(db, org_id)
+        n_registro = purgar_registro_de_empresa(db, org_id)
+        if n_registro:
+            borrados["audit_logs"] = n_registro
         borrar, se_quedan = _usuarios_que_se_van(db, org_id)
         # Los que tienen otra empresa: su ficha pasa a ella.
         for uid, otra in se_quedan.items():
@@ -294,7 +300,6 @@ def purgar(db: Session, org_id: str) -> dict:
         _borrar_tablas_de_la_empresa(db, org_id, borrar, borrados)
         _borrar_por_otra_columna_de_empresa(db, org_id, borrados)
         db.execute(sa.delete(Organization.__table__).where(Organization.id == org_id))
-        cerrar_permiso_de_purga(db, org_id)
     db.commit()
     return {"filas": borrados, "ficheros": ficheros_de_empresa.borrar(org_id, recogido, destinos)}
 
@@ -334,12 +339,12 @@ def purgar_caducadas(db: Session) -> list:
     if fallos:
         # Revision multitenant 2026-11b: se registraba y la tarea quedaba en
         # SUCCESS (regla #37 del worker). Las demas ya se borraron.
-        from app.services.trabajos_de_fondo import FalloEnOrganizaciones
         raise FalloEnOrganizaciones("purgar_empresas_caducadas", fallos, {"hechas": hechas})
     return hechas
 
 
 def purgar_caducadas_job() -> list:
+    # import tardío: los tests sustituyen `worker_db_session`
     from app.db.session import worker_db_session
     with worker_db_session() as db:
         return purgar_caducadas(db)
@@ -353,7 +358,6 @@ def obtener(db: Session, org_id: str) -> Organization:
 
 
 def usuario_de(db: Session, user_id: str) -> User:
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         usuario = db.get(User, user_id)
     if usuario is None:
@@ -371,6 +375,7 @@ def _obtener_o_404(db: Session, org_id: str) -> Organization:
 
 
 def pedir_baja_auditada(db: Session, org_id: str, motivo: str, actor) -> Organization:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _obtener_o_404(db, org_id)
     try:
@@ -383,6 +388,7 @@ def pedir_baja_auditada(db: Session, org_id: str, motivo: str, actor) -> Organiz
 
 
 def deshacer_baja_auditada(db: Session, org_id: str, actor) -> Organization:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _obtener_o_404(db, org_id)
     try:
@@ -395,6 +401,7 @@ def deshacer_baja_auditada(db: Session, org_id: str, actor) -> Organization:
 
 
 def exportar_auditado(db: Session, org_id: str, actor) -> tuple[Organization, bytes]:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _obtener_o_404(db, org_id)
     contenido = exportar(db, org.id)

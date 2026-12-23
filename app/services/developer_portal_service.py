@@ -9,6 +9,8 @@ from sqlalchemy import func as sa_func
 
 from app.models.oauth_apps import OAuthApp, OAuthToken
 from app.models.user import User
+from app.db.session import contexto_de_sistema
+from app.services.entrada_service import pertenece
 
 
 # ── App queries ─────────────────────────────────────────────────────────────────
@@ -195,8 +197,6 @@ def serialize_app(app, include_secret: str = None) -> dict:
 
 def dueno_vigente_en_la_empresa(db: Session, owner_id: str, organization_id: str) -> bool:
     """El dueño de la credencial sigue activo y perteneciendo a la empresa de la app."""
-    from app.db.session import contexto_de_sistema
-    from app.services.entrada_service import pertenece
     with contexto_de_sistema(db, "oauth_client_credentials"):
         dueno = db.get(User, owner_id)
         return bool(dueno and dueno.is_active and (

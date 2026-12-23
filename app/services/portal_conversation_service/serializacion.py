@@ -77,6 +77,7 @@ def _cita_out(message: PortalConversationMessage, *, para_cliente: bool, client_
     if padre is None:
         return None
     if para_cliente:
+        # import tardío: ciclo con app.services.portal_conversation_service._comun
         from app.services.portal_conversation_service._comun import visible_para_cliente
         if not visible_para_cliente(padre, client_id):
             return None
@@ -185,6 +186,7 @@ def _conversation_out(conversation: PortalConversation, *, para_cliente: bool = 
     # 24-11-2026: para el cliente, el último mensaje que PUEDE ver (antes podía
     # salir en la lista una nota interna o un mensaje pendiente de aprobación).
     if para_cliente:
+        # import tardío: ciclo con app.services.portal_conversation_service._comun
         from app.services.portal_conversation_service._comun import visible_para_cliente
         visibles = [m for m in conversation.messages if visible_para_cliente(m, client_id)]
         last_message = _message_out(visibles[-1], para_cliente=True, client_id=client_id) if visibles else None

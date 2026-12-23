@@ -11,6 +11,9 @@ from app.models.imputation import Imputation
 from app.models.project import Project
 from app.models.user import User, UserStatus
 import logging
+from app.services.psa_flows import comprobar_plan_de_capacidad
+from collections import defaultdict
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +62,6 @@ def get_actual_hours_by_week(
     `strftime('%Y-%W')` en el otro: semanas distintas en cada base); solo
     imputaciones activas y, si se pasan, de esas personas (la empresa).
     """
-    from collections import defaultdict
-    from types import SimpleNamespace
     q = db.query(Imputation.user_id, Imputation.date, func.sum(Imputation.hours)).filter(
         Imputation.date >= date_from, Imputation.date <= date_to, Imputation.is_active.is_(True))
     if user_ids is not None:
@@ -122,7 +123,6 @@ def get_capacity_plan_by_id(db: Session, plan_id: str) -> Optional[CapacityPlan]
 def update_capacity_plan(db: Session, plan: CapacityPlan, payload: dict) -> CapacityPlan:
     allowed = ["user_id", "project_id", "week_start", "planned_hours", "notes"]
     if any(k in payload for k in ("user_id", "week_start", "planned_hours")):
-        from app.services.psa_flows import comprobar_plan_de_capacidad
         semana = payload.get("week_start", plan.week_start)
         if isinstance(semana, str):
             semana = date.fromisoformat(semana)

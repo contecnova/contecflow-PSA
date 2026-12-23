@@ -7,6 +7,9 @@ from sqlalchemy.orm import Session
 from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.core import timeutil
+from app.models.imputation import Imputation
+from app.models.pipeline import Contract, ETAPAS_CERRADAS, Opportunity
+from app.models.project import Project
 
 
 def _ingreso_de_pipeline(db: Session, d_from: date) -> float:
@@ -15,7 +18,6 @@ def _ingreso_de_pipeline(db: Session, d_from: date) -> float:
     Ponderar es lo que hace que esto sea un forecast y no una lista de deseos:
     una oportunidad al 20 % aporta una quinta parte de su importe.
     """
-    from app.models.pipeline import ETAPAS_CERRADAS, Opportunity
 
     # Auditoria 04b M9: las canceladas tampoco son pipeline (antes sumaban).
     return sum(
@@ -36,8 +38,6 @@ def _ingreso_de_proyectos(db: Session, d_from: date, d_to: date,
     proyecto: con una cartera grande, lo segundo son cientos de viajes a la
     base de datos para sumar un número.
     """
-    from app.models.imputation import Imputation
-    from app.models.project import Project
 
     q = db.query(Project).filter(Project.status == "active")
     if project_ids is not None:
@@ -69,7 +69,6 @@ def _ingreso_de_contratos(db: Session, hoy: date, project_ids: Optional[list[str
     Se prorratea el importe anual a días: es una aproximación declarada, y la
     alternativa —leer el calendario de facturación real— es otra métrica.
     """
-    from app.models.pipeline import Contract
 
     q = db.query(Contract).filter(Contract.status == "active", Contract.end_date >= hoy)
     if project_ids is not None:

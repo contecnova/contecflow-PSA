@@ -76,7 +76,7 @@ def _normalised_origins() -> Set[str]:
             p = urlparse(origin)
             if p.scheme and p.netloc:
                 out.add(f"{p.scheme}://{p.netloc}".lower())
-        except Exception:  # noqa: S112
+        except Exception:
             logger.debug("_normalised_origins: excepcion ignorada", exc_info=True)
             continue
     return out
@@ -90,7 +90,7 @@ def _request_origin(request: Request) -> str | None:
             p = urlparse(origin)
             if p.scheme and p.netloc:
                 return f"{p.scheme}://{p.netloc}".lower()
-        except Exception:
+        except Exception:  # motivo: cabecera ilegible: se trata como ausente (la comprobacion CSRF sigue exigiendola)
             logger.debug("_request_origin: fallo best-effort ignorado", exc_info=True)
     referer = request.headers.get("referer")
     if referer:
@@ -98,7 +98,7 @@ def _request_origin(request: Request) -> str | None:
             p = urlparse(referer)
             if p.scheme and p.netloc:
                 return f"{p.scheme}://{p.netloc}".lower()
-        except Exception:
+        except Exception:  # motivo: cabecera ilegible: se trata como ausente (la comprobacion CSRF sigue exigiendola)
             logger.debug("_request_origin: fallo best-effort ignorado", exc_info=True)
     return None
 

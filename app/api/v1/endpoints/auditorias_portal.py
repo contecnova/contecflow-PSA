@@ -27,6 +27,7 @@ from app.models.client_portal import ClientUser
 from app.models.user import User
 from app.api.v1.endpoints.auditorias_externos import CopiaExternaIn, json_de_formulario
 from app.services.auditorias import externos, externos_sin_conexion
+from app.api.v1.endpoints.auditorias_externos import _leer_publico
 
 router_proveedor = APIRouter()
 router_cliente = APIRouter()
@@ -50,7 +51,6 @@ class RespuestasIn(BaseModel):
 
 
 def _leer(db: Session, org: str, fichero: UploadFile) -> bytes:
-    from app.api.v1.endpoints.auditorias_externos import _leer_publico
     return _leer_publico(fichero, org, db)
 
 

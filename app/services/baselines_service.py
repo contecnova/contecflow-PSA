@@ -33,6 +33,7 @@ from app.models.marketplace import GanttBaseline, GanttBaselineTask
 from app.models.project import Project
 from app.models.task import Task
 from app.core.codigos_de_error import error
+from app.services.politica_de_visibilidad import exigir_proyecto_visible
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,6 @@ def proyecto_propio(db: Session, user, project_id: str) -> Project:
     if not fila:
         raise error(404, "no_encontrado", detail="Project not found", que="proyecto")
     if hasattr(user, "role"):
-        from app.services.politica_de_visibilidad import exigir_proyecto_visible
         exigir_proyecto_visible(db, user, project_id)
     return fila
 
@@ -104,6 +104,7 @@ def serializar(b: GanttBaseline) -> dict:
 
 
 def _costes_por_hora(db: Session, user_ids: Iterable[str]) -> dict[str, float]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.cost_service import cost_per_hour_bulk
     try:
         return cost_per_hour_bulk(db, [u for u in set(user_ids) if u], timeutil.today())
@@ -127,6 +128,7 @@ def crear_linea_base(
 
     La primera de un proyecto es la vigente; las siguientes, solo si se pide.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     proyecto = proyecto_propio(db, user, project_id)
@@ -170,6 +172,7 @@ def crear_linea_base(
 
 
 def marcar_vigente(db: Session, user, project_id: str, baseline_id: str) -> GanttBaseline:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = linea_base_propia(db, user, project_id, baseline_id)
     _hacer_vigente(db, project_id, fila)
@@ -280,6 +283,7 @@ def comparar_con_linea_base(db: Session, user, project_id: str, baseline_id: str
 
 
 def borrar_linea_base(db: Session, user, project_id: str, baseline_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fila = linea_base_propia(db, user, project_id, baseline_id)
     audit_log(db, user, "DELETE", "gantt_baseline", fila.id, fila.name)

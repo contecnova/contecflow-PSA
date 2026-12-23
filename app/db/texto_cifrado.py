@@ -9,7 +9,8 @@ from __future__ import annotations
 from sqlalchemy import Text
 from sqlalchemy.types import TypeDecorator
 
-_PREFIJOS = ("v2:", "kmsv1:", "env1:")  # env1: sobre por empresa (PENDIENTE 54)
+from app.core.encryption import PREFIJOS_CIFRADOS as _PREFIJOS
+from app.core.encryption import decrypt_value, encrypt_value
 
 
 class TextoCifrado(TypeDecorator):
@@ -21,11 +22,9 @@ class TextoCifrado(TypeDecorator):
             return value
         if isinstance(value, str) and value.startswith(_PREFIJOS):
             return value   # ya cifrado (copia de otra fila)
-        from app.core.encryption import encrypt_value
         return encrypt_value(str(value))
 
     def process_result_value(self, value, dialect):
         if not value:
             return value
-        from app.core.encryption import decrypt_value
         return decrypt_value(value)

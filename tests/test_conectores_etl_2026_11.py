@@ -39,12 +39,17 @@ def test_EL_HALLAZGO_una_sola_lista_con_campos_y_entidades(client, admin_token):
 
 
 def test_EL_HALLAZGO_el_error_del_proveedor_queda_y_no_es_ok_con_cero(client, admin_token, monkeypatch):
+    import httpx
+
     def falla(url, headers=None, timeout=None):
-        raise RuntimeError("401 Unauthorized")
+        # PENDIENTE 112: el estado HTTP sale (ayuda a quien administra); el cuerpo remoto, no.
+        peticion = httpx.Request("GET", url)
+        raise httpx.HTTPStatusError("401 Unauthorized: token=cuerpo-remoto", request=peticion,
+                                    response=httpx.Response(401, request=peticion))
     monkeypatch.setattr(etl, "_http_get", falla)
     client.patch(f"{URL}/connectors/github", headers=auth(admin_token), json={"enabled": True, "config": {"repo": "a/b", "token": "x"}})
     r = client.post(f"{URL}/connectors/github/sync", headers=auth(admin_token)).json()["data"]
-    assert r["ok"] is False and "401" in r["error"]
+    assert r["ok"] is False and "401" in r["error"] and "cuerpo-remoto" not in r["error"]
     gh = next(c for c in _lista(client, admin_token)["connectors"] if c["connector_id"] == "github")
     assert gh["status"] == "error" and "401" in gh["last_error"] and gh["last_records"] == 0
     log = client.get(f"{URL}/connectors/github/log", headers=auth(admin_token)).json()["data"]["entries"]

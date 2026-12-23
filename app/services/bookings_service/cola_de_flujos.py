@@ -26,6 +26,9 @@ from app.services.bookings_service.aprovisionamiento import (
 from app.services.bookings_service._comun import logger
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error
+from app.core.resumen_de_error import resumen_de_error
+from app.models.billing_reports import WorkflowStep
+from app.services.flujos_comunes import condiciones as C
 
 
 def paso_de_workflow_propio(db, current_user, wf_id: str, step_id: str):
@@ -45,7 +48,6 @@ def paso_de_workflow_propio(db, current_user, wf_id: str, step_id: str):
     esto **escribe**: cambia la politica de reintentos del paso de otro cliente.
     """
 
-    from app.models.billing_reports import WorkflowStep
 
     consulta = db.query(WorkflowStep).filter(
         WorkflowStep.id == step_id,
@@ -88,6 +90,7 @@ def configurar_reintentos_de_paso(db, current_user, wf_id: str, step_id: str, pa
     }
     step.config = json.dumps(cfg)
     # PENDIENTE 90 (18-12-2026): el cambio de la política de reintentos no dejaba rastro.
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, current_user, "UPDATE", "automation_workflow_steps", step.id, step.name,
               old_values={"retry": anterior}, new_values={"retry": cfg["retry"]}, metadata={"workflow_id": wf_id})
@@ -202,7 +205,7 @@ def _ejecutar_accion_con_reintentos(config: dict, context: dict, db,
                 "Workflow step %s action failed (attempt=%s): %s",
                 getattr(step, "id", None), retry_idx, e, exc_info=True,
             )
-            last_action_res = {"ok": False, "error": str(e)}
+            last_action_res = {"ok": False, **resumen_de_error(e)}
         if retry_idx < max_retries:
             step_result["retry_attempts"] = retry_idx + 1
             wait_s = _retry_sleep_seconds(retry_policy, retry_idx + 1)
@@ -240,7 +243,6 @@ def _encolar_continuacion(db, item, steps: list, step, config: dict,
 
 def _evaluar_condicion(config: dict, context: dict) -> bool:
     """Compara un campo del contexto con un valor segun el operador del paso (lenguaje comun)."""
-    from app.services.flujos_comunes import condiciones as C
     return C.cumple(C.desde_paso_de_flujo(config), context)
 
 
@@ -259,6 +261,7 @@ def _ejecutar_webhook(config: dict, context: dict, step_result: dict, item) -> N
         return
     # D-01 / FLUJOS_EN_BPM P5: la acción común de webhook (guardia central, HTTPS obligatorio
     # como antes). Como siempre, una respuesta no 2xx no hace fallar el paso: queda su estado.
+    # import tardío: los tests sustituyen `llamar_webhook`
     from app.services.flujos_comunes.acciones import llamar_webhook
     try:
         headers = _render_step_value(config.get("headers") or {}, context)

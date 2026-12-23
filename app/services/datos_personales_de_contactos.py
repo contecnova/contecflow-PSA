@@ -29,6 +29,9 @@ from sqlalchemy.orm import Session
 from app.models.client_portal import ClientUser
 from app.models.clients import Client, ClientContact, ClientContactRole
 from app.services.supresion_service import BORRADO, _seudonimo
+from app.core.codigos_de_error import error
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.services.client_service import _reflejar_en_cliente
 
 
 def _email(v) -> str:
@@ -78,7 +81,6 @@ def copia(db: Session, email: str, org: Optional[str]) -> dict:
 
 def bloqueos(db: Session, email: str, org: Optional[str]) -> list:
     """Bloqueos legales activos que cubren alguno de sus contactos."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     contactos = contactos_de(db, email, org)
     if not contactos:
         return []
@@ -90,7 +92,6 @@ def bloqueos(db: Session, email: str, org: Optional[str]) -> list:
 def exigir_sin_bloqueo_legal(db: Session, email: str, org: Optional[str]) -> None:
     casos = sorted({b.case_reference for b in bloqueos(db, email, org)})
     if casos:
-        from app.core.codigos_de_error import error
         raise error(409, "bloqueo_legal_no_suprimible", casos=", ".join(casos),
                     detail="El contacto está bajo bloqueo legal y no se puede suprimir: " + ", ".join(casos))
 
@@ -98,11 +99,9 @@ def exigir_sin_bloqueo_legal(db: Session, email: str, org: Optional[str]) -> Non
 def anonimizar(db: Session, email: str, org: Optional[str]) -> dict:
     """Supresión de sus fichas de contacto y su cuenta del portal. No hace commit.
     Bajo bloqueo legal lanza 409 sin tocar nada."""
-    from app.services.client_service import _reflejar_en_cliente
     # M81 (auditoría 22-11-2026): sin empresa no se suprime (antes, con `org=None`,
     # se anonimizaban las fichas con ese correo en TODAS las empresas).
     if not org:
-        from app.core.codigos_de_error import error
         raise error(422, "campo_obligatorio", campo="organization_id")
     exigir_sin_bloqueo_legal(db, email, org)
     contactos = contactos_de(db, email, org)

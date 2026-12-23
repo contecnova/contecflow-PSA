@@ -3,7 +3,7 @@
  */
 import type { AxiosResponse } from 'axios'
 import api from './_core'
-import { todasLasPaginas } from './todasLasPaginas'
+import { LARGE_PAGE_SIZE } from '../../constants/pagination'
 import type { UserPublic } from './users'
 
 /** `ProjectStatus` (app/schemas/common_enums.py). */
@@ -99,9 +99,31 @@ export interface ProjectListParams {
   search?: string
   /** PENDIENTE 79: `activos` (por defecto en el servidor), `archivados` o `todos` (`FiltroArchivado` del kit). */
   archivo?: 'activos' | 'archivados' | 'todos'
+  /** PENDIENTE 138: orden en el servidor (`name`, `code`, `project_type`, `status`, `risk_level`, `pm_name`,
+   *  `start_date`, `end_date_planned`; con «-» delante, descendente). */
+  sort?: string
+  /** PENDIENTE 138: las cifras de la cabecera como filtro de servidor. */
+  cifra?: 'riesgo' | 'presupuesto'
   page?: number
   page_size?: number
 }
+
+/** `GET /projects/summary` (PENDIENTE 138): cifras de cabecera de TODOS los proyectos con los filtros. */
+export interface ResumenDeProyectos {
+  total: number
+  activos: number
+  en_riesgo: number
+  sobre_presupuesto: number
+  por_estado: Record<string, number>
+}
+
+/** Elemento de `GET /projects/opciones` (PENDIENTE 138): la lista ligera de los selectores. Lo enriquecido de la
+ *  lista (coste, consumo, avance, equipo) no viene: se lee de `list` o de la ficha. */
+export type ProyectoDeOpciones = Omit<ProjectListItem, 'total_cost_spent' | 'budget_used_pct' | 'progress_pct' | 'team_size'>
+  & Partial<Pick<ProjectListItem, 'total_cost_spent' | 'budget_used_pct' | 'progress_pct' | 'team_size'>>
+
+/** Filtros de `opciones` y `resumen`. */
+export type FiltrosDeProyectos = Pick<ProjectListParams, 'status' | 'project_type' | 'pm_id' | 'search' | 'archivo'>
 
 /** `ProjectPhaseCreate` (app/schemas/projects.py). */
 export interface ProjectPhaseCreatePayload {
@@ -210,9 +232,18 @@ export interface RaciEntry {
 }
 
 export const projectsApi = {
-  list: (params?: ProjectListParams): Promise<AxiosResponse<ProjectListItem[]>> =>
-    // Auditoría 2026-11: sin `page`, todas las páginas (antes, solo las 50 primeras).
-    todasLasPaginas('/projects', params as Record<string, unknown> | undefined),
+  /** UNA petición (PENDIENTE 138): la página pedida o, sin `page_size`, la primera de `LARGE_PAGE_SIZE` (el máximo de
+   *  `/projects`), con el total real en `meta.total`. Para un desplegable, `opciones` (todos, sin enriquecer); para
+   *  una lista larga, páginas (`useListaPaginada`). Antes, sin `page`, se recorrían todas (`todasLasPaginas`). */
+  list: (params?: ProjectListParams): Promise<AxiosResponse<ProjectListItem[]> & { meta?: { total?: number } }> =>
+    api.get('/projects', { params: params?.page_size ? params : { ...params, page: params?.page ?? 1, page_size: LARGE_PAGE_SIZE } }),
+
+  /** Todos los proyectos visibles para un selector, en una petición y sin enriquecer (dos consultas en el servidor). */
+  opciones: (params?: FiltrosDeProyectos): Promise<ProyectoDeOpciones[]> =>
+    api.get('/projects/opciones', { params }).then((r: { data: ProyectoDeOpciones[] }) => r.data ?? []),
+
+  resumen: (params?: FiltrosDeProyectos): Promise<ResumenDeProyectos> =>
+    api.get('/projects/summary', { params }).then((r: { data: ResumenDeProyectos }) => r.data),
 
   get: (id: string): Promise<AxiosResponse<ProjectDetail>> =>
     api.get(`/projects/${id}`),

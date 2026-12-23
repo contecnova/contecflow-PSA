@@ -39,6 +39,11 @@ from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.models.ausencias import TipoDeAusencia
+from app.models.horario import MovimientoDeSaldo
+from app.models.horas_extra import PeticionDeHorasExtra
+from app.models.imputation import Imputation
+from app.services.ausencias import catalogo, saldos
+from app.services.horario import efectivo as hor
 
 
 def _num(v, defecto: Optional[float]) -> Optional[float]:
@@ -69,7 +74,6 @@ def tipos_de_bolsa(db: Session) -> list[TipoDeAusencia]:
 
 def _imputado_por_dia(db: Session, desde: date, hasta: date, reglas: dict, filtro_ids) -> dict:
     """{user_id: {fecha: horas imputadas}} del periodo, según las reglas del tipo."""
-    from app.models.imputation import Imputation
     q = db.query(Imputation.user_id, Imputation.date, func.sum(Imputation.hours)).filter(
         Imputation.date >= desde, Imputation.date <= hasta, Imputation.is_active.is_(True))
     if reglas.get("solo_aprobadas"):
@@ -84,7 +88,6 @@ def _imputado_por_dia(db: Session, desde: date, hasta: date, reglas: dict, filtr
 
 def _movimientos_existentes(db: Session, tipo: TipoDeAusencia, desde: date, hasta: date, filtro_ids) -> dict:
     """{(user_id, fecha): movimiento} de bolsa ya guardados en el periodo."""
-    from app.models.horario import MovimientoDeSaldo
     mq = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.saldo_clave == tipo.id,
                                             MovimientoDeSaldo.origen == "bolsa",
                                             MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta)
@@ -95,8 +98,6 @@ def _movimientos_existentes(db: Session, tipo: TipoDeAusencia, desde: date, hast
 
 def _acumulado_previo(db: Session, uid: str, tipo: TipoDeAusencia, desde: date, hasta: date) -> dict:
     """{año: horas de bolsa ya generadas ese año antes de `desde`} (para el tope del periodo)."""
-    from app.models.horario import MovimientoDeSaldo
-    from app.services.horario import efectivo as hor
     acumulado: dict = defaultdict(float)
     for anio in {d.year for d in hor.dias(desde, hasta)}:
         previo = db.query(func.sum(MovimientoDeSaldo.cantidad)).filter(
@@ -122,8 +123,6 @@ def _guardar_dia(db: Session, tipo: TipoDeAusencia, uid: str, d: date, h: float,
 
     `horas` = (imputadas, horario) del día, para la nota del movimiento nuevo.
     """
-    from app.models.horario import MovimientoDeSaldo
-    from app.services.ausencias import saldos
     if h <= 0:
         if fila is not None:
             db.delete(fila)
@@ -144,8 +143,6 @@ def _guardar_dia(db: Session, tipo: TipoDeAusencia, uid: str, d: date, h: float,
 def _recalcular_tipo(db: Session, tipo: TipoDeAusencia, desde: date, hasta: date, filtro_ids,
                      actor_id: Optional[str], hechos: dict) -> None:
     """Rehace los movimientos de bolsa de un tipo para todas las personas afectadas."""
-    from app.services.ausencias import catalogo
-    from app.services.horario import efectivo as hor
     reglas = catalogo.bolsa_de(tipo)
     imputado = _imputado_por_dia(db, desde, hasta, reglas, filtro_ids)
     existentes = _movimientos_existentes(db, tipo, desde, hasta, filtro_ids)
@@ -187,7 +184,7 @@ def recalcular(db: Session, desde: date, hasta: date, user_ids: Optional[Iterabl
 
 def _autorizado_en_bolsa(db: Session, personas, desde: date, hasta: date) -> dict:
     """{(user_id, fecha): horas} de horas extra aprobadas que se compensan con bolsa."""
-    from app.models.horas_extra import PeticionDeHorasExtra
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.horas_extra.calculo import horas_vivas
     salida: dict = defaultdict(float)
     if not personas:
@@ -204,6 +201,7 @@ def _autorizado_en_bolsa(db: Session, personas, desde: date, hasta: date) -> dic
 def recalcular_y_auditar(db: Session, actor, desde: date, hasta: date,
                          user_ids: Optional[Iterable[str]] = None) -> dict:
     """`recalcular` pedido a mano: deja rastro en la auditoria y confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     r = recalcular(db, desde, hasta, user_ids, actor.id)
     audit_log(db, actor, "RECALCULATE", "hour_bank", None, None,
@@ -214,6 +212,7 @@ def recalcular_y_auditar(db: Session, actor, desde: date, hasta: date,
 
 def pasada(db: Session) -> dict:
     """La pasada diaria: recalcula los últimos HOUR_BANK_RECALC_DAYS días."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     dias = int(get_runtime_int(db, "HOUR_BANK_RECALC_DAYS", (db.info or {}).get("organization_id")) or 0)
     if dias <= 0:

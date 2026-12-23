@@ -14,11 +14,12 @@ from app.models.project import Project
 from app.models.user import User
 from ._registro import register_metric
 from app.models.clients import Client
+from app.core.umbrales import SALUD, tono_de
+from app.services.rotulos import etiqueta_de_mes
 
 
 def _month_label(d) -> str:
     """El mes en el idioma de la petición (01-12-2026: antes abreviaturas castellanas fijas)."""
-    from app.services.rotulos import etiqueta_de_mes
     return etiqueta_de_mes(d)
 
 
@@ -156,7 +157,6 @@ def metric_budget_consumption(
         projects = projects.filter(Project.id.in_(project_ids))
     projects = projects.limit(top_n).all()
 
-    from app.core.umbrales import SALUD, tono_de
     rows = []
     for p in projects:
         cost = cost_by_project.get(p.id, 0)
@@ -236,6 +236,7 @@ def metric_margin_by_project(
     panel, la evolución del margen y el EVM. Antes era horas × `billing_rate`
     contra `cost_amount` sin convertir, sin gastos, subcontrata ni ALM.
     """
+    # import tardío: los tests sustituyen `margen_en_bloque`
     from app.services.margen_de_proyectos import margen_en_bloque
     q = db.query(Project)
     if project_ids is not None:

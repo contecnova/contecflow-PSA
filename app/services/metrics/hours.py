@@ -12,6 +12,7 @@ from app.models.project import Project
 from app.models.user import User
 from ._registro import register_metric
 from app.services.rotulos import etiqueta_de_metrica  # 12d (01-12-2026)
+from app.services.rotulos import etiqueta_de_mes
 
 
 def _is_sqlite(db: Session) -> bool:
@@ -33,7 +34,6 @@ def _month_bucket_expr(db: Session):
 
 def _month_label(d) -> str:
     """El mes en el idioma de la petición (01-12-2026: antes abreviaturas castellanas fijas)."""
-    from app.services.rotulos import etiqueta_de_mes
     return etiqueta_de_mes(d)
 
 

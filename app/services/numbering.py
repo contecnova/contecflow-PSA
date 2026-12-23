@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.db.session import is_postgres
 from app.models.advanced_config import NumberingSequence
 import logging
+import re
+from app.db.session import _org_del_superadmin, sin_filtro_de_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +33,7 @@ def _current_year(db: Optional[Session] = None, org_id: Optional[str] = None) ->
             from app.core.timeutil import resolve_zone
             from app.services.settings_service.por_empresa import zona_de_empresa
             return datetime.now(resolve_zone(zona_de_empresa(db, org_id))).year
-        except Exception:
+        except Exception:  # motivo: zona o carrera de creacion: se usa UTC / la secuencia de la otra transaccion
             logger.debug("numbering: zona de la empresa no disponible, año en UTC", exc_info=True)
     return datetime.now(timezone.utc).year
 
@@ -52,7 +54,6 @@ def _org(db: Session) -> Optional[str]:
     insertar la secuencia el sello le pone la suya propia: se buscaba la de
     «sin empresa», nunca aparecía, y crear una factura daba 500.
     """
-    from app.db.session import _org_del_superadmin
     info = db.info
     if info.get("organization_id") is not None or info.get("fila_global"):
         return info.get("organization_id")
@@ -65,7 +66,6 @@ def _lock_sequence(db: Session, entity: str, org_id: Optional[str] = None):
     El filtro va explicito y sin el de tenant: en una sesion de worker no hay
     filtro, y con el de tenant una fila global (sin organizacion) no se ve.
     """
-    from app.db.session import sin_filtro_de_tenant
 
     with sin_filtro_de_tenant(db):
         q = db.query(NumberingSequence).filter(
@@ -179,7 +179,6 @@ def _maximo_usado(db: Session, entity: str, org_id: Optional[str], prefijo_compl
     if destino is None:
         return 0
     modelo, col = destino
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         codigos = _consulta_de_la_empresa(db, modelo, org_id, col).filter(empieza_por(col, prefijo_completo))
         return maximo_numerico(c for (c,) in codigos)
@@ -190,7 +189,6 @@ def _codigo_usado(db: Session, entity: str, org_id: Optional[str], codigo: str) 
     if destino is None:
         return False
     modelo, col = destino
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         return _consulta_de_la_empresa(db, modelo, org_id, col).filter(col == codigo).first() is not None
 
@@ -231,7 +229,7 @@ def _numerar(db: Session, entidad: str, org_id: Optional[str], *, defectos: dict
                 ))
                 db.flush()
         # Otra transaccion la ha creado a la vez: se usa la suya.
-        except IntegrityError:
+        except IntegrityError:  # motivo: zona o carrera de creacion: se usa UTC / la secuencia de la otra transaccion
             pass
         sequence = _lock_sequence(db, entidad, org_id)
 
@@ -291,7 +289,6 @@ def next_numbered_code(
 
 def maximo_numerico(codigos) -> int:
     """El mayor número final de una lista de códigos («FR-0999», «FR-1000» → 1000)."""
-    import re
     mayor = 0
     for c in codigos:
         m = re.search(r"(\d+)$", str(c or ""))

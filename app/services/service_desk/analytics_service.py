@@ -8,6 +8,9 @@ from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import Ticket
 from app.models.user import User
 from app.services.service_desk.metrics_service import compute_itil_metrics
+import uuid as _uuid
+from app.db.session import sin_filtro_de_tenant
+from app.models.service_desk import ITSMMetricSnapshot
 
 
 def get_itil_metrics_payload(
@@ -143,8 +146,6 @@ def persist_metric_snapshot(db: Session) -> dict:
     y sin empresa (medido en una copia: filas que ninguna empresa podía ver y
     que mezclaban datos de todas). Ahora una por empresa con tickets.
     """
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.service_desk import Ticket
     with sin_filtro_de_tenant(db):
         orgs = [o for (o,) in db.query(Ticket.organization_id).filter(
             Ticket.organization_id.isnot(None)).distinct()]
@@ -161,10 +162,6 @@ def persist_metric_snapshot(db: Session) -> dict:
 
 
 def _snapshot_de_empresa(db: Session, org: str) -> dict:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.service_desk import ITSMMetricSnapshot
-    from app.services.service_desk.metrics_service import compute_itil_metrics
-    import uuid as _uuid
 
     now = datetime.now(tz=timezone.utc)
     since_24h = now - timedelta(hours=24)

@@ -20,6 +20,8 @@ from app.models.formularios import FrmBanco, FrmPregunta
 from app.services.auditorias.comun import auditar, org_de, propio
 from app.services.formularios import biblioteca, esquema
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formularios.plantillas import _nombres
+from sqlalchemy import func
 
 
 def _claves_sembradas() -> set:
@@ -53,7 +55,6 @@ def validar(preguntas: list[dict]) -> list[dict]:
 
 
 def listar(db: Session, usuario) -> list[dict]:
-    from sqlalchemy import func
     org = org_de(usuario)
     cuentas = dict(db.query(FrmPregunta.banco_id, func.count(FrmPregunta.id))
                    .filter(FrmPregunta.organization_id == org, FrmPregunta.banco_id.isnot(None))
@@ -93,7 +94,6 @@ def _guardar_preguntas(db: Session, banco: FrmBanco, preguntas: list) -> None:
 
 
 def crear(db: Session, usuario, datos: dict) -> dict:
-    from app.services.formularios.plantillas import _nombres
     org = org_de(usuario)
     clave = datos.get("clave")
     if not isinstance(clave, str) or not esquema.CLAVE.match(clave):
@@ -112,7 +112,6 @@ def crear(db: Session, usuario, datos: dict) -> dict:
 
 
 def guardar(db: Session, usuario, banco_id: str, datos: dict) -> dict:
-    from app.services.formularios.plantillas import _nombres
     b = propio(db, FrmBanco, banco_id, usuario, "banco")
     antes = {"nombres": b.nombres, "activo": b.activo, "preguntas": len(_preguntas(db, b))}
     if datos.get("nombres") is not None:

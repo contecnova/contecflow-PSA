@@ -16,6 +16,7 @@ from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.codigos_de_error import error
+from app.models.billing_reports import ApprovalDecision, ApprovalWorkflow
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,8 @@ TIPO = "cliente"
 
 def avisar_al_cliente_aprobador(request, step, db: Session) -> None:
     """Aviso de «pendiente de su aprobación» en la campana del portal de los que pueden decidir."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine.pasos import contexto_de
     try:
         from app.services.approval_engine.pasos import contexto_de
         from app.services.portal_valor import comun
@@ -37,7 +40,7 @@ def avisar_al_cliente_aprobador(request, step, db: Session) -> None:
 
 def paso_del_cliente(db: Session, req):
     """(flujo, pasos, paso) si la etapa actual tiene un paso del cliente; 409 si no."""
-    from app.models.billing_reports import ApprovalWorkflow
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine import pasos as _pasos
     wf = db.query(ApprovalWorkflow).options(joinedload(ApprovalWorkflow.steps)) \
         .filter(ApprovalWorkflow.id == req.workflow_id).first() if req.workflow_id else None
@@ -51,9 +54,10 @@ def paso_del_cliente(db: Session, req):
 
 def decidir_como_cliente(db: Session, req, cliente, client_id: str, decision: str, nota: Optional[str]) -> None:
     """Anota la decisión del usuario del portal y deja que el motor siga (sin `commit` de la entidad aquí)."""
-    from app.models.billing_reports import ApprovalDecision
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine.pasos import contexto_de
-    from app.services.approval_engine.requests import _apply_approved_decision, _apply_rejected_decision
+    from app.services.approval_engine.requests import _apply_approved_decision  # import tardío: ídem
+    from app.services.approval_engine.requests import _apply_rejected_decision  # import tardío: ídem
     if decision not in ("approved", "rejected"):
         raise error(422, "valor_no_valido", campo="decision")
     if req.status != "pending":

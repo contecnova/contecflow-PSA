@@ -19,6 +19,10 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.services.cuaderno import acceso
 from app.services.cuaderno.acceso import LEER
+from app.core.modulos_ia import comprobar_modulo
+from app.services.ai_modules._base import _parse_llm_json, call_ai_unified, log_action
+from app.services.cuaderno import config
+from app.services.formato_regional import instruccion_de_idioma_para
 
 MODULO = "notebook"
 ACCIONES = ("summarize", "extract_tasks", "organize")
@@ -33,10 +37,6 @@ _SISTEMA = {
 
 
 def ejecutar(db: Session, usuario, page_id: str, accion: str) -> dict:
-    from app.core.modulos_ia import comprobar_modulo
-    from app.services.ai_modules._base import _parse_llm_json, call_ai_unified, log_action
-    from app.services.cuaderno import config
-    from app.services.formato_regional import instruccion_de_idioma_para
     if accion not in ACCIONES:
         raise error(422, "cuaderno_ia_accion_no_valida")
     org = getattr(usuario, "organization_id", None)
@@ -53,12 +53,12 @@ def ejecutar(db: Session, usuario, page_id: str, accion: str) -> dict:
     try:
         respuesta = call_ai_unified(db, [{"role": "user", "content": contenido}], system=sistema, module=MODULO,
                                     user_id=usuario.id, organization_id=org)
-    except Exception:  # noqa: BLE001 - proveedor caído o bloqueado por guardarraíles
+    except Exception:  # proveedor caído o bloqueado por guardarraíles
         raise error(503, "ia_no_disponible")
     try:
         log_action(db, usuario.id, MODULO, accion, input_s=f"page:{p.id}", output_s=f"{len(respuesta)} chars",
                    latency=int((time.time() - t0) * 1000))
-    except Exception:  # noqa: BLE001 - el registro no impide la respuesta
+    except Exception:  # el registro no impide la respuesta
         logging.getLogger(__name__).debug("ejecutar: excepcion ignorada", exc_info=True)
     if accion == "extract_tasks":
         try:

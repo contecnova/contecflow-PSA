@@ -22,6 +22,8 @@ from sqlalchemy import func as sqlfunc
 from sqlalchemy import case as sa_case
 from app.core import timeutil
 from app.core.codigos_de_error import error
+from app.core.umbrales import estado_de_carga, umbral as _umbral
+from app.services.horario import efectivo as hor
 
 logger = logging.getLogger(__name__)
 
@@ -193,7 +195,6 @@ class ResourceAnalyticsService:
             users = users.filter(~User.id.in_(exclude_user_ids))
         users = users.all()
 
-        from app.core.umbrales import estado_de_carga
         scoring = []
         current_week = ResourceAnalyticsService.get_week_iso(timeutil.today())
 
@@ -370,7 +371,6 @@ def get_team_health_payload(db: Session) -> Dict:
     # RESOURCE_UNDERUSE_PCT); antes 100/80/50 fijos.
     overloaded = sum(1 for s in scores if s.get("status") == "overloaded")
     at_capacity = sum(1 for s in scores if s.get("status") == "at_capacity")
-    from app.core.umbrales import umbral as _umbral
     underutilized = sum(1 for s in scores if s.get("load_pct", 0) < _umbral("RESOURCE_UNDERUSE_PCT", db))
     avg_load = sum(s.get("load_pct", 0) for s in scores) / total
 
@@ -469,7 +469,6 @@ def get_user_week_hours(db: Session, user_id: str, week_start: date) -> dict:
     cache = (getattr(db, "info", None) or {}).get(_CLAVE_PRECARGA)
     if cache is not None and (user_id, week_start) in cache:
         return cache[(user_id, week_start)]
-    from app.services.horario import efectivo as hor
 
     week_end = week_start + timedelta(days=6)
     dias_semana = hor.horario(db, user_id, week_start, week_end)
@@ -501,7 +500,6 @@ def precargar_horas_semanas(db: Session, user_ids, weeks) -> None:
     (`_horas_de_la_semana`). Se guarda en `db.info` y vale para esta sesión (una petición de lectura); no se usa en
     caminos que escriben reservas.
     """
-    from app.services.horario import efectivo as hor
     ids = [str(u) for u in dict.fromkeys(user_ids) if u]
     semanas = sorted({w for w in weeks if w})
     if not ids or not semanas:
@@ -696,6 +694,7 @@ def semanas_del_periodo(p, maximo: int = MAX_SEMANAS_DE_HORIZONTE) -> list:
     ``p.fecha_hasta`` (incluida). Más de ``maximo`` semanas: 422
     ``periodo.demasiados_puntos``.
     """
+    # import tardío: ciclo con app.core.periodo
     from app.core.periodo import SEMANA, ErrorDePeriodo
 
     inicio, fin = monday(p.fecha_desde), p.fecha_hasta

@@ -25,7 +25,7 @@ Entra con ella. Antes de seguir, el portal te pide cambiarla: escribe la {{porta
 
 ## Dar los primeros pasos
 
-Al entrar ves {{portal:ps.srv.primeros_pasos}}, una guía corta para dejarlo todo listo.
+Al entrar ves, debajo del saludo, {{portal:ps.srv.primeros_pasos}}, una guía corta para dejarlo todo listo.
 
 1. En cada paso, pulsa {{portal:ps.srv.ir}} para abrir esa pantalla.
 2. Al acabar, pulsa {{portal:ps.srv.marcar_hecho}}.

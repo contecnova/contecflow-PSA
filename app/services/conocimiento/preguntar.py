@@ -37,6 +37,14 @@ from sqlalchemy import func
 
 from app.services.conocimiento import ajustes, buscar as _buscar, proveedores
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.core.codigos_de_error import error
+from app.core.modulos_ia import comprobar_modulo
+from app.db.session import sin_filtro_de_tenant
+from app.models.ai_providers import AIProvider, AIUsageLog
+from app.models.conocimiento import ConocimientoPregunta, ConocimientoPregunta as P
+from app.services.documentos.comun import CLASIFICACIONES, empresa_de, por_encima, tope_ia_externa
+from app.services.formato_regional import instruccion_de_idioma
+from app.services.textos_de_salida import texto, texto as _texto
 
 logger = logging.getLogger(__name__)
 
@@ -49,26 +57,21 @@ MODOS = ("generada", "local", "extractos", "abstencion")
 # ── Límites ──────────────────────────────────────────────────────────────────
 
 def preguntas_ultimo_minuto(db, org: str, user_id: str) -> int:
-    from app.models.conocimiento import ConocimientoPregunta as P
     desde = datetime.now(timezone.utc) - timedelta(seconds=60)
     return int(db.query(func.count(P.id)).filter(P.organization_id == org, P.user_id == user_id,
                                                  P.created_at >= desde).scalar() or 0)
 
 
 def gasto_de_hoy(db, org: str) -> float:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.ai_providers import AIUsageLog
     inicio = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     with sin_filtro_de_tenant(db):
         return float(db.query(func.sum(AIUsageLog.cost_usd)).filter(
             AIUsageLog.organization_id == org, AIUsageLog.module == ajustes.MODULO_IA,
-            AIUsageLog.created_at >= inicio, AIUsageLog.success == True,  # noqa: E712  comparación SQL
+            AIUsageLog.created_at >= inicio, AIUsageLog.success == True,  # comparación SQL
         ).scalar() or 0)
 
 
 def comprobar_limites(db, org: str, user_id: str, aj: ajustes.AjustesDePregunta) -> None:
-    from app.core.codigos_de_error import error
-    from app.core.modulos_ia import comprobar_modulo
     if aj.por_minuto and preguntas_ultimo_minuto(db, org, user_id) >= aj.por_minuto:
         raise error(429, "conocimiento_limite_por_minuto", {"Retry-After": "60"}, n=aj.por_minuto)
     if aj.gasto_diario > 0 and gasto_de_hoy(db, org) >= aj.gasto_diario:
@@ -105,7 +108,6 @@ def fuentes_para_el_modelo(resultados) -> str:
 
 
 def sistema(idioma: str) -> str:
-    from app.services.formato_regional import instruccion_de_idioma
     return (
         "Respondes preguntas SOLO con las fuentes numeradas que se te dan (fragmentos de documentos de la "
         "empresa que la persona puede leer). Reglas:\n"
@@ -128,7 +130,6 @@ def citas_usadas(texto: str, total: int) -> list[int]:
 
 
 def _linea_de_cita(idioma: str, cita: dict) -> str:
-    from app.services.textos_de_salida import texto
     donde = ""
     if cita.get("hoja"):
         donde = texto("conocimiento.cita_hoja", idioma, hoja=cita["hoja"], parrafo=cita.get("parrafo") or "-")
@@ -151,12 +152,10 @@ def _respuesta_de_extractos(idioma: str, cabecera: str, citas: list[dict]) -> st
 
 
 def _nivel(idioma: str, nivel: Optional[str]) -> str:
-    from app.services.textos_de_salida import texto
     return texto(f"conocimiento.nivel.{nivel}", idioma) if nivel else "-"
 
 
 def _proveedor_de_la_ultima_llamada(db, org, user_id) -> Optional[str]:
-    from app.models.ai_providers import AIProvider, AIUsageLog
     fila = (db.query(AIUsageLog.provider_id).filter(AIUsageLog.organization_id == org, AIUsageLog.user_id == user_id,
                                                     AIUsageLog.module == ajustes.MODULO_IA)
             .order_by(AIUsageLog.created_at.desc()).first())
@@ -171,7 +170,7 @@ def _redactada(db, user, texto: str) -> str:
     try:
         from app.services.ai_provider_service.gobernanza import redactar_contexto
         return redactar_contexto(db, texto, user, ajustes.MODULO_IA) or texto
-    except Exception:  # noqa: BLE001  sin motor de gobernanza se guarda tal cual (igual que call_ai)
+    except Exception:  # sin motor de gobernanza se guarda tal cual (igual que call_ai
         logger.debug("_redactada: excepcion ignorada", exc_info=True)
         return texto
 
@@ -179,10 +178,9 @@ def _redactada(db, user, texto: str) -> str:
 def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[list[str]] = None,
               carpeta_id: Optional[str] = None) -> dict:
     """Responde con cita (o se abstiene, o da extractos). Confirma la transacción."""
-    from app.core.codigos_de_error import error
-    from app.models.conocimiento import ConocimientoPregunta
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.documentos.comun import empresa_de, tope_ia_externa
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
 
     consulta = (pregunta or "").strip()[:4000]
@@ -252,11 +250,8 @@ def responder(db, org: str, consulta: str, b, fuentes: list[dict], idioma: str, 
     """`(modo, respuesta, citas, proveedor, aviso)` con la regla D6 (§18). La comparten la pantalla,
     Nexus, MCP y el portal de clientes (F5): sin fuentes, abstención; por encima del tope, IA local o
     extractos; la IA externa solo con lo que no pasa del tope."""
-    from app.core.codigos_de_error import error
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
     from app.services.ai_provider_service.gobernanza import es_bloqueo_de_entrada
-    from app.services.documentos.comun import CLASIFICACIONES, por_encima
-    from app.services.textos_de_salida import texto as _texto
     clas_max = b.clasificacion_max
     por_encima_del_tope = bool(clas_max in CLASIFICACIONES and por_encima(clas_max, tope))
     modo, respuesta, citas, proveedor, aviso = "abstencion", _texto("conocimiento.abstencion", idioma), [], None, None
@@ -301,7 +296,7 @@ def apuntar_hueco(db, org: str, pregunta: Optional[str], origen: str) -> None:
         from app.services.service_desk.kb_calidad import registrar_hueco
         with db.begin_nested():
             registrar_hueco(db, pregunta, origen, org=org)
-    except Exception:  # noqa: BLE001  el hueco no debe tumbar la respuesta
+    except Exception:  # el hueco no debe tumbar la respuesta
         logger.warning("conocimiento: no se pudo apuntar el hueco", exc_info=True)
 
 
@@ -311,10 +306,8 @@ def valorar(db, user, pregunta_id: str, valor: int, comentario: Optional[str] = 
     Se puede cambiar (vale la última). Un −1 apunta la pregunta como hueco de conocimiento
     (`indice_valoracion`), igual que una abstención. Auditado (`CONOCIMIENTO_VALORACION`, sin el
     texto del comentario: solo si lo hay y su huella)."""
-    from app.core.codigos_de_error import error
-    from app.models.conocimiento import ConocimientoPregunta as P
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.documentos.comun import empresa_de
     if valor not in (1, -1):
         raise error(422, "conocimiento_valoracion_no_valida")
     org = empresa_de(db, user)
@@ -340,8 +333,6 @@ def para_canal(db, org, salida: dict, canal: str, idioma: str, tope: str) -> dic
     """D6 para Nexus y MCP: lo que pasa del tope no vuelve en claro a otro modelo de IA."""
     if canal not in ajustes.CANALES_HACIA_IA:
         return salida
-    from app.services.documentos.comun import CLASIFICACIONES, por_encima
-    from app.services.textos_de_salida import texto as _texto
 
     def retenido(c: dict) -> dict:
         nivel = c.get("clasificacion")
@@ -362,8 +353,6 @@ def para_canal(db, org, salida: dict, canal: str, idioma: str, tope: str) -> dic
 # ── Historial y RGPD ─────────────────────────────────────────────────────────
 
 def mis_preguntas(db, user, *, pagina: int = 1, tam: int = 25) -> dict:
-    from app.models.conocimiento import ConocimientoPregunta as P
-    from app.services.documentos.comun import empresa_de
     org = empresa_de(db, user)
     q = db.query(P).filter(P.organization_id == org, P.user_id == user.id)
     total = q.count()

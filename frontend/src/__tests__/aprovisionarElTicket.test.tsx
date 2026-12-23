@@ -23,7 +23,7 @@ vi.mock('../i18n/AppLangContext', () => ({
 import AprovisionarElTicket from '../components/servicedesk/AprovisionarElTicket'
 
 const TICKET = { id: 't-uuid-1', number: 'REQ-0042', service_item_id: '9f3c-uuid', service_item_name: 'Alta de cuenta' }
-const pintar = (ticket = TICKET) => render(<QueryClientProvider client={new QueryClient()}><AprovisionarElTicket ticket={ticket} /></QueryClientProvider>)
+const pintar = (ticket: Omit<typeof TICKET, 'service_item_id'> & { service_item_id: string | null } = TICKET) => render(<QueryClientProvider client={new QueryClient()}><AprovisionarElTicket ticket={ticket} /></QueryClientProvider>)
 
 describe('Ficha del ticket › Aprovisionar', () => {
   beforeEach(() => { vi.clearAllMocks(); permisos.admin = true })

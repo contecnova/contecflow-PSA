@@ -20,6 +20,11 @@ from __future__ import annotations
 
 import logging
 from typing import Optional
+from app.core.entorno import en_pruebas
+from app.services.conocimiento import ajustes, medios
+from app.services.conocimiento.fuentes import documento
+from app.services.documentos import eventos
+from app.services.documentos.eventos import Evento
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +49,8 @@ def accion_de(evento) -> Optional[str]:
 
 def atender(db, evento) -> Optional[dict]:
     """Lo que hace el índice con un evento, en una sesión con la empresa del evento. No confirma."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.conocimiento import indice
-    from app.services.conocimiento.fuentes import documento
     org = evento.organization_id
     accion = accion_de(evento)
     if not org or accion is None:
@@ -54,7 +59,6 @@ def atender(db, evento) -> Optional[dict]:
         return indice.indexar(db, org, documento.FUENTE, evento.documento_id)
     if accion == "retirar":
         # F5: sus transcripciones de vídeo o audio (voz: dato personal) se van con él, salvo bloqueo legal.
-        from app.services.conocimiento import medios
         medios.al_purgar(db, org, evento.documento_id)
         return indice.retirar(db, org, documento.FUENTE, evento.documento_id)
     ids = [evento.documento_id] if evento.documento_id else documento.de_la_carpeta(db, org, evento.carpeta_id)
@@ -63,8 +67,6 @@ def atender(db, evento) -> Optional[dict]:
 
 def atender_en_fondo(db, tipo: str, documento_id: Optional[str] = None, carpeta_id: Optional[str] = None) -> dict:
     """Encolable (`FUNCIONES_ENCOLABLES`): reconstruye el evento y lo atiende en la empresa del contexto."""
-    from app.services.conocimiento import ajustes
-    from app.services.documentos.eventos import Evento
     org = (getattr(db, "info", None) or {}).get("organization_id")
     evento = Evento(tipo, org, documento_id=documento_id, carpeta_id=carpeta_id)
     if accion_de(evento) == "indexar" and not ajustes.booleano(db, "CONOCIMIENTO_INDEXAR_AL_SUBIR", org):
@@ -83,14 +85,14 @@ def al_evento(evento) -> None:
     """Suscriptor de `documentos.eventos` (F1). Nunca lanza (F1 también lo protege)."""
     if accion_de(evento) is None or not evento.organization_id:
         return
-    from app.core.entorno import en_pruebas
     if en_pruebas() and not INDEXAR_EN_PRUEBAS:
         return
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
     try:
         encolar(atender_en_fondo, evento.tipo, documento_id=evento.documento_id, carpeta_id=evento.carpeta_id,
                 _organizacion=evento.organization_id)
-    except Exception:  # noqa: BLE001  lo recoge la tarea periódica (`estado_indice = pendiente`)
+    except Exception:  # lo recoge la tarea periódica (`estado_indice = pendiente`
         logger.warning("conocimiento: no se pudo atender %s de %s", evento.tipo, evento.documento_id, exc_info=True)
 
 
@@ -105,18 +107,19 @@ _CLAVE = "conocimiento_fuentes_cambiadas"
 
 
 def _tras_confirmar(session) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.conocimiento import indice
     cambios = session.info.pop(_CLAVE, None) or set()
     if not cambios:
         return
-    from app.core.entorno import en_pruebas
     if en_pruebas() and not INDEXAR_EN_PRUEBAS:
         return
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
-    from app.services.conocimiento import indice
     for org, fuente, fuente_id in sorted(cambios):
         try:
             encolar(indice.indexar_en_fondo, fuente, fuente_id, _organizacion=org)
-        except Exception:  # noqa: BLE001  lo recoge `conocimiento-reintentar`
+        except Exception:  # lo recoge `conocimiento-reintentar`
             logger.warning("conocimiento: no se pudo encolar %s %s", fuente, fuente_id, exc_info=True)
 
 
@@ -137,11 +140,10 @@ def fuente_cambiada(db, fuente: str, fuente_id: Optional[str], org: Optional[str
         if not event.contains(db, "after_commit", _tras_confirmar):
             event.listen(db, "after_commit", _tras_confirmar)
             event.listen(db, "after_soft_rollback", _tras_deshacer)
-    except Exception:  # noqa: BLE001
+    except Exception:  # motivo: reindexar es diferido y el barrido periódico recoge lo que falte
         logger.debug("conocimiento: fuente_cambiada %s %s", fuente, fuente_id, exc_info=True)
 
 
 def registrar() -> None:
     """Se suscribe a los eventos de F1 (idempotente). Lo llaman la API y el worker al cargar."""
-    from app.services.documentos import eventos
     eventos.suscribir(al_evento)

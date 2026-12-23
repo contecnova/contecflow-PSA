@@ -67,6 +67,13 @@ from app.models.settings import AppSetting
 from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org
 from app.core.codigos_de_error import error
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.models.collaboration import CollaborationConversation
+from app.models.enterprise import AuditLog
+from app.services.collaboration._audit import EventoDeColaboracion, eventos
+from app.services.collaboration.adjuntos import borrar, de_mensajes
+from app.services.collaboration.workspaces import get_or_create_workspace
+from sqlalchemy import false as _false
 
 #: Clave del ajuste por tenant con los meses de retención por defecto y el tope.
 RETENTION_SETTINGS_KEY = "collaboration.retention.settings"
@@ -157,6 +164,7 @@ def actualizar_ajustes_de_retencion(db: Session, user, datos: dict) -> dict:
     quedar por debajo del mínimo legal de la empresa (`RETENTION_MIN_DAYS`; el barrido los usa cuando no hay
     política) y el cambio no dejaba rastro en la auditoría.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service import valores_de_negocio as _vn
     org = _org(user)
     valor = _normalizar_ajustes(datos)
@@ -188,6 +196,7 @@ def list_policies(db: Session, user) -> list[CollaborationRetentionPolicy]:
 
 def _exigir_meses(db: Session, org: str, meses: int) -> None:
     """Entre el mínimo de retención de la empresa (`RETENTION_MIN_DAYS`) y el tope del chat."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service import valores_de_negocio as _vn
     minimo = _vn.meses_minimos_de_retencion(db, org)
     if meses < minimo:
@@ -210,8 +219,9 @@ def _destino_valido(db: Session, org: str, scope: Optional[str], target_id: Opti
 
 def create_policy(db: Session, user, datos: dict) -> CollaborationRetentionPolicy:
     """Crea una política, sin dejar pasar del tope del tenant."""
-    from app.services.collaboration.workspaces import get_or_create_workspace
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.settings_service import valores_de_negocio as _vn
     org = _org(user)
     ws = get_or_create_workspace(db, user)
     meses = datos.get("retention_months")
@@ -219,7 +229,6 @@ def create_policy(db: Session, user, datos: dict) -> CollaborationRetentionPolic
     # esquema y en la pantalla). Y ninguna política por debajo del mínimo de
     # retención de la empresa (`RETENTION_MIN_DAYS`, el de las demás políticas):
     # con 0 meses el corte del barrido era «ahora» y se borraba todo el chat.
-    from app.services.settings_service import valores_de_negocio as _vn
     if meses is None:
         meses = _vn.retencion_propuesta_del_chat(db, org)
     _exigir_meses(db, org, meses)
@@ -311,7 +320,6 @@ _APLICA_A_MENSAJES = ("all", "messages", None, "")
 def _conversaciones_de(db: Session, org: str, pol) -> Optional[set]:
     """Las conversaciones que alcanza la política; None = todas las de su ámbito
     (el espacio de la política o, por defecto, toda la empresa)."""
-    from app.models.collaboration import CollaborationConversation
     scope = (getattr(pol, "scope", None) or "workspace").lower()
     target = getattr(pol, "target_id", None)
     if scope == "channel":
@@ -369,8 +377,6 @@ def _plan_de_retencion(db: Session, org: str, politicas: list) -> list[tuple]:
 def _condicion_de_bloqueo_general(db: Session, org: str):
     """Mensajes alcanzados por un bloqueo legal GENERAL (`legal_holds`, la pantalla
     de Gobierno) con entidad `*` o `collaboration_messages` (C3)."""
-    from sqlalchemy import false as _false
-    from app.db.bloqueo_legal import bloqueos_activos
     campos = {"id": CollaborationMessage.id, "user_id": CollaborationMessage.user_id,
               "conversation_id": CollaborationMessage.conversation_id}
     partes = [campos[b.field] == b.value for b in bloqueos_activos(db, org)
@@ -411,7 +417,7 @@ def run_retention_de_empresa(db: Session, org: str, actor_id: Optional[str] = No
         p for p in db.query(CollaborationRetentionPolicy)
         .filter(
             CollaborationRetentionPolicy.organization_id == org,
-            CollaborationRetentionPolicy.is_active == True,  # noqa: E712
+            CollaborationRetentionPolicy.is_active == True,
         )
         .all()
         if (getattr(p, "apply_to", None) or "all") in _APLICA_A_MENSAJES
@@ -468,8 +474,6 @@ def _purgar_adjuntos(db: Session, org: str, mensajes: list) -> int:
     D-27 (migración 257): cada adjunto es un documento del gestor del módulo `chat`; al borrarlo se van sus
     versiones y enlaces, y sus ficheros (versiones y miniatura) salen del almacén al confirmar
     (`app/db/adjuntos_de_modulo.py`). Uno con bloqueo legal propio (tipo `collaboration_attachments`) se queda."""
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.services.collaboration.adjuntos import borrar, de_mensajes
     bloqueos = bloqueos_activos(db, org)
     borrados = 0
     for a in de_mensajes(db, mensajes):
@@ -557,7 +561,7 @@ def legal_held_message_ids(db: Session, organization_id: str) -> set[str]:
         db.query(CollaborationLegalHold)
         .filter(
             CollaborationLegalHold.organization_id == organization_id,
-            CollaborationLegalHold.is_active == True,  # noqa: E712
+            CollaborationLegalHold.is_active == True,
         )
         .all()
     )
@@ -664,8 +668,6 @@ def ediscovery_export(
 
 def list_decisions(db: Session, user, limit: int = 100) -> list[dict]:
     """Las decisiones registradas con `/decision <texto>`, del registro de auditoría."""
-    from app.models.enterprise import AuditLog
-    from app.services.collaboration._audit import EventoDeColaboracion, eventos
     filas = [EventoDeColaboracion(e) for e in
              eventos(db, _org(user)).filter(AuditLog.action == "decision.recorded")
              .limit(min(limit, MAX_DECISIONES)).all()]
@@ -683,6 +685,5 @@ def list_decisions(db: Session, user, limit: int = 100) -> list[dict]:
 
 def list_audit(db: Session, user, limit: int = 200) -> list:
     """Eventos del chat (D-15: leídos de la auditoría común encadenada)."""
-    from app.services.collaboration._audit import EventoDeColaboracion, eventos
     return [EventoDeColaboracion(e) for e in
             eventos(db, _org(user)).limit(min(limit, MAX_EVENTOS_DE_AUDITORIA)).all()]

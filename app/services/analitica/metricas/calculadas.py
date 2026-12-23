@@ -19,12 +19,16 @@ from app.services.analitica.metricas.compilador import fecha_del_limite
 from app.services.analitica.metricas.modelo import MetricQuery
 from app.services.analitica.sql.politica import Alcance
 from app.services.textos_de_salida import texto
+from app.core.codigos_de_error import error
+from app.core.idioma_de_la_peticion import en_idioma
+from app.core.periodo import Periodo
+from app.services.metrics import METRICS_REGISTRY
+from datetime import datetime, time, timezone
 
 
 def existe(handler: Optional[str]) -> bool:
     if not handler:
         return False
-    from app.services.metrics import METRICS_REGISTRY
     return handler in METRICS_REGISTRY
 
 
@@ -33,8 +37,6 @@ def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance
     """Filas `etiqueta`/`valor` del handler. PENDIENTE 35 (09-12-2026): los rótulos salen en `idioma`
     (el de quien pregunta o, fuera de una petición, el del destinatario o la empresa); antes, en las
     entregas programadas y los bots, en el de respaldo (castellano)."""
-    from app.core.codigos_de_error import error
-    from app.services.metrics import METRICS_REGISTRY
     funcion = METRICS_REGISTRY.get(handler or "")
     if funcion is None:
         raise error(422, "analitica_metrica_no_valida", motivo=texto("metrica.calculo_no_registrado", calculo=handler))
@@ -51,7 +53,6 @@ def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance
         # 30-11-2026 (F5b): las cifras de los paneles con hora (service desk) reciben el `[desde, hasta)`
         # exacto que pidió la tesela, no solo los días (docs/MOTOR_ANALITICO.md §17.2).
         kwargs["periodo"] = periodo_exacto(consulta, inicio, fin)
-    from app.core.idioma_de_la_peticion import en_idioma
     with en_idioma(idioma):
         filas, meta = funcion(db, inicio, fin, limite, **kwargs)
     salida = [[f.get("label"), f.get("value")] for f in (filas or [])][:limite]
@@ -60,7 +61,6 @@ def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance
 
 def _instante(valor: str, fin: bool):
     """Un límite de la consulta como instante UTC: con hora, tal cual; fecha sola, su medianoche (fin: la siguiente)."""
-    from datetime import datetime, time, timezone
     crudo = fecha_del_limite(valor, "el fin" if fin else "el inicio")
     if len(crudo) <= 10:
         d = date.fromisoformat(crudo)
@@ -71,8 +71,6 @@ def _instante(valor: str, fin: bool):
 
 def periodo_exacto(consulta: MetricQuery, inicio: date, fin: date):
     """El `Periodo` `[desde, hasta)` de la consulta (sin límites, los días `inicio`..`fin` incluidos)."""
-    from datetime import datetime, time, timezone
-    from app.core.periodo import Periodo
     ventana = consulta.time
     desde = _instante(ventana.start, False) if ventana and ventana.start else         datetime.combine(inicio, time.min, tzinfo=timezone.utc)
     hasta = _instante(ventana.end, True) if ventana and ventana.end else         datetime.combine(fin + timedelta(days=1), time.min, tzinfo=timezone.utc)

@@ -25,11 +25,11 @@ router = APIRouter(tags=["Training"])
 @router.get("/courses", response_model=APIListResponse[dict], summary="Listar cursos")
 def list_courses(category: Optional[str] = None,
                  page: int = Query(1, ge=1),
-                 page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+                 page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
                  db: Session = Depends(get_db),
                  cu: User = Depends(get_current_user), response: Response = None):
     items = [_ser_course(c) for c in training_service.list_courses(db, category=category)]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/courses", summary="Crear curso", status_code=201)
@@ -64,7 +64,7 @@ def delete_course(course_id: str, db: Session = Depends(get_db),
 def list_enrollments(user_id: Optional[str] = None, course_id: Optional[str] = None,
                      status: Optional[str] = None,
                      page: int = Query(1, ge=1),
-                     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+                     page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
                      db: Session = Depends(get_db),
                      cu: User = Depends(get_current_user), response: Response = None):
     # 15-12-2026 (UAT, PRY/EQU): sin acotar, cualquier persona con sesión veía las inscripciones y notas de todas
@@ -74,7 +74,7 @@ def list_enrollments(user_id: Optional[str] = None, course_id: Optional[str] = N
         user_id = cu.id
     items = [_ser_enrollment(e) for e in training_service.list_enrollments(
         db, user_id=user_id, course_id=course_id, status=status)]
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/enrollments", summary="Crear inscripción", status_code=201)
@@ -108,7 +108,7 @@ def delete_enrollment(enroll_id: str, db: Session = Depends(get_db),
 @router.get("/certifications", response_model=APIListResponse[dict], summary="Certificaciones de usuarios")
 def list_certifications(user_id: Optional[str] = None, expiring_days: Optional[int] = None,
                         page: int = Query(1, ge=1),
-                        page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+                        page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
                         db: Session = Depends(get_db), cu: User = Depends(get_current_user)):
     # Revisión 2026-11: fuera de los gestores, cada uno ve sólo las suyas.
     if getattr(cu.role, "value", cu.role) not in ("admin", "hr", "pm", "team_lead"):
@@ -117,7 +117,7 @@ def list_certifications(user_id: Optional[str] = None, expiring_days: Optional[i
     if expiring_days is not None:
         certs = [c for c in certs if c["days_until_expiry"] is not None
                  and 0 <= c["days_until_expiry"] <= expiring_days]
-    return APIListResponse.ok(items=certs, page=page, page_size=page_size)
+    return APIListResponse.pagina(certs, page, page_size)
 
 
 @router.post("/certifications", summary="Crear certificación", status_code=201)

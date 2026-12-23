@@ -16,6 +16,7 @@ import math
 from typing import Any
 
 from app.core.perezoso import instalado, modulo
+from app.core.codigos_de_error import ErrorConCodigo
 
 # PENDIENTE 72: sklearn (con scipy) se importa la primera vez que se usa, no en cada worker al arrancar.
 SKLEARN_DISPONIBLE = instalado("sklearn")
@@ -62,7 +63,6 @@ def detectar(valores: list[float], metodo: str = "auto", umbral: float = 2.5, co
     """Anomalías de una serie: `metodo` usado, `indices`, `puntuaciones`, `es_anomalia` y, por punto, la
     dirección (`up`/`down`) y la gravedad (`critical` si |z| ≥ 3, si no `warning`)."""
     if len(valores) < MIN_PUNTOS:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("anomalias_datos_insuficientes",
                              detail=f"At least {MIN_PUNTOS} data points required for anomaly detection")
     valores = [float(v or 0) for v in valores]

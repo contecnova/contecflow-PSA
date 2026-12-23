@@ -26,6 +26,8 @@ from app.services.collaboration.workspaces.equipos_y_canales import (
     list_channels,
 )
 from app.core.codigos_de_error import error
+from app.models.user import User as _U
+from app.services.collaboration._permissions import assert_conversation_access
 
 
 # ── Direct ──────────────────────────────────────────────────────────────────
@@ -38,7 +40,6 @@ def open_direct(db: Session, user, *, target_user_id: Optional[str] = None, targ
     ws = get_or_create_workspace(db, user)
     if target_user_id:
         # Validar que el target existe en la misma org
-        from app.models.user import User as _U
         target = db.query(_U).filter(_U.id == target_user_id, _U.organization_id == org).first()
         if not target:
             raise error(404, "no_encontrado", detail="Usuario no encontrado", que="usuario")
@@ -231,7 +232,6 @@ def _grupo_de_conversacion(db: Session, conversation_id: str, *, verbo: str):
 
 
 def list_conversation_members(db: Session, user, conversation_id: str) -> list[dict]:
-    from app.services.collaboration._permissions import assert_conversation_access
 
     assert_conversation_access(db, user, conversation_id)
     filas = (
@@ -272,7 +272,6 @@ def add_conversation_members(
     Los que ya estaban se saltan sin contarlos, y esa comprobacion se hace de
     una vez para todos: el endpoint consultaba la existencia **por cada id**.
     """
-    from app.services.collaboration._permissions import assert_conversation_access
 
     assert_conversation_access(db, user, conversation_id)
     conv = _grupo_de_conversacion(db, conversation_id, verbo="añadir")
@@ -336,7 +335,6 @@ def remove_conversation_member(
     tal cual, porque uniformarla dejaria a la gente atrapada en un grupo o
     permitiria expulsiones a cualquiera.
     """
-    from app.services.collaboration._permissions import assert_conversation_access
 
     assert_conversation_access(db, user, conversation_id)
     conv = _grupo_de_conversacion(db, conversation_id, verbo="quitar")
@@ -379,7 +377,6 @@ def conversation_detail(db: Session, user, conversation_id: str) -> dict:
     distinto para canal, directo y grupo, y en el caso del grupo los miembros se
     cargan **en una consulta** — el endpoint pedia un `User` por miembro.
     """
-    from app.services.collaboration._permissions import assert_conversation_access
 
     assert_conversation_access(db, user, conversation_id)
     org = _org(user)

@@ -19,6 +19,9 @@ from typing import Optional
 
 from app.services.analitica.metricas.modelo import MetricQuery, TimeWindow
 from app.services.formato_regional import idioma_en_curso
+from app.core.codigos_de_error import error
+from app.services.analitica.ajustes import cargar
+from app.services.analitica.metricas.gobierno import cargar_metrica
 
 MAX_CONTRIBUCIONES = 15
 _NO_ADITIVAS = ("AVG(", "/", "PERCENTILE", "MEDIAN")
@@ -51,11 +54,9 @@ def _etiqueta_comun(etiquetas: list) -> str:
 def explicar(db, usuario, clave: str, periodo_a: dict, periodo_b: dict, *, dimension: Optional[str] = None,
              org_id: Optional[str] = None, canal: str = "api", pregunta: Optional[str] = None,
              conversacion_id: Optional[str] = None, idioma: Optional[str] = None, preferencia: str = "auto") -> dict:
-    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.core.codigos_de_error import error
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.analitica import servicio
-    from app.services.analitica.ajustes import cargar
-    from app.services.analitica.metricas.gobierno import cargar_metrica
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
 
     org = servicio._org_de(usuario, org_id)
     m = cargar_metrica(db, org, clave)

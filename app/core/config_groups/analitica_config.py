@@ -23,6 +23,7 @@ class AnaliticaSettingsMixin:
     ANALITICA_MEMORIA_TURNOS: int = Field(default=6, description="Analytics engine — previous turns of the conversation the model sees (follow-up questions).")
     ANALITICA_FILAS_A_LA_IA: int = Field(default=20, description="Analytics engine — result rows the model sees to write the answer; 0 = deterministic text, no data sent to the model.")
     ANALITICA_TOKENS_MAX: int = Field(default=1500, description="Analytics engine — maximum output tokens per model call.")
+    ANALITICA_METRICAS_AL_MODELO: int = Field(default=40, description="Analytics engine — certified metrics sent to the model per question, the most relevant ones (PENDIENTE 157); 0 = all.")
     # ── Enrutado PostgreSQL / almacén DuckDB (D1) ───────────────────────────
     ANALITICA_ALMACEN_ACTIVO: bool = Field(default=True, description="Analytics engine — use the per-company DuckDB store for heavy historical questions (PostgreSQL otherwise).")
     ANALITICA_FRESCURA_RECIENTE_MIN: int = Field(default=60, description="Analytics engine — maximum age (minutes) of the store load to answer questions that touch recent data from it.")

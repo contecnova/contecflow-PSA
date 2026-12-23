@@ -80,7 +80,6 @@ def _cambios_de_la_organizacion(db: Session, current_user):
     Un superadmin no filtra. Un sujeto sin organizacion ve los cambios sin
     organizacion, no los de todos: el filtro no es condicional.
     """
-    from app.models.service_desk import ITSMChangeRequest
 
     q = db.query(ITSMChangeRequest)
     if getattr(current_user, "is_superadmin", False):
@@ -100,9 +99,9 @@ def panel_del_cab(
     page_size: int,
 ) -> dict:
     """Los cambios pendientes de decision, ordenados por riesgo."""
-    from app.models.service_desk import ITSMChangeRequest
-    from app.services.service_desk.change_service import serialize_change
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.change_service import serialize_change
     q = _cambios_de_la_organizacion(db, current_user).filter(
         ITSMChangeRequest.status.in_(estados))
     if min_risk_score > 0:
@@ -146,9 +145,9 @@ def puntuar_cambios_pendientes(db: Session, current_user) -> dict:
     —una pasada no debe abortar por un cambio que falla—, pero ahora el fallo
     se registra con el id del cambio en vez de perderse.
     """
-    from app.models.service_desk import ITSMChangeRequest
-    from app.services.service_desk.change_service import _maybe_auto_approve
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.change_service import _maybe_auto_approve
     consulta = _cambios_de_la_organizacion(db, current_user).filter(
         ITSMChangeRequest.status.in_(ESTADOS_PENDIENTES_DE_CAB),
         ITSMChangeRequest.auto_risk_score.is_(None),

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -41,7 +42,7 @@ class AssetLinkIn(BaseModel):
 
 
 @router.get("/cmdb/3d-graph", summary="Datos del grafo 3D de dependencias CMDB")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def get_cmdb_3d_graph(
     request: Request,
     max_nodes: int = Query(200, ge=10, le=500),
@@ -53,7 +54,7 @@ def get_cmdb_3d_graph(
 
 
 @router.get("/cmdb/blast-radius/{ci_id}", summary="Radio de impacto si falla un CI")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def get_blast_radius(
     request: Request,
     ci_id: str,
@@ -65,7 +66,7 @@ def get_blast_radius(
 
 
 @router.post("/cmdb/asset-links", summary="Vincular asset físico a CI lógico", status_code=201)
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def create_asset_link(
     request: Request,
     body: AssetLinkIn,
@@ -86,7 +87,7 @@ def create_asset_link(
 
 
 @router.get("/cmdb/asset-links", summary="Listar vínculos asset-CI")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_asset_links(
     request: Request,
     db: Session = Depends(get_db),
@@ -98,7 +99,7 @@ def get_asset_links(
 
 
 @router.get("/cmdb/asset-impact/{asset_id}", summary="Impacto de un asset vía sus CIs vinculados")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def get_asset_impact_view(
     request: Request,
     asset_id: str,

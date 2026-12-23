@@ -5,17 +5,14 @@ Covers: caching utilities, filter helpers, hours-by-week, advanced utilization, 
 from __future__ import annotations
 
 import json
-import time
 import logging
 from datetime import date, datetime, timedelta
-from threading import Lock
 from typing import Optional
 
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import and_
 
 from app.services.settings_service.por_empresa import capacidad_semanal
-from app.core.config import settings
 from app.models.bookings import ResourceBooking, BookingType
 from app.models.clients import Client
 from app.models.documents import Document
@@ -28,16 +25,21 @@ from sqlalchemy import func
 from app.core import timeutil
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
+from app.core.idioma_de_la_peticion import actual
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.rotulos import etiqueta_de_mes
+from app.services.textos_de_salida import texto
+from sqlalchemy import case
 
 logger = logging.getLogger(__name__)
 
-# ── In-process cache ──────────────────────────────────────────────────────────
+# ── Caché ─────────────────────────────────────────────────────────────────────
+#
+# PENDIENTE 129 (22-12-2026): la analítica tenía su propia caché (cliente de Redis, diccionario en memoria sin
+# tope y su cerrojo), duplicando la común. Ahora `cache_get`/`cache_set` son una capa fina sobre
+# `app.core.cache_compartida` (Redis si está, memoria con tope si no; `CACHE_COMPARTIDA_ACTIVA` la apaga).
 
-_ANALYTICS_CACHE: dict[str, tuple[float, dict]] = {}
-_ANALYTICS_CACHE_LOCK = Lock()
 _ANALYTICS_CACHE_TTL_SECONDS = 60
-_REDIS_CACHE_CLIENT = None
-_REDIS_CACHE_INIT_ATTEMPTED = False
 
 METRIC_CACHE_TTL = {
     "margin_by_project": 300, "margin_evolution": 300, "cost_by_project": 300,
@@ -57,56 +59,27 @@ def get_metric_cache_ttl(metric_id: str) -> int:
     return METRIC_CACHE_TTL.get(metric_id, 300)
 
 
-def _get_redis_client():
-    global _REDIS_CACHE_CLIENT, _REDIS_CACHE_INIT_ATTEMPTED
-    if _REDIS_CACHE_CLIENT is not None:
-        return _REDIS_CACHE_CLIENT
-    if _REDIS_CACHE_INIT_ATTEMPTED or not settings.REDIS_URL:
-        return None
-    _REDIS_CACHE_INIT_ATTEMPTED = True
-    try:
-        import redis
-        _REDIS_CACHE_CLIENT = redis.from_url(settings.REDIS_URL, decode_responses=True)
-        _REDIS_CACHE_CLIENT.ping()
-        return _REDIS_CACHE_CLIENT
-    except Exception as exc:
-        logger.warning("Analytics cache: Redis unavailable (%s), using in-memory fallback", exc)
-        _REDIS_CACHE_CLIENT = None
-        return None
+def _en_la_comun(key: str) -> tuple[str, Optional[str], str]:
+    """(nombre, empresa, partes) de la caché común para una clave de `build_cache_key`
+    («espacio:ámbito:idioma:carga»): la empresa va en su sitio, así `cache_compartida.invalidar` la alcanza.
+    Una clave sin esa forma (p. ej. la huella de la narrativa de BI, que ya lleva la empresa) va entera en `partes`."""
+    trozos = key.split(":", 2)
+    if len(trozos) == 3:
+        espacio, ambito, resto = trozos
+        return f"analitica.{espacio}", (None if ambito == "plataforma" else ambito), resto
+    return "analitica", None, key
 
 
 def cache_get(key: str) -> Optional[dict]:
-    redis_client = _get_redis_client()
-    if redis_client is not None:
-        try:
-            value = redis_client.get(key)
-            if value:
-                return json.loads(value)
-        except Exception as exc:
-            logger.warning("Analytics cache get failed on Redis: %s", exc)
-    now = time.time()
-    with _ANALYTICS_CACHE_LOCK:
-        hit = _ANALYTICS_CACHE.get(key)
-        if not hit:
-            return None
-        expires_at, value = hit
-        if expires_at < now:
-            _ANALYTICS_CACHE.pop(key, None)
-            return None
-        return value
+    from app.core import cache_compartida
+    nombre, empresa, partes = _en_la_comun(key)
+    return cache_compartida.obtener(nombre, empresa, partes)
 
 
 def cache_set(key: str, value: dict, ttl_seconds: int = None) -> None:
-    if ttl_seconds is None:
-        ttl_seconds = _ANALYTICS_CACHE_TTL_SECONDS
-    redis_client = _get_redis_client()
-    if redis_client is not None:
-        try:
-            redis_client.setex(key, ttl_seconds, json.dumps(value, default=str, separators=(",", ":")))
-        except Exception as exc:
-            logger.warning("Analytics cache set failed on Redis: %s", exc)
-    with _ANALYTICS_CACHE_LOCK:
-        _ANALYTICS_CACHE[key] = (time.time() + ttl_seconds, value)
+    from app.core import cache_compartida
+    nombre, empresa, partes = _en_la_comun(key)
+    cache_compartida.guardar(nombre, empresa, value, ttl_seconds or _ANALYTICS_CACHE_TTL_SECONDS, partes)
 
 
 def build_cache_key(namespace: str, current_user, payload: dict) -> str:
@@ -121,8 +94,6 @@ def build_cache_key(namespace: str, current_user, payload: dict) -> str:
         ambito = getattr(current_user, "organization_id", None) or f"u-{current_user.id}"
     # PENDIENTE 35 (09-12-2026): los rótulos de las filas salen en el idioma de la petición; sin el
     # idioma en la clave, quien pedía después en otro idioma recibía los de quien llenó la caché.
-    from app.core.idioma_de_la_peticion import actual
-    from app.services.formato_regional import IDIOMA_DE_RESPALDO
     return f"{namespace}:{ambito}:{actual() or IDIOMA_DE_RESPALDO}:{serialized}"
 
 
@@ -136,7 +107,6 @@ def parse_date_range(date_from: Optional[str], date_to: Optional[str]):
 
 def month_label(d) -> str:
     """El mes en el idioma de la petición (01-12-2026, cierre del 12d: antes abreviaturas castellanas fijas)."""
-    from app.services.rotulos import etiqueta_de_mes
     return etiqueta_de_mes(d)
 
 
@@ -193,7 +163,6 @@ def get_hours_by_week(weeks: int, current_user, db) -> dict:
     Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): una consulta con la semana como `CASE` y `GROUP BY`
     (antes, una consulta por semana: 12 con el valor por defecto de la pantalla).
     """
-    from sqlalchemy import case
     today = timeutil.today()
     semanas = []
     for i in range(weeks - 1, -1, -1):
@@ -338,7 +307,7 @@ def get_advanced_utilization(weeks_ahead: int, project_id, project_type, client_
             "team": [],
         }
 
-    usuarios_q = db.query(User).filter(User.is_active == True)  # noqa: E712
+    usuarios_q = db.query(User).filter(User.is_active == True)
     if current_user.organization_id:
         usuarios_q = usuarios_q.filter(User.organization_id == current_user.organization_id)
 
@@ -377,7 +346,6 @@ def get_advanced_utilization(weeks_ahead: int, project_id, project_type, client_
 # ── Metric breaches ───────────────────────────────────────────────────────────
 
 def get_metric_breaches(margin_threshold_pct: float, top_n: int, current_user, db) -> dict:
-    from app.services.textos_de_salida import texto
     d_from, d_to = parse_date_range(None, None)
     rows = []
     if "margin_by_project" in MODULAR_METRICS_REGISTRY:

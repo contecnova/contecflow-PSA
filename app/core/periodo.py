@@ -58,6 +58,10 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core.errores import ErrorDeDominio
+from app.core.deps import get_current_user, get_db
+from app.core.timeutil import current_zone
+from fastapi import Depends, Query
+from sqlalchemy import Date, DateTime, and_, func, literal
 
 logger = logging.getLogger("contecflow.periodo")
 
@@ -114,8 +118,9 @@ class LimitesDePeriodo:
 
 def limites_de_periodo(db, org_id: Optional[str] = None) -> LimitesDePeriodo:
     """Lee los umbrales en caliente (empresa → global → ``Settings``)."""
-    from app.services.settings_service.runtime import get_runtime_int
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.settings_service.runtime import get_runtime_int
     base = LimitesDePeriodo()
 
     def _entero(clave: str, defecto: int) -> int:
@@ -136,7 +141,6 @@ def limites_de_periodo(db, org_id: Optional[str] = None) -> LimitesDePeriodo:
 # ── Zonas y tramos ────────────────────────────────────────────────────────────
 def zona_de(nombre: Optional[str]) -> ZoneInfo | timezone:
     if not nombre:
-        from app.core.timeutil import current_zone
         return current_zone()
     if nombre.upper() == "UTC":
         return UTC
@@ -506,10 +510,9 @@ def periodo(*, dias_por_defecto: float = 30, granularidades: Sequence[str] = CON
       Los de días y horas son enteros; los de fechas, ISO.
     * ``alias_granularidad``: parámetro histórico con ``daily|weekly|monthly``.
     """
-    from fastapi import Depends, Query
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session
 
-    from app.core.deps import get_current_user, get_db
 
     admitidas = tuple(g for g in GRANULARIDADES if g in granularidades)
     desc_gr = ", ".join(admitidas)
@@ -596,7 +599,6 @@ def expresion_de_bucket(db, columna, p: Periodo, *, con_zona: Optional[bool] = N
     ``con_zona``: si la columna guarda instantes. Por defecto se deduce del tipo
     (``Date`` → no se convierte de zona; ``DateTime`` → instante UTC).
     """
-    from sqlalchemy import Date, DateTime, func, literal
 
     tipo = getattr(columna, "type", None)
     es_fecha = isinstance(tipo, Date) and not isinstance(tipo, DateTime)
@@ -620,7 +622,6 @@ def expresion_de_bucket(db, columna, p: Periodo, *, con_zona: Optional[bool] = N
 
 def filtro_de_periodo(columna, p: Periodo):
     """Condición ``columna ∈ [desde, hasta)`` (por día de calendario si es ``Date``)."""
-    from sqlalchemy import Date, DateTime, and_
 
     tipo = getattr(columna, "type", None)
     if isinstance(tipo, Date) and not isinstance(tipo, DateTime):

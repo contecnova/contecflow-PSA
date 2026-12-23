@@ -23,10 +23,11 @@ CANALES_HACIA_IA = ("nexus", "mcp")
 
 def _crudo(db, clave: str, org):
     from app.core.config import settings
+    # import tardío: los tests sustituyen `get_runtime_str`
     from app.services.settings_service import get_runtime_str
     try:
         leido = get_runtime_str(db, clave, org) if db is not None else None
-    except Exception:  # noqa: BLE001  sin tabla de ajustes (arranque, pruebas): el defecto
+    except Exception:  # sin tabla de ajustes (arranque, pruebas): el defecto
         logging.getLogger(__name__).debug("_crudo: excepcion ignorada", exc_info=True)
         leido = None
     return leido if leido not in (None, "") else getattr(settings, clave, None)

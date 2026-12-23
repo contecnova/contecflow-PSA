@@ -27,6 +27,13 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.billing_reports import ApprovalRequestStep, ApprovalStep
+from app.services.approval_engine._base import (
+    _is_authorized,
+    aprobadores_del_paso,
+    log_financial_approval_event,
+    notify_approver,
+)
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +59,7 @@ def etapa(pasos: list, orden: int) -> list:
 
 
 def ramas_activas(req, etapa_: list) -> list:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.approval_engine.requests import _step_condition_met
     return [s for s in etapa_ if not s.is_optional and _step_condition_met(s, req)]
 
@@ -79,10 +87,9 @@ def etapa_completa(req, etapa_: list) -> bool:
 
 def informar(db: Session, req, step) -> None:
     """Paso «informar»: aviso en la aplicación (y correo si lo quiere) a sus destinatarios."""
-    from app.services.approval_engine._base import aprobadores_del_paso, log_financial_approval_event
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     ids = sorted(i for i in aprobadores_del_paso(req, step, db) if i)
-    from app.services.textos_de_salida import texto  # 30-11-2026: el respaldo, del catálogo
     titulo = texto("aviso.aprobacion_informar.titulo", tipo=req.entity_type)
     cuerpo = texto("aviso.aprobacion_informar.cuerpo", resumen=req.entity_summary or req.entity_id, paso=step.name)
     for uid in ids:
@@ -106,7 +113,6 @@ def avanzar(db: Session, req, pasos: list, desde: int) -> bool:
     una etapa pendiente (ya avisada) y False si no queda nada: quien llama
     cierra la solicitud como aprobada.
     """
-    from app.services.approval_engine._base import notify_approver
     ordenes = sorted({s.step_order for s in pasos if s.step_order > desde})
     for orden in ordenes:
         activas = ramas_activas(req, etapa(pasos, orden))
@@ -130,7 +136,6 @@ def avanzar(db: Session, req, pasos: list, desde: int) -> bool:
 def rama_para(req, etapa_: list, usuario, db: Session):
     """La rama de la etapa actual que decide este usuario: activa, sin su
     quórum y para la que está autorizado. None si no hay ninguna."""
-    from app.services.approval_engine._base import _is_authorized
     for s in ramas_activas(req, etapa_):
         if es_informativo(s) or rama_satisfecha(req, s, etapa_):
             continue

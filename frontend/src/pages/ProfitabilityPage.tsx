@@ -21,7 +21,7 @@ import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { TrendingUp, Pencil, Plus, Trash2, CalendarDays, Wallet, Receipt, PieChart, Percent, FolderOpen, Users, Flag, Coins, ArrowRight } from 'lucide-react'
-import { fmtCurrency, fmtHours, fmtDate, extractErr } from '../utils/helpers'
+import { fmtCurrency, fmtHours, fmtDate, extractErr, fmtFijo } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
@@ -198,7 +198,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
         <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(data.billing_revenue, moneda)} />
         <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste')} value={fmtCurrency(data.total_cost ?? data.internal_cost, moneda)} />
         <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_bruto')} value={fmtCurrency(data.gross_margin, moneda)} danger={margenMalo} warning={margenFlojo} />
-        <KpiCard icon={<Percent />} label={t('rentabilidad_ui.pct_margen')} value={`${data.margin_pct.toFixed(1)}%`} danger={margenMalo} warning={margenFlojo} />
+        <KpiCard icon={<Percent />} label={t('rentabilidad_ui.pct_margen')} value={`${fmtFijo(data.margin_pct, 1)}%`} danger={margenMalo} warning={margenFlojo} />
       </div>
       {/* El coste: personal (imputaciones) + gastos del proyecto (su parte del reparto) + subcontrata. */}
       <div className="prof-desglose">
@@ -218,9 +218,9 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
             <KpiCard label="EAC" value={fmtCurrency(data.eac, moneda)} sub={t('rentabilidad_ui.eac_desc')} danger={data.vac != null && data.vac < 0} />
             <KpiCard label="ETC" value={fmtCurrency(data.etc, moneda)} sub={t('rentabilidad_ui.etc_desc')} />
             <KpiCard label="VAC" value={fmtCurrency(data.vac, moneda)} sub={t('rentabilidad_ui.vac_desc')} danger={data.vac != null && data.vac < 0} />
-            <KpiCard label={t('rentabilidad_ui.margen_final')} value={data.margin_at_completion == null ? '—' : `${data.margin_at_completion.toFixed(1)}%`} sub={t('rentabilidad_ui.margen_final_desc')} danger={data.margin_at_completion != null && data.margin_at_completion < 10} />
-            <KpiCard label="CPI" value={data.cpi == null ? '—' : data.cpi.toFixed(2)} sub={t('rentabilidad_ui.cpi_desc')} danger={data.cpi != null && data.cpi < 1} />
-            <KpiCard label="SPI" value={data.spi == null ? '—' : data.spi.toFixed(2)} sub={t('rentabilidad_ui.spi_desc')} danger={data.spi != null && data.spi < 1} />
+            <KpiCard label={t('rentabilidad_ui.margen_final')} value={data.margin_at_completion == null ? '—' : `${fmtFijo(data.margin_at_completion, 1)}%`} sub={t('rentabilidad_ui.margen_final_desc')} danger={data.margin_at_completion != null && data.margin_at_completion < 10} />
+            <KpiCard label="CPI" value={data.cpi == null ? '—' : fmtFijo(data.cpi, 2)} sub={t('rentabilidad_ui.cpi_desc')} danger={data.cpi != null && data.cpi < 1} />
+            <KpiCard label="SPI" value={data.spi == null ? '—' : fmtFijo(data.spi, 2)} sub={t('rentabilidad_ui.spi_desc')} danger={data.spi != null && data.spi < 1} />
             <KpiCard label="CV" value={fmtCurrency(data.cv, moneda)} sub={t('rentabilidad_ui.cv_desc')} danger={data.cv != null && data.cv < 0} />
             <KpiCard label="SV" value={fmtCurrency(data.sv, moneda)} sub={t('rentabilidad_ui.sv_desc')} danger={data.sv != null && data.sv < 0} />
           </div>
@@ -279,7 +279,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
               <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-4)" />
               <XAxis dataKey="week" tick={{ fontSize: "var(--text-2xs)", fill: 'var(--text-2)' }} tickFormatter={w => w.slice(5)} angle={-30} textAnchor="end" />
               <YAxis tick={{ fontSize: "var(--text-2xs)", fill: 'var(--text-2)' }} />
-              <Tooltip contentStyle={TOOLTIP_SUPERFICIE_3_REDONDO_XS} formatter={v => [`${(v as number).toFixed(1)}h`, t('rentabilidad_ui.horas')]} />
+              <Tooltip contentStyle={TOOLTIP_SUPERFICIE_3_REDONDO_XS} formatter={v => [`${fmtFijo(v as number, 1)}h`, t('rentabilidad_ui.horas')]} />
               <Bar dataKey="hours" fill="var(--accent)" radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -355,7 +355,7 @@ export default function ProfitabilityPage() {
           <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos_cartera')} value={fmtCurrency(portfolio.total_revenue, monedaEmpresa)} />
           <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste_total')} value={fmtCurrency(portfolio.total_cost, monedaEmpresa)} />
           <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_total')} value={fmtCurrency(portfolio.total_margin, monedaEmpresa)} danger={portfolio.total_margin != null && portfolio.total_margin < 0} />
-          <KpiCard icon={<PieChart />} label={t('rentabilidad_ui.margen_medio')} value={portfolio.margin_pct == null ? '—' : `${portfolio.margin_pct.toFixed(1)}%`}
+          <KpiCard icon={<PieChart />} label={t('rentabilidad_ui.margen_medio')} value={portfolio.margin_pct == null ? '—' : `${fmtFijo(portfolio.margin_pct, 1)}%`}
             danger={portfolio.margin_pct != null && portfolio.margin_pct < 10} warning={portfolio.margin_pct != null && portfolio.margin_pct >= 10 && portfolio.margin_pct < 20} />
           <KpiCard icon={<FolderOpen />} label={t('rentabilidad_ui.proyectos')} value={portfolio.project_count} />
         </div>
@@ -375,8 +375,8 @@ export default function ProfitabilityPage() {
               <BarChart data={projects.slice().reverse()} margin={{ top: 0, right: 0, left: 0, bottom: 60 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-4)" />
                 <XAxis dataKey="project_code" tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} angle={-35} textAnchor="end" />
-                <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={v => `${v.toFixed(0)}%`} />
-                <Tooltip contentStyle={TOOLTIP_SUPERFICIE_3_REDONDO_XS} formatter={v => [`${(v as number).toFixed(1)}%`, t('rentabilidad_ui.margen')]} />
+                <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={v => `${fmtFijo(v, 0)}%`} />
+                <Tooltip contentStyle={TOOLTIP_SUPERFICIE_3_REDONDO_XS} formatter={v => [`${fmtFijo(v as number, 1)}%`, t('rentabilidad_ui.margen')]} />
                 <Bar dataKey="margin_pct" radius={[3, 3, 0, 0]}>
                   {projects.slice().reverse().map((p, i) => (
                     <Cell key={i} fill={colorDeMargen(p.margin_pct)} />
@@ -405,7 +405,7 @@ export default function ProfitabilityPage() {
                 <span className="prof-cifra">{fmtCurrency(p.total_cost ?? p.internal_cost, p.reporting_currency || monedaEmpresa)}</span>
                 <span className="prof-cifra prof-cifra--fuerte prof-cifra--color" style={{ '--prof-color': colorDeSigno(p.gross_margin) } as CSSProperties}>{fmtCurrency(p.gross_margin, p.reporting_currency || monedaEmpresa)}</span>
                 <div>
-                  <div className="prof-cifra prof-cifra--fuerte prof-cifra--color prof-cifra--barra" style={{ '--prof-color': colorDeMargen(p.margin_pct, [0, 15, Infinity]) } as CSSProperties}>{p.margin_pct == null ? '—' : `${p.margin_pct.toFixed(1)}%`}</div>
+                  <div className="prof-cifra prof-cifra--fuerte prof-cifra--color prof-cifra--barra" style={{ '--prof-color': colorDeMargen(p.margin_pct, [0, 15, Infinity]) } as CSSProperties}>{p.margin_pct == null ? '—' : `${fmtFijo(p.margin_pct, 1)}%`}</div>
                   <MarginBar margin_pct={p.margin_pct ?? 0} />
                 </div>
                 <span className="u-text2-sm">{fmtHours(p.total_hours)}</span>

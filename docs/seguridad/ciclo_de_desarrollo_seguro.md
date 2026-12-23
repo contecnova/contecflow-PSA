@@ -210,5 +210,11 @@ medible»). Corregido el 29-11-2026.
   Es un control **manual** por decisión (sin hooks ni CI): la medida es la auditoría (etiqueta desplegada =
   etiqueta con revisión) y se comprueba en la revisión trimestral de cambios.
 - `pip-audit` y `npx` necesitan red; sin ella hay que aceptar el riesgo con motivo o repetir.
+- **Vulnerabilidades aceptadas (PENDIENTE 103, 22-12-2026).** Una CVE sin corrección publicada cuyo código no usa
+  contecflow se acepta en `docs/seguridad/vulnerabilidades_aceptadas.json`: motivo, nombres que no pueden usarse
+  (`sin_uso`), versión del lock y `revisar_antes` (máx. 90 días). `release.py` la deja en el informe
+  (`aceptadas`) sin bloquear; `ci_local.sh` y `make pip-audit` la ignoran con `--ignore-vuln` solo mientras está
+  vigente. `tests/test_vulnerabilidades_aceptadas_103.py` falla si caduca más allá de 90 días, si cambia la versión del
+  lock o si alguien empieza a usar el código vulnerable. `python scripts/vulnerabilidades_aceptadas.py --listar`.
 - El SBOM del backend describe `requirements.lock` (todo lo que se instala, con hashes; desde el 04-12-2026), y
   `pip-audit` revisa ese mismo lock; el de frontend, el `package-lock.json`.

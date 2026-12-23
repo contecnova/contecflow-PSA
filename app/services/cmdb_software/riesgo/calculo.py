@@ -42,6 +42,20 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.services.cmdb_software.riesgo import ajustes as aj
+from app.core.config import settings
+from app.core.umbrales import nivel_de_riesgo
+from app.models.clients import Client
+from app.models.cmdb_riesgo import CompensatingControl, ExploitEvent, RiskSnapshot
+from app.models.cmdb_software import (
+    SoftwareInstance,
+    SoftwareProduct,
+    SoftwareVersion,
+    Vulnerability,
+    VulnerabilityFinding,
+)
+from app.models.mfa import Organization
+from app.models.project import Project
+from app.models.service_desk.cmdb import ConfigurationItem
 
 FACTORES = aj.FACTORES
 AMBITOS = ("org", "client", "service", "machine", "application")
@@ -54,7 +68,9 @@ NUBES = ("aws", "azure", "gcp")
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _utc(d: Optional[datetime]) -> Optional[datetime]:
@@ -129,7 +145,6 @@ def riesgo_de_hallazgo(conf: dict, vuln, f, criticidad: str, exposicion: str, re
 
 def reducciones_activas(db: Session, org) -> dict[str, float]:
     """finding_id → reducción combinada de sus controles activos (1 − Π(1 − r), tope 0,9)."""
-    from app.models.cmdb_riesgo import CompensatingControl
     hoy = timeutil.today()
     salida: dict[str, float] = {}
     filas = _q(db, CompensatingControl, org).filter(CompensatingControl.status == "active",
@@ -178,7 +193,6 @@ class Contexto:
 
 
 def _cliente_de_proyectos(db, org, cis: dict) -> dict:
-    from app.models.project import Project
     proyectos = {c.project_id for c in cis.values() if c.project_id}
     if not proyectos:
         return {}
@@ -238,6 +252,7 @@ def _poner_ambitos(h: Hallazgo, instancias: dict, por_version: dict, versiones: 
 
 def _lista_deriva(db: Session, org) -> list[tuple]:
     """Configuración: deriva e incumplimientos de la línea base (con su peso)."""
+    # import tardío: ciclo con app.services.cmdb_software.analisis
     from app.services.cmdb_software.analisis import deriva
     der = deriva(db, org)
     lista_deriva = [(x["id"], 1.0, {"kind": "drift", "changed_keys": x.get("changed_keys")}) for x in der["drift"]]
@@ -252,6 +267,7 @@ def _lista_deriva(db: Session, org) -> list[tuple]:
 
 def _lista_eol(db: Session, org) -> list[tuple]:
     """Fin de vida: instancias sin soporte (doble peso el sistema operativo; la mitad fuera de producción)."""
+    # import tardío: ciclo con app.services.cmdb_software.analisis
     from app.services.cmdb_software.analisis import fin_de_vida
     lista_eol = []
     for x in fin_de_vida(db, org, dias=0)["instances"]:
@@ -266,10 +282,7 @@ def _lista_eol(db: Session, org) -> list[tuple]:
 
 
 def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[datetime] = None) -> Contexto:
-    from app.models.cmdb_riesgo import ExploitEvent
-    from app.models.cmdb_software import (SoftwareInstance, SoftwareProduct, SoftwareVersion, Vulnerability,
-                                          VulnerabilityFinding)
-    from app.models.service_desk.cmdb import ConfigurationItem
+    # import tardío: ciclo con app.services.cmdb_software.correlacion
     from app.services.cmdb_software.correlacion import VIVOS
     conf = conf or aj.leer(db, org)
     momento = momento or ahora()
@@ -292,7 +305,7 @@ def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[da
     lista_deriva = _lista_deriva(db, org)
     lista_eol = _lista_eol(db, org)
     # Señales: intentos de explotación de 30 días
-    desde = momento - timedelta(days=30)
+    desde = momento - timedelta(days=settings.CMDB_RIESGO_VENTANA_DIAS)
     eventos = [(e, _PESO_ACCION.get(e.action, 0.5)) for e in _q(db, ExploitEvent, org)
                .filter(ExploitEvent.observed_at >= desde)]
     return Contexto(conf=conf, hallazgos=lista, instancias=instancias, inst_ambitos=inst_ambitos,
@@ -403,24 +416,19 @@ def indice(sub: Subconjunto, conf: dict) -> dict:
 
 def _nombre(db, org, tipo: str, id_: str) -> Optional[str]:
     if tipo == "org":
-        from app.models.mfa import Organization
         o = db.get(Organization, org) if org else None
         return getattr(o, "name", None)
     if tipo == "client":
-        from app.models.clients import Client
         c = db.get(Client, id_)
         return c.name if c else None
     if tipo in ("machine", "service"):
-        from app.models.service_desk.cmdb import ConfigurationItem
         c = db.get(ConfigurationItem, id_)
         return c.name if c else None
-    from app.models.cmdb_software import SoftwareProduct
     p = db.get(SoftwareProduct, id_)
     return p.name if p else None
 
 
 def _ultima_foto(db, org, tipo, id_, antes_de: Optional[date] = None):
-    from app.models.cmdb_riesgo import RiskSnapshot
     q = _q(db, RiskSnapshot, org).filter(RiskSnapshot.scope_type == tipo, RiskSnapshot.scope_id == id_)
     if antes_de is not None:
         q = q.filter(RiskSnapshot.day <= antes_de)
@@ -428,10 +436,9 @@ def _ultima_foto(db, org, tipo, id_, antes_de: Optional[date] = None):
 
 
 def nivel(db, org, score: float) -> Optional[str]:
-    from app.core.umbrales import nivel_de_riesgo
     try:
         return nivel_de_riesgo(score, db=db, org_id=org)
-    except Exception:  # noqa: BLE001 - el nivel es informativo
+    except Exception:  # el nivel es informativo
         logging.getLogger(__name__).debug("nivel: excepcion ignorada", exc_info=True)
         return "critical" if score >= 75 else "high" if score >= 50 else "medium" if score >= 25 else "low"
 
@@ -442,7 +449,7 @@ def indice_de_ambito(db: Session, org, tipo: Optional[str], id_: Optional[str],
     ctx = ctx or contexto(db, org)
     r = indice(filtrar(ctx, tipo, id_), ctx.conf)
     foto = _ultima_foto(db, org, tipo, id_)
-    hace7 = _ultima_foto(db, org, tipo, id_, timeutil.today() - timedelta(days=7))
+    hace7 = _ultima_foto(db, org, tipo, id_, timeutil.today() - timedelta(days=settings.CMDB_RIESGO_TENDENCIA_DIAS))
     return {"scope_type": tipo, "scope_id": id_ or None, "scope_name": _nombre(db, org, tipo, id_), **r,
             "level": nivel(db, org, r["score"]), "target": ctx.conf["target"],
             "evaluated_at": foto.computed_at.isoformat() if foto is not None and foto.computed_at else None,
@@ -460,7 +467,6 @@ def entidades(db: Session, org, ctx: Contexto, tipo: str, internos: Optional[boo
     for h in ctx.hallazgos:
         ids |= getattr(h, campo)
     if tipo == "client":
-        from app.models.clients import Client
         q = _q(db, Client, org).filter(Client.is_active.isnot(False))
         clientes = q.all()
         if internos is not None:
@@ -472,14 +478,12 @@ def entidades(db: Session, org, ctx: Contexto, tipo: str, internos: Optional[boo
 
 
 def comparar(db: Session, org, tipo: str, internos: Optional[bool] = None, limite: int = 50) -> list[dict]:
-    from app.models.cmdb_riesgo import RiskSnapshot
     if tipo not in AMBITOS or tipo == "org":
         raise error(422, "swr_ambito_no_valido", ambito=tipo)
     ctx = contexto(db, org)
     ids = entidades(db, org, ctx, tipo, internos)
     nombres, internas = {}, {}
     if tipo == "client":
-        from app.models.clients import Client
         for c in _q(db, Client, org).filter(Client.id.in_(ids or [""])):
             nombres[c.id], internas[c.id] = c.name, getattr(c, "kind", None) == "interno"
     elif tipo in ("machine", "service"):
@@ -502,7 +506,6 @@ def comparar(db: Session, org, tipo: str, internos: Optional[bool] = None, limit
 
 
 def historico(db: Session, org, tipo: Optional[str], id_: Optional[str], dias: int = 90) -> list[dict]:
-    from app.models.cmdb_riesgo import RiskSnapshot
     tipo, id_ = comprobar_ambito(tipo, id_)
     desde = timeutil.today() - timedelta(days=max(1, min(int(dias or 90), 3650)))
     filas = (_q(db, RiskSnapshot, org).filter(RiskSnapshot.scope_type == tipo, RiskSnapshot.scope_id == id_,
@@ -514,7 +517,7 @@ def historico(db: Session, org, tipo: Optional[str], id_: Optional[str], dias: i
 
 def recalcular(db: Session, org, usuario=None, disparo: str = "manual") -> dict:
     """Riesgo de cada hallazgo + índice de todos los ámbitos + foto del día. No confirma."""
-    from app.models.cmdb_riesgo import RiskSnapshot
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     momento = ahora()
     hoy = momento.date()
@@ -631,6 +634,7 @@ def _descontar(aporte: tuple, p: dict, activos: dict) -> None:
 
 def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Optional[float] = None,
          maximo: int = 200) -> dict:
+    # import tardío: ciclo con app.services.cmdb_software.gestion
     from app.services.cmdb_software.gestion import serializar_varios
     tipo, id_ = comprobar_ambito(tipo, id_)
     ctx = contexto(db, org)

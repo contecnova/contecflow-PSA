@@ -14,6 +14,14 @@ from dataclasses import asdict, dataclass, fields
 from typing import Any, Optional
 
 from app.core.codigos_de_error import error
+import time
+from app.core.capacidades import ROLES
+from app.core.entorno import en_pruebas
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
+from app.services.settings_service import RUNTIME_FLAG_GROUPS, set_runtime_value
+from app.services.settings_service.generales import update_setting
+from app.services.settings_service.runtime import invalidate_cache
 
 #: Grupos del registro en vivo que son de esta política.
 GRUPOS = ("password_policy", "account_security")
@@ -157,7 +165,6 @@ def _csv(valor: Optional[str]) -> set[str]:
 
 
 def _grupo_de(clave: str) -> Optional[str]:
-    from app.services.settings_service import RUNTIME_FLAG_GROUPS
     for g in GRUPOS:
         if any(k == clave for k, _, _ in RUNTIME_FLAG_GROUPS.get(g, [])):
             return g
@@ -175,8 +182,6 @@ def olvidar_cache() -> None:
 
 def leer(db, org_id: Optional[str]) -> PoliticaDeCuenta:
     """La política efectiva de la empresa (empresa → global → entorno). Caché de 30 s."""
-    import time
-    from app.core.entorno import en_pruebas
     ahora = time.time()
     en_cache = _CACHE.get(org_id)
     if en_cache and en_cache[0] > ahora and not en_pruebas():
@@ -187,6 +192,7 @@ def leer(db, org_id: Optional[str]) -> PoliticaDeCuenta:
 
 
 def _leer(db, org_id: Optional[str]) -> PoliticaDeCuenta:
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool, get_runtime_int, get_runtime_str
     p = PoliticaDeCuenta()
     for f in fields(PoliticaDeCuenta):
@@ -201,8 +207,6 @@ def _leer(db, org_id: Optional[str]) -> PoliticaDeCuenta:
         if valor is not None:
             setattr(p, f.name, valor)
     if org_id:
-        from app.models.mfa import Organization
-        from app.db.session import sin_filtro_de_tenant
         with sin_filtro_de_tenant(db):
             org = db.get(Organization, org_id)
         p.require_mfa = bool(getattr(org, "require_mfa", False))
@@ -295,7 +299,6 @@ def _exigir_mfa_y_roles(futura: PoliticaDeCuenta) -> None:
     metodos = _csv(futura.MFA_ALLOWED_METHODS)
     if not metodos or metodos - set(METODOS_MFA):
         raise error(422, "politica_metodos_mfa_no_validos", valor=futura.MFA_ALLOWED_METHODS)
-    from app.core.capacidades import ROLES
     for rol in _csv(futura.MFA_REQUIRED_ROLES) | _csv(futura.ACCESS_HOURS_EXEMPT_ROLES):
         if rol not in ROLES:
             raise error(422, "politica_rol_desconocido", valor=rol)
@@ -313,12 +316,8 @@ def validar(cambios: dict, actual: PoliticaDeCuenta) -> dict:
 
 def escribir(db, org_id: str, cambios: dict, actor=None, ip: Optional[str] = None) -> None:
     """Aplica `cambios` ya validados en la empresa. No audita (lo hace quien llama)."""
-    from app.services.settings_service import set_runtime_value
-    from app.services.settings_service.runtime import invalidate_cache
     for clave, valor in cambios.items():
         if clave == "require_mfa":
-            from app.models.mfa import Organization
-            from app.db.session import sin_filtro_de_tenant
             with sin_filtro_de_tenant(db):
                 org = db.get(Organization, org_id)
                 if org is not None:
@@ -342,6 +341,5 @@ def escribir(db, org_id: str, cambios: dict, actor=None, ip: Optional[str] = Non
 
 def _escribir_general(db, org_id: str, clave: str, valor) -> None:
     """Ajuste general de la empresa (la misma fila que leen el navegador y el informe)."""
-    from app.services.settings_service.generales import update_setting
     texto = ("true" if valor else "false") if isinstance(valor, bool) else str(valor)
     update_setting(clave, texto, org_id, db)

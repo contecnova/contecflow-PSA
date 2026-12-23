@@ -37,6 +37,9 @@ from typing import Optional
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import error_http
+from app.models.bookings import ApiKey
+from app.models.oauth_apps import OAuthApp, OAuthToken
 
 PREFIJO_CLAVE = "nxpm_"
 _LECTURA = {"GET", "HEAD", "OPTIONS"}
@@ -75,7 +78,6 @@ def huella(secreto: str) -> str:
 
 def _no(detalle: str, codigo: int = status.HTTP_401_UNAUTHORIZED) -> HTTPException:
     """19-11-2026: con codigo traducible (`credencial_rechazada`); `detail` con el motivo."""
-    from app.core.codigos_de_error import error_http
     return error_http(codigo, "credencial_rechazada", {"WWW-Authenticate": "Bearer"}, detail=detalle)
 
 
@@ -114,9 +116,9 @@ def _ventanas(clave, ahora: datetime) -> None:
 
 
 def _clave_de_api(db: Session, crudo: str):
-    from app.models.bookings import ApiKey
-    from app.services.bookings_service import _verify_api_key
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.bookings_service import _verify_api_key
     clave = db.query(ApiKey).filter(ApiKey.key_digest == huella(crudo)).first()
     if clave is None:
         # Claves anteriores a la huella: bcrypt por prefijo, y se les pone.
@@ -143,7 +145,6 @@ def _clave_de_api(db: Session, crudo: str):
 
 
 def _token_de_aplicacion(db: Session, crudo: str):
-    from app.models.oauth_apps import OAuthApp, OAuthToken
 
     token = db.query(OAuthToken).filter(OAuthToken.access_token_hash == huella(crudo),
                                         OAuthToken.revoked.is_(False)).first()
@@ -179,6 +180,7 @@ def resolver(db: Session, request: Request, crudo: Optional[str]):
 
 
 def ttl_de_token(db: Session) -> timedelta:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     minutos = get_runtime_int(db, "DEVELOPER_TOKEN_TTL_MINUTES")
     return timedelta(minutes=minutos or 60)

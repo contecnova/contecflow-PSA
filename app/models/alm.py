@@ -63,6 +63,7 @@ from app.db.base import Base
 from app.models.avisos import Aviso
 from app.models.money import Money
 from app.core.config import settings
+from app.core.encryption import decrypt_value, encrypt_value
 
 
 # ── Enums ──────────────────────────────────────────────────────────────────────
@@ -331,7 +332,6 @@ class ALMLicense(Base):
         """La clave en claro. Solo sale por `GET /alm/licenses/{id}/key` (gestores, queda en el historial)."""
         if not self._license_key:
             return None
-        from app.core.encryption import decrypt_value
         return decrypt_value(self._license_key)
 
     @license_key.setter
@@ -341,7 +341,6 @@ class ALMLicense(Base):
             self._license_key = None
             self.license_key_hint = None
             return
-        from app.core.encryption import encrypt_value
         self._license_key = encrypt_value(texto)
         self.license_key_hint = texto[-4:]
 

@@ -23,6 +23,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.uploads import ALLOWED_EXTENSIONS
+from app.services.documentos.comun import CLASIFICACIONES
 
 #: El catálogo de la plataforma para el chat del portal: el de adjuntos SIN SVG
 #: (puede llevar script y se pintaría como vista previa).
@@ -69,7 +71,6 @@ class AjustesDelChat:
 
 
 def catalogo_de_extensiones() -> set[str]:
-    from app.core.uploads import ALLOWED_EXTENSIONS
     return set(ALLOWED_EXTENSIONS) - _EXTENSIONES_VETADAS
 
 
@@ -88,6 +89,7 @@ def _extensiones(texto: Optional[str]) -> tuple[str, ...]:
 
 
 def leer(db: Session, organization_id: Optional[str]) -> AjustesDelChat:
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool, get_runtime_int, get_runtime_str
 
     def _b(clave: str) -> bool:
@@ -125,7 +127,6 @@ def leer(db: Session, organization_id: Optional[str]) -> AjustesDelChat:
 
 def _clasificacion(valor: Optional[str]) -> str:
     """Clasificación de las grabaciones (D6); una que no es del catálogo cae a la del entorno."""
-    from app.services.documentos.comun import CLASIFICACIONES
     for v in ((valor or "").strip().lower(), str(getattr(settings, "PORTAL_CHAT_RECORDING_CLASSIFICATION", ""))):
         if v in CLASIFICACIONES:
             return v

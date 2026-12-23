@@ -20,6 +20,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.collaboration import CollaborationPushSubscription
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +59,6 @@ def send(subscription: dict, payload: dict) -> bool:
 
 
 def push_to_user(db: Session, user_id: str, payload: dict) -> int:
-    from app.models.collaboration import CollaborationPushSubscription
     if not is_configured():
         return 0
     subs = db.query(CollaborationPushSubscription).filter(
@@ -79,8 +80,6 @@ def purge_stale_subscriptions(db: Session, *, days: int = 30) -> int:
     """Borra suscripciones `is_active=False` creadas hace más de `days` días.
     Las recientes se mantienen por si el usuario re-aprueba en el siguiente
     login (re-activa la fila). Retorna cuántas se eliminaron."""
-    from datetime import timedelta
-    from app.models.collaboration import CollaborationPushSubscription
     cutoff = utcnow() - timedelta(days=days)
     n = db.query(CollaborationPushSubscription).filter(
         CollaborationPushSubscription.is_active == False,

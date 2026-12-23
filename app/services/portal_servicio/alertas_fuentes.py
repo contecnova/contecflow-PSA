@@ -14,12 +14,17 @@ validado (`app/core/outbound_url.cliente_httpx`) y un fallo de la fuente no para
 from __future__ import annotations
 
 import logging
-import xml.etree.ElementTree as ET  # noqa: S405 - RSS de una fuente configurada; sin entidades externas (ver _rss)
+import xml.etree.ElementTree as ET  # RSS de una fuente configurada; sin entidades externas (ver _rss
 from datetime import timedelta
 from typing import Optional
 
 from app.models.portal_alertas import AlertaDelPortal
 from app.services.portal_servicio import comun
+import json
+from app.models.cmdb_software import SoftwareProduct
+from app.services.portal_servicio.alertas import crear
+from app.services.settings_service import outbound_http_timeout
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +33,8 @@ def _descargar(url: str, params: Optional[dict] = None, db=None) -> Optional[byt
     """GET con el cliente de salida validado. Devuelve None si falla (se reintenta en la siguiente vuelta).
 
     La espera sale del ajuste común `OUTBOUND_HTTP_TIMEOUT_SECONDS` (20 s mientras el operador no lo fije)."""
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx, validate_outbound_url
-    from app.services.settings_service import outbound_http_timeout
     try:
         destino = validate_outbound_url(url, field="fuente")
         with cliente_httpx(timeout=outbound_http_timeout(db, default=20.0)) as cliente:
@@ -38,7 +43,7 @@ def _descargar(url: str, params: Optional[dict] = None, db=None) -> Optional[byt
             logger.warning("fuente de alertas %s -> HTTP %s", url, r.status_code)
             return None
         return r.content
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("fuente de alertas %s sin respuesta", url, exc_info=True)
         return None
 
@@ -51,8 +56,6 @@ def _ya(db, org: str, refs: list[str]) -> set[str]:
 
 
 def _productos_por_cpe(db, org: str, cpes: list[tuple[str, str]]) -> list[str]:
-    from sqlalchemy import func
-    from app.models.cmdb_software import SoftwareProduct
     ids: set[str] = set()
     for vendor, producto in cpes[:50]:
         for (i,) in db.query(SoftwareProduct.id).filter(
@@ -86,7 +89,6 @@ def _puntuacion(cve: dict) -> float:
 
 
 def leer_nvd(db, org: str, aj, desde) -> int:
-    import json
     url = str(aj.PORTAL_ALERTAS_FUENTE_NVD_URL or "")
     if not url:
         return 0
@@ -110,7 +112,6 @@ def leer_nvd(db, org: str, aj, desde) -> int:
         texto = next((d.get("value") for d in cve.get("descriptions") or [] if d.get("lang") == "en"), "") or ""
         productos = _productos_por_cpe(db, org, _cpes(cve))
         propuesta = {"modo": "afectados", "productos": productos} if productos else {"modo": "todos"}
-        from app.services.portal_servicio.alertas import crear
         crear(db, None, {"_org": org, "tipo": "vulnerabilidad", "gravedad": "critica" if puntos >= 9 else "aviso",
                          "idioma": "en", "titulo": f"{ref} (CVSS {puntos:g})", "cuerpo": texto[:4000],
                          "fuente": "cve", "fuente_ref": ref, "pide_medida": True,
@@ -145,7 +146,6 @@ def leer_cert(db, org: str, aj) -> int:
     items = [i for i in _rss(crudo) if i["ref"] and i["titulo"]]
     ya = _ya(db, org, [i["ref"] for i in items])
     n = 0
-    from app.services.portal_servicio.alertas import crear
     for i in items[:50]:
         if i["ref"] in ya:
             continue

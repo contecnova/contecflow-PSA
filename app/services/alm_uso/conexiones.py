@@ -19,14 +19,16 @@ from app.services.alm_uso._comun import FIABILIDADES, ahora, ajuste_int, cargar_
 from app.services.alm_uso.proveedores import proveedor, proveedores
 from app.services.alm_uso.proveedores.base import ContextoDeLectura
 from app.services.textos_de_salida import texto
+from app.core.encryption import decrypt_value
+from app.db.session import sin_filtro_de_tenant
+from app.models.settings import IntegrationCredential
+from app.services.alm_uso.proveedores.base import ErrorDeConector
+from app.services.alm_uso.proveedores.http import cliente_para
+from app.services.integration_credentials_service import PROVIDER_REGISTRY, describe_provider, set_credential
 
 
 def credenciales(db: Session, clave_credencial: str, org_id: str) -> dict:
     """Las credenciales de ESA empresa para un proveedor `alm_*`, descifradas. Sin respaldo global."""
-    from app.core.encryption import decrypt_value
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import IntegrationCredential
-    from app.services.integration_credentials_service import PROVIDER_REGISTRY
 
     exigir_org(org_id)
     campos = {f[0]: f for f in PROVIDER_REGISTRY[clave_credencial]["fields"]}
@@ -76,7 +78,6 @@ def sincronizacion_dict(s: ALMUsoSincronizacion) -> dict:
 
 def listar(db: Session, org_id: str) -> list[dict]:
     """Todas las fuentes registradas, configuradas o no, con su estado y su última sincronización."""
-    from app.services.integration_credentials_service import describe_provider
     exigir_org(org_id)
     salida = []
     for p in proveedores():
@@ -133,11 +134,9 @@ def _aplicar_opciones(c: ALMUsoConexion, p, datos: dict) -> None:
 
 def _guardar_credenciales(db: Session, usuario, org: str, p, datos: dict) -> list[str]:
     """Guarda las credenciales recibidas (vacío = borrar) y devuelve las claves cambiadas."""
-    from app.services.integration_credentials_service import set_credential
     cambiadas: list[str] = []
     if not (p.credencial and isinstance(datos.get("credenciales"), dict)):
         return cambiadas
-    from app.services.integration_credentials_service import PROVIDER_REGISTRY
     validas = {f[0] for f in PROVIDER_REGISTRY[p.credencial]["fields"]}
     for k, v in datos["credenciales"].items():
         if k not in validas:
@@ -166,6 +165,7 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
     `datos.credenciales`: {clave: valor}; un valor vacío borra esa credencial y
     una clave ausente no se toca (así un secreto no se reescribe sin querer).
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = exigir_org(getattr(usuario, "organization_id", None))
     p = proveedor(clave)
@@ -188,7 +188,6 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
 
 def contexto_de_lectura(db: Session, org: str, p, conexion: Optional[ALMUsoConexion], http=None) -> ContextoDeLectura:
     """Lo que un proveedor necesita para leer: credenciales, opciones, cliente HTTP y topes."""
-    from app.services.alm_uso.proveedores.http import cliente_para
     creds = credenciales(db, p.credencial, org) if p.credencial else {}
     return ContextoDeLectura(
         db=db, organization_id=org, credenciales=creds,
@@ -202,7 +201,6 @@ def contexto_de_lectura(db: Session, org: str, p, conexion: Optional[ALMUsoConex
 
 def probar(db: Session, usuario, clave: str) -> dict:
     """Prueba credenciales y permisos con la llamada más barata de la fuente (no guarda nada)."""
-    from app.services.alm_uso.proveedores.base import ErrorDeConector
     org = exigir_org(getattr(usuario, "organization_id", None))
     p = proveedor(clave)
     c = _conexion(db, org, clave)

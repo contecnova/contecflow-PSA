@@ -20,6 +20,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.core.responses import APIResponse
 from app.services import acceso_de_superadmin as _acceso
+from app.core.network import extract_client_ip
 
 router = APIRouter()
 
@@ -50,7 +51,6 @@ def empresas(db: Session = Depends(get_db), current_user: User = Depends(require
 @router.post("/acceso-empresa", summary="Elegir (o cambiar) la empresa de la sesión, con motivo")
 def elegir_empresa(payload: EleccionDeEmpresaIn, request: Request, db: Session = Depends(get_db),
                    current_user: User = Depends(require_superadmin)):
-    from app.core.network import extract_client_ip
     _acceso.elegir(db, current_user, _acceso.sid_de_la_peticion(request), payload.organization_id,
                    payload.motivo, payload.minutos, ip=extract_client_ip(request))
     return APIResponse.ok(data=_estado(db, current_user, request))

@@ -15,11 +15,12 @@ empresa en la sesión y confirma por empresa.
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
+from app.models.cmdb_software import SoftwareProduct
+from app.services.cmdb_software import ajustes, correlacion, fuentes, gestion
+from app.services.cmdb_software.riesgo.trabajos import diario as riesgo_diario
 
 
 def diario(db: Session, org) -> dict:
-    from app.services.cmdb_software import ajustes, correlacion, fuentes, gestion
-    from app.models.cmdb_software import SoftwareProduct
     if not db.query(SoftwareProduct.id).filter(SoftwareProduct.organization_id == org).first():
         return {"skipped": "sin catálogo"}
     conf = ajustes.leer(db, org)
@@ -32,7 +33,6 @@ def diario(db: Session, org) -> dict:
     resumen["auto_tickets"] = gestion.tickets_automaticos(db, org, res.get("new_ids") or [])
     db.commit()
     # Rev. 194: índice de riesgo (controles caducados, foto del día, avisos, poda del histórico).
-    from app.services.cmdb_software.riesgo.trabajos import diario as riesgo_diario
     resumen["risk"] = riesgo_diario(db, org)
     db.commit()
     return resumen

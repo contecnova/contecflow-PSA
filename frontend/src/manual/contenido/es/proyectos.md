@@ -15,6 +15,8 @@ Ves los proyectos en los que participas. Los crean y los cambian dirección y je
 
 ![Los proyectos de Ana](captura:proyectos-lista)
 
+Cada proyecto en marcha enseña su riesgo («Riesgo alto», «Riesgo bajo»…), el que se le pone al crearlo o editarlo. Los cerrados, completados o cancelados no lo enseñan, y las cifras {{proyectos_ui.stat_en_riesgo}} y {{proyectos_ui.stat_sobre_presupuesto}} solo cuentan los que siguen en marcha. Las cifras de arriba cuentan todos los proyectos del filtro, no solo los que se ven: la lista los trae de 50 en 50 y, al bajar hasta el final, salen los siguientes (o pulsa {{uikit.cargar_mas}}). En la ficha, junto al riesgo, sale la previsión de desvío que calcula el modelo con las horas y el plan.
+
 ## Crear un proyecto
 
 Acme Industries ha encargado una tienda en línea. **Lo hace Ana.**

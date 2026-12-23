@@ -31,7 +31,21 @@ from app.db.session import TenantSession
 # (antes importaba `app.worker`; ahora encola por nombre), lo haria en mitad del commit y SQLAlchemy
 # revienta con «deque mutated during iteration». Medido en Postgres con un
 # script que no cargaba `app.main`.
-import app.services.service_desk.ticket_events  # noqa: F401,E402
+import app.services.service_desk.ticket_events  # noqa: F401
+from app.core.resumen_de_error import resumen_de_error
+import hashlib
+import uuid
+from app.models.automations import AutomationEvent, AutomationRule
+from app.models.billing_reports import ApprovalRequest, Invoice
+from app.models.expenses import Expense
+from app.models.financial import Timesheet
+from app.models.pipeline import Opportunity, Risk
+from app.models.project import Project
+from app.models.resources import Absence
+from app.models.service_desk import Ticket, TicketEvent
+from app.models.task import Task
+from app.services.entrada_service import organizacion_desactivada
+from app.services.service_desk.ticket_events import como_organizacion
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +141,6 @@ def _evento_de_ticket(session, obj, nuevo: bool) -> list:
     disparador = _EVENTO_DE_TICKET.get(obj.kind)
     if not nuevo or not disparador:
         return []
-    from app.models.service_desk import Ticket
     with session.no_autoflush:
         ticket = obj.ticket if getattr(obj, "ticket", None) is not None else session.get(Ticket, obj.ticket_id)
     if ticket is None:
@@ -199,11 +212,12 @@ def _riesgo(obj, nuevo: bool) -> list:
 
 def _factura(obj, nuevo: bool) -> list:
     """Revisión 2026-11: enviada y cobrada (la vencida sale del barrido)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.automations_service import contexto_de_factura
     estado = (None, _v(obj.status)) if nuevo else _cambio(obj, "status")
     disparador = {"sent": "invoice_sent", "paid": "invoice_paid"}.get(estado[1]) if estado else None
     if not disparador:
         return []
-    from app.services.automations_service import contexto_de_factura
     return [(disparador, contexto_de_factura(obj))]
 
 
@@ -220,15 +234,8 @@ def _aprobacion(obj, nuevo: bool) -> list:
 
 
 def _vigilados() -> dict:
-    from app.models.billing_reports import ApprovalRequest, Invoice
-    from app.models.expenses import Expense
-    from app.models.financial import Timesheet
-    from app.models.pipeline import Opportunity, Risk
-    from app.models.project import Project
-    from app.models.resources import Absence
-    from app.models.service_desk import Ticket, TicketEvent
+    # import tardío: los tests sustituyen `Sprint`
     from app.models.sprints import Sprint
-    from app.models.task import Task
     return {Task: _tarea, Project: _proyecto, Ticket: _ticket, TicketEvent: None, Expense: _gasto,
             Timesheet: _parte, Absence: _ausencia, Sprint: _sprint, Opportunity: _oportunidad,
             Risk: _riesgo, Invoice: _factura, ApprovalRequest: _aprobacion}
@@ -280,7 +287,6 @@ def _antes_de_guardar(session, flush_context, instances) -> None:
     eventos = [e for e in eventos_del_flush(session) if e[0]]
     if not eventos:
         return
-    from app.models.automations import AutomationEvent, AutomationRule
     orgs = {e[0] for e in eventos}
     with session.no_autoflush:
         filas = session.execute(
@@ -290,8 +296,6 @@ def _antes_de_guardar(session, flush_context, instances) -> None:
         ).all()
     con_regla = {(o, t) for o, t in filas}
     profundidad = session.info.get(PROFUNDIDAD, 0)
-    import hashlib
-    import uuid
     marca = session.info.setdefault(_TRANSACCION, uuid.uuid4().hex)
     claves = session.info.setdefault(_CLAVES, set())
     anotados = 0
@@ -324,7 +328,7 @@ def _tras_confirmar(session) -> None:
     try:
         from app.core.segundo_plano import enviar_tarea
         enviar_tarea("app.worker.automations_procesar_eventos", retry=False)
-    except Exception as exc:
+    except Exception as exc:  # motivo: sin broker: lo recoge la tarea periodica
         logger.debug("automatizaciones: sin broker, la recoge la tarea periodica (%s)", exc)
 
 
@@ -338,8 +342,6 @@ def _tras_deshacer(session) -> None:
 def procesar_evento(db, ev) -> dict:
     """Ejecuta las reglas del evento y lo marca como hecho (o fallido)."""
     from app.services import automations_service
-    from app.services.entrada_service import organizacion_desactivada
-    from app.services.service_desk.ticket_events import como_organizacion
 
     if organizacion_desactivada(db, ev.organization_id):
         # Segunda auditoría 2026-11 (#10): no se ejecutan reglas de una
@@ -367,7 +369,7 @@ def procesar_evento(db, ev) -> dict:
             maximo = get_runtime_int(db, "AUTOMATIONS_EVENT_MAX_ATTEMPTS", ev.organization_id) or 3
             ev.status = "failed" if ev.attempts >= maximo else "pending"
             ev.error = str(exc)[:500]
-            resultado = {"error": str(exc)}
+            resultado = {**resumen_de_error(exc)}
         ev.processed_at = datetime.now(timezone.utc)
         db.commit()
     return resultado
@@ -375,7 +377,7 @@ def procesar_evento(db, ev) -> dict:
 
 def procesar_pendientes(db, limite: Optional[int] = None) -> dict:
     """Procesa la bandeja, del mas antiguo al mas nuevo."""
-    from app.models.automations import AutomationEvent
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     limite = limite or get_runtime_int(db, "AUTOMATIONS_EVENT_BATCH_SIZE") or 200

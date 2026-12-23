@@ -2245,3 +2245,27 @@ Total: 158 casos.
   - Las reglas de serie salen con su nombre en inglés y en chino; la nueva conserva el nombre escrito.
   - En Configuración › Numeración aparece la serie «Regla SoD».
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SEG-163 · Antivirus en todas las subidas (PENDIENTE 121)
+- **Ruta:** `/documents`, `/expenses`, portal de clientes (conversaciones), `/conocimiento` · **Rol:** empleado y cliente del portal · **Tipo:** negativo
+- **Precondición:** `CLAMAV_ENABLED=true` y el servicio `clamav` levantado (`docker compose --profile antivirus up -d clamav`); un fichero `eicar.txt` con la firma de prueba EICAR.
+- **Pasos:**
+  1. Subir `eicar.txt` a un documento, como recibo de un gasto, como adjunto del cliente en el portal y a la base de conocimiento.
+  2. Subir un PDF normal en los mismos sitios.
+  3. Como admin, abrir la Auditoría y filtrar por acción `UPLOAD_BLOCKED`.
+- **Esperado:**
+  - Cada subida de `eicar.txt` se rechaza con «El antivirus ha bloqueado el archivo» (422 `antivirus_bloqueado`), en el idioma de quien sube; no se guarda nada.
+  - El PDF normal se guarda como siempre.
+  - Hay una entrada `UPLOAD_BLOCKED` por cada bloqueo, con la ruta y la firma, sin el contenido del fichero.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SEG-164 · Antivirus caído (PENDIENTE 121)
+- **Ruta:** `/documents` · **Rol:** empleado · **Tipo:** negativo
+- **Precondición:** `CLAMAV_ENABLED=true` y el contenedor `clamav` parado.
+- **Pasos:**
+  1. Con `CLAMAV_SI_NO_RESPONDE=rechazar` (por defecto), subir un PDF.
+  2. Con `CLAMAV_SI_NO_RESPONDE=aceptar` y la API reiniciada, subir el mismo PDF.
+- **Esperado:**
+  - Paso 1: «El antivirus no está disponible ahora y no se ha guardado el archivo…» (503 `antivirus_no_disponible`).
+  - Paso 2: se guarda y el registro de la API muestra el aviso «se acepta el fichero sin analizar».
+- **Resultado:** ☐ OK ☐ KO — notas:

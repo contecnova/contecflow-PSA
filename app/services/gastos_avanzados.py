@@ -33,6 +33,14 @@ from app.models.expenses import Expense, ExpenseAllocation, ExpenseStatus
 from app.services.documentos import adjuntos as _adjuntos
 from app.services.documentos.adjuntos import Campo, Vista
 from app.core.codigos_de_error import error
+import hashlib
+from app.core.uploads import safe_filename
+from app.models.documents import Document
+from app.models.project import Project
+from app.services.politicas.servicio import tipos_de_documento
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from app.services.textos_de_salida import texto
+from sqlalchemy import or_
 
 _CATEGORIAS_DE_SERIE = ("travel", "accommodation", "meals", "software", "hardware", "training",
                         "marketing", "office", "subcontract", "other")
@@ -41,13 +49,12 @@ _CATEGORIAS_DE_SERIE = ("travel", "accommodation", "meals", "software", "hardwar
 def etiqueta_de_categoria(categoria, idioma=None) -> str:
     """Nombre de la categoria de serie en `idioma` (23-11-2026: unica fuente; antes habia
     dos diccionarios en castellano, aqui y en `expense_service`)."""
-    from app.services.textos_de_salida import texto
     return texto(f"gasto.categoria.{categoria}", idioma) if categoria in _CATEGORIAS_DE_SERIE else (categoria or "")
 
 
 #: Por compatibilidad: se lee como el diccionario de antes, pero cada lectura pinta la categoría en el
 #: idioma de la petición (01-12-2026, cierre del 12d: antes se fijaba en castellano al importar).
-from app.services.rotulos import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos
 
 CATEGORY_LABELS = Rotulos("gasto.categoria", tuple(_CATEGORIAS_DE_SERIE))
 
@@ -86,11 +93,13 @@ def aplicar_kilometraje(db: Session, expense: Expense) -> None:
     """Importe = km × tarifa. La tarifa: la de la tabla «kilometraje» para el
     país/ciudad y fecha del gasto (convertida a la moneda del gasto al tipo de
     su fecha); sin tabla o sin fila, `EXPENSE_MILEAGE_RATE`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.politicas.dominios.gastos import _tipo
+    from app.services.politicas.dominios.gastos import tarifa_por_km  # import tardío: ídem
     if expense.km is None:
         return
     if expense.km <= 0:
         raise error(400, "kilometros_positivos")
-    from app.services.politicas.dominios.gastos import tarifa_por_km
     fila = tarifa_por_km(db, expense) if expense.expense_date else None
     if fila is None:
         tarifa = float(_aj(db, "EXPENSE_MILEAGE_RATE", expense.organization_id))
@@ -98,7 +107,6 @@ def aplicar_kilometraje(db: Session, expense: Expense) -> None:
         tarifa = fila["cantidad"]
         desde, hacia = (fila["moneda"] or "").upper(), (expense.currency or "").upper()
         if desde and hacia and desde != hacia:
-            from app.services.politicas.dominios.gastos import _tipo
             tipo = _tipo(db, desde, hacia, expense.expense_date, {})
             if tipo is None:
                 raise error(422, "tarifa_km_sin_tipo_de_cambio", nombre=fila['tabla'], moneda=desde, desde=desde, hasta=hacia, fecha=expense.expense_date.isoformat())
@@ -135,7 +143,6 @@ class Justificante(Vista):
 
 def justificantes(db: Session, expense_id: str) -> list:
     """Los justificantes del gasto, del más antiguo al más nuevo."""
-    from app.models.documents import Document
     return Justificante.de(_adjuntos.consulta(db, MODULO, entidad="expense", entidad_id=expense_id)
                            .order_by(Document.created_at, Document.id).all())
 
@@ -160,7 +167,6 @@ def _tipo_de_documento(db: Session, org, tipo: Optional[str]) -> Optional[str]:
     """Vacío o uno de los tipos configurados (`POLICY_DOCUMENT_TYPES`)."""
     if not tipo:
         return None
-    from app.services.politicas.servicio import tipos_de_documento
     if tipo not in tipos_de_documento(db, org):
         raise error(422, "tipo_de_documento_no_configurado", tipo=tipo)
     return tipo
@@ -173,7 +179,9 @@ def adjuntos(db: Session, usuario, expense_id: str) -> list[dict]:
 
 def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombre: str, tipo: Optional[str],
                   tipo_de_documento: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     e = _gasto(db, usuario, expense_id, editar=True)
     _justificantes_editables(e)
@@ -184,10 +192,8 @@ def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombr
     if len(contenido) > maximo:
         raise error(413, "fichero_demasiado_grande", detail=f"El fichero pasa del máximo ({maximo // (1024 * 1024)} MB)", max=maximo // (1024 * 1024))
     # 29-11-2026 (revisión multitenant): nombre limpio y la empresa del gasto en la ruta.
-    from app.core.uploads import safe_filename
     clave, tamano = file_storage.upload_file(contenido, safe_filename(nombre), f"expense-{e.id}", 1,
                                              tipo or "application/octet-stream", organization_id=e.organization_id)
-    import hashlib
     a = Justificante(_adjuntos.crear(
         db, MODULO, org=e.organization_id, titulo=nombre[:255], creado_por=usuario.id,
         enlaces=[("expense", e.id)], metadatos={"tipo_de_documento": tipo_de_documento},
@@ -203,6 +209,7 @@ def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombr
 
 def tipar_adjunto(db: Session, usuario, attachment_id: str, tipo_de_documento: Optional[str]) -> dict:
     """Cambia el tipo de documento de un justificante (mientras el gasto se puede editar)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a = _justificante(db, attachment_id)
     e = _gasto(db, usuario, a.expense_id, editar=True)
@@ -222,6 +229,7 @@ RUTA_DE_DESCARGA = "/api/v1/expenses/attachments/{id}/file"
 def url_de_adjunto(db: Session, usuario, attachment_id: str) -> str:
     """URL firmada y de corta vida; si su clasificación pide marca de agua (docs/DOCUMENTOS.md §26), la de la
     API, que la pone al entregarlo (una URL firmada del almacén saldría sin ella)."""
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     a = _justificante(db, attachment_id)
     _gasto(db, usuario, a.expense_id)
@@ -232,6 +240,7 @@ def url_de_adjunto(db: Session, usuario, attachment_id: str) -> str:
 
 def fichero_de_adjunto(db: Session, usuario, attachment_id: str) -> tuple[bytes, str, str]:
     """`(contenido, nombre, mime)` del justificante, con la marca de agua si su clasificación la pide."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a = _justificante(db, attachment_id)
     e = _gasto(db, usuario, a.expense_id)
@@ -246,6 +255,7 @@ def fichero_de_adjunto(db: Session, usuario, attachment_id: str) -> tuple[bytes,
 
 
 def borrar_adjunto(db: Session, usuario, attachment_id: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     a = _justificante(db, attachment_id)
     e = _gasto(db, usuario, a.expense_id, editar=True)
@@ -272,7 +282,7 @@ def reparto(db: Session, usuario, expense_id: str) -> list[dict]:
 
 
 def repartir(db: Session, usuario, expense_id: str, partes: list[dict]) -> list[dict]:
-    from app.models.project import Project
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     e = _gasto(db, usuario, expense_id, editar=True)
     if partes:
@@ -349,7 +359,6 @@ def importe_por_proyectos(db: Session, gastos: list[Expense], project_ids) -> li
 
 def gastos_de_proyecto(db: Session, project_id: str) -> list[tuple[Expense, float]]:
     """Gastos aprobados o reembolsados que tocan al proyecto, directamente o por reparto."""
-    from sqlalchemy import or_
     ids_por_reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id == project_id)
     gastos = db.query(Expense).filter(
         Expense.status.in_(COSTE),
@@ -362,7 +371,6 @@ COSTE = (ExpenseStatus.approved, ExpenseStatus.reimbursed)   # un gasto reembols
 
 def del_proyecto(project_id: str):
     """Condición «el gasto toca al proyecto»: es suyo o le llega una parte por reparto."""
-    from sqlalchemy import or_
     return or_(Expense.project_id == project_id,
                Expense.id.in_(select(ExpenseAllocation.expense_id).where(ExpenseAllocation.project_id == project_id)))
 
@@ -375,7 +383,6 @@ def coste_en_proyectos(db: Session, desde, hasta, project_ids: Optional[list] = 
     tiene reparto y su proyecto está en la lista. Revisión 2026-11: las
     métricas filtradas por proyecto miraban sólo el proyecto propio del gasto.
     """
-    from sqlalchemy import or_
     q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.expense_date >= desde, Expense.expense_date <= hasta)
     if not project_ids:
         return [(g, float(g.amount or 0)) for g in q.all()]
@@ -406,7 +413,6 @@ def totales_por_proyecto(db: Session, project_ids, *, desde=None, hasta=None) ->
     gasto entero va a su `project_id`. La consulta es ORM, con el filtro de
     empresa de la sesión.
     """
-    from sqlalchemy import or_
     ids = [p for p in project_ids if p]
     if not ids:
         return {}
@@ -422,8 +428,8 @@ def totales_por_proyecto(db: Session, project_ids, *, desde=None, hasta=None) ->
     # proyecto) y cada gasto convertido a la moneda de la empresa con el tipo de
     # su fecha (antes se sumaban euros, dólares y libras tal cual). Los tipos
     # que falten se avisan (`TiposQueFaltan` de quien llama), no se esconden.
+    # import tardío: los tests sustituyen `tipo_o_aviso`
     from app.services.currency_rates_service import TablaDeTipos, tipo_o_aviso
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     moneda = moneda_de_empresa(db)
     totales: dict[str, float] = {}
     with TablaDeTipos(db):

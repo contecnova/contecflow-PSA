@@ -20,6 +20,11 @@ from app.core.codigos_de_error import error
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor, es_responsable, puede_gestionar
 from app.services.demanda.motor import CERRADOS, ahora, datos_de, entrar_en_fase, flujo_de, jload, reanudar, registrar
+from app.models.demanda import DemandComment, DemandFieldVersion, DemandFlow, DemandRequest, DemandRequestType
+from app.models.project import Project
+from app.services.demanda import avisos
+from app.services.demanda.motor import cerrar
+from app.services.numbering import next_numbered_code
 
 CANAL_DE_ORIGEN = {"client_portal": "client_portal", "internal_portal": "internal_portal",
                    "operator": "operator", "supplier_portal": "supplier_portal"}
@@ -46,7 +51,6 @@ def _convertir(c: dict, valor: Any):
 
 
 def obtener(db: Session, org_id: Optional[str], req_id: str):
-    from app.models.demanda import DemandRequest
     q = db.query(DemandRequest).filter(DemandRequest.id == req_id)
     if org_id:
         q = q.filter(DemandRequest.organization_id == org_id)
@@ -97,7 +101,6 @@ def campos_editables(db: Session, actor: Actor, req) -> list[str]:
 
 
 def _versionar(db: Session, req, actor: Actor, clave: str, valor, nota: Optional[str] = None) -> None:
-    from app.models.demanda import DemandFieldVersion
     db.add(DemandFieldVersion(organization_id=req.organization_id, request_id=req.id, field=clave,
                               value=json.dumps(valor, ensure_ascii=False, default=str),
                               source="client" if es_solicitante(actor, req) and actor.kind == "client" else (
@@ -131,7 +134,6 @@ def _aplicar_datos(db: Session, req, actor: Actor, datos: dict, permitidos: list
 
 
 def _tipo(db: Session, org_id: Optional[str], clave: str):
-    from app.models.demanda import DemandFlow, DemandRequestType
     t = db.query(DemandRequestType).filter(DemandRequestType.organization_id == org_id,
                                            DemandRequestType.key == clave,
                                            DemandRequestType.is_active.is_(True)).first()
@@ -147,7 +149,6 @@ def _tipo(db: Session, org_id: Optional[str], clave: str):
 def _alcance_permitido(db: Session, t, datos: dict, proyecto_id: Optional[str], org_id: Optional[str],
                        proyectos_permitidos: Optional[list]) -> str:
     """El alcance del expediente si el tipo lo admite y, con proyecto, si el actor tiene acceso a él."""
-    from app.models.project import Project
     alcances = jload(t.scopes, []) or (["project"] if t.requires_project else ["project", "none"])
     alcance = datos.get("scope_kind") or ("project" if proyecto_id else "none")
     if alcance not in alcances and not (alcance == "none" and t.allows_standalone):
@@ -177,8 +178,6 @@ def _solicitante(actor: Actor, datos: dict) -> Optional[str]:
 def crear(db: Session, actor: Actor, origen: str, datos: dict, *, org_id: Optional[str],
           proyectos_permitidos: Optional[list] = None) -> object:
     """Alta de un expediente desde un canal. Commitea. Devuelve el expediente."""
-    from app.models.demanda import DemandRequest
-    from app.services.numbering import next_numbered_code
     t, flujo = _tipo(db, org_id, datos.get("type_key") or "")
     canales = jload(t.channels, [])
     if CANAL_DE_ORIGEN.get(origen) not in canales:
@@ -227,6 +226,7 @@ def editar(db: Session, actor: Actor, req, titulo: Optional[str], datos: dict, n
         cambiados.append("title")
     cambiados += _aplicar_datos(db, req, actor, datos or {}, permitidos, nota)
     if cambiados:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, actor.user if actor.kind == "user" else None, "UPDATE_FIELDS", "demand_request", req.id,
                   req.code, new_values={"fields": cambiados, "phase": req.current_phase_key},
@@ -255,14 +255,12 @@ def enviar(db: Session, actor: Actor, req, nota: Optional[str] = None) -> None:
         raise error(409, "dem_tipo_sin_flujo")
     req.submitted_at = ahora()
     registrar(db, req, actor, "submit", estado_previo="draft")
-    from app.services.demanda import avisos
     avisos.emitir(db, req, "submitted", None)
     entrar_en_fase(db, req, D.fases(defn)[0]["key"], actor, "enter")
     db.commit()
 
 
 def retirar(db: Session, actor: Actor, req, motivo: Optional[str]) -> None:
-    from app.services.demanda.motor import cerrar
     if req.status in CERRADOS:
         raise error(409, "dem_estado_no_permite", estado=req.status)
     if not es_solicitante(actor, req):
@@ -272,7 +270,7 @@ def retirar(db: Session, actor: Actor, req, motivo: Optional[str]) -> None:
 
 
 def comentar(db: Session, actor: Actor, req, cuerpo: str, interno: bool = False):
-    from app.models.demanda import DemandComment
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     cuerpo = (cuerpo or "").strip()
     if not cuerpo:

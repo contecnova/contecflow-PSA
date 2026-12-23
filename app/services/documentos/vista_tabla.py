@@ -36,6 +36,7 @@ def _recortar(filas: list, max_cols: int) -> list:
 
 
 def _libro(raw: bytes, max_filas: int, max_cols: int) -> list[dict]:
+    # import tardío: openpyxl no se carga al arrancar
     from openpyxl import load_workbook
     wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
     try:

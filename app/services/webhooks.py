@@ -59,7 +59,7 @@ def fire_webhook(
     if not organization_id:
         logger.warning("fire_webhook(%s) sin organizacion: no se entrega", event)
         return 0
-    hooks = db.query(Webhook).filter(Webhook.is_active == True,  # noqa: E712
+    hooks = db.query(Webhook).filter(Webhook.is_active == True,
                                      Webhook.organization_id == organization_id).all()
     enqueued_count = 0
 

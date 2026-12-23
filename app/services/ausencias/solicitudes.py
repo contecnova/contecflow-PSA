@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -41,6 +41,18 @@ from app.services.textos_de_salida import texto as _texto
 from app.models.ausencias import EventoDeAusencia
 from app.models.resources import Absence, AbsenceStatus
 from app.services.ausencias import catalogo, cupos, reglas, saldos
+from app.models.ausencias import HuecoDeCupo, ReservaDeCupo
+from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow
+from app.models.user import User
+from app.services.approval_engine import fuentes
+from app.services.approval_engine._base import elegir_flujo, exigir_que_no_sea_suyo, responsable_de_nivel
+from app.services.approval_engine.requests import decide_approval_request
+from app.services.ausencias import turnos
+from app.services.horario import tramos as tr
+from app.services.politicas import ejecutar_avisos
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.textos_de_salida import texto, texto_para
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 DOMINIO = "ausencias"
@@ -51,12 +63,13 @@ def _rol(u) -> str:
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def evento(db: Session, a: Absence, tipo: str, actor_id: Optional[str] = None, **datos) -> None:
     # Migración 312: el siguiente número de la ausencia (la consulta vuelca antes los eventos aún sin guardar).
-    from sqlalchemy import func
     orden = (db.query(func.max(EventoDeAusencia.orden)).filter(EventoDeAusencia.absence_id == a.id).scalar() or 0) + 1
     db.add(EventoDeAusencia(id=str(uuid.uuid4()), organization_id=a.organization_id, absence_id=a.id, tipo=tipo,
                             actor_id=actor_id, orden=orden,
@@ -69,8 +82,8 @@ def avisar(db: Session, user_ids, titulo: str, cuerpo, a: Absence, **datos) -> N
     `titulo` es una clave de `textos_de_salida` (con `datos`); `cuerpo` es texto ya hecho
     (datos de la ficha) o `(clave, datos)` para traducirlo también por destinatario.
     """
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.textos_de_salida import texto_para
     for uid in sorted({u for u in user_ids if u}):
         try:
             t = texto_para(db, titulo, user_id=uid, **datos)
@@ -111,7 +124,6 @@ def _hora(v, nombre: str) -> Optional[time]:
 
 def _validar_sustituto(db: Session, usuario, a: Optional[Absence], sustituto: Optional[str]) -> None:
     """El sustituto, si se indica, no puede ser la propia persona y debe estar activo."""
-    from app.models.user import User
     if not sustituto:
         return
     if sustituto == (a.user_id if a else usuario.id):
@@ -164,7 +176,6 @@ def construir(db: Session, usuario, datos: dict, a: Optional[Absence] = None) ->
     _validar_sustituto(db, usuario, a, sustituto)
     turno = datos.get("shift_id") or None
     if turno:
-        from app.services.ausencias import turnos
         turnos.turno(db, turno)
     horas, h_ini, h_fin = _horas_y_franja(datos)
     modo = _modo_de_peticion(datos, tipo, horas, h_ini)
@@ -237,8 +248,8 @@ def _mensaje_de_bloqueo(cupo: Optional[dict], db: Optional[Session] = None, a: O
     for r in (cupo or {}).get("si_lleno") or []:
         if r.get("tipo") == "block" and (r.get("mensaje") or "").strip():
             return r["mensaje"]
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, user_id=getattr(a, "user_id", None),
                               org_id=getattr(a, "organization_id", None)) if db is not None else None
     return texto("ausencias.cupo_lleno", idioma)
@@ -271,7 +282,6 @@ def _exigencias(db: Session, a: Absence, tipo, ctx: dict, m: Optional[dict] = No
 def _solapada(db: Session, a: Absence) -> None:
     """Otra ausencia viva de la persona que pisa esta. Dos por horas el mismo día
     con franjas distintas no se pisan (rev. 180)."""
-    from app.services.horario import tramos as tr
     q = db.query(Absence).filter(
         Absence.user_id == a.user_id, Absence.is_active.is_(True),
         Absence.status.in_([AbsenceStatus.pending, AbsenceStatus.approved, AbsenceStatus.waitlisted]),
@@ -291,8 +301,6 @@ def _solapada(db: Session, a: Absence) -> None:
 def _aprobaciones_previstas(db: Session, a: Absence, tipo, ev: dict) -> list[dict]:
     """Los pasos que tendrá la aprobación: los del flujo del tipo (o el que se
     elegiría) y los que añaden las políticas."""
-    from app.models.billing_reports import ApprovalWorkflow
-    from app.services.approval_engine._base import elegir_flujo
     wf = None
     if tipo.workflow_id:
         wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == tipo.workflow_id,
@@ -315,6 +323,7 @@ def _aprobaciones_previstas(db: Session, a: Absence, tipo, ev: dict) -> list[dic
 
 
 def _documentos_previstos(db: Session, tipo, ev: dict) -> list[dict]:
+    # import tardío: ciclo con app.services.ausencias.documentos
     from app.services.ausencias import documentos
     salida = [{"tipo_id": r.tipo_de_documento_id, "nombre": r.tipo_de_documento.nombre, "plazo_dias": r.plazo_dias,
                "plazo_desde": r.plazo_desde, "repetir_cada_dias": r.repetir_cada_dias, "obligatorio": bool(r.obligatorio),
@@ -376,6 +385,7 @@ def vista_previa(db: Session, usuario, datos: dict) -> dict:
 
 def solicitar(db: Session, usuario, datos: dict) -> Absence:
     from app.services import politicas
+    # import tardío: ciclo con app.services.ausencias.documentos
     from app.services.ausencias import documentos
     a = construir(db, usuario, datos)
     a.id = str(uuid.uuid4())
@@ -387,7 +397,6 @@ def solicitar(db: Session, usuario, datos: dict) -> Absence:
     _exigencias(db, a, tipo, ctx, m)
     _solapada(db, a)
     if ev["decision"] == "block":
-        from app.services.textos_de_salida import texto
         raise ErrorDeDominio(422, {"message": "; ".join(b.get("mensaje") or "" for b in ev["resultado"]["bloqueos"])
                                    or texto("pol.lo_impide"), "bloqueos": ev["resultado"]["bloqueos"]})
     _guardar_medidas(a, m)
@@ -428,8 +437,6 @@ def _tras_pedir(db: Session, a: Absence, ev: dict, actor) -> None:
 
 
 def _abrir_flujo(db: Session, a: Absence, ev: dict) -> None:
-    from app.services.approval_engine import fuentes
-    from app.services.politicas import ejecutar_avisos
     tipo = a.absence_type
     if not tipo.requiere_aprobacion and ev["decision"] in ("allow", "auto_approve"):
         aplicar_decision(db, a, True, None, "No necesita aprobación")
@@ -444,7 +451,6 @@ def _abrir_flujo(db: Session, a: Absence, ev: dict) -> None:
         if ev["decision"] == "auto_approve":
             aplicar_decision(db, a, True, None, "Aprobada por política")
             return
-        from app.services.approval_engine._base import responsable_de_nivel
         jefe = responsable_de_nivel(db, a.user_id, 1)
         evento(db, a, "en_revision", None, sin_flujo=True)
         avisar(db, [jefe], "aus.aviso.por_revisar", _resumen(a, tipo), a)
@@ -462,7 +468,6 @@ def aplicar_decision(db: Session, a: Absence, aprobado: bool, actor, nota: Optio
     Al aprobar, los cupos «al aprobar» reservan plaza: sin plaza, la ausencia
     queda en espera (ya aprobada) o se rechaza, según la política.
     """
-    from app.services.approval_engine import fuentes
     if a.status not in (AbsenceStatus.pending, AbsenceStatus.waitlisted):
         return a
     actor_id = getattr(actor, "id", None)
@@ -497,7 +502,6 @@ def aplicar_decision(db: Session, a: Absence, aprobado: bool, actor, nota: Optio
 
 
 def _rechazar(db: Session, a: Absence, actor_id: Optional[str], nota: Optional[str]) -> Absence:
-    from app.services.approval_engine import fuentes
     a.status = AbsenceStatus.rejected
     a.approved_by, a.approved_at, a.rejection_reason = actor_id, _ahora(), (nota or None) and nota[:255]
     fuentes.cerrar(db, "leave", a.id, "rejected", nota or "Rechazada")
@@ -513,9 +517,6 @@ def revisar(db: Session, usuario, a: Absence, aprobado: bool, nota: Optional[str
     """`POST /absences/{id}/review`: con solicitud en la bandeja, es un voto en
     ESA solicitud (paso actual, varios niveles, en paralelo, delegación); sin
     ella, la decisión directa de un responsable."""
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
-    from app.services.approval_engine.requests import decide_approval_request
     if a.status != AbsenceStatus.pending:
         raise error_con_codigo(400, "ausencia_solo_pendientes_revisables")
     exigir_que_no_sea_suyo(db, a.user_id, usuario, "absence", a.id)
@@ -534,7 +535,6 @@ def revisar(db: Session, usuario, a: Absence, aprobado: bool, nota: Optional[str
 # ── Cancelar, editar, ampliar ────────────────────────────────────────────────
 
 def cancelar(db: Session, usuario, a: Absence) -> None:
-    from app.services.approval_engine import fuentes
     if a.status == AbsenceStatus.approved and a.start_date <= timeutil.today():
         raise error_con_codigo(400, "ausencia_iniciada_no_cancelable")
     a.status = AbsenceStatus.cancelled
@@ -549,7 +549,7 @@ def cancelar(db: Session, usuario, a: Absence) -> None:
 def editar(db: Session, usuario, a: Absence, datos: dict) -> Absence:
     """Solo pendiente o en espera: se vuelve a evaluar y a reservar desde cero
     (la petición conserva su momento de llegada si no cambian las fechas)."""
-    from app.services.approval_engine import fuentes
+    # import tardío: ciclo con app.services.ausencias.documentos
     from app.services.ausencias import documentos
     if a.status not in (AbsenceStatus.pending, AbsenceStatus.waitlisted):
         raise error_con_codigo(400, "ausencia_solo_pendientes_editables", detail=f"Solo se pueden editar ausencias pendientes. Esta está '{getattr(a.status, 'value', a.status)}'", estado=getattr(a.status, 'value', a.status))
@@ -598,7 +598,6 @@ def _ampliacion_pendiente(db: Session, a: Absence) -> Optional[dict]:
 def _requiere_aprobacion(db: Session, tipo, ev: dict) -> bool:
     """La ampliación vuelve a aprobación si las políticas lo piden (revisión,
     lista de espera) o si el tipo pide aprobación y hay flujo para él."""
-    from app.services.approval_engine._base import elegir_flujo
     if ev["decision"] in ("review", "waitlist"):
         return True
     if not tipo.requiere_aprobacion or ev["decision"] == "auto_approve":
@@ -613,7 +612,7 @@ def ampliar(db: Session, usuario, a: Absence, nuevo_fin: date, nota: Optional[st
     aprobación si las políticas o el flujo del tipo lo piden. Si se rechaza, la
     ausencia vuelve a su fin anterior (sigue aprobada). Todo queda en la línea de tiempo."""
     from app.services import politicas
-    from app.services.approval_engine import fuentes
+    # import tardío: ciclo con app.services.ausencias.documentos
     from app.services.ausencias import documentos
     if a.status != AbsenceStatus.approved:
         raise error_con_codigo(400, "ausencia_solo_aprobada_ampliable")
@@ -678,12 +677,9 @@ def ampliar(db: Session, usuario, a: Absence, nuevo_fin: date, nota: Optional[st
 
 def _rechazar_ampliacion(db: Session, a: Absence, actor_id: Optional[str], nota: Optional[str], d: dict) -> Absence:
     """Rechazada una ampliación: vuelve al fin anterior, sigue aprobada y suelta las plazas del tramo."""
-    from app.models.ausencias import HuecoDeCupo, ReservaDeCupo
-    from app.services.approval_engine import fuentes
     anterior = date.fromisoformat(str(d["desde"])[:10])
     a.end_date, a.status = anterior, AbsenceStatus.approved
     _guardar_medidas(a, medidas_finales(evaluar(db, a)))
-    from app.services.textos_de_salida import texto_para
     fuentes.cerrar(db, "leave", a.id, "rejected", nota or texto_para(db, "aus.aviso.ampliacion_rechazada", org_id=a.organization_id))
     evento(db, a, "ampliacion_rechazada", actor_id, motivo=nota, vuelve_a=anterior)
     texto = _resumen(a, a.absence_type) + (f" — {nota}" if nota else "")
@@ -724,8 +720,6 @@ def promover(db: Session, hueco_ids: Optional[set] = None, actor=None) -> list[s
 
 
 def _tras_promover(db: Session, a: Absence, actor) -> None:
-    from app.services.politicas import ejecutar_avisos
-    from app.services.textos_de_salida import texto_para
     ultimo = db.query(EventoDeAusencia).filter(EventoDeAusencia.absence_id == a.id, EventoDeAusencia.tipo == "en_espera") \
         .order_by(EventoDeAusencia.orden.desc()).first()
     momento = (json.loads(ultimo.datos or "{}") if ultimo else {}).get("momento") or "solicitud"
@@ -754,7 +748,6 @@ def _tras_promover(db: Session, a: Absence, actor) -> None:
 def dar_plaza(db: Session, usuario, a: Absence) -> Absence:
     """Un responsable promueve a mano a quien espera (aunque el cupo esté lleno:
     queda marcado «por encima»)."""
-    from app.models.ausencias import ReservaDeCupo
     if a.status != AbsenceStatus.waitlisted:
         raise error_con_codigo(400, "ausencia_no_en_espera")
     if not cupos.intentar_promover(db, a.id):
@@ -775,11 +768,11 @@ def promover_pendientes(db: Session) -> list[str]:
 
 def pasada_diaria(db: Session, org: Optional[str] = None) -> dict:
     """Lo que corre el worker cada día en cada empresa (`app.worker.ausencias_pasada_diaria`)."""
+    # import tardío: ciclo con app.services.ausencias.documentos
     from app.services.ausencias import bolsa, documentos
     # Auditoría 22-11-2026 (§5): `org` ya no se ignora: la pasada trabaja como
     # esa empresa de forma explícita (antes dependía de cómo dejara la sesión quien llamaba).
     if org:
-        from app.services.service_desk.ticket_events import como_organizacion
         with como_organizacion(db, org):
             return {"documentos": documentos.pasada(db), "promovidas": len(promover_pendientes(db)),
                     "bolsa": bolsa.pasada(db)}

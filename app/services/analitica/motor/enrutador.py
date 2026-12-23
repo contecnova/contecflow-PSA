@@ -26,6 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
+from app.models.analitica import AnaliticaEntidad
+from app.services.analitica.motor import almacen
 
 
 @dataclass(frozen=True)
@@ -151,6 +153,7 @@ def decidir(*, entidades: list[EstadoEntidad], ventana: Optional[tuple[Optional[
 # ── Con la base: lee el estado y decide ──────────────────────────────────────
 
 def umbrales_de(db, org_id: str) -> Umbrales:
+    # import tardío: los tests sustituyen `ajuste`
     from app.services.analitica.ajustes import ajuste
     return Umbrales(
         activo=bool(ajuste(db, "ANALITICA_ALMACEN_ACTIVO", org_id)),
@@ -166,8 +169,6 @@ def enrutar(db, org_id: str, entidades: list[str], ventana, *, frescura_max_min:
             preferencia: str = "auto", filas_entidades: tuple = ()) -> Decision:
     """`filas_entidades`: las del catálogo de la empresa ya leídas en esta petición (`Esquema.filas_entidades`);
     sin ellas se leen aquí (punto 41, 09-12-2026: una consulta menos por métrica)."""
-    from app.models.analitica import AnaliticaEntidad
-    from app.services.analitica.motor import almacen
     principal = "postgres" if db.get_bind().dialect.name == "postgresql" else db.get_bind().dialect.name
     if filas_entidades:
         filas = [f for f in filas_entidades if f.organization_id == org_id and f.clave in set(entidades or ())]

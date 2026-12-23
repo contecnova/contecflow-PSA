@@ -30,6 +30,15 @@ from app.models.git_integration import (
 from app.models.project import Project
 from app.models.task import Task
 from app.core.errores import ErrorDeDominio
+from app.core.codigos_de_error import error_http
+from app.core.encryption import decrypt_value
+from app.models.mfa import Organization
+from app.models.settings import IntegrationCredential
+from app.models.task import TaskStatus
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.tasks.core import apply_status_side_effects, validate_task_transition
+from app.services.ticket_a_pr.servicio import desde_webhook
+from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token
 
 _logger = logging.getLogger(__name__)
 
@@ -79,8 +88,6 @@ def _cerrar_tarea_por_merge(db: Session, task_id: Optional[str], pr_number) -> N
     if linked_task and linked_task.status not in ESTADOS_DE_TAREA_TERMINADOS:
         # Revisión 2026-11: por las reglas de transición, como desde la pantalla (antes la pasaba a
         # done desde cualquier estado, también backlog o bloqueada, y sin fecha de cierre).
-        from app.models.task import TaskStatus
-        from app.services.tasks.core import apply_status_side_effects, validate_task_transition
         try:
             validate_task_transition(TaskStatus(getattr(linked_task.status, "value", linked_task.status)), TaskStatus.done)
             linked_task.status = TaskStatus.done
@@ -139,7 +146,6 @@ def verify_github_signature(body: bytes, sig_header: str, secret: Optional[str] 
     if not sig_header or not sig_header.startswith("sha256="):
         return False
     # D-17: la verificación común de webhooks entrantes.
-    from app.services.webhooks_entrantes.firma import verificar_hmac
     return verificar_hmac(secret, body, sig_header, prefijo="sha256=")
 
 
@@ -151,7 +157,6 @@ def verify_gitlab_token(token_header: str, secret: Optional[str] = None) -> bool
         return False
     if not token_header:
         return False
-    from app.services.webhooks_entrantes.firma import verificar_token
     return verificar_token(secret, token_header)
 
 
@@ -330,13 +335,11 @@ def handle_gitlab_deployment(db: Session, payload: dict) -> None:
 def _a_ticket_pr(db: Session, org_id: Optional[str], proveedor: str, evento: str, payload: dict) -> None:
     """PENDIENTE 45: el mismo webhook (y su secreto por empresa) avisa a «Del ticket al PR» de los PR/MR
     fusionados o cerrados y del estado de la CI de su commit (`ticket_a_pr.servicio.desde_webhook`)."""
-    from app.services.ticket_a_pr.servicio import desde_webhook
     desde_webhook(db, org_id, proveedor, evento, payload)
 
 
 def process_github_webhook(db: Session, event: str, payload: dict, org_id: Optional[str] = None) -> None:
     """Procesa un evento de GitHub como la empresa del webhook y confirma."""
-    from app.services.service_desk.ticket_events import como_organizacion
     with como_organizacion(db, org_id):
         if event == "pull_request":
             handle_github_pr(db, payload)
@@ -348,7 +351,6 @@ def process_github_webhook(db: Session, event: str, payload: dict, org_id: Optio
 
 def process_gitlab_webhook(db: Session, event: str, payload: dict, org_id: Optional[str] = None) -> None:
     """Procesa un evento de GitLab como la empresa del webhook y confirma."""
-    from app.services.service_desk.ticket_events import como_organizacion
     with como_organizacion(db, org_id):
         event_type = payload.get("object_kind", "")
         if event_type == "merge_request":
@@ -360,22 +362,19 @@ def process_gitlab_webhook(db: Session, event: str, payload: dict, org_id: Optio
 
 
 def empresa_por_slug(db: Session, slug: str) -> Optional[str]:
-    from app.models.mfa import Organization
-    org = db.query(Organization).filter(Organization.slug == slug, Organization.is_active == True).first()  # noqa: E712
+    org = db.query(Organization).filter(Organization.slug == slug, Organization.is_active == True).first()
     return org.id if org else None
 
 
 def unica_empresa(db: Session) -> Optional[str]:
     """La empresa, si la instalación sólo tiene una (las rutas antiguas sin empresa)."""
-    from app.models.mfa import Organization
-    ids = [r[0] for r in db.query(Organization.id).filter(Organization.is_active == True).limit(2).all()]  # noqa: E712
+    ids = [r[0] for r in db.query(Organization.id).filter(Organization.is_active == True).limit(2).all()]
     return ids[0] if len(ids) == 1 else None
 
 
 def direcciones_de_la_empresa(db: Session, org_id: Optional[str]) -> dict:
     """Las direcciones de webhook de la empresa y si ya tiene su secreto."""
     from app.core.config import settings as _s
-    from app.models.mfa import Organization
     org = db.get(Organization, org_id) if org_id else None
     if not org:
         return {"slug": None}
@@ -391,8 +390,6 @@ def secreto_de_la_empresa(db: Session, proveedor: str, org_id: str) -> Optional[
     Con el global, quien lo tuviera podría escribir en cualquier empresa
     cambiando la URL; por eso la ruta por empresa exige el suyo.
     """
-    from app.core.encryption import decrypt_value
-    from app.models.settings import IntegrationCredential
     fila = db.query(IntegrationCredential).filter(
         IntegrationCredential.provider == "webhooks", IntegrationCredential.key == f"{proveedor}_secret",
         IntegrationCredential.organization_id == org_id).first()
@@ -470,8 +467,8 @@ def vincular_a_tarea(db: Session, usuario, fila, codigo: Optional[str]):
     la tarea. Queda en la auditoría con el antes y el después.
     """
     from app.services import politica_de_visibilidad
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.core.codigos_de_error import error_http
     codigo = (codigo or "").strip()
     tarea = None
     if codigo:
@@ -534,7 +531,6 @@ def con_codigo_de_tarea(db, usuario, items: list) -> list:
 
     02-12-2026: antes en la capa API (`_con_codigo_de_tarea`).
     """
-    from app.models.task import Task
     ids = {getattr(i, "task_id", None) for i in items} - {None}
     tareas = {t.id: t for t in db.query(Task.id, Task.code, Task.title).filter(
         Task.id.in_(ids), Task.organization_id == usuario.organization_id).all()} if ids else {}

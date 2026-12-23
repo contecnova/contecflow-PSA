@@ -29,6 +29,11 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from app.db import cadena_auditoria
+from app.db.cadena_auditoria import claves
+from app.models.enterprise import PuntoDeControlDeLaCadena
+from app.services.seguridad_de_cuentas import alertas
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -54,14 +59,12 @@ def _canon(p) -> bytes:
 
 
 def _firmar(p) -> None:
-    from app.db.cadena_auditoria import claves
     clave_id, clave = next(iter(claves().items()))
     p.chain_key_id = clave_id
     p.firma = hmac.new(clave, b"contecflow/audit-checkpoint/v1|" + _canon(p), hashlib.sha256).hexdigest()
 
 
 def firma_valida(p) -> bool:
-    from app.db.cadena_auditoria import claves
     clave = claves().get(p.chain_key_id or "")
     if clave is None or not p.firma:
         return False
@@ -70,13 +73,14 @@ def firma_valida(p) -> bool:
 
 
 def de_la_empresa(db, org: str):
-    from app.models.enterprise import PuntoDeControlDeLaCadena
     return db.query(PuntoDeControlDeLaCadena).filter(PuntoDeControlDeLaCadena.organization_id == org).first()
 
 
 def _ahora() -> datetime:
     # Segundos enteros: lo firmado es lo que se guarda (y lo que devuelve la base).
-    return datetime.now(timezone.utc).replace(microsecond=0)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().replace(microsecond=0)
 
 
 # ── Verificación completa programada ──────────────────────────────────────────
@@ -86,10 +90,8 @@ def verificar_y_avanzar(db, org: str) -> dict:
 
     No confirma (lo hace quien llama: `en_cada_organizacion` confirma tras cada empresa).
     """
-    from app.db import cadena_auditoria
-    from app.models.enterprise import PuntoDeControlDeLaCadena
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.seguridad_de_cuentas import alertas
 
     p = de_la_empresa(db, org)
     punto_valido = p is None or firma_valida(p)
@@ -142,8 +144,6 @@ def _fecha(v) -> str:
 def para_el_informe(db, org: str) -> dict:
     """Lo que el control `audit_chain` del informe mide: tramo nuevo desde el punto de control, o entera."""
     from app.core.config import settings
-    from app.db import cadena_auditoria
-    from app.services.textos_de_salida import texto
 
     p = de_la_empresa(db, org)
     valido = p is not None and firma_valida(p)

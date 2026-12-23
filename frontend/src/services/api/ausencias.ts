@@ -64,6 +64,10 @@ export const ausenciasApi = {
   guardarFicha: (userId: string, f: Partial<FichaLaboralIn>) => D<FichaLaboral>(api.put(`/absences/work-profiles/${userId}`, f)),
   saldosDePersonas: (p: { fecha?: string; equipo?: string; departamento?: string; user_ids?: string[] } = {}) =>
     D<SaldosDePersona[]>(api.get('/absences/balances', { params: p, ...REPETIR })),
+  /** PENDIENTE 154: una página de personas con sus saldos (el servidor solo calcula los de esa página) y el total. */
+  saldosDePersonasPorPaginas: (p: { fecha?: string; equipo?: string; departamento?: string; q?: string; page: number; page_size: number }) =>
+    api.get('/absences/balances', { params: p }).then((r: { data: SaldosDePersona[]; meta?: { total?: number } }) =>
+      ({ items: r.data ?? [], total: Number(r.meta?.total ?? r.data?.length ?? 0) })),
   movimientos: (userId: string, saldoClave?: string) =>
     D<MovimientoDeSaldo[]>(api.get(`/absences/balances/${userId}/movements`, { params: saldoClave ? { saldo_clave: saldoClave } : {} })),
   ajustarSaldo: (a: AjusteDeSaldoIn) => D<MovimientoDeSaldo>(api.post('/absences/balance-adjustments', a)),

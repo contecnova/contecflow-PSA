@@ -17,13 +17,17 @@ from app.core.codigos_de_error import error
 from app.services.reuniones import config
 from app.services.webhooks_entrantes import anotar, procesar_de_proveedor
 from app.services.webhooks_entrantes.firma import verificar_token
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
+from app.services.reuniones.bots import proveedor
+from app.services.reuniones.conectores import teams as t, zoom as z
+from app.services.reuniones.servicio import guardar_importada, procesar_evento_de_bot
+from app.services.service_desk.ticket_events import como_organizacion
 
 logger = logging.getLogger(__name__)
 
 
 def _empresa(db: Session, org: str) -> str:
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.mfa import Organization
     with sin_filtro_de_tenant(db):
         o = db.get(Organization, org)
     if o is None or not o.is_active:
@@ -32,7 +36,6 @@ def _empresa(db: Session, org: str) -> str:
 
 
 def _contexto(db: Session, org: str):
-    from app.services.service_desk.ticket_events import como_organizacion
     return como_organizacion(db, org)
 
 
@@ -44,14 +47,12 @@ def _json(cuerpo: bytes) -> dict:
 
 
 def recall(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
-    from app.services.reuniones.bots import proveedor
-    from app.services.reuniones.servicio import procesar_evento_de_bot
     org = _empresa(db, org)
     with _contexto(db, org):
         secreto = config.secreto(db, org, "bots", "webhook_secret")
         try:
             bots = proveedor(db, org, exigir_activo=False)
-        except Exception:  # noqa: BLE001 - sin clave de API aún se puede verificar la firma
+        except Exception:  # sin clave de API aún se puede verificar la firma
             logger.debug("recall: excepcion ignorada", exc_info=True)
             from app.services.reuniones.bots import RecallBots
             bots = RecallBots("", config.leer(db, org)["bots"]["region"])
@@ -72,8 +73,6 @@ def recall(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
 
 
 def zoom(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
-    from app.services.reuniones.conectores import zoom as z
-    from app.services.reuniones.servicio import guardar_importada
     org = _empresa(db, org)
     h = {k.lower(): v for k, v in cabeceras.items()}
     with _contexto(db, org):
@@ -103,8 +102,6 @@ def zoom(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
 
 def teams(db: Session, org: str, token_de_validacion: Optional[str], cuerpo: bytes):
     """Devuelve el `validationToken` (texto) al dar de alta la suscripción, o `{"status"}`."""
-    from app.services.reuniones.conectores import teams as t
-    from app.services.reuniones.servicio import guardar_importada
     org = _empresa(db, org)
     if token_de_validacion:
         return token_de_validacion
@@ -113,6 +110,10 @@ def teams(db: Session, org: str, token_de_validacion: Optional[str], cuerpo: byt
         if not estado:
             raise error(403, "reuniones_firma_no_valida")
         avisos = _json(cuerpo).get("value") or []
+        # PENDIENTE 106 (22-12-2026): sin avisos no hay `clientState` que comprobar; antes la lista vacía pasaba la
+        # comprobación (`any` de nada) y dejaba una recepción anotada y confirmada sin credencial.
+        if not avisos:
+            raise error(403, "reuniones_firma_no_valida")
         if any(not verificar_token(estado, str(a.get("clientState") or "")) for a in avisos):
             raise error(403, "reuniones_firma_no_valida")
         # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
@@ -122,7 +123,7 @@ def teams(db: Session, org: str, token_de_validacion: Optional[str], cuerpo: byt
         for aviso in avisos:
             try:
                 imp = t.de_aviso(db, org, aviso)
-            except Exception:  # noqa: BLE001 - un aviso malo no impide los demás
+            except Exception:  # un aviso malo no impide los demás
                 logger.warning("reuniones: aviso de Teams no procesable", exc_info=True)
                 continue
             if imp is not None:

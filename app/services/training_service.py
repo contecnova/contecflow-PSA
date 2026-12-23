@@ -5,6 +5,9 @@ import uuid as _uuid
 
 from app.models.training import Course, CourseEnrollment, Certification
 from app.core import timeutil
+from app.core.codigos_de_error import error
+from app.models.training import CourseStatus
+from app.services.proveedores.asignabilidad import exigir_desarrollo_permitido
 
 
 # ---------------------------------------------------------------------------
@@ -77,8 +80,6 @@ def list_enrollments(
 
 def _sin_otra_abierta(db: Session, user_id: Optional[str], course_id: Optional[str]) -> None:
     """409 si ya está inscrita en ese curso y no lo ha terminado. Repetir uno terminado sí vale (los hay anuales)."""
-    from app.core.codigos_de_error import error
-    from app.models.training import CourseStatus
     if user_id and db.query(CourseEnrollment.id).filter(
             CourseEnrollment.user_id == user_id, CourseEnrollment.course_id == course_id,
             CourseEnrollment.status.in_((CourseStatus.planned, CourseStatus.in_progress))).first():
@@ -87,7 +88,6 @@ def _sin_otra_abierta(db: Session, user_id: Optional[str], course_id: Optional[s
 
 def create_enrollment(db: Session, data: dict) -> CourseEnrollment:
     # Migracion 189: formacion interna para externos solo si su proveedor la activa (422).
-    from app.services.proveedores.asignabilidad import exigir_desarrollo_permitido
     exigir_desarrollo_permitido(db, data.get("user_id"))
     _sin_otra_abierta(db, data.get("user_id"), data.get("course_id"))
     e = CourseEnrollment(id=str(_uuid.uuid4()), **data)

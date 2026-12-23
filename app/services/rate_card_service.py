@@ -15,6 +15,11 @@ from app.models.advanced_config import RateOverride
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.clients import Client
+from app.models.project import Project
+from datetime import timedelta
+from sqlalchemy import or_
+from sqlalchemy.orm import selectinload
 
 
 # ── helpers ────────────────────────────────────────────────────────────────────
@@ -188,8 +193,6 @@ def add_override(db: Session, table_id: str, payload_dict: dict, org_id, is_supe
     # 01-12-2026: el cliente y el proyecto tienen que existir y ser de la misma empresa que la tabla.
     # Antes se guardaba cualquier id: con las claves ajenas activas era un 500, y sin ellas una
     # excepción de tarifa colgada de un cliente o proyecto ajeno.
-    from app.models.clients import Client
-    from app.models.project import Project
     for campo, modelo, codigo in (("client_id", Client, "cliente_no_encontrado"),
                                   ("project_id", Project, "proyecto_no_encontrado")):
         valor = payload_dict.get(campo)
@@ -235,7 +238,7 @@ def _tarifa_por_excepcion(db: Session, role_label: str, client_id, project_id,
         ).filter(
             getattr(RateOverride, columna) == ambito_id,
             RateOverride.role_label == role_label,
-            RateTable.is_active == True,  # noqa: E712
+            RateTable.is_active == True,
         ).all()
         r = _elegir_excepcion(excepciones, columna, role_label, hoy)
         if r:
@@ -280,7 +283,7 @@ def _tarifa_en_tablas(db: Session, role_label: str, client_id, project_id,
     un proyecto o un cliente, luego la tabla por defecto, luego el resto.
     """
     q = _org_filter(
-        db.query(RateTable).filter(RateTable.is_active == True),  # noqa: E712
+        db.query(RateTable).filter(RateTable.is_active == True),
         RateTable, org_id, is_superadmin,
     )
     return _elegir_en_tablas(q.all(), role_label, client_id, project_id, hoy)
@@ -351,8 +354,6 @@ def serialize_rate_entry(e) -> dict:
 
 def nombres_de_excepciones(db: Session, excepciones) -> dict:
     """{id de cliente o de proyecto: «código · nombre»} de las excepciones, en dos consultas."""
-    from app.models.clients import Client
-    from app.models.project import Project
     nombres: dict = {}
     for modelo, ids in ((Client, {o.client_id for o in excepciones if o.client_id}),
                         (Project, {o.project_id for o in excepciones if o.project_id})):
@@ -426,8 +427,6 @@ class TarifasPrecargadas:
     """
 
     def __init__(self, db: Session, proyectos) -> None:
-        from sqlalchemy import or_
-        from sqlalchemy.orm import selectinload
         pids = {p.id for p in proyectos}
         cids = {getattr(p, "client_id", None) for p in proyectos} - {None}
         orgs = {p.organization_id for p in proyectos}
@@ -441,13 +440,13 @@ class TarifasPrecargadas:
                 conds.append(RateOverride.client_id.in_(cids))
             for o in (db.query(RateOverride)
                       .join(RateTable, RateTable.id == RateOverride.table_id)
-                      .filter(or_(*conds), RateTable.is_active == True)  # noqa: E712
+                      .filter(or_(*conds), RateTable.is_active == True)
                       .all()):
                 if o.project_id in pids:
                     self._exc.setdefault(("project_id", o.project_id, o.role_label), []).append(o)
                 if o.client_id in cids:
                     self._exc.setdefault(("client_id", o.client_id, o.role_label), []).append(o)
-        q = db.query(RateTable).options(selectinload(RateTable.entries)).filter(RateTable.is_active == True)  # noqa: E712
+        q = db.query(RateTable).options(selectinload(RateTable.entries)).filter(RateTable.is_active == True)
         if None not in orgs:
             q = q.filter(RateTable.organization_id.in_(orgs))
         self._tablas = q.all() if orgs else []
@@ -465,7 +464,6 @@ class TarifasPrecargadas:
     def cambios(self) -> dict:
         """``{día: ids de proyectos, o None si todos}``: los días de `_cortes` y a quién le cambia la tarifa (una
         excepción, solo a su proyecto o a los de su cliente)."""
-        from datetime import timedelta
         cambios: dict = {}
 
         def anotar(x, pids: Optional[set]) -> None:

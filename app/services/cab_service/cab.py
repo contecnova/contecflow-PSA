@@ -15,6 +15,7 @@ from app.services.audit import audit_log
 from collections import defaultdict
 from app.core.codigos_de_error import ErrorConCodigo, error
 from app.core.timeutil import as_utc
+from app.services.flujos_comunes import aprobaciones as A
 
 
 # ─── CAB Vote helpers ─────────────────────────────────────────────────────────
@@ -92,7 +93,6 @@ def cast_cab_vote(cr_id: str, vote: str, comment: Optional[str], current_user, d
 
     # D-18: quien pidió el cambio no lo vota (antes el CAB de proyecto no lo comprobaba;
     # el ITIL sí). 403 y la infracción en el registro SoD, como en todos los flujos.
-    from app.services.flujos_comunes import aprobaciones as A
     A.exigir_segregacion(db, cr.requested_by, current_user, "change_request", cr.id)
 
     existing = db.query(VotoDeComite).filter(
@@ -138,7 +138,6 @@ def close_cab_vote(cr_id: str, decision: str, reason: Optional[str], current_use
     estado = str(getattr(cr.status, "value", cr.status))
     if estado not in ("submitted", "under_review"):
         raise ErrorConCodigo("cab_votacion_no_abierta", detail=f"Sólo se cierra una votación abierta; esta CR está «{estado}»", estado=estado)
-    from app.services.flujos_comunes import aprobaciones as A
     cuenta = A.recuento((v.decision for v in _votos_de(db, [cr_id])), necesarias=1)
     a_favor, en_contra = cuenta.a_favor, cuenta.en_contra
     mayoria = A.mayoria(a_favor, en_contra)

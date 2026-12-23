@@ -31,6 +31,10 @@ from app.schemas.auth_payloads import (
 from app.core.codigos_de_error import error_http, desde_valor
 from app.core.topes_de_texto import TextoId, TextoLargo, TextoNombre, largo_de_columna
 from pydantic import Field
+import time as _time
+from app.api.cookies_de_sesion import poner_fin_de_sesion
+from app.services.entrada_service import entrar_como
+from app.services.scim_service import rotar_token_scim
 
 router = APIRouter()
 
@@ -212,7 +216,6 @@ def impersonate(org_id: str, payload: EntrarComoIn, response: Response, db: Sess
                 current_user: User = Depends(require_superadmin)):
     from app.services import baja_de_empresa_service as _baja
     from app.services.auth_service import COOKIE_OPTS
-    from app.services.entrada_service import entrar_como
     org = _org_o_404(db, org_id)
     try:
         usuario = _baja.usuario_de(db, payload.user_id)
@@ -227,8 +230,7 @@ def impersonate(org_id: str, payload: EntrarComoIn, response: Response, db: Sess
     response.set_cookie("access_token", token, **COOKIE_OPTS)
     # 19-11-2026: el fin de ESTA sesión (la de entrar como), para que la pantalla
     # no la renueve antes de tiempo con el refresco del superadmin.
-    import time as _time
-    from app.api.cookies_de_sesion import poner_fin_de_sesion
+    # import tardío: los tests sustituyen `decode_token`
     from app.core.security import decode_token
     _exp = (decode_token(token) or {}).get("exp")
     if _exp:
@@ -241,6 +243,5 @@ def impersonate(org_id: str, payload: EntrarComoIn, response: Response, db: Sess
 @router.post("/organizations/{org_id}/scim-token", summary="Generar el token SCIM de la empresa (se muestra una vez)")
 def generar_token_scim(org_id: str, db: Session = Depends(get_db),
                        current_user: User = Depends(require_superadmin)):
-    from app.services.scim_service import rotar_token_scim
     token = rotar_token_scim(db, org_id, getattr(current_user, "id", None))
     return APIResponse.ok(data={"token": token})

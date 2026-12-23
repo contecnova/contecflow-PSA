@@ -195,12 +195,22 @@ were applied without the automatic backup. Names are revision ids. `downgrade: p
 | `372_particionado_por_tiempo` | |
 | `375_dinero_exacto_en_el_resumen_de_imputaciones` | |
 | `376_horas_facturables_en_el_resumen_de_imputaciones` | |
+| `383_proyectos_del_cliente_con_empresa_y_purga_del_dueno` | |
+| `386_particionar_tablas_grandes` | |
 
 `372_particionado_por_tiempo` (14-12-2026): the old table becomes the history partition; the rows dated from
 the cut-off are set aside with `DELETE ... RETURNING` into a temporary table and inserted back once their
 partitions exist (no data is lost; `downgrade` merges everything back). `375_dinero_exacto_en_el_resumen_de_imputaciones` (14-12-2026): empties the three
 DERIVED tables of the timesheet summary (`TRUNCATE`) to change `coste`/`coste_convertido` from `Float` to `Numeric`;
 `python -m app.services.resumen_de_imputaciones actualizar` (setup, Docker migrate step and beat) rebuilds them.
+`383_proyectos_del_cliente_con_empresa_y_purga_del_dueno` (22-12-2026, PENDIENTE 108): deletes the rows of
+`client_user_projects` that link a portal user to a project of ANOTHER company (or that cannot get a company); they
+were improper access, so `downgrade` does not bring them back. The count is logged as a warning.
+
+`386_particionar_tablas_grandes` (22-12-2026, PENDIENTE 148): rebuilds `audit_logs`, `notifications` and `imputations`
+as tables partitioned by year (copy, swap, drop of the old table). No rows are lost and `downgrade` rebuilds the plain
+tables, but the drop is irreversible without a backup and it needs a maintenance window: run `scripts/copia_antes_de_migrar.py`
+first. Unique keys and foreign keys pointing to the partitioned tables become triggers (`docs/RENDIMIENTO.md`).
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`
 compares this table with the detector).

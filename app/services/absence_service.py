@@ -14,8 +14,10 @@ from app.models.user import User
 from app.models.user import UserRole
 from datetime import timedelta
 import logging
-from app.core.codigos_de_error import error
 from app.db.precarga import precargar
+from app.services.ausencias import saldos
+from app.services.ausencias.catalogo import tiene_acceso_especial
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -72,34 +74,14 @@ def get_my_absences(db: Session, user_id: str) -> list[Absence]:
     )
 
 
-def _dias_por_defecto(db: Session, user_id: str) -> float:
-    """Días de vacaciones de quien no tiene saldo propio: el ajuste de Admin de su
-    empresa (revisión 2026-11; antes se leía el del fichero y Admin no hacía nada)."""
-    from app.models.user import User
-    from app.services.settings_service import get_runtime_int
-    org_id = db.query(User.organization_id).filter(User.id == user_id).scalar()
-    return float(get_runtime_int(db, "DEFAULT_VACATION_DAYS_PER_YEAR", org_id))
-
-
-def exigir_saldo(db: Session, user_id: str, tipo, start_date: date, dias: float, liberados: float = 0) -> None:
-    """Un tipo que descuenta del saldo de vacaciones no puede pasar de lo que queda.
-
-    Revisión 167: el tipo es configurable (`tipos_de_ausencia.saldo`); la clave
-    antigua `vacation` sigue valiendo.
-    """
-    from app.services.ausencias import catalogo
-    t = catalogo.tipo_por_clave(db, str(getattr(tipo, "value", tipo)))
-    if t is None or not t.descuenta_saldo or t.saldo != "vacaciones":
-        return
-    quedan = get_vacation_balance(db, user_id, start_date.year)["days_remaining"] + liberados
-    if dias > quedan:
-        raise error(400, "vacaciones_insuficientes", pedidos=dias, quedan=quedan, anio=start_date.year)
-
+# PENDIENTE 129 (22-12-2026): `_dias_por_defecto` y `exigir_saldo` retiradas (sin llamadores: el saldo lo exige
+# el motor de `ausencias.solicitudes`/`ausencias.saldos`), y `get_holidays` (sin llamadores; la de Configuración
+# es `settings_service.get_holidays`). Este módulo queda como la capa de consultas y presentación de la API
+# `/absences` sobre el paquete `app.services.ausencias`, que tiene la lógica.
 
 def get_vacation_balance(db: Session, user_id: str, year: int) -> dict:
     """El saldo de vacaciones (formato de siempre), sobre `ausencias.saldos`:
     cuentan todos los tipos con saldo «vacaciones»; lo pendiente incluye la lista de espera."""
-    from app.services.ausencias import saldos
     v = saldos.vacaciones(db, user_id, year)
     return {
         "year": year,
@@ -109,10 +91,6 @@ def get_vacation_balance(db: Session, user_id: str, year: int) -> dict:
         "days_pending": round(v["pedido"], 1),
         "days_remaining": round(v["restante"], 1),
     }
-
-
-def get_holidays(db: Session) -> list[Holiday]:
-    return db.query(Holiday).all()
 
 
 def get_holidays_for_period(db: Session, start: date, end: date) -> list[Holiday]:
@@ -204,6 +182,7 @@ def get_user_year_absences(
 def review_absence(db: Session, absence: Absence, *, approved: bool, approver_id: Optional[str],
                    rejection_reason: Optional[str]) -> Absence:
     """La decisión final (bandeja de aprobaciones o responsable): `solicitudes.aplicar_decision`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.ausencias import solicitudes
     actor = db.query(User).filter(User.id == approver_id).first() if approver_id else None
     return solicitudes.aplicar_decision(db, absence, approved, actor, rejection_reason)
@@ -218,7 +197,6 @@ _COLORES_DE_ESTADO = {"pending": "#ffb800", "approved": "#00e5a0", "rejected": "
 
 def etiqueta_de_tipo(tipo: str, idioma: Optional[str] = None) -> str:
     """Nombre del tipo de ausencia de serie en `idioma` (23-11-2026: antes castellano fijo)."""
-    from app.services.textos_de_salida import texto
     return texto(f"ausencia.tipo.{tipo}", idioma) if tipo in _TIPOS_DE_AUSENCIA or tipo == "private" else tipo
 
 
@@ -229,14 +207,13 @@ def nombre_del_tipo(t, idioma: Optional[str] = None) -> str:
 
 
 def etiqueta_de_estado(estado: str, idioma: Optional[str] = None) -> str:
-    from app.services.textos_de_salida import texto
     return texto(f"ausencia.estado.{estado}", idioma) if estado in _COLORES_DE_ESTADO else estado
 
 
 #: Por compatibilidad: se lee como el diccionario de antes, pero cada lectura pinta el tipo en el
 #: idioma de la petición (01-12-2026, cierre del 12d: antes se fijaba en castellano al importar).
 #: `STATUS_CFG` (sin uso, con las etiquetas fijadas al importar) se retiró.
-from app.services.rotulos import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos
 
 TYPE_LABELS = Rotulos("ausencia.tipo", tuple(_TIPOS_DE_AUSENCIA))
 
@@ -251,6 +228,7 @@ _SIN_CALCULAR = object()
 def _idioma_de(viewer, db):
     if db is None or viewer is None:
         return None
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=getattr(viewer, "id", None), org_id=getattr(viewer, "organization_id", None))
 
@@ -325,7 +303,6 @@ def puede_ver_motivo(db: Session, viewer, a) -> bool:
         return True
     if str(getattr(viewer.role, "value", viewer.role)) in ("admin", "hr"):
         return True
-    from app.services.ausencias.catalogo import tiene_acceso_especial
     return tiene_acceso_especial(db, viewer)
 
 
@@ -341,7 +318,6 @@ def puede_ver_tipo(db: Session, viewer, a, memo: Optional[dict] = None) -> bool:
     if vis == "todos":
         return True
     if vis == "privada":
-        from app.services.ausencias.catalogo import tiene_acceso_especial
         if memo is None:
             return tiene_acceso_especial(db, viewer)
         if "acceso_especial" not in memo:

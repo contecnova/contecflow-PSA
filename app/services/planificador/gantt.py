@@ -15,6 +15,8 @@ from app.core.config import settings
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
+from app.services.baselines_service import fechas_de_lineas_base
+from app.services.tasks.queries import task_query_for_user
 
 
 def _iso(valor) -> Optional[str]:
@@ -24,8 +26,6 @@ def _iso(valor) -> Optional[str]:
 def tareas_del_gantt(db: Session, user, project_id: Optional[str] = None, desde: Optional[date] = None,
                      hasta: Optional[date] = None) -> dict:
     """``{items, total}``: las de un proyecto, o las que vencen en la ventana de fechas. Tope `GANTT_MAX_TASKS`."""
-    from app.services.baselines_service import fechas_de_lineas_base
-    from app.services.tasks.queries import task_query_for_user
     q = task_query_for_user(db, user)
     if project_id:
         q = q.filter(Task.project_id == project_id)

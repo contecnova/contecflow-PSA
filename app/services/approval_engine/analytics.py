@@ -16,6 +16,8 @@ from app.core.periodo import Periodo, filtro_de_periodo
 
 
 from app.services.approval_engine._base import _load_workflows_by_ids, logger, scope_request_query
+from app.core.umbrales import cortes, tono_con, umbral
+from app.services.textos_de_salida import texto
 
 def get_financial_audit_entries(db: Session, request_id: str, current_user: User):
     req = scope_request_query(
@@ -23,6 +25,7 @@ def get_financial_audit_entries(db: Session, request_id: str, current_user: User
     ).filter(ApprovalRequest.id == request_id).first()
     if not req:
         return None, None
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import entradas_financieras
     return req, entradas_financieras(db, request_id)
 
@@ -137,7 +140,6 @@ def _compute_bottleneck_item(row: dict) -> dict:
 
 def _cortes_de_aprobaciones(db, org_id: Optional[str]) -> dict:
     """Umbrales de aprobaciones de la empresa (`app.core.umbrales`)."""
-    from app.core.umbrales import cortes, umbral
     return {
         "riesgo_sla": cortes("aprobacion_riesgo_sla", db, org_id),
         "rechazo": cortes("aprobacion_rechazo", db, org_id),
@@ -148,7 +150,6 @@ def _cortes_de_aprobaciones(db, org_id: Optional[str]) -> dict:
 
 def _marcar_paso(it: dict, c: dict) -> None:
     """Añade a un paso sus tonos (`sla_risk_tone`, `rejection_tone`) y `is_critical`."""
-    from app.core.umbrales import tono_con
     it["sla_risk_tone"] = tono_con("aprobacion_riesgo_sla", it["sla_risk_pct"], *c["riesgo_sla"])
     it["rejection_tone"] = tono_con("aprobacion_rechazo", it["rejection_rate_pct"], *c["rechazo"])
     it["is_critical"] = (it["sla_risk_tone"] == "danger" or it["rejection_tone"] == "danger"
@@ -236,7 +237,6 @@ def _compute_bottleneck_recommendations(items: list, c: Optional[dict] = None, i
     30-11-2026: los textos salen del catálogo (`textos_de_salida`, claves `aprob.recomendacion.*`)
     en `idioma` (sin él, el de la petición); antes eran frases fijas en castellano.
     """
-    from app.services.textos_de_salida import texto
     c = c or _cortes_de_aprobaciones(None, None)
     recommendations: list = []
 

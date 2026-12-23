@@ -21,6 +21,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.services.collaboration._search_query import parse as parse_query
+from app.models.collaboration import (
+    CollaborationChannel,
+    CollaborationConversation,
+    CollaborationMention,
+    CollaborationMessage as M,
+    CollaborationSavedMessage,
+)
+from app.models.user import User
+from sqlalchemy import false
 
 logger = logging.getLogger(__name__)
 
@@ -45,9 +54,6 @@ def _resolve_in_target(db: Session, value: str, organization_id: str) -> Optiona
     slug de canal o nombre del canal)."""
     if not value:
         return None
-    from app.models.collaboration import (
-        CollaborationChannel, CollaborationConversation,
-    )
     # ¿uuid de conversación?
     conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == value).first()
     if conv:
@@ -65,7 +71,6 @@ def _resolve_author(db: Session, value: str, organization_id: str) -> Optional[s
     """Resuelve `from:<value>` a user_id (acepta uuid, email, username)."""
     if not value:
         return None
-    from app.models.user import User
     val = value.lstrip("@")
     u = db.query(User).filter(
         User.organization_id == organization_id,
@@ -93,19 +98,16 @@ def _filtros_booleanos():
     relaciones uno-a-muchos y sin el `distinct` un mensaje con tres menciones
     saldria tres veces.
     """
-    from app.models.collaboration import (
-        CollaborationMention, CollaborationMessage as M, CollaborationSavedMessage,
-    )
 
     return (
-        ("has_attachment", lambda q, db: q.filter(M.has_attachments == True)),   # noqa: E712
+        ("has_attachment", lambda q, db: q.filter(M.has_attachments == True)),
         # `has:link` es una heuristica: busca «http» en el cuerpo. No detecta un
         # enlace escrito sin esquema, y eso es aceptable — el alternativa es
         # analizar cada mensaje al guardarlo.
         ("has_link", lambda q, db: q.filter(M.body.ilike("%http%"))),
         ("has_mention", lambda q, db: q.filter(
             M.id.in_(db.query(CollaborationMention.message_id).distinct()))),
-        ("is_pinned", lambda q, db: q.filter(M.is_pinned == True)),             # noqa: E712
+        ("is_pinned", lambda q, db: q.filter(M.is_pinned == True)),
         ("is_saved", lambda q, db: q.filter(
             M.id.in_(db.query(CollaborationSavedMessage.message_id).distinct()))),
     )
@@ -134,8 +136,6 @@ def conversaciones_a_buscar(db, parsed, organization_id, conversation_ids) -> Op
 
 def _acotar_por_conversacion(q, db, parsed, organization_id, conversation_ids):
     """`in:` estrecha dentro de las conversaciones visibles (ver `conversaciones_a_buscar`)."""
-    from sqlalchemy import false
-    from app.models.collaboration import CollaborationMessage as M
 
     ids = conversaciones_a_buscar(db, parsed, organization_id, conversation_ids)
     if ids is None:
@@ -145,7 +145,6 @@ def _acotar_por_conversacion(q, db, parsed, organization_id, conversation_ids):
 
 def _acotar_por_autor(q, db, parsed, organization_id, author_user_id):
     """`from:` manda sobre el autor del panel, con la misma regla que `in:`."""
-    from app.models.collaboration import CollaborationMessage as M
 
     if parsed.from_author:
         uid = _resolve_author(db, parsed.from_author, organization_id)
@@ -156,7 +155,6 @@ def _acotar_por_autor(q, db, parsed, organization_id, author_user_id):
 
 
 def _apply_filters(q, db: Session, *, organization_id: str, parsed, conversation_ids, author_user_id, date_from, date_to):
-    from app.models.collaboration import CollaborationMessage as M
 
     # El filtro de organizacion y el de borrados van SIEMPRE y van primero: son
     # el aislamiento entre clientes y la papelera, no opciones de busqueda.
@@ -187,7 +185,6 @@ class SimpleSqlSearch:
     def remove(self, db: Session, message_id: str) -> None: return None
 
     def search(self, db: Session, *, organization_id, query, conversation_ids=None, author_user_id=None, date_from=None, date_to=None, limit=50) -> list[dict]:
-        from app.models.collaboration import CollaborationMessage as M
         parsed = parse_query(query or "")
         q = db.query(M)
         q = _apply_filters(
@@ -298,7 +295,7 @@ class OpenSearchSearch:
     def index(self, db: Session, message_id: str):
         if not self.client:
             return
-        from app.models.collaboration import CollaborationMessage as M
+        # import tardío: ciclo con app.services.collaboration.adjuntos
         from app.services.collaboration.adjuntos import de_mensajes
         m = db.query(M).filter(M.id == message_id).first()
         if not m:
@@ -328,7 +325,6 @@ class OpenSearchSearch:
     def remove(self, db: Session, message_id: str):
         if not self.client:
             return
-        from app.models.collaboration import CollaborationMessage as M
         m = db.query(M).filter(M.id == message_id).first()
         if not m:
             return

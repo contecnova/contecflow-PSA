@@ -29,6 +29,22 @@ from app.services.documentos import (
     fichas as _fichas, papelera as _papelera,
     servicio as _servicio, tipos as _tipos, trabajos as _trabajos, versiones as _versiones,
 )
+from app.core.constantes import MAX_SUGERENCIAS
+from app.core.codigos_de_error import error
+from app.core.network import ip_del_cliente
+from app.models.documents import DocumentAccessLevel
+from app.services.conocimiento import medios
+from app.services.documentos import marca_de_agua, vista_tabla as _vt
+from app.services.documentos.comun import (
+    CLASIFICACIONES,
+    clasificacion_por_defecto,
+    empresa_de,
+    tiene_capacidad,
+    tope_ia_externa,
+)
+from app.services.documentos.permisos import ADMIN, nivel_en_documento
+from app.services.documents_service import check_document_access
+from fastapi.responses import Response as _Respuesta
 
 router = APIRouter(prefix="/documents", tags=["Documentos (gestor)"])
 
@@ -36,7 +52,6 @@ router = APIRouter(prefix="/documents", tags=["Documentos (gestor)"])
 
 @router.get("/clasificaciones", summary="Niveles de clasificación, el de la empresa y el tope para la IA externa")
 def clasificaciones(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.services.documentos.comun import CLASIFICACIONES, clasificacion_por_defecto, empresa_de, tope_ia_externa
     org = empresa_de(db, current_user)
     return APIResponse.ok(data={"niveles": list(CLASIFICACIONES), "por_defecto": clasificacion_por_defecto(db, org),
                                 "tope_ia_externa": tope_ia_externa(db, org)})
@@ -57,7 +72,7 @@ def fichas_enlazables(db: Session = Depends(get_db), current_user: User = Depend
 
 
 @router.get("/fichas-enlazables/{entidad}", summary="Buscar fichas de una clase por código o nombre")
-def buscar_fichas(entidad: str, q: str = Query("", max_length=100), limite: int = Query(20, ge=1, le=50),
+def buscar_fichas(entidad: str, q: str = Query("", max_length=100), limite: int = Query(20, ge=1, le=MAX_SUGERENCIAS),
                   db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     items = _fichas.buscar(db, current_user, entidad, q, limite)
     return APIResponse.ok(data={"items": items, "total": len(items)})
@@ -176,8 +191,6 @@ def papelera_de_la_empresa(db: Session = Depends(get_db), current_user: User = D
 def papelera_de_carpetas(empresa: bool = False, db: Session = Depends(get_db),
                          current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     """F4 (30-11-2026). `empresa=true` pide `documentos.administrar` (403 si no la tiene)."""
-    from app.core.codigos_de_error import error
-    from app.services.documentos.comun import tiene_capacidad
     if empresa and not tiene_capacidad(db, current_user, "documentos.administrar"):
         raise error(403, "documento_acceso_insuficiente")
     items = _papelera.listar_carpetas(db, current_user, de_la_empresa=empresa)
@@ -186,10 +199,8 @@ def papelera_de_carpetas(empresa: bool = False, db: Session = Depends(get_db),
 
 @router.post("/papelera/{doc_id}/purgar", summary="Borrar del todo un documento de la papelera (no si hay bloqueo legal)")
 def purgar(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.administrar"))):
-    from app.services.documentos.comun import empresa_de
     enforce_abac(db, current_user, "document", doc_id, action="delete")
     doc = _servicio.obtener(db, doc_id, current_user, en_papelera=True)
-    from app.core.codigos_de_error import error
     if doc.eliminado_en is None:
         raise error(409, "documento_no_en_papelera")
     informe = _papelera.purgar(db, current_user, [doc], org=doc.organization_id or empresa_de(db, current_user))
@@ -200,7 +211,6 @@ def purgar(doc_id: str, db: Session = Depends(get_db), current_user: User = Depe
 
 @router.post("/papelera/vaciar", summary="Vaciar la papelera de la empresa (salvo lo bloqueado)")
 def vaciar(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.administrar"))):
-    from app.services.documentos.comun import empresa_de
     return APIResponse.ok(data=_papelera.vaciar(db, current_user, org=empresa_de(db, current_user)))
 
 
@@ -210,7 +220,6 @@ def vaciar(db: Session = Depends(get_db), current_user: User = Depends(requiere_
 def mi_acceso(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", doc_id, action="read")
     doc = _servicio.obtener(db, doc_id, current_user)
-    from app.services.documents_service import check_document_access
     check_document_access(doc, current_user)
     return APIResponse.ok(data=_servicio.mi_acceso(db, current_user, doc))
 
@@ -221,12 +230,8 @@ def descarga_marcada(doc_id: str, request: Request, version_id: Optional[str] = 
     """F4 (30-11-2026, §26): la versión pedida (o la vigente) con quién, cuándo y la clasificación en
     cada página si es PDF y su clasificación efectiva llega a `DOCUMENTOS_MARCA_DESDE`. Queda en la
     auditoría común (`DOWNLOAD`, con la versión y el estado de la marca; D-15: una sola entrada)."""
-    from fastapi.responses import Response as _Respuesta
-    from app.core.codigos_de_error import error
-    from app.core.network import ip_del_cliente
     from app.services import documents_service as doc_svc
-    from app.services.documentos import marca_de_agua
-    from app.services.documents_service import check_document_access
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     enforce_abac(db, current_user, "document", doc_id, action="read")
     doc = _servicio.obtener(db, doc_id, current_user)
@@ -254,17 +259,14 @@ def vista_tabla(doc_id: str, request: Request, version_id: Optional[str] = Query
     marca de agua por su clasificación no se enseña en tabla (`disponible: false`): se descarga marcado.
     Queda en la auditoría común como VIEW."""
     from app.core.config import settings
-    from app.core.network import ip_del_cliente
     from app.services import documents_service as doc_svc
-    from app.services.documentos import marca_de_agua, vista_tabla as _vt
-    from app.services.documents_service import check_document_access
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     enforce_abac(db, current_user, "document", doc_id, action="read")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user)
     version = _version_vigente_o_ultima(doc, version_id)
     if version is None:
-        from app.core.codigos_de_error import error
         raise error(404, "no_encontrado", que="version")
     if marca_de_agua.necesita(db, doc):
         return APIResponse.ok(data={"disponible": False, "hojas": []})
@@ -292,9 +294,6 @@ def ver_transcripcion(doc_id: str, version_id: Optional[str] = Query(None, max_l
     """Lector del documento. La transcripción contiene voz de personas (dato personal): su lectura se
     apunta en el registro de accesos del documento como una vista."""
     from app.services import documents_service as doc_svc
-    from app.services.conocimiento import medios
-    from app.services.documentos.comun import empresa_de
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="read")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user)
@@ -308,11 +307,6 @@ def ver_transcripcion(doc_id: str, version_id: Optional[str] = Query(None, max_l
 def pedir_transcripcion(doc_id: str, version_id: Optional[str] = Query(None, max_length=36),
                         db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     """Editor del documento. En cola (`documentos`); sin Redis, la tarea periódica. Auditado."""
-    from app.core.codigos_de_error import error
-    from app.models.documents import DocumentAccessLevel
-    from app.services.conocimiento import medios
-    from app.services.documentos.comun import empresa_de
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
@@ -326,10 +320,6 @@ def pedir_transcripcion(doc_id: str, version_id: Optional[str] = Query(None, max
 def borrar_transcripcion(doc_id: str, db: Session = Depends(get_db),
                          current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     """Administrador del documento. Quita segmentos y fragmentos salvo bloqueo legal (409). Auditado."""
-    from app.models.documents import DocumentAccessLevel
-    from app.services.conocimiento import medios
-    from app.services.documentos.comun import empresa_de
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="delete")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
@@ -338,9 +328,7 @@ def borrar_transcripcion(doc_id: str, db: Session = Depends(get_db),
 
 @router.post("/{doc_id}/papelera", summary="Mandar el documento a la papelera")
 def tirar(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
     from app.services import reserva_de_documentos as reserva
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="delete")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
@@ -352,9 +340,6 @@ def tirar(doc_id: str, db: Session = Depends(get_db), current_user: User = Depen
 @router.post("/{doc_id}/restaurar", summary="Sacar el documento de la papelera (con su carpeta o a la raíz)")
 def restaurar(doc_id: str, payload: Optional[RestaurarIn] = None, db: Session = Depends(get_db),
               current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.core.codigos_de_error import error
-    from app.services.documentos.comun import tiene_capacidad
-    from app.services.documentos.permisos import ADMIN, nivel_en_documento
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user, en_papelera=True)
     if not tiene_capacidad(db, current_user, "documentos.administrar") and nivel_en_documento(db, current_user, doc).nivel < ADMIN:
@@ -393,7 +378,6 @@ def metadatos(doc_id: str, payload: Metadatos, db: Session = Depends(get_db),
 @router.put("/{doc_id}/favorito", summary="Marcar el documento como favorito")
 def marcar_favorito(doc_id: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.services.documents_service import check_document_access
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user)
     return APIResponse.ok(data=_favoritos.marcar(db, current_user, doc))
@@ -408,7 +392,6 @@ def quitar_favorito(doc_id: str, db: Session = Depends(get_db),
 
 @router.get("/{doc_id}/enlaces", summary="Fichas enlazadas con el documento")
 def enlaces(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.services.documents_service import check_document_access
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user)
     items = _enlaces.listar(db, doc)
@@ -418,8 +401,6 @@ def enlaces(doc_id: str, db: Session = Depends(get_db), current_user: User = Dep
 @router.post("/{doc_id}/enlaces", summary="Enlazar el documento con una ficha")
 def enlazar(doc_id: str, payload: Enlace, db: Session = Depends(get_db),
             current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
@@ -429,8 +410,6 @@ def enlazar(doc_id: str, payload: Enlace, db: Session = Depends(get_db),
 @router.delete("/{doc_id}/enlaces/{enlace_id}", summary="Quitar un enlace")
 def desenlazar(doc_id: str, enlace_id: str, db: Session = Depends(get_db),
                current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
@@ -439,7 +418,6 @@ def desenlazar(doc_id: str, enlace_id: str, db: Session = Depends(get_db),
 
 
 def _version(doc, version_id: str):
-    from app.core.codigos_de_error import error
     v = next((x for x in doc.versions if x.id == version_id), None)
     if v is None:
         raise error(404, "no_encontrado", que="version")
@@ -449,8 +427,6 @@ def _version(doc, version_id: str):
 @router.post("/{doc_id}/versiones/{version_id}/enviar", summary="Enviar una versión en borrador a aprobación")
 def enviar_version(doc_id: str, version_id: str, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
@@ -463,8 +439,6 @@ def enviar_version(doc_id: str, version_id: str, db: Session = Depends(get_db),
              summary="Aprobar o rechazar una versión sin flujo (nunca quien la subió o la envió)")
 def decidir_version(doc_id: str, version_id: str, payload: Decision, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="approve")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
@@ -476,8 +450,6 @@ def decidir_version(doc_id: str, version_id: str, payload: Decision, db: Session
 @router.post("/{doc_id}/versiones/{version_id}/retirar", summary="Retirar la versión vigente (pasa a obsoleta)")
 def retirar_version(doc_id: str, version_id: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
@@ -488,8 +460,6 @@ def retirar_version(doc_id: str, version_id: str, db: Session = Depends(get_db),
 
 @router.post("/{doc_id}/revisado", summary="Revisión periódica hecha (cuenta el siguiente plazo)")
 def revisado(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
-    from app.models.documents import DocumentAccessLevel
-    from app.services.documents_service import check_document_access
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)

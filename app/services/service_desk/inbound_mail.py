@@ -61,6 +61,17 @@ from app.services import settings_service as _ss
 from app.services.service_desk.ticket_events import como_organizacion
 from app.services.sla_service import TICKET_PREFIXES
 from app.services.textos_de_salida import texto_para
+from app.core.errores import ErrorDeDominio
+from app.core.uploads import UploadProfile, max_bytes_for, safe_filename, validate_upload
+from app.db.session import _miembros_de, sin_filtro_de_tenant
+from app.models.documents import Document, DocumentVersion
+from app.models.settings import AppSetting
+from app.services.documentos.enlaces import asegurar as enlazar_ficha
+from app.services.documentos.tipos import tipo_de_clave
+from app.services.git_service import unica_empresa
+from app.services.identificadores_reclamables import organizacion_unica
+from app.services.service_desk.ticket_update_service import reactivar_por_respuesta_del_cliente
+from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
 
@@ -286,8 +297,6 @@ def remitente_fiable(db: Session, correo: CorreoEntrante, org_id: Optional[str])
 
 def organizacion_por_direccion(db: Session, direcciones: list[str]) -> Optional[str]:
     """La organizacion cuya direccion de soporte (`SD_INBOUND_ADDRESS`) recibio el correo."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import AppSetting
 
     buscadas = {d.strip().lower() for d in direcciones if d}
     if not buscadas:
@@ -303,7 +312,6 @@ def organizacion_por_direccion(db: Session, direcciones: list[str]) -> Optional[
     if len(orgs) > 1:
         # 29-11-2026 (multitenant §6.1): la ÚNICA que ha verificado la dirección por
         # correo se la queda; si ninguna (o varias), ninguna.
-        from app.services.identificadores_reclamables import organizacion_unica
         for direccion in sorted(buscadas):
             declarantes = {f.organization_id for f in filas
                            if f.organization_id and (f.value or "").strip().lower() == direccion}
@@ -332,19 +340,17 @@ def contacto_de(db: Session, correo: CorreoEntrante, org_id: Optional[str] = Non
 
     Solo se reconoce a alguien de `org_id`; sin organizacion, siempre externo.
     """
-    from sqlalchemy import func
 
     if not org_id:
         return _externo(correo)
     cliente = db.query(ClientUser).filter(func.lower(ClientUser.email) == correo.remitente,
                                           ClientUser.organization_id == org_id,
-                                          ClientUser.is_active == True).first()  # noqa: E712
+                                          ClientUser.is_active == True).first()
     if cliente is not None:
         return Contacto(correo.remitente, cliente.full_name, cliente=cliente)
-    from app.db.session import _miembros_de
     usuario = db.query(User).filter(func.lower(User.email) == correo.remitente,
                                     _miembros_de(User, org_id),
-                                    User.is_active == True).first()  # noqa: E712
+                                    User.is_active == True).first()
     if usuario is not None:
         return Contacto(correo.remitente, usuario.full_name, usuario=usuario)
     return _externo(correo)
@@ -382,7 +388,6 @@ def _es_del_ticket(ticket: Ticket, contacto: Contacto) -> bool:
 
 
 def _comentar(db: Session, ticket: Ticket, contacto: Contacto, texto: str, cambia_estado: bool = True) -> None:
-    from app.services.service_desk.ticket_update_service import reactivar_por_respuesta_del_cliente
 
     db.add(TicketComment(
         ticket_id=ticket.id, organization_id=ticket.organization_id, body=texto, is_public=True,
@@ -396,11 +401,7 @@ def _comentar(db: Session, ticket: Ticket, contacto: Contacto, texto: str, cambi
 
 def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> list[str]:
     """Los adjuntos como documentos del ticket. Devuelve los que no caben."""
-    from app.models.documents import Document, DocumentVersion
-    from app.core.errores import ErrorDeDominio
-    from app.services.documentos.enlaces import asegurar as enlazar_ficha
-    from app.services.documentos.tipos import tipo_de_clave
-    from app.core.uploads import UploadProfile, max_bytes_for, safe_filename, validate_upload
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
 
     if not correo.adjuntos:
@@ -413,7 +414,7 @@ def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> li
     # esconderia de los agentes.
     dueño = ticket.assigned_to_user_id or ticket.created_by_user_id
     if dueño is None:
-        admin = db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True,  # noqa: E712
+        admin = db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True,
                                          User.organization_id == ticket.organization_id).first()
         dueño = admin[0] if admin else None
     fuera = []
@@ -449,6 +450,7 @@ def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> li
 
 def _crear_ticket(db: Session, org_id: Optional[str], correo: CorreoEntrante, contacto: Contacto,
                   texto: str, sigue_a: Optional[Ticket] = None) -> Ticket:
+    # import tardío: los tests sustituyen `build_channel_ticket`
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
 
     descripcion = texto or "(sin texto)"
@@ -475,7 +477,6 @@ def procesar(db: Session, org_id: Optional[str], correo: CorreoEntrante) -> Resu
     aviso en el log (el webhook contesta 200: reintentar no lo arreglaría).
     """
     if not org_id:
-        from app.services.git_service import unica_empresa
         org_id = unica_empresa(db)
     if not org_id:
         # Sin direcciones en el log (RGPD): solo cuántas traía.

@@ -20,6 +20,12 @@ from app.core.background import spawn
 from app.services.client_portal_service.serializacion import etiqueta, fr_out
 from app.services.client_portal_service.autenticacion import logger
 from app.core.codigos_de_error import ErrorConCodigo
+import uuid
+from app.core.codigos_de_error import error
+from app.models.enterprise import AuditLog
+from app.models.project import Project, Project as _Proyecto
+from app.services.numbering import maximo_numerico, siguiente_codigo
+from app.services.textos_de_salida import texto
 
 
 # ── Feature Requests ──────────────────────────────────────────────────────────
@@ -120,8 +126,6 @@ def create_feature_request(payload, current_client, db: Session) -> dict:
         raise ErrorConCodigo("sin_acceso_proyecto")
     # Auditoría 22-11-2026 (M62): secuencia segura por empresa (antes `max(code)`
     # de texto por proyecto: FR-999 > FR-1000 y carreras entre dos altas).
-    from app.services.numbering import maximo_numerico, siguiente_codigo
-    from app.models.project import Project as _Proyecto
     org_fr = db.query(_Proyecto.organization_id).filter(_Proyecto.id == target_project_id).scalar()
     fr_code = siguiente_codigo(db, "portal_feature_request", prefijo="FR-", relleno=3, org_id=org_fr,
                                maximo_existente=lambda: maximo_numerico(
@@ -243,6 +247,7 @@ def _llevar_cr_al_estado_del_equipo(fr, cr, current_user, db: Session) -> None:
     revisión la firma quien responde (`reviewed_by`/`approved_by`), nunca el cliente.
     """
     from app.services import change_service
+    # import tardío: ciclo con app.services.approval_engine
     from app.services.approval_engine import fuentes
     estado_cr = getattr(cr.status, "value", cr.status)
     estado_fr = getattr(fr.status, "value", fr.status)
@@ -260,6 +265,7 @@ def _llevar_cr_al_estado_del_equipo(fr, cr, current_user, db: Session) -> None:
 
 def respond_to_fr(fr_id: str, payload, current_user, db: Session) -> dict:
     """Responde a una solicitud de funcionalidad del portal de cliente (decisión del equipo)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     fr = db.query(FeatureRequest).filter(FeatureRequest.id == fr_id).first()
     if not fr:
@@ -301,7 +307,7 @@ def _next_cr_code(project_id: str, db: Session) -> str:
     30-11-2026 (docs/NUMERACION.md): la MISMA secuencia que el resto de altas de cambios
     (`change_service._next_code`, entidad `change_request`) en la empresa del proyecto. Antes el portal
     tenía la suya (`portal_change_request`) y dos cambios podían salir con el mismo `CR-`."""
-    from app.models.project import Project
+    # import tardío: ciclo con app.services.change_service
     from app.services.change_service import _next_code
     org = db.query(Project.organization_id).filter(Project.id == project_id).scalar()
     return _next_code(db, org_id=org)
@@ -317,7 +323,6 @@ def _solicitante_interno(fr, db: Session) -> Optional[str]:
     pm = db.query(ProjectModel.pm_id).filter(ProjectModel.id == fr.project_id).scalar()
     if pm:
         return pm
-    from app.models.enterprise import AuditLog
     fila = (db.query(AuditLog.user_id)
             .filter(AuditLog.resource == "feature_requests", AuditLog.resource_id == fr.id,
                     AuditLog.action == "FEATURE_REQUEST_RESPOND", AuditLog.user_id.isnot(None))
@@ -327,7 +332,6 @@ def _solicitante_interno(fr, db: Session) -> Optional[str]:
 
 def _create_cr_from_fr(fr, db: Session):
     """Create a ChangeRequest mirroring a FeatureRequest and the matching approval request."""
-    import uuid
 
     solicitante = _solicitante_interno(fr, db)
 
@@ -396,8 +400,8 @@ def _apply_client_fr_rejection(fr, db: Session) -> None:
 
 
 def _cancelar_aprobacion_pendiente(cr, db: Session) -> None:
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import log_financial_approval_event
-    from app.services.textos_de_salida import texto
     for req in (db.query(ApprovalRequest)
                 .filter(ApprovalRequest.entity_type == "change_request", ApprovalRequest.entity_id == cr.id,
                         ApprovalRequest.status == "pending").all()):
@@ -413,7 +417,6 @@ def client_decide_fr(fr_id: str, payload, current_client, db: Session) -> dict:
     # 29-11-2026 (revisión multitenant, portal): aceptar un presupuesto crea un CR;
     # solo quien tiene permiso de aprobar (antes bastaba con ver el proyecto).
     if not getattr(current_client, "can_approve_deliverables", True):
-        from app.core.codigos_de_error import error
         raise error(403, "sin_permiso")
     accessible = current_client.get_project_ids()
     fr = db.query(FeatureRequest).filter(
@@ -427,6 +430,7 @@ def client_decide_fr(fr_id: str, payload, current_client, db: Session) -> dict:
     fr.client_approved = payload.approved
     fr.client_approved_at = datetime.now(timezone.utc)
     fr.client_rejection_reason = payload.reason
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, None, "FEATURE_REQUEST_CLIENT_DECISION", "feature_requests", fr.id, fr.title,
               new_values={"approved": bool(payload.approved), "reason": payload.reason},

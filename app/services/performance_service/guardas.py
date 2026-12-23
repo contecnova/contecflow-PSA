@@ -18,7 +18,7 @@ from app.models.user import User
 # guarda explicita no es cosmetica.
 
 
-from app.models.performance import DevGoal, DevelopmentPlan  # noqa: E402
+from app.models.performance import DevGoal, DevelopmentPlan
 from app.core.codigos_de_error import error
 
 
@@ -28,6 +28,7 @@ def _org_de(user) -> "str | None":
 
 def pregunta_propia(db: Session, user, question_id: str):
     """La pregunta del cuestionario de un ciclo (motor común, F7), si es de la organizacion del usuario. 404 si no."""
+    # import tardío: ciclo con app.services.performance_service
     from app.services.performance_service import motor
     fila, ciclo = motor.pregunta_por_id(db, _org_de(user), question_id)
     if fila is None:

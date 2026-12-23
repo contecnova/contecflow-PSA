@@ -41,6 +41,19 @@ from app.services.portal_conversation_service._comun import (
     _is_legacy_conversation_id,
     _now,
 )
+from app.db.adjuntos_de_modulo import apuntar_fichero
+from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+from app.services.portal_conversation_service._comun import visible_para_cliente
+from app.services.portal_conversation_service.mensajes import _refresh_conversation_status
+from app.services.portal_conversation_service.politicas import (
+    _approver_candidates,
+    _create_message_approval_request,
+    _get_or_create_policy,
+    _redact_sensitive,
+    _resolve_classification,
+)
+from app.services.portal_conversation_service.serializacion import _message_out
+from app.services.portal_conversation_service.vista_de_adjuntos import de_mensaje
 
 #: Tipos de mensaje que su autor puede editar o borrar.
 EDITABLES = (PortalConversationMessageType.text, PortalConversationMessageType.attachment)
@@ -90,10 +103,6 @@ def _guardar_version(db: Session, m: PortalConversationMessage, tipo: str, *, us
 
 
 def _volver_a_aplicar_politica(db: Session, conversation, m: PortalConversationMessage, texto: str, lado: str) -> None:
-    from app.services.portal_conversation_service.politicas import (
-        _approver_candidates, _create_message_approval_request, _get_or_create_policy, _redact_sensitive,
-        _resolve_classification,
-    )
     policy = conversation.policy or _get_or_create_policy(conversation.organization_id, conversation.topic_type, db)
     keywords = json.loads(policy.sensitive_keywords or "[]")
     redactado, ocultado, notas = _redact_sensitive(texto, keywords)
@@ -128,7 +137,6 @@ def _editar(db: Session, conversation, message_id: str, texto: str, *, user=None
     _guardar_version(db, m, "edit", user_id=user_id, client_id=client_id)
     _volver_a_aplicar_politica(db, conversation, m, texto, "client" if cliente is not None else "team")
     m.edited_at = _now()
-    from app.services.portal_conversation_service.mensajes import _refresh_conversation_status
     _audit(db, conversation, "portal_conversation.message_edited", actor_user_id=user_id, actor_client_id=client_id,
            target_type="message", target_id=m.id,
            details={"grc_status": getattr(m.grc_status, "value", m.grc_status)})
@@ -142,9 +150,6 @@ def _editar(db: Session, conversation, message_id: str, texto: str, *, user=None
 
 
 def _borrar(db: Session, conversation, message_id: str, *, user=None, cliente=None) -> PortalConversationMessage:
-    from app.db.adjuntos_de_modulo import apuntar_fichero
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.services.portal_conversation_service.vista_de_adjuntos import de_mensaje
 
     m = _mensaje(db, conversation, message_id)
     user_id = user.id if user is not None else None
@@ -180,7 +185,6 @@ def _borrar(db: Session, conversation, message_id: str, *, user=None, cliente=No
 
 
 def _reaccionar(db: Session, conversation, message_id: str, emoji: str, *, user=None, cliente=None) -> dict:
-    from app.services.portal_conversation_service._comun import visible_para_cliente
 
     emoji = (emoji or "").strip()
     if not emoji or len(emoji) > MAX_LONGITUD_DE_REACCION or _REACCION_NO_VALIDA.search(emoji):
@@ -214,7 +218,6 @@ def _reaccionar(db: Session, conversation, message_id: str, emoji: str, *, user=
 # ── API del servicio (equipo / cliente) ───────────────────────────────────────
 
 def _salida(m, *, cliente=None) -> dict:
-    from app.services.portal_conversation_service.serializacion import _message_out
     return _message_out(m, para_cliente=cliente is not None, client_id=cliente.id if cliente is not None else None)
 
 

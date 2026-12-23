@@ -56,6 +56,23 @@ from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 from app.core.topes_de_texto import TextoToken, largo_de_columna
 from pydantic import Field
+import time as _time
+from app.api.cookies_de_sesion import quitar_fin_de_sesion
+from app.core.capacidades import CAPACIDADES, capacidades_efectivas, roles_publicos
+from app.core.metricas_empresa import contar_login
+from app.core.modulos import con_rutas_cerradas
+from app.db.session import exigir_organizacion_activa
+from app.services.entrada_service import emitir_tokens
+from app.services.seguridad_de_cuentas import (
+    alertas as _alertas,
+    contrasenas as _contrasenas,
+    restablecimiento as _rest,
+)
+from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
+from app.services.seguridad_de_cuentas.bloqueo import al_bloquearse, segundos_bloqueado
+from app.services.seguridad_de_cuentas.contrasenas import temporal_caducada
+from app.services.seguridad_de_cuentas.politica import leer, leer as _politica
+from app.services.seguridad_de_cuentas.restablecimiento import campos_de_politica, reclamar_jti
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -127,7 +144,7 @@ def _gastar_tiempo_de_hash(password: Optional[str]) -> None:
         _HASH_FICTICIO.append(get_password_hash(secrets.token_urlsafe(16)))
     try:
         verify_password(password or "", _HASH_FICTICIO[0])
-    except Exception:
+    except Exception:  # motivo: hash ficticio para igualar tiempos; fallo sin consecuencia
         logger.debug("hash ficticio: excepcion ignorada", exc_info=True)
 
 
@@ -148,15 +165,11 @@ def _rechazar_credenciales(bucket, *, cuenta=None, db=None, user=None, request=N
         lock_for = max(lock_for, cuenta_bloqueada)
         if cuenta_bloqueada and user is not None:
             # 23-11-2026: bloqueo persistente, aviso al usuario y alerta al admin.
-            from app.services.seguridad_de_cuentas.bloqueo import al_bloquearse
             al_bloquearse(db, user, cuenta_bloqueada)
     if user is not None:
         _auditar_en_soc(db, user, request, exito=False)
-        from app.services.seguridad_de_cuentas import alertas as _alertas
-        from app.services.seguridad_de_cuentas.politica import leer as _politica
         _alertas.fallos_masivos(db, org_del_usuario, _politica(db, org_del_usuario).SECURITY_ALERT_FAILED_LOGINS)
     # Observabilidad (22-11-2026): por empresa, nunca por usuario.
-    from app.core.metricas_empresa import contar_login
     contar_login("bloqueado" if lock_for > 0 else "fallido", getattr(user, "organization_id", None))
     if lock_for > 0:
         raise error_http(
@@ -247,7 +260,6 @@ def _reto_de_segundo_factor(db: Session, user, has_totp: bool, has_passkeys: boo
 
 def _abrir_sesion(db: Session, user, request: Request, response: Response, org=None, metodo: str = "password"):
     """Emite el par de tokens (de la empresa `org`), registra la sesion y pone las cookies."""
-    from app.services.entrada_service import emitir_tokens
     access_token, refresh_token, new_jti = emitir_tokens(user, org)
     # 01-12-2026: la sesión se registra en la empresa en la que se entra (ver el servicio).
     registrar_sesion_en_empresa(db, user.id, request, new_jti, metodo, getattr(org, "id", org))
@@ -259,7 +271,6 @@ def _abrir_sesion(db: Session, user, request: Request, response: Response, org=N
         raise error_http(500, "login_error", detail="Error al iniciar sesión. Inténtalo de nuevo.")
 
     _set_auth_cookies(response, access_token, refresh_token)
-    from app.core.modulos import con_rutas_cerradas
     return TokenResponse(user=UserPublic.model_validate(con_rutas_cerradas(db, user)))
 
 
@@ -269,7 +280,6 @@ def _anotar_bypass_de_superadmin(db: Session, user, request: Request) -> None:
         "Superadmin bypass used for user=%s ip=%s — review ENABLE_SUPERADMIN_BYPASS",
         user.id, _client_ip(request),
     )
-    from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
     auditar(db, user, "SUPERADMIN_BYPASS_LOGIN", user, origen=Origen.de(request))
     try:
         soc = _soc_svc(db, user)
@@ -292,7 +302,7 @@ def _empresa_de_entrada(db: Session, user, request: Request, payload: LoginReque
 
 
 @router.post("/login", response_model=TokenResponse, summary="Login con credenciales locales")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def login(request: Request, response: Response, payload: LoginRequest, db: Session = Depends(sesion_de_sistema("login"))):
     # Auditoria 2026-11-22 (01 B9): la IP real (tras proxy de confianza), no la del proxy.
     bucket = _login_bucket(payload.username, _client_ip(request))
@@ -311,7 +321,6 @@ def login(request: Request, response: Response, payload: LoginRequest, db: Sessi
 
     # 23-11-2026: bloqueo persistente de la cuenta (users.locked_until), que vale
     # en todos los procesos aunque Redis no este. Mismo mensaje que el de cubeta.
-    from app.services.seguridad_de_cuentas.bloqueo import segundos_bloqueado
     persistente = segundos_bloqueado(user)
     if persistente > 0:
         _gastar_tiempo_de_hash(payload.password)
@@ -327,7 +336,6 @@ def login(request: Request, response: Response, payload: LoginRequest, db: Sessi
         _rechazar_credenciales(bucket, cuenta=cuenta, db=db, user=user, request=request)
 
     # Contrasena temporal caducada (puesta por un administrador): no vale.
-    from app.services.seguridad_de_cuentas.contrasenas import temporal_caducada
     if temporal_caducada(user):
         raise error_http(status.HTTP_401_UNAUTHORIZED, "contrasena_temporal_caducada")
 
@@ -342,7 +350,6 @@ def login(request: Request, response: Response, payload: LoginRequest, db: Sessi
     audit_log(db, user, "LOGIN", "users", user.id, user.full_name, ip_address=(_client_ip(request) or None),
               user_agent=(request.headers.get("user-agent") or "")[:500] or None)
     _auditar_en_soc(db, user, request, exito=True)
-    from app.core.metricas_empresa import contar_login
     contar_login("correcto", org or user.organization_id)
     if eleccion is not None:
         return _pedir_eleccion(db, user, eleccion)
@@ -357,7 +364,6 @@ def _segundo_factor_o_sesion(db: Session, user, request: Request, response: Resp
     # metodos permitidos por la empresa; la exigencia por rol o capacidad abre
     # el periodo de gracia; un dispositivo de confianza evita el reto.
     from app.services.seguridad_de_cuentas import mfa as _mfa
-    from app.services.seguridad_de_cuentas.politica import leer as _politica
     politica = _politica(db, org or user.organization_id)
     f = _mfa.factores(db, user, politica)
     has_totp, has_passkeys = f["totp"], f["webauthn"]
@@ -389,7 +395,7 @@ class EleccionIn(BaseModel):
 
 @router.post("/select-organization", response_model=TokenResponse,
              summary="Elegir empresa tras la contraseña (usuarios de varias empresas)")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def select_organization(request: Request, response: Response, payload: EleccionIn, db: Session = Depends(sesion_de_sistema("login: elegir empresa"))):
     from app.services import entrada_service as _entrada
     user = _svc.lookup_user_by_id_active(db, _entrada.leer_token_de_eleccion(payload.selection_token))
@@ -413,7 +419,7 @@ def my_organizations(request: Request, db: Session = Depends(get_db),
 
 
 @router.post("/switch-organization", response_model=TokenResponse, summary="Cambiar de empresa en la sesión")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def switch_organization(request: Request, response: Response, payload: CambioIn,
                         db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     from app.services import entrada_service as _entrada
@@ -471,7 +477,6 @@ def refresh_token(request: Request, response: Response, db: Session = Depends(se
     if org and not user.is_superadmin:
         if not _entrada.pertenece(db, user, org):
             raise error_http(401, "ya_no_perteneces_org")
-        from app.db.session import exigir_organizacion_activa
         exigir_organizacion_activa(db, org)
     access_token, new_refresh_token, new_jti = _entrada.emitir_tokens(
         user, org, sid=active_session.session_key or token_jti)
@@ -513,7 +518,6 @@ def logout(
         from app.services import acceso_de_superadmin as _acceso
         _acceso.salir(db, current_user, _acceso.sid_de_la_peticion(request), "salida")
     response.delete_cookie("access_token", **_COOKIE_OPTS)
-    from app.api.cookies_de_sesion import quitar_fin_de_sesion
     quitar_fin_de_sesion(response)
     response.delete_cookie("refresh_token", path=_svc.REFRESH_COOKIE_PATH, **_COOKIE_OPTS)
     response.delete_cookie("refresh_token", path=_svc.REFRESH_COOKIE_PATH_ANTIGUA, **_COOKIE_OPTS)
@@ -526,17 +530,14 @@ def _url_slo_saml(db: Session, usuario: User):
     try:
         from app.services.auth_service.saml import url_de_logout_del_usuario
         return url_de_logout_del_usuario(db, usuario)
-    except Exception:  # noqa: BLE001 - el cierre local ya está hecho
+    except Exception:  # el cierre local ya está hecho
         logger.warning("SLO SAML: no se pudo construir la LogoutRequest", exc_info=True)
         return None
 
 
 @router.post("/password/forgot", summary="Solicitar enlace para restablecer contraseña")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def password_forgot(request: Request, payload: PasswordForgotRequest, db: Session = Depends(sesion_de_sistema("login: recuperar contraseña"))):
-    import time as _time
-    from app.services.seguridad_de_cuentas import restablecimiento as _rest
-    from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
     inicio = _time.monotonic()
     identifier = (payload.email_or_username or "").strip()[:320]
     if identifier:
@@ -568,7 +569,7 @@ def password_forgot(request: Request, payload: PasswordForgotRequest, db: Sessio
 
 
 @router.post("/password/reset", summary="Restablecer contraseña con token")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_VERIFICACION)
 def password_reset(request: Request, payload: PasswordResetRequest, db: Session = Depends(sesion_de_sistema("login: restablecer contraseña"))):
     token_data = _read_ephemeral_token(payload.token, "password_reset")
     user_id = token_data.get("sub")
@@ -579,9 +580,6 @@ def password_reset(request: Request, payload: PasswordResetRequest, db: Session 
     if not user:
         raise error_http(401, "reset_token_no_valido", detail="Token de restablecimiento inválido o expirado")
 
-    from app.services.seguridad_de_cuentas import contrasenas as _contrasenas
-    from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
-    from app.services.seguridad_de_cuentas.restablecimiento import reclamar_jti
     politica = _contrasenas.validar_nueva(db, user, payload.new_password, por_admin=True)
 
     # 23-11-2026: un solo uso de verdad. Comprobar y borrar el `jti` en UNA
@@ -605,13 +603,11 @@ class _TokenDeRestablecimientoIn(BaseModel):
 
 
 @router.post("/password/reset/policy", summary="Política de contraseñas para la pantalla de restablecimiento")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def password_reset_policy(request: Request, payload: _TokenDeRestablecimientoIn,
                           db: Session = Depends(sesion_de_sistema("login: politica para restablecer"))):
     """23-11-2026: la pantalla de nueva contraseña enseña las reglas de la empresa
     del usuario del enlace. No consume el token; sin token valido, 401."""
-    from app.services.seguridad_de_cuentas.politica import leer
-    from app.services.seguridad_de_cuentas.restablecimiento import campos_de_politica
     token_data = _read_ephemeral_token(payload.token, "password_reset")
     user = _svc.lookup_user_by_id_active(db, token_data.get("sub") or "")
     if not user:
@@ -621,7 +617,6 @@ def password_reset_policy(request: Request, payload: _TokenDeRestablecimientoIn,
 
 @router.get("/me", response_model=UserPublic)
 def get_me(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    from app.core.modulos import con_rutas_cerradas
     usuario = con_rutas_cerradas(db, current_user)
     actor = getattr(request.state, "suplantado_por", None)
     if actor:
@@ -637,7 +632,6 @@ def get_capacidades(current_user: User = Depends(get_current_user), db: Session 
     las mismas que llegan en `/auth/me`; el catálogo sirve para explicar el
     permiso en la pantalla de roles.
     """
-    from app.core.capacidades import CAPACIDADES, capacidades_efectivas
     return {
         "capacidades": capacidades_efectivas(db, current_user),  # PENDIENTE 54: con las elevadas
         "catalogo": [{"id": n, "roles": list(c.roles), "descripcion": c.descripcion, "modulo": c.modulo}
@@ -652,13 +646,11 @@ def get_roles_reales(_: User = Depends(get_current_user)):
     19-11-2026: sustituye las listas escritas a mano en el frontend (algunas
     con roles que no existen: designer, finance, developer).
     """
-    from app.core.capacidades import roles_publicos
     return {"items": roles_publicos()}
 
 
 @router.get("/password-policy", summary="Política de contraseñas de mi empresa (para el formulario de cambio)")
 def password_policy(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    from app.services.seguridad_de_cuentas.politica import leer
     p = leer(db, current_user.organization_id)
     return {k: getattr(p, k) for k in (
         "MIN_PASSWORD_LENGTH", "PASSWORD_MAX_LENGTH", "PASSWORD_REQUIRE_UPPERCASE", "PASSWORD_REQUIRE_LOWERCASE",
@@ -667,13 +659,14 @@ def password_policy(current_user: User = Depends(get_current_user), db: Session 
 
 
 @router.post("/change-password", summary="Cambiar contraseña propia")
-@limiter.limit("5/minute")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 def change_password(
     request: Request,
     payload: ChangePasswordIn = Body(default_factory=ChangePasswordIn),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # import tardío: los tests sustituyen `verify_password`
     from app.core.security import verify_password, get_password_hash
     from app.services.auth_service import read_mfa_challenge
 
@@ -712,8 +705,6 @@ def change_password(
 
     # 23-11-2026 (docs/seguridad/politicas_de_cuenta.md §3): politica completa de
     # la empresa (comunes, datos personales, historial, edad minima).
-    from app.services.seguridad_de_cuentas import contrasenas as _contrasenas
-    from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
     politica = _contrasenas.validar_nueva(db, current_user, new_pw)
     obligado = bool(current_user.password_must_change)
     _contrasenas.registrar_cambio(db, current_user, get_password_hash(new_pw), politica=politica)

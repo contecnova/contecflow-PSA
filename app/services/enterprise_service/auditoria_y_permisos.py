@@ -21,6 +21,8 @@ from app.core.codigos_de_error import ErrorConCodigo, error
 from app.services.textos_de_salida import texto
 from app.services.textos_de_salida import rotulo, texto_para
 from app.services.formato_regional import idioma_de_salida
+import json as _json
+from app.db import cadena_auditoria
 
 
 def compute_audit_stats(db: Session, days: float, desde: datetime | None = None,
@@ -54,7 +56,6 @@ def compute_audit_stats(db: Session, days: float, desde: datetime | None = None,
 # ── Audit log ─────────────────────────────────────────────────────────────────
 
 def get_audit_log(db: Session, resource, resource_id, user_id, action, date_from, date_to, page, page_size) -> dict:
-    import json as _json
     q = db.query(AuditLog)
     if resource:    q = q.filter(AuditLog.resource == resource)
     if resource_id: q = q.filter(AuditLog.resource_id == resource_id)
@@ -173,7 +174,7 @@ def revoke_project_permission(project_id: str, permission_id: str, current_user,
 
 def exportar_cadena_de_auditoria(db: Session, current_user) -> dict:
     """Exportacion firmada del registro de auditoria; deja traza de la exportacion y confirma."""
-    from app.db import cadena_auditoria
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     limite = int(get_runtime_int(db, "AUDIT_EXPORT_MAX_ROWS", current_user.organization_id) or 0) or 1
     doc = cadena_auditoria.exportar(db, current_user.organization_id, limite)

@@ -36,6 +36,9 @@ from app.services.alm_uso._comun import (
     TITULAR_DISPOSITIVO, TITULAR_PERSONA, aware, cargar_json, normalizar, volcar_json,
 )
 from app.services.alm_uso.proveedores.base import Dispositivo, Evidencia, ResultadoDeLectura
+from app.db.session import _miembros_de
+from app.models.user import User
+from app.services.alm_uso import no_controlado
 
 #: Producto de la evidencia que dice que el equipo da señales (último contacto).
 PRODUCTO_EQUIPO = "__equipo__"
@@ -46,8 +49,6 @@ class Indices:
     """Lo que la conciliación consulta una vez por lectura (todo de UNA empresa)."""
 
     def __init__(self, db: Session, org: str, fuente: str):
-        from app.db.session import _miembros_de
-        from app.models.user import User
         self.db, self.org, self.fuente = db, org, fuente
         self.usuarios = {e.lower(): uid for uid, e in db.query(User.id, User.email)
                          .filter(_miembros_de(User, org), User.email.isnot(None)).all() if e}
@@ -361,6 +362,5 @@ def conciliar(db: Session, org: str, fuente: str, conexion, fiabilidad: str, r: 
     if r.derechos:
         guardar_derechos(db, idx, conexion, r.derechos, leido_at)
     db.flush()
-    from app.services.alm_uso import no_controlado
     no_controlado.registrar_de_lectura(db, org, fuente, idx, r, apps_sin_licencia)
     return contador

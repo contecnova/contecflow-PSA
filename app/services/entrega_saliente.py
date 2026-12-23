@@ -27,6 +27,8 @@ import logging
 from dataclasses import dataclass
 from typing import Optional, Sequence
 from app.services.textos_de_salida import texto
+import httpx
+from app.core.errores import ErrorDeDominio
 
 logger = logging.getLogger(__name__)
 
@@ -47,9 +49,8 @@ def enviar_a_webhook(url: str, payload: dict, *, headers: Optional[dict] = None,
                      timeout: float = 10.0, campo: str = "webhook_url",
                      estados_ok: Sequence[int] = (200, 201, 202, 204)) -> ResultadoWebhook:
     """POST JSON a un webhook saliente (Slack, Teams, API de Slack). No lanza."""
-    import httpx
 
-    from app.core.errores import ErrorDeDominio
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx, validate_outbound_url
 
     try:
@@ -113,6 +114,7 @@ def enviar_informe_por_correo(destinatarios: Sequence[str], asunto: str, html: s
     `adjunto` es `(nombre, bytes, tipo_mime)`. Lanza `RuntimeError` si el SMTP no
     esta configurado: un informe que no puede salir no se da por enviado.
     """
+    # import tardío: los tests sustituyen `enviar_correo`
     from app.services.notification_service import ServidorSmtp, enviar_correo
 
     servidor = servidor or ServidorSmtp.del_entorno()

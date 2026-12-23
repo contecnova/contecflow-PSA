@@ -43,6 +43,19 @@ from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.services import politica_de_visibilidad
 from app.core.codigos_de_error import error
+from app.core.security import codigo_de_politica_de_contrasena
+from app.db.base import Base
+from app.models.advanced_config import CustomRole
+from app.schemas.users import UserSelfUpdate
+from app.services.formato_regional import idioma_de_la_empresa, resolver_idioma
+from app.services.organizations_service import exigir_cupo
+from app.services.resource_analytics import capacidad_de_semana, get_user_week_hours, precargar_horas_semanas
+from app.services.settings_service.menu_por_defecto import normalizar_menu
+from app.services.supresion_service import exigir_sin_bloqueo_legal, suprimir_persona
+from app.services.traduccion.idiomas import normalizar
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
 
 # ── Query helpers ──────────────────────────────────────────────────────────────
@@ -117,7 +130,6 @@ def _sync_user_memberships(user: User, org_ids: list[str], db: Session) -> None:
 def _empresas_en_lote() -> tuple:
     """Opciones para listar personas que se serializan como `UserPublic` (`organizations`, `organization_ids`):
     sus empresas y pertenencias en dos consultas para toda la lista (PENDIENTE 55; antes, dos por persona)."""
-    from sqlalchemy.orm import selectinload
     return selectinload(User.organizations), selectinload(User.organization_memberships)
 
 
@@ -169,7 +181,6 @@ def get_load_map_payload(db: Session, current_user, week_start: Optional[date] =
 
     # PENDIENTE 55 (rendimiento): las horas de la semana de todas las personas de una vez (antes, un horario
     # efectivo y dos consultas por persona: 293 consultas con 25 personas). Mismo cálculo (`precargar_horas_semanas`).
-    from app.services.resource_analytics import precargar_horas_semanas
     precargar_horas_semanas(db, user_ids, [week_start])
     result = []
     for user in users:
@@ -180,9 +191,7 @@ def get_load_map_payload(db: Session, current_user, week_start: Optional[date] =
         # Revisión 2026-11: la carga es lo mayor entre lo imputado y lo comprometido (reservas firmes y
         # planes) sobre la capacidad neta de ausencias y festivos. Con sólo lo imputado, un lunes salía
         # todo el mundo libre.
-        from app.services.resource_analytics import get_user_week_hours
         hw = get_user_week_hours(db, user.id, week_start)
-        from app.services.resource_analytics import capacidad_de_semana
         capacity = capacidad_de_semana(hw, _pe.capacidad_semanal(db, user))
         carga = max(hours_week, hw["committed_hours"])
         load_pct = round((carga / capacity) * 100, 1) if capacity > 0 else (100.0 if carga else 0)
@@ -321,7 +330,6 @@ def _exigir_politica_de_contrasena(payload, current_user, db: Session) -> None:
         org_id=getattr(current_user, "organization_id", None),
     )
     if not ok:
-        from app.core.security import codigo_de_politica_de_contrasena
         _cod, _par = codigo_de_politica_de_contrasena(err)
         raise error(400, _cod, detail=err, **_par)
 
@@ -354,7 +362,6 @@ def _preparar_campos_de_administrador(user_data: dict, current_user, db: Session
 
 def _exigir_cupo_de_usuarios(user_data: dict, pertenencias, current_user, db: Session) -> None:
     # Revision multitenant 2026-11: el limite de usuarios del plan.
-    from app.services.organizations_service import exigir_cupo
     # Sin empresa explicita, el alta queda en la de quien la hace (el sellado).
     destino = {user_data.get("organization_id"), *(pertenencias or [])} - {None}
     for org_id in destino or {getattr(current_user, "organization_id", None)} - {None}:
@@ -369,7 +376,6 @@ def guardar_usuario(db: Session, user: Optional[User] = None) -> None:
     Antes eso salía como `IntegrityError` (500); ahora es el mismo 409 sin decir de quién
     es (PENDIENTE 99). Se escribe en un punto de guardado para no perder la transacción.
     """
-    from sqlalchemy.exc import IntegrityError
     try:
         with db.begin_nested():
             if user is not None:
@@ -408,6 +414,7 @@ def create_user_record(payload, current_user, db: Session):
         _sync_user_memberships(user, pertenencias, db)
     # Fase 4 de licencias y hardware: el kit de alta que le corresponde, para que
     # su responsable lo confirme con un clic (`ALM_KIT_ON_HIRE`).
+    # import tardío: ciclo con app.services.alm_integracion.personas
     from app.services.alm_integracion import personas as alm_personas
     alm_personas.al_crear(db, user, current_user)
     db.commit()
@@ -477,7 +484,6 @@ def _campos_de_autoedicion() -> frozenset[str]:
     otra al primer campo nuevo, y el que se olvidara quedaria abierto sin que
     nada fallara.
     """
-    from app.schemas.users import UserSelfUpdate
 
     return frozenset(UserSelfUpdate.model_fields)
 
@@ -578,7 +584,6 @@ def _validar_rol(payload, user: User, db: Session) -> None:
 
 def _exigir_rol_personalizado(db: Session, custom_role_id: str, organization_id) -> None:
     """El rol personalizado existe, esta activo, no es de sistema y es de la organizacion."""
-    from app.models.advanced_config import CustomRole
     rol = db.query(CustomRole).filter(CustomRole.id == custom_role_id,
                                       CustomRole.is_active.is_(True),
                                       CustomRole.organization_id == organization_id).first()
@@ -644,6 +649,7 @@ def update_user_record(user_id: str, payload, current_user, db: Session):
     desactiva = (payload.model_dump(exclude_unset=True).get("status") == UserStatus.inactive
                  and user.status != UserStatus.inactive)
     if desactiva:
+        # import tardío: ciclo con app.services.alm_integracion.personas
         from app.services.alm_integracion import personas as alm_personas
         alm_personas.comprobar_baja_manual(db, user, False)
     _aplicar_campos(payload, user)
@@ -783,6 +789,7 @@ def _auditar_campos_sensibles(db: Session, actor, user: User, antes: dict) -> No
             viejos[campo] = None if valor is None else str(_v(valor))
             nuevos[campo] = None if ahora is None else str(_v(ahora))
     if nuevos:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, actor, "UPDATE", "user", user.id, user.username,
                   old_values=viejos, new_values=nuevos, metadata={"accion": "campos_sensibles"})
@@ -804,6 +811,7 @@ def set_manager_record(user_id: str, manager_id: Optional[str], current_user, db
     anterior = user.manager_id
     user.manager_id = manager_id
     if anterior != manager_id:
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         audit_log(db, current_user, "UPDATE", "user", user.id, user.username,
                   old_values={"manager_id": anterior}, new_values={"manager_id": manager_id},
@@ -826,7 +834,6 @@ DENSIDADES = ("compact", "normal", "comfortable")
 def _idiomas_de_la_cadena(user_id: str, db: Session) -> dict:
     """PENDIENTE 64 (DECISIONES §9): los eslabones (3) y (4) de la cadena del idioma, para que la interfaz
     la aplique igual que el servidor: elegido a mano (`language`) → navegador → empresa → instalación."""
-    from app.services.formato_regional import idioma_de_la_empresa, resolver_idioma
     org_id = db.query(User.organization_id).filter(User.id == user_id).scalar()
     return {"idioma_de_la_empresa": idioma_de_la_empresa(db, org_id), "idioma_de_la_instalacion": resolver_idioma()}
 
@@ -918,6 +925,7 @@ def get_user_by_id(db: Session, user_id: str):
 def update_self_profile(user, update_data: dict, db: Session):
     """Perfil propio. El correo no cambia aquí: se pide y se confirma por enlace
     (`seguridad_de_cuentas.cambio_de_correo`, PENDIENTE 55 [A2]). Devuelve `(user, correo_pendiente)`."""
+    # import tardío: ciclo con app.services.seguridad_de_cuentas.cambio_de_correo
     from app.services.seguridad_de_cuentas import cambio_de_correo
     allowed_fields = {"first_name", "last_name", "full_name", "phone", "job_title", "avatar_url"}
 
@@ -945,6 +953,7 @@ def deactivate_user_record(user, db: Session, actor=None, *, confirmar_equipos: 
     """Desactiva a la persona y abre su baja en ALM (licencias y devolución de
     equipos, fase 4). La política de equipo sin devolver se aplica antes
     (`ALM_OFFBOARDING_PENDING_ASSETS`). Devuelve el resumen de la baja."""
+    # import tardío: ciclo con app.services.alm_integracion.personas
     from app.services.alm_integracion import personas as alm_personas
     alm_personas.comprobar_baja_manual(db, user, confirmar_equipos)
     user.is_active = False
@@ -961,8 +970,8 @@ def reactivate_user_record(user, db: Session, actor) -> None:
     de ALM). Reactivar no devuelve licencias ni equipos: eso se reasigna a mano
     en ALM. Respeta el límite de usuarios del plan y deja rastro en auditoría.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.organizations_service import exigir_cupo
     if user.is_active:
         return
     if getattr(user, "organization_id", None):
@@ -983,9 +992,7 @@ def historial_que_retiene(db: Session, user) -> dict[str, int]:
     evaluó, quién votó en el CAB, horas de ticket...) son `RESTRICT`: borrar la
     ficha las rompería o se llevaría la evidencia por delante.
     """
-    from sqlalchemy import select
 
-    from app.db.base import Base
 
     retiene: dict[str, int] = {}
     with sin_filtro_de_tenant(db):
@@ -1013,12 +1020,12 @@ def delete_user_record(user, db: Session, actor=None) -> dict:
     aprobaciones y evaluaciones sigan cuadrando). Sin historial, se borra.
     Devuelve `{"modo": "borrado"|"anonimizado", ...}`.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     retiene = historial_que_retiene(db, user)
     nombre = user.username
     if retiene:
-        from app.services.supresion_service import suprimir_persona
         informe = suprimir_persona(db, user)   # 409 si hay bloqueo legal
         audit_log(db, actor, "DELETE", "user", user.id, user.username,
                   metadata={"accion": "anonimizar_en_vez_de_borrar", "historial": retiene,
@@ -1028,7 +1035,6 @@ def delete_user_record(user, db: Session, actor=None) -> dict:
         return {"modo": "anonimizado", "historial": retiene}
     # Ronda 2 auditoria 2026-11-22: sin historial tambien se respeta el bloqueo
     # legal (antes solo la rama de anonimizar lo miraba).
-    from app.services.supresion_service import exigir_sin_bloqueo_legal
     exigir_sin_bloqueo_legal(db, user)
     audit_log(db, actor, "DELETE", "user", user.id, nombre, metadata={"accion": "borrado_definitivo"})
     db.delete(user)
@@ -1053,7 +1059,6 @@ def _valor_de_extra(clave: str, valor):
     if clave != "menu":
         return valor
     # 23-11-2026: menú lateral personal (orden y pestañas ocultas); se valida la forma.
-    from app.services.settings_service.menu_por_defecto import normalizar_menu
     return normalizar_menu(valor)
 
 
@@ -1092,7 +1097,6 @@ def update_preferences_record(user_id: str, payload: dict, db: Session) -> dict:
     if "language" in payload:
         # PENDIENTE 64: el idioma elegido a mano, normalizado (`pt-BR` → `pt`); vacío = volver al automático
         # (navegador → empresa → instalación). Un código que no es un idioma se rechaza.
-        from app.services.traduccion.idiomas import normalizar
         crudo = payload.get("language")
         if crudo and not normalizar(crudo):
             raise error(422, "valor_no_valido", valor=crudo)

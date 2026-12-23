@@ -14,6 +14,8 @@ from app.models.user import User, UserRole
 from app.services.tasks.core import apply_status_side_effects, validate_task_transition
 from app.core.abac_enforce import enforce_abac
 from app.core.errores import ErrorDeDominio
+from app.core.codigos_de_error import error
+from app.models.project import ProjectMember, ProjectMemberRole
 
 
 def _puede_modificar_la_tarea(db: Session, current_user, task) -> bool:
@@ -37,7 +39,6 @@ def _puede_modificar_la_tarea(db: Session, current_user, task) -> bool:
         `else` cubre también al `pm` y al `team_lead` fuera de su ámbito, que es
         por lo que aparecía tres veces.
     """
-    from app.models.project import ProjectMember, ProjectMemberRole
 
     rol = current_user.role
     if rol in (UserRole.employee, UserRole.subcontractor):
@@ -65,7 +66,6 @@ def _asignado_valido(db: Session, new_priority, new_assignee_id):
     """Ronda 2 auditoría 2026-11-22: antes se escribían tal cual. Una prioridad
     fuera del enum daba 500 en el commit y el asignado podía no existir, estar
     de baja o ser de otra empresa. Devuelve el usuario asignado (o None)."""
-    from app.core.codigos_de_error import error
     if new_priority is not None and new_priority not in {p.value for p in TaskPriority}:
         raise error(422, "valor_no_valido", valor=new_priority)
     if not new_assignee_id:

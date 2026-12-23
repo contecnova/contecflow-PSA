@@ -28,6 +28,18 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cmdb_software.riesgo import ajustes as aj
 from app.services.cmdb_software.riesgo import calculo as calc
+from app.core.constantes import MAX_LISTA_COMPLETA
+from app.core.paginacion import avisar_si_tope
+from app.db.precarga import precargar
+from app.models.cmdb_riesgo import CompensatingControl, ExploitEvent
+from app.models.cmdb_software import SoftwareInstance, SoftwareProduct, Vulnerability, VulnerabilityFinding
+from app.models.service_desk.cmdb import ConfigurationItem
+from app.models.user import User
+from app.services.cmdb_software import ajustes as base
+from app.services.cmdb_software.correlacion import VIVOS, reevaluar
+from app.services.cmdb_software.gestion import hallazgo
+from app.services.cmdb_software.importacion import buscar_ci, comprobar_fichero
+from sqlalchemy import func, or_
 
 TIPOS = tuple(aj.REDUCCION_POR_TIPO)
 ACCIONES = ("blocked", "detected", "allowed")
@@ -38,7 +50,6 @@ def _q(db, modelo, org):
 
 
 def control(db, org, id_):
-    from app.models.cmdb_riesgo import CompensatingControl
     c = _q(db, CompensatingControl, org).filter(CompensatingControl.id == id_).first() if id_ else None
     if c is None:
         raise error(404, "swr_control_no_encontrado")
@@ -46,9 +57,6 @@ def control(db, org, id_):
 
 
 def serializar(db: Session, c) -> dict:
-    from app.models.cmdb_software import SoftwareInstance, SoftwareProduct, Vulnerability, VulnerabilityFinding
-    from app.models.service_desk.cmdb import ConfigurationItem
-    from app.models.user import User
     f = db.get(VulnerabilityFinding, c.finding_id)
     v = db.get(Vulnerability, f.vulnerability_id) if f else None
     p = db.get(SoftwareProduct, f.product_id) if f else None
@@ -65,23 +73,18 @@ def serializar(db: Session, c) -> dict:
 
 
 def listar(db: Session, org, estado: Optional[str] = None, finding_id: Optional[str] = None) -> list[dict]:
-    from app.models.cmdb_riesgo import CompensatingControl
     q = _q(db, CompensatingControl, org)
     if estado:
         q = q.filter(CompensatingControl.status == estado)
     if finding_id:
         q = q.filter(CompensatingControl.finding_id == finding_id)
-    filas = q.order_by(CompensatingControl.created_at.desc()).limit(1000).all()
-    _guardadas = _fichas_de(db, filas)   # noqa: F841 - mientras vivan, `serializar` las lee de la sesión
+    filas = avisar_si_tope(q.order_by(CompensatingControl.created_at.desc()).limit(MAX_LISTA_COMPLETA).all(), MAX_LISTA_COMPLETA, "controles.filas")
+    _guardadas = _fichas_de(db, filas)  # mientras vivan, `serializar` las lee de la sesión
     return [serializar(db, c) for c in filas]
 
 
 def _fichas_de(db: Session, filas: list) -> list:
     """Hallazgos, vulnerabilidades, productos, máquinas y autores de los controles, de una vez (PENDIENTE 89)."""
-    from app.db.precarga import precargar
-    from app.models.cmdb_software import SoftwareInstance, SoftwareProduct, Vulnerability, VulnerabilityFinding
-    from app.models.service_desk.cmdb import ConfigurationItem
-    from app.models.user import User
     hallazgos = precargar(db, VulnerabilityFinding, (c.finding_id for c in filas))
     instancias = precargar(db, SoftwareInstance, (f.instance_id for f in hallazgos))
     return [hallazgos, instancias,
@@ -102,10 +105,6 @@ def _fecha(v) -> Optional[date]:
 
 def crear(db: Session, org, datos: dict, usuario) -> list:
     """Uno por hallazgo de `finding_ids`. No confirma; reevalúa para que baje la prioridad."""
-    from app.models.cmdb_riesgo import CompensatingControl
-    from app.services.cmdb_software import ajustes as base
-    from app.services.cmdb_software.correlacion import VIVOS, reevaluar
-    from app.services.cmdb_software.gestion import hallazgo
     ids = [x for x in (datos.get("finding_ids") or ([datos["finding_id"]] if datos.get("finding_id") else [])) if x]
     if not ids:
         raise error(422, "swr_control_sin_hallazgos")
@@ -148,7 +147,6 @@ def crear(db: Session, org, datos: dict, usuario) -> list:
 
 
 def revocar(db: Session, org, id_: str, motivo: Optional[str], usuario):
-    from app.services.cmdb_software.correlacion import reevaluar
     c = control(db, org, id_)
     if c.status != "active":
         raise error(422, "swr_control_no_activo")
@@ -163,7 +161,6 @@ def revocar(db: Session, org, id_: str, motivo: Optional[str], usuario):
 
 def caducar(db: Session, org) -> int:
     """Trabajo diario: los controles vencidos dejan de restar. Devuelve cuántos."""
-    from app.models.cmdb_riesgo import CompensatingControl
     hoy = timeutil.today()
     n = 0
     for c in _q(db, CompensatingControl, org).filter(CompensatingControl.status == "active",
@@ -239,7 +236,6 @@ def _clave_externa(d: dict) -> str:
 
 def _ci_del_evento(db: Session, org, d: dict):
     """CI por host o IP; si no, por el nombre corto del host."""
-    from app.services.cmdb_software.importacion import buscar_ci
     ci = buscar_ci(db, org, d["host"]) or buscar_ci(db, org, d["ip"])
     if ci is None and d["host"] and "." in str(d["host"]):
         ci = buscar_ci(db, org, str(d["host"]).split(".")[0])
@@ -248,9 +244,6 @@ def _ci_del_evento(db: Session, org, d: dict):
 
 def _hallazgo_del_evento(db: Session, org, ci, cve: str) -> Optional[str]:
     """El hallazgo vivo de más prioridad de esa vulnerabilidad (por id o alias) en el CI."""
-    from sqlalchemy import or_
-    from app.models.cmdb_software import SoftwareInstance, Vulnerability, VulnerabilityFinding
-    from app.services.cmdb_software.correlacion import VIVOS
     vids = [v.id for v in _q(db, Vulnerability, org).filter(Vulnerability.vuln_id == cve)]
     if not vids:
         vids = [v.id for v in _q(db, Vulnerability, org).filter(Vulnerability.aliases.like(f'%"{cve}"%'))]
@@ -269,9 +262,6 @@ def _hallazgo_del_evento(db: Session, org, ci, cve: str) -> Optional[str]:
 
 def _recontar_intentos(db: Session, org, tocados: set) -> None:
     """`exploit_attempts` y `last_exploit_at` de los hallazgos tocados, desde todos sus eventos."""
-    from sqlalchemy import func
-    from app.models.cmdb_riesgo import ExploitEvent
-    from app.models.cmdb_software import VulnerabilityFinding
     for fid in tocados:
         f = db.get(VulnerabilityFinding, fid)
         total, ultima = (_q(db, ExploitEvent, org).with_entities(func.coalesce(func.sum(ExploitEvent.count), 0),
@@ -282,7 +272,6 @@ def _recontar_intentos(db: Session, org, tocados: set) -> None:
 
 def aplicar_eventos(db: Session, org, filas: list[dict], fuente: str = "file", usuario=None) -> dict:
     """Guarda (deduplicando), casa con CI y hallazgo y actualiza `exploit_attempts`. No confirma."""
-    from app.models.cmdb_riesgo import ExploitEvent
     resumen = {"rows": 0, "created": 0, "duplicates": 0, "matched": 0, "errors": []}
     tocados: set = set()
     for n, bruto in enumerate(filas[:20000], start=1):
@@ -317,14 +306,11 @@ def aplicar_eventos(db: Session, org, filas: list[dict], fuente: str = "file", u
 
 
 def importar_eventos(db: Session, org, contenido: bytes, usuario=None, fuente: str = "file") -> dict:
-    from app.services.cmdb_software.importacion import comprobar_fichero
     comprobar_fichero(contenido)
     return aplicar_eventos(db, org, leer_eventos(contenido), fuente, usuario)
 
 
 def listar_eventos(db: Session, org, dias: int = 30, pagina: int = 1, por_pagina: int = 50) -> dict:
-    from app.models.cmdb_riesgo import ExploitEvent
-    from app.models.service_desk.cmdb import ConfigurationItem
     desde = datetime.now(timezone.utc) - timedelta(days=max(1, min(int(dias or 30), 3650)))
     q = _q(db, ExploitEvent, org).filter(ExploitEvent.observed_at >= desde)
     total = q.count()

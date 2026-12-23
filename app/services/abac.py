@@ -18,6 +18,10 @@ from sqlalchemy import func
 from sqlalchemy import text
 import logging
 from app.core.codigos_de_error import error
+from app.core.config import settings
+import json as _json
+from app.services.audit import metadatos
+from collections import Counter
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +45,6 @@ class DecisionABAC:
                  "resource_id", "matched_policies", "evaluation_context", "detail", "created_at")
 
     def __init__(self, entrada: AuditLog):
-        from app.services.audit import metadatos
         meta = metadatos(entrada)
         self.id = entrada.id
         self.org_id = self.organization_id = entrada.organization_id
@@ -565,6 +568,7 @@ class ABACService:
         details: Optional[Dict[str, Any]] = None,
     ) -> DecisionABAC:
         """Registra la decisión en la auditoría común encadenada (D-15) y la devuelve."""
+        # import tardío: los tests sustituyen `audit_log`
         from app.services.audit import audit_log
         rid = str(resource_id) if resource_id is not None else None
         metadata = {"result": "allow" if decision else "deny", "matched_policies": list(matched_policies or []),
@@ -591,7 +595,7 @@ class ABACService:
                 )
             # intentional: best-effort fallback, log noise outweighs diagnostic value
             except Exception:
-                logger.debug("audit_access_decision: fallo best-effort ignorado", exc_info=True)
+                logger.warning("audit_access_decision: no se pudo registrar el evento de seguridad ABAC", exc_info=True)
 
         self.db.commit()
         return DecisionABAC(entrada)
@@ -715,7 +719,7 @@ def get_attribute_summary(db: Session, org: str) -> list:
         UserAttribute.org_id == org,
         UserAttribute.expires_at.isnot(None),
         UserAttribute.expires_at > now,
-        UserAttribute.expires_at <= now + timedelta(days=7),
+        UserAttribute.expires_at <= now + timedelta(days=settings.ABAC_ATRIBUTO_AVISO_DIAS),
     ).group_by(UserAttribute.attribute_key).all()
 
     expiring_map = {k: v for k, v in expiring_soon}
@@ -737,9 +741,7 @@ def get_policy_effectiveness(db: Session, org: str, since: datetime, days: float
     # PostgreSQL el panel daba error) y había dos consultas por política. Ahora
     # una sola lectura de la ventana y el recuento por política en memoria, que
     # además compara ids exactos (antes `LIKE '%id%'`).
-    from collections import Counter
     total, denegadas = Counter(), Counter()
-    import json as _json
     for meta_txt, accion in db.query(AuditLog.metadata_, AuditLog.action).filter(
             AuditLog.organization_id == org, AuditLog.resource == RECURSO_DECISION,
             *_en_ventana(AuditLog.created_at, since, until)).yield_per(1000):

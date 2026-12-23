@@ -21,6 +21,17 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.clientes_internos import CRITERIOS_REPARTO, InternalSharedCost
 from app.services.clientes_internos import unidades as U
+from app.models.advanced_config import RateEntry
+from app.models.alm import ALMAsignacion
+from app.models.cmdb_software import SoftwareInstance, SoftwareProduct, SoftwareProductLicense
+from app.models.financial import ProjectMilestone
+from app.models.imputation import Imputation, Imputation as I
+from app.models.project import Project
+from app.models.service_desk.catalog import ServiceItem
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
+from app.services.currency_rates_service import TiposQueFaltan
+from app.services.settings_service import por_empresa
 
 FUENTES = ("horas", "precio_cerrado", "catalogo", "licencias", "activos", "software", "reparto")
 
@@ -51,7 +62,6 @@ def proyectos_de(db: Session, unidad) -> list:
 
 def proyectos_por_unidad(db: Session, unidades: list) -> dict[str, list]:
     """{unidad: sus proyectos activos}, en una consulta para todas."""
-    from app.models.project import Project
     salida: dict = {u.id: [] for u in unidades}
     for p in db.query(Project).filter(Project.client_id.in_(list(salida)), Project.is_active.is_(True)):
         salida[p.client_id].append(p)
@@ -106,7 +116,6 @@ def _utc(dt):
 # ── Tickets ──────────────────────────────────────────────────────────────────
 
 def _tickets_del_periodo(db: Session, unidades: list, desde: date, hasta: date, resueltos: bool = False):
-    from app.models.service_desk.tickets import Ticket
     ini = datetime.combine(desde, time.min, tzinfo=timezone.utc)
     fin = datetime.combine(hasta, time.max, tzinfo=timezone.utc)
     fecha = Ticket.resolved_at if resueltos else Ticket.created_at
@@ -126,17 +135,14 @@ def conductores(db: Session, criterio: str, unidades: list, desde: date, hasta: 
         miembros = miembros or U.miembros_ids_por_unidad(db, unidades)
         cuenta = {uid: len(miembros[uid]) for uid in ids}
     elif criterio == "tickets":
-        from app.models.service_desk.tickets import Ticket
         cuenta = dict(_tickets_del_periodo(db, unidades, desde, hasta)
                       .with_entities(Ticket.client_id, func.count(Ticket.id)).group_by(Ticket.client_id).all())
     elif criterio == "licencias":
-        from app.models.alm import ALMAsignacion
         miembros = miembros or U.miembros_ids_por_unidad(db, unidades)
         titulares = db.query(ALMAsignacion.holder_client_id, ALMAsignacion.holder_user_id).filter(
             ALMAsignacion.status == "active", ALMAsignacion.license_id.isnot(None)).all()
         cuenta = {uid: sum(1 for c, p in titulares if c == uid or p in miembros[uid]) for uid in ids}
     elif criterio == "software":
-        from app.models.cmdb_software import SoftwareInstance
         cuenta = dict(db.query(SoftwareInstance.client_id, func.count(SoftwareInstance.id)).filter(
             SoftwareInstance.client_id.in_(ids), SoftwareInstance.is_active.is_(True))
             .group_by(SoftwareInstance.client_id).all())
@@ -240,7 +246,6 @@ class CostesEnLote:
 
         M11 (auditoría 22-11-2026): sin «tarifa por defecto». Quien no tiene perfil en la tabla se repercute a su
         coste real (estándar de showback: coste conocido antes que una tarifa arbitraria)."""
-        from app.models.advanced_config import RateEntry
         tablas = {u.internal_rate_table_id for u in self.unidades if u.cost_method == "tarifa_interna"} - {None}
         salida: dict = defaultdict(dict)
         if tablas:
@@ -252,7 +257,6 @@ class CostesEnLote:
     @cached_property
     def _imputaciones(self) -> dict[str, list]:
         """{proyecto: horas y coste por persona}; las horas sin coste guardado, aparte y por día (`dia`)."""
-        from app.models.imputation import Imputation as I
         pids = [p.id for lista in self.proyectos.values() for p in lista if not _es_precio_cerrado(p)]
         salida: dict = defaultdict(list)
         if pids:
@@ -266,13 +270,11 @@ class CostesEnLote:
 
     @cached_property
     def _personas(self) -> dict:
-        from app.models.user import User
         ids = {f.user_id for filas in self._imputaciones.values() for f in filas}
         return {u.id: u for u in self.db.query(User).filter(User.id.in_(ids))} if ids else {}
 
     @cached_property
     def _hitos(self) -> dict[str, list]:
-        from app.models.financial import ProjectMilestone
         pids = [p.id for lista in self.proyectos.values() for p in lista if _es_precio_cerrado(p)]
         salida: dict = defaultdict(list)
         if pids:
@@ -284,8 +286,6 @@ class CostesEnLote:
     @cached_property
     def _servicios_del_catalogo(self) -> dict[str, list]:
         """{unidad: [(servicio, nombre, precio interno, tickets resueltos)]} del periodo."""
-        from app.models.service_desk.catalog import ServiceItem
-        from app.models.service_desk.tickets import Ticket
         columnas = (Ticket.client_id, ServiceItem.id, ServiceItem.name, ServiceItem.internal_price)
         salida: dict = defaultdict(list)
         for cid, *fila in (_tickets_del_periodo(self.db, self.unidades, self.desde, self.hasta, resueltos=True)
@@ -317,7 +317,6 @@ class CostesEnLote:
     @cached_property
     def _aplicaciones(self) -> dict[str, list]:
         """{unidad: sus aplicaciones}: las de sus miembros y las que tienen instancias en ella."""
-        from app.models.cmdb_software import SoftwareInstance, SoftwareProduct
         instaladas: dict = defaultdict(set)
         for cid, pid in self.db.query(SoftwareInstance.client_id, SoftwareInstance.product_id).filter(
                 SoftwareInstance.client_id.in_(self.ids), SoftwareInstance.is_active.is_(True)).distinct():
@@ -335,8 +334,6 @@ class CostesEnLote:
     @cached_property
     def _de_los_productos(self) -> tuple[dict, dict, dict]:
         """({producto: licencias enlazadas}, {producto: instancias activas}, {proyecto: coste de sus horas})."""
-        from app.models.cmdb_software import SoftwareInstance, SoftwareProductLicense
-        from app.models.imputation import Imputation
         productos = {p.id: p for lista in self._aplicaciones.values() for p in lista}
         licencias: dict = defaultdict(set)
         if not productos:
@@ -362,7 +359,6 @@ class CostesEnLote:
     # ── Lo de cada unidad ─────────────────────────────────────────────────────
 
     def _moneda(self, unidad) -> str:
-        from app.services.settings_service import por_empresa
         return por_empresa.moneda_de_empresa(self.db, unidad.organization_id)
 
     def _horas(self, unidad) -> list[dict]:
@@ -452,7 +448,6 @@ class CostesEnLote:
 
     def coste(self, unidad) -> dict:
         """Líneas y totales por fuente de la unidad, con los tipos de cambio que le faltaron."""
-        from app.services.currency_rates_service import TiposQueFaltan
         with TiposQueFaltan() as faltan:
             alm, contadas = self._alm(unidad)
             lineas = (self._horas(unidad) + self._precio_cerrado(unidad) + self._catalogo(unidad) + alm
@@ -497,8 +492,8 @@ def _servicio_o_404(db: Session, sid: str):
 
 
 def guardar_servicio(db: Session, actor, datos: dict, sid: Optional[str] = None) -> dict:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.settings_service import por_empresa
     s = _servicio_o_404(db, sid) if sid else InternalSharedCost(
         organization_id=actor.organization_id, created_by=actor.id,
         currency=por_empresa.moneda_de_empresa(db, actor.organization_id))
@@ -524,6 +519,7 @@ def guardar_servicio(db: Session, actor, datos: dict, sid: Optional[str] = None)
 
 
 def borrar_servicio(db: Session, actor, sid: str) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     s = _servicio_o_404(db, sid)
     audit_log(db, actor, "DELETE", "internal_shared_cost", s.id, s.name, old_values=servicio_dict(s))

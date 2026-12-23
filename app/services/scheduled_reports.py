@@ -42,6 +42,15 @@ from app.models.billing_reports import ScheduledReport
 from app.services import envios_programados as envios
 from app.services.envios_programados import EnvioParcial, HORA_DE_ENVIO_POR_DEFECTO  # noqa: F401 (nombres de siempre)
 from app.services.textos_de_salida import texto
+from app.core.resumen_de_error import resumen_de_error
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.services.formato_regional import formatear_fecha, sello_de_hora
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.textos_de_salida import TEXTOS, nombre_de_marca
+from collections import Counter
+from html import escape
+from sqlalchemy.orm import object_session
+from sqlalchemy.orm.exc import UnmappedInstanceError
 
 logger = logging.getLogger("contecflow.scheduled_reports")
 
@@ -59,8 +68,6 @@ def proxima_ejecucion(report, desde: Optional[datetime] = None, zona=None) -> da
     altos y ediciones de `billing_reports_service` y `cmdb_software` llaman sin
     zona); si no, UTC."""
     if zona is None:
-        from sqlalchemy.orm import object_session
-        from sqlalchemy.orm.exc import UnmappedInstanceError
         try:
             sesion = object_session(report)
         except UnmappedInstanceError:  # objeto no mapeado (p. ej. un informe en memoria): UTC
@@ -84,6 +91,7 @@ def _zona_del_informe(report, db):
 
 def _resumen_para_slack(kpis: dict, simbolo: Optional[str], idioma: Optional[str], cuando: Optional[str]) -> str:
     """Los KPIs del informe, en el idioma de la empresa, para `envios.por_slack` (D-12: un solo envío a Slack)."""
+    # import tardío: los tests sustituyen `simbolo_de_moneda`
     from app.services.formato_regional import formatear_importe, sello_de_hora, simbolo_de_moneda
     simbolo = simbolo or simbolo_de_moneda()
     cuando = cuando or sello_de_hora(codigo_idioma=idioma)
@@ -106,10 +114,6 @@ def _build_html_body(report_name: str, report_type: str, frequency: str, next_ru
                      idioma: Optional[str] = None, marca: Optional[str] = None,
                      cuando: Optional[str] = None, zona=None) -> str:
     """Cuerpo del correo en `idioma`, firmado por `marca`, con la hora `cuando` (zona de la empresa)."""
-    from html import escape
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
-    from app.services.formato_regional import formatear_fecha, sello_de_hora
-    from app.services.textos_de_salida import TEXTOS, texto
     marca = marca or NOMBRE_DEL_PRODUCTO
     # Ronda 2 auditoría 2026-11-22: el nombre del informe y la marca los escribe
     # un usuario; sin escapar, metían HTML en el correo de todos los destinatarios.
@@ -197,6 +201,7 @@ def _pdf_del_informe(report, db, org_id, report_type: str) -> bytes:
     Revisión 2026-11: antes caía a un generador antiguo con `data=[]` y se
     enviaba un PDF en blanco como si todo hubiera ido bien.
     """
+    # import tardío: ciclo con app.services.report_pdf_service
     from app.services.report_pdf_service import build_report_pdf
     return build_report_pdf(report, db, org_id=org_id)
 
@@ -220,16 +225,15 @@ def _execute_report(report: ScheduledReport, db) -> None:
     except Exception:
         logger.warning("Fallo obteniendo KPIs OLAP para el informe '%s'", report.name)
 
-    from app.services.service_desk.ticket_events import como_organizacion
     with como_organizacion(db, org_id):
         pdf = _pdf_del_informe(report, db, org_id, report_type) if getattr(report, "include_pdf", True) else b""
 
     # 18-11-2026: idioma, nombre y hora de la empresa (antes castellano,
     # «ContecFlow» y la hora del servidor con «UTC»).
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import (
         ahora_local, formatear_fecha, idioma_de_salida, sello_de_hora, zona_horaria,
     )
-    from app.services.textos_de_salida import nombre_de_marca, texto
     idioma = idioma_de_salida(db, org_id=org_id)
     marca = nombre_de_marca(db, org_id)
     zona = zona_horaria(db, org_id)
@@ -261,6 +265,7 @@ def _execute_report(report: ScheduledReport, db) -> None:
 
     slack = getattr(report, "slack_webhook", None)
     if slack:
+        # import tardío: los tests sustituyen `simbolo_de_moneda`
         from app.services.formato_regional import simbolo_de_moneda
         envios.por_slack(slack, report.name, _resumen_para_slack(kpis, simbolo_de_moneda(db, org_id), idioma, cuando),
                          idioma=idioma)
@@ -333,7 +338,7 @@ def _ejecutar_programas_de_informe(db, now: datetime) -> tuple[int, int]:
                 enviados += 1
             else:
                 fallidos += 1
-        except Exception:  # noqa: BLE001  un programa no para a los demás
+        except Exception:  # un programa no para a los demás
             fallidos += 1
             logger.exception("Programa de informe %s: fallo al enviar", fila.id)
             db.rollback()
@@ -404,7 +409,7 @@ def execute_report_now(report_id: str, db) -> dict:
         except Exception:
             logger.exception("Fallo persistiendo estado de error del informe '%s'", report.name)
             db.rollback()
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, **resumen_de_error(exc)}
 
 
 def resumen_de_programas(db) -> dict:
@@ -415,7 +420,6 @@ def resumen_de_programas(db) -> dict:
     siempre) y repetía a mano el filtro por empresa. Ahora consulta ORM con el filtro de empresa de toda la
     aplicación (`TenantSession`).
     """
-    from collections import Counter
     filas = db.query(ScheduledReport.is_active, ScheduledReport.last_status, ScheduledReport.slack_webhook,
                      ScheduledReport.frequency).all()
     return {

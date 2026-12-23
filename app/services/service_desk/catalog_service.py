@@ -3,12 +3,13 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.service_desk import ServiceCategory, ServiceItem
 import logging
 from app.core.codigos_de_error import error
+from app.services.service_desk.catalog_approval_service import exigir_aprobador, exigir_flujo
+from app.services.service_desk.fulfillment_service import guardar_tareas, tareas_de, validar_tareas
 
 logger = logging.getLogger(__name__)
 
 
 def _servicio(service, interno: bool) -> dict:
-    from app.services.service_desk.fulfillment_service import tareas_de
     datos = {
         "id": service.id,
         "name": service.name,
@@ -99,8 +100,6 @@ def deactivate_category_record(db: Session, cat_id: str) -> None:
 
 
 def create_service_record(db: Session, payload) -> ServiceItem:
-    from app.services.service_desk.fulfillment_service import validar_tareas
-    from app.services.service_desk.fulfillment_service import guardar_tareas
     datos = payload.model_dump()
     _exigir_modo_de_aprobacion(db, datos)
     tareas = validar_tareas(db, datos.pop("fulfillment_tasks", None))
@@ -115,7 +114,6 @@ def _exigir_modo_de_aprobacion(db: Session, datos: dict) -> None:
     """Mejoras de mercado 16-11-2026: `single` necesita aprobador; `engine`,
     un flujo activo de la empresa (el elegido, o uno por defecto para
     `catalog_request`)."""
-    from app.services.service_desk.catalog_approval_service import exigir_aprobador, exigir_flujo
     modo = datos.get("approval_mode") or "single"
     if modo not in ("single", "engine"):
         raise error(422, "catalogo_modo_aprobacion_no_valido")
@@ -135,8 +133,6 @@ def get_service_or_404(db: Session, service_id: str) -> ServiceItem:
 
 
 def update_service_record(db: Session, service_id: str, payload) -> ServiceItem:
-    from app.services.service_desk.fulfillment_service import validar_tareas
-    from app.services.service_desk.fulfillment_service import guardar_tareas
     service = get_service_or_404(db, service_id)
     for key, value in payload.model_dump(exclude_unset=True).items():
         if key == "fulfillment_tasks":

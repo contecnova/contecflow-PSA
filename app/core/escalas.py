@@ -48,7 +48,7 @@ def _umbral(clave: str, db=None, org_id: Optional[str] = None) -> float:
             valor = get_runtime_float(db, clave, org_id)
             if valor is not None:
                 return float(valor)
-        except Exception:
+        except Exception:  # motivo: ajuste en vivo opcional: se usa el valor por defecto
             logger.debug("escalas: no se pudo leer %s en vivo", clave, exc_info=True)
     return float(getattr(settings, clave))
 

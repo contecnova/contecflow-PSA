@@ -23,6 +23,11 @@ from app.core.codigos_de_error import error
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import SISTEMA, Actor, es_responsable, exigir_segregacion, miembros_de_grupo
 from app.services.demanda.registro import _hash, ahora, datos_de, flujo_de, jload, registrar  # noqa: F401
+from app.models.billing_reports import ApprovalRequest
+from app.models.demanda import DemandRequest, DemandStepState, DemandTransition as T
+from app.services.demanda import avisos
+from app.services.demanda.acceso import de_usuario
+from app.services.flujos_comunes import aprobaciones as A
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +55,6 @@ def verificar_cadena(db: Session, req) -> bool:
 
 def cadenas_rotas(db: Session, request_ids: list[str]) -> set:
     """Los expedientes cuyo log encadenado no cuadra, de muchos a la vez (PENDIENTE 89)."""
-    from app.models.demanda import DemandTransition as T
     rotas: set = set()
     previos: dict = {}
     for rid, anterior, actual in db.query(T.request_id, T.prev_hash, T.hash).filter(
@@ -64,7 +68,6 @@ def cadenas_rotas(db: Session, request_ids: list[str]) -> set:
 # ── Pasos ────────────────────────────────────────────────────────────────────
 
 def estados_de_la_ronda(db: Session, req) -> list:
-    from app.models.demanda import DemandStepState
     return db.query(DemandStepState).filter(DemandStepState.request_id == req.id,
                                             DemandStepState.phase_key == req.current_phase_key,
                                             DemandStepState.round == req.phase_round).all()
@@ -88,7 +91,7 @@ def paso_activo(f: dict, estados: list, clave: str) -> bool:
 
 def _abrir_en_bandeja(db: Session, req, f: dict, p: dict, st, actor: Actor) -> None:
     """Paso delegado en un flujo del motor de aprobaciones: abre su solicitud."""
-    from app.models.billing_reports import ApprovalRequest
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     solicitante = req.requester_user_id or (actor.id if actor.kind == "user" else None) or req.created_by_user_id
     if not solicitante:
@@ -159,7 +162,6 @@ def entrar_en_fase(db: Session, req, clave: str, actor: Actor, decision: str, *,
                    justificacion: Optional[str] = None, paso: Optional[str] = None, bypass: bool = False,
                    datos_extra: Optional[dict] = None) -> None:
     """Mueve el expediente a la fase `clave` (o a un final `end:*`)."""
-    from app.models.demanda import DemandStepState
     defn = flujo_de(req)
     desde = req.current_phase_key
     estado_previo = req.status
@@ -205,7 +207,6 @@ def entrar_en_fase(db: Session, req, clave: str, actor: Actor, decision: str, *,
     registrar(db, req, actor, decision, desde=desde, hacia=clave, paso=paso, justificacion=justificacion,
               estado_previo=estado_previo, bypass=bypass, datos=datos_extra)
     _activar(db, req, f, actor)
-    from app.services.demanda import avisos
     avisos.emitir(db, req, "enter", f)
 
 
@@ -221,13 +222,14 @@ def cerrar(db: Session, req, actor: Actor, estado: str, decision: str, *, justif
     registrar(db, req, actor, decision, desde=desde, hacia=None, paso=paso, justificacion=justificacion,
               estado_previo=estado_previo, bypass=bypass, datos=datos_extra)
     if estado in ("approved", "rejected"):
+        # import tardío: ciclo con app.services.demanda.ejecucion
         from app.services.demanda.ejecucion import acciones_al_cerrar
         acciones_al_cerrar(db, req, actor, estado)
-    from app.services.demanda import avisos
     avisos.emitir(db, req, "closed", fase_actual(req))
 
 
 def _cancelar_bandeja(db: Session, req, estado: str, nota: str) -> None:
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     for st in estados_de_la_ronda(db, req):
         if st.approval_request_id and st.status == "pending":
@@ -247,7 +249,6 @@ def _recuento(db: Session, p: dict, votos: list) -> tuple[int, int, int, int]:
     D-01 / FLUJOS_EN_BPM P3: las cuentas son las comunes de todos los comités
     (`flujos_comunes.aprobaciones`: any 1, all n, majority n // 2 + 1).
     """
-    from app.services.flujos_comunes import aprobaciones as A
     asignado = p.get("assignee") or {}
     n = len(miembros_de_grupo(db, asignado.get("value"))) if asignado.get("type") in ("group", "committee") else 1
     n = max(n, 1)
@@ -264,6 +265,7 @@ def acciones_posibles(db: Session, req, actor: Actor, f: dict, p: dict, estados:
         return []
     st = next((s for s in estados if s.step_key == p.get("key")), None)
     if st and st.approval_request_id and (p.get("assignee") or {}).get("type") == "approval_workflow":
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         if fuentes.estado(db, TIPO_DE_APROBACION, st.id) == "pending":
             return []
@@ -335,6 +337,7 @@ def _decision_permitida(req, f: dict, decision: str) -> str:
 def _exigir_responsable(db: Session, req, actor: Actor, f: dict, p: dict, st) -> None:
     """Fuera de la bandeja: el paso no puede estar delegado en ella y el actor debe ser responsable."""
     if st.approval_request_id:
+        # import tardío: ciclo con app.services.approval_engine.fuentes
         from app.services.approval_engine import fuentes
         if fuentes.estado(db, TIPO_DE_APROBACION, st.id) == "pending":
             raise error(409, "dem_paso_en_bandeja")
@@ -372,7 +375,6 @@ def _votar(c: _Decision, momento: datetime) -> Optional[str]:
                   "note": c.justificacion, "at": momento.isoformat()})
     c.st.votes = json.dumps(votos, ensure_ascii=False)
     necesarias, a_favor, en_contra, n = _recuento(c.db, c.p, votos)
-    from app.services.flujos_comunes import aprobaciones as A
     cuenta = A.recuento((v.get("decision") for v in votos), necesarias=necesarias, miembros=n)
     if cuenta.estado == A.PENDIENTE:
         registrar(c.db, c.req, c.actor, "vote_" + c.decision, desde=c.clave_fase, hacia=c.clave_fase,
@@ -392,7 +394,6 @@ def _aplicar_aprobar(c: _Decision) -> None:
         registrar(c.db, c.req, c.actor, c.nombre_de_aprobar, desde=c.clave_fase,
                   hacia=c.clave_fase, paso=c.paso_clave, justificacion=c.justificacion, estado_previo=c.req.status)
         _activar(c.db, c.req, c.f, c.actor)
-        from app.services.demanda import avisos
         avisos.emitir(c.db, c.req, "decision", c.f)
         return
     destino_ = D.resolver_destino(c.defn, c.clave_fase,
@@ -501,7 +502,6 @@ def pedir_informacion(db: Session, req, actor: Actor, paso_clave: Optional[str],
         req.paused_since = ahora()
     registrar(db, req, actor, "request_info", desde=req.current_phase_key, hacia=req.current_phase_key,
               paso=paso_clave, justificacion=justificacion, estado_previo=estado_previo)
-    from app.services.demanda import avisos
     avisos.emitir(db, req, "info_requested", f, {"mensaje": justificacion})
 
 
@@ -519,7 +519,6 @@ def reanudar(db: Session, req, actor: Actor, nota: Optional[str] = None) -> None
     req.status = "in_progress"
     registrar(db, req, actor, "info_provided", desde=req.current_phase_key, hacia=req.current_phase_key,
               justificacion=nota, estado_previo="pending_info", datos={"paused_seconds": round(pausado)})
-    from app.services.demanda import avisos
     avisos.emitir(db, req, "decision", fase_actual(req))
 
 
@@ -527,14 +526,12 @@ def reanudar(db: Session, req, actor: Actor, nota: Optional[str] = None) -> None
 
 def aplicar_desde_bandeja(req_aprobacion, decision: str, actor_usuario, db: Session) -> None:
     """Decisión final de la bandeja sobre un paso delegado (`fuentes.aplicar`)."""
-    from app.models.demanda import DemandRequest, DemandStepState
     st = db.query(DemandStepState).filter(DemandStepState.id == req_aprobacion.entity_id).first()
     if st is None or st.status != "pending":
         return
     req = db.query(DemandRequest).filter(DemandRequest.id == st.request_id).first()
     if req is None or req.current_phase_key != st.phase_key or req.phase_round != st.round:
         return
-    from app.services.demanda.acceso import de_usuario
     nota = getattr(req_aprobacion, "final_note", None)
     decidir(db, req, de_usuario(actor_usuario), st.step_key,
             "approve" if decision == "approved" else "reject",
@@ -575,8 +572,6 @@ def horas_efectivas(req) -> float:
 
 def revisar_plazos(db: Session, org_id: Optional[str]) -> dict:
     """Avisa al acercarse y al vencer el plazo de la fase (una vez por fase y ronda)."""
-    from app.models.demanda import DemandRequest
-    from app.services.demanda import avisos
     q = db.query(DemandRequest).filter(DemandRequest.status.in_(("in_progress", "on_hold")),
                                        DemandRequest.sla_due_at.isnot(None))
     if org_id:

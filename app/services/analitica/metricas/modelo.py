@@ -12,6 +12,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 from app.core.topes_de_texto import TextoCodigo
+from app.services.analitica.ajustes import cargar
 
 FilterOp = Literal["eq", "ne", "lt", "lte", "gt", "gte", "in", "not_in", "between", "is_null"]
 Granularity = Literal["day", "week", "month", "quarter", "year"]
@@ -75,7 +76,6 @@ def definicion_de_semilla(m: dict) -> DefinicionMetrica:
 
 
 def definicion_de_fila(fila) -> DefinicionMetrica:
-    from app.services.analitica.ajustes import cargar
     return DefinicionMetrica(clave=fila.clave, tipo=fila.tipo or "declarativa", expresion=fila.expresion or "",
                              entidad_base=fila.entidad_base, dimensiones=tuple(cargar(fila.dimensiones, []) or ()),
                              filtros_defecto=dict(cargar(fila.filtros_defecto, {}) or {}), grano=fila.grano,

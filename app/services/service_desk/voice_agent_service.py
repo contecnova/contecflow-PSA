@@ -28,6 +28,18 @@ from sqlalchemy.orm import Session
 from app.models.settings import AppSetting
 from app.core.config import settings as app_settings
 from app.core.codigos_de_error import ErrorConCodigo
+import hashlib
+import hmac
+from app.core.encryption import decrypt_value, encrypt_value
+from app.models.service_desk import Ticket, TicketImpact, TicketPriority, TicketType, TicketUrgency, VoiceSession
+from app.services.entrada_service import organizacion_desactivada
+from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
+from app.services.service_desk.sms_service import (
+    firma_de_twilio_valida,
+    organizacion_del_numero_de_twilio,
+    twilio_auth_token_de_la_organizacion,
+)
+from app.services.service_desk.ticket_events import como_organizacion
 
 #: Clave antigua (hasta la migracion 200 las sesiones vivian aqui); ya no se escribe.
 _SESSIONS_KEY = "sd.voice_agent.sessions"
@@ -60,7 +72,9 @@ _PRIORITY_MAP = {
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _get_json(db: Session, key: str, org_id: Optional[str], *, default=None):
@@ -150,8 +164,6 @@ def update_config(db: Session, org_id: Optional[str], updates: Dict[str, Any]) -
 
 def huella_del_numero(numero: Optional[str]) -> Optional[str]:
     """HMAC-SHA256 (con `SECRET_KEY`) del numero normalizado: busca sin guardar el numero en claro."""
-    import hashlib
-    import hmac
     limpio = re.sub(r"[^\d+]", "", numero or "")
     if not limpio:
         return None
@@ -160,14 +172,12 @@ def huella_del_numero(numero: Optional[str]) -> Optional[str]:
 
 
 def _cifrar_json(valor: Any) -> str:
-    from app.core.encryption import encrypt_value
     return encrypt_value(json.dumps(valor, ensure_ascii=False, separators=(",", ":")))
 
 
 def _descifrar_json(valor: Optional[str], respaldo):
     if not valor:
         return respaldo
-    from app.core.encryption import decrypt_value
     try:
         return json.loads(decrypt_value(valor) or "null") or respaldo
     except Exception:
@@ -180,7 +190,6 @@ def _iso(fecha) -> Optional[str]:
 
 
 def _a_dict(fila) -> Dict[str, Any]:
-    from app.core.encryption import decrypt_value
     salida = {
         "id": fila.id,
         "caller_id": (decrypt_value(fila.caller_id_enc) if fila.caller_id_enc else None)
@@ -202,7 +211,6 @@ def _a_dict(fila) -> Dict[str, Any]:
 
 
 def _sesion(db: Session, org_id: Optional[str], session_id: str):
-    from app.models.service_desk import VoiceSession
     q = db.query(VoiceSession).filter(VoiceSession.id == session_id)
     q = q.filter(VoiceSession.organization_id == org_id) if org_id else q.filter(VoiceSession.organization_id.is_(None))
     fila = q.first()
@@ -212,8 +220,6 @@ def _sesion(db: Session, org_id: Optional[str], session_id: str):
 
 
 def create_session(db: Session, org_id: Optional[str], caller_id: str, channel: str = "phone") -> Dict[str, Any]:
-    from app.core.encryption import encrypt_value
-    from app.models.service_desk import VoiceSession
     if not org_id:
         # `sd_voice_sessions.organization_id` es obligatoria: sin empresa no hay sesion.
         raise ErrorConCodigo("empresa_requerida")
@@ -271,7 +277,7 @@ def create_ticket_from_session(
     fila = _sesion(db, org_id, session_id)
     session = _a_dict(fila)
 
-    from app.models.service_desk import Ticket, TicketImpact, TicketPriority, TicketType, TicketUrgency
+    # import tardío: los tests sustituyen `next_ticket_number`
     from app.services.sla_service import next_ticket_number
 
     intent = session.get("intent") or "query"
@@ -311,7 +317,6 @@ def create_ticket_from_session(
     db.flush()
 
     # Migracion 256: la linea va a la auditoria comun encadenada.
-    from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
     anotar_historial(db, ticket, "voice_session", None, session_id, str(created_by_id))
 
     fila.ticket_id = ticket.id
@@ -334,7 +339,6 @@ def create_ticket_from_session(
 def list_sessions(
     db: Session, org_id: Optional[str], status: Optional[str] = None, limit: int = 50
 ) -> List[Dict[str, Any]]:
-    from app.models.service_desk import VoiceSession
     q = db.query(VoiceSession)
     q = q.filter(VoiceSession.organization_id == org_id) if org_id else q.filter(VoiceSession.organization_id.is_(None))
     if status:
@@ -346,7 +350,6 @@ def list_sessions(
 
 def sesiones_de_numero(db: Session, numero: Optional[str], org_id: Optional[str] = None) -> list:
     """Sesiones de voz de ese numero (por su huella), en `org_id` si se da."""
-    from app.models.service_desk import VoiceSession
     huella = huella_del_numero(numero)
     if not huella:
         return []
@@ -393,12 +396,6 @@ def verificar_llamada_de_twilio(
     token global solo para distinguir a Twilio (rechazo limpio de la llamada)
     de un tercero (403); en ningun caso se atiende la llamada.
     """
-    from app.services.entrada_service import organizacion_desactivada
-    from app.services.service_desk.sms_service import (
-        firma_de_twilio_valida,
-        organizacion_del_numero_de_twilio,
-        twilio_auth_token_de_la_organizacion,
-    )
 
     org_id = organizacion_del_numero_de_twilio(db, form.get("To"))
     if org_id is not None and organizacion_desactivada(db, org_id):
@@ -415,7 +412,6 @@ def verificar_llamada_de_twilio(
 
 def atender_llamada_de_twilio(db: Session, org_id: str, caller_id: str, call_sid: str) -> Dict[str, Any]:
     """Abre la sesion de voz de la llamada en `org_id` y devuelve `{session_id, config}`."""
-    from app.services.service_desk.ticket_events import como_organizacion
 
     with como_organizacion(db, org_id):
         creada = create_session(db, org_id, caller_id, channel="phone")
@@ -430,7 +426,6 @@ def registrar_opcion_de_twilio(db: Session, org_id: str, session_id: Optional[st
     El turno se anota solo si la sesion es de esa organizacion; un `session_id`
     ajeno o inexistente no se toca (antes cualquiera escribia en cualquiera).
     """
-    from app.services.service_desk.ticket_events import como_organizacion
 
     with como_organizacion(db, org_id):
         cfg = get_config(db, org_id)

@@ -443,7 +443,7 @@
 }
 
 .set-add-title { font-size: var(--text-sm); font-weight: 700; color: var(--accent); margin-bottom: var(--space-3); }
-@media (width <= 720px) {
+@media (width <= 640px) {
   .set-rates-add { grid-template-columns: 1fr; }
 }
 
@@ -505,7 +505,7 @@
   border-left: 2px solid var(--surface-4);
   margin-bottom: var(--space-1);
 }
-@media (width <= 720px) {
+@media (width <= 640px) {
   .set-grid-tpl-head,
   .set-draft--phase,
   .set-draft--task,
@@ -631,7 +631,7 @@
   color: var(--text-3);
 }
 .set-status--ok { background: var(--success-bg); color: var(--success); }
-@media (width <= 720px) {
+@media (width <= 640px) {
   .set-formula-grid { grid-template-columns: 1fr; }
 }
 .set-note {

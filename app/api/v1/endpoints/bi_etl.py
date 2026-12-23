@@ -25,12 +25,14 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import requiere_capacidad
 from app.core.ratelimit import limiter
+from app.core.config import settings
 from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.integrations import bi_etl_connectors as _etl
 from app.models.user import User
 from app.services import bi_etl_service as svc
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 
 router = APIRouter(prefix="/bi/etl", tags=["BI ETL Connectors"])
 
@@ -61,14 +63,14 @@ def _llamar(f, *a, **kw):
 
 
 @router.get("/connectors", summary="Conectores ETL, su estado y la ficha de la fuente REST genérica")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def list_connectors(request: Request, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     items = svc.listar(db, _org(current_user))
     return APIResponse.ok(data={"connectors": items, "count": len(items), "generico": _etl.ficha(_etl.TIPO_GENERICO)})
 
 
 @router.get("/connectors/{connector_id}", summary="Detalle de un conector ETL")
-@limiter.limit("60/minute")
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
 def get_connector_detail(request: Request, connector_id: str, db: Session = Depends(get_db),
                          current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     org = _org(current_user)
@@ -77,7 +79,7 @@ def get_connector_detail(request: Request, connector_id: str, db: Session = Depe
 
 
 @router.patch("/connectors/{connector_id}", summary="Activar un conector y darle entidad y credenciales")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA)
 def configure_connector(request: Request, connector_id: str, body: ConfigIn, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     return APIResponse.ok(data=_llamar(svc.configurar, db, _org(current_user), connector_id,
@@ -86,29 +88,29 @@ def configure_connector(request: Request, connector_id: str, body: ConfigIn, db:
 
 
 @router.post("/connectors/{connector_id}/test", summary="Probar un conector sin guardar nada")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_PROCESO_PESADO)
 def test_connector(request: Request, connector_id: str, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     return APIResponse.ok(data=_llamar(svc.probar, db, _org(current_user), connector_id))
 
 
 @router.post("/connectors/{connector_id}/sync", summary="Sincronizar ahora")
-@limiter.limit("10/minute")
+@limiter.limit(settings.RATE_LIMIT_PROCESO_PESADO)
 def trigger_sync(request: Request, connector_id: str, db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     return APIResponse.ok(data=_llamar(svc.sincronizar, db, _org(current_user), connector_id))
 
 
 @router.get("/connectors/{connector_id}/log", summary="Historial de sincronizaciones")
-@limiter.limit("60/minute")
-def get_sync_log(request: Request, connector_id: str, limit: int = Query(20, ge=1, le=100),
+@limiter.limit(settings.RATE_LIMIT_LECTURA)
+def get_sync_log(request: Request, connector_id: str, limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),
                  db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     entries = _llamar(svc.registro, db, _org(current_user), connector_id, limit)
     return APIResponse.ok(data={"connector_id": connector_id, "entries": entries, "count": len(entries)})
 
 
 @router.get("/data/{connector_id}", summary="Lo último que trajo un conector")
-@limiter.limit("30/minute")
+@limiter.limit(settings.RATE_LIMIT_CONSULTA)
 def get_synced_data(request: Request, connector_id: str, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     return APIResponse.ok(data={"connector_id": connector_id,
@@ -116,7 +118,7 @@ def get_synced_data(request: Request, connector_id: str, db: Session = Depends(g
 
 
 @router.post("/sources", summary="Dar de alta una fuente REST genérica")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def create_source(request: Request, body: FuenteIn, db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     return APIResponse.ok(data=_llamar(svc.crear_fuente, db, _org(current_user), body.nombre, body.config,
@@ -124,7 +126,7 @@ def create_source(request: Request, body: FuenteIn, db: Session = Depends(get_db
 
 
 @router.delete("/sources/{connector_id}", summary="Quitar una fuente REST")
-@limiter.limit("20/minute")
+@limiter.limit(settings.RATE_LIMIT_ESCRITURA_SENSIBLE)
 def delete_source(request: Request, connector_id: str, db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     _llamar(svc.borrar_fuente, db, _org(current_user), connector_id, actor_id=current_user.id)

@@ -11,6 +11,7 @@ import { menuPorDefectoApi } from '../services/api'
 import { STALE_5_MIN_MS } from '../constants/timings'
 import useUserPreferences from './useUserPreferences'
 import { menuEfectivo, normalizarPreferencia, type PreferenciaDeMenu } from '../permisos/menuPersonal'
+import { registrarYNulo } from '../utils/registrarFallo'
 
 export interface MenuPersonal {
   /** La que se aplica (personal → rol → null = orden del código). */
@@ -27,7 +28,8 @@ export function useMenuPersonal(): MenuPersonal {
   const { prefs, save } = useUserPreferences()
   const { data: delRol = null } = useQuery<PreferenciaDeMenu | null>({
     queryKey: ['menu-default-mine', user?.id],
-    queryFn: () => menuPorDefectoApi.mio().then(r => normalizarPreferencia(r.data)).catch(() => null),
+    // Sin el menú por defecto del rol se usa el de la aplicación; el fallo queda en la consola.
+    queryFn: () => menuPorDefectoApi.mio().then(r => normalizarPreferencia(r.data)).catch(registrarYNulo('menú por defecto del rol')),
     enabled: !!user?.id,
     staleTime: STALE_5_MIN_MS,
     retry: false,

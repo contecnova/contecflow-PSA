@@ -23,26 +23,24 @@ from sqlalchemy import and_, false, select
 
 from app.services.conocimiento.fuentes import _texto
 from app.services.conocimiento.fuentes._base import EN_PAPELERA
+from app.db.session import sin_filtro_de_tenant
+from app.models.cuaderno import Notebook, NotebookPage, NotebookPage as P
+from app.services.cuaderno.acceso import filtro_paginas_legibles
 
 FUENTE = "cuaderno"
 CLASIFICACION = "interno"
 
 
 def _pagina(db, org, page_id):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.cuaderno import NotebookPage
     with sin_filtro_de_tenant(db):
         return db.query(NotebookPage).filter(NotebookPage.id == page_id, NotebookPage.organization_id == org).first()
 
 
 def _cuadernos_en_indice():
-    from app.models.cuaderno import Notebook
     return select(Notebook.id).where(Notebook.en_indice.is_(True), Notebook.deleted_at.is_(None))
 
 
 def cargar(db, org, page_id):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.cuaderno import Notebook
     p = _pagina(db, org, page_id)
     if p is None:
         return None
@@ -56,8 +54,6 @@ def cargar(db, org, page_id):
 
 
 def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
-    from app.models.cuaderno import NotebookPage as P
-    from app.services.cuaderno.acceso import filtro_paginas_legibles
     union = and_(F.fuente == FUENTE, F.fuente_id == P.id, P.organization_id == F.organization_id)
     if user is None:
         return P, union, false()
@@ -74,20 +70,17 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 
 def pendientes(db, org, limite: int) -> list[str]:
-    from app.models.cuaderno import NotebookPage as P
     return _texto.pendientes_por_fecha(db, org, FUENTE, P, [P.deleted_at.is_(None),
                                                             P.notebook_id.in_(_cuadernos_en_indice())], limite)
 
 
 def todos(db, org) -> list[str]:
-    from app.models.cuaderno import NotebookPage as P
     return [i for (i,) in db.query(P.id).filter(P.organization_id == org, P.deleted_at.is_(None),
                                                 P.notebook_id.in_(_cuadernos_en_indice()))]
 
 
 def del_cuaderno(db, org, notebook_id: str) -> list[str]:
     """Todas las páginas de un cuaderno (para indexarlas o retirarlas al cambiar el ajuste)."""
-    from app.models.cuaderno import NotebookPage as P
     return [i for (i,) in db.query(P.id).filter(P.organization_id == org, P.notebook_id == notebook_id)]
 
 

@@ -23,6 +23,11 @@ from typing import Iterable, Optional
 from sqlalchemy.orm import Session
 
 from app.models.ip_de_accesos_externos import IpDeAccesoExterno
+from app.core.constantes import MAX_EXPORTACION_POR_PETICION
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.db.cadena_auditoria import _secretos, claves_del_llavero
+from app.services.settings_service.runtime import get_runtime_int
+from sqlalchemy import or_
 
 #: Días por defecto (ISO 27001 A.8.15: registros de acceso conservados un año para investigar incidentes;
 #: el ajuste admite de 30 a 3650).
@@ -33,7 +38,6 @@ TIPO_DE_BLOQUEO = "ip_de_accesos_externos"
 def _claves() -> list[bytes]:
     """La clave actual y las anteriores: las del llavero de auditoría (PENDIENTE 21) y después las derivadas de
     `SECRET_KEY` y sus anteriores, como hasta ahora (lo ya guardado sigue casando)."""
-    from app.db.cadena_auditoria import _secretos, claves_del_llavero
     return ([hmac.new(k, b"contecflow/ip-de-accesos-externos/v2", hashlib.sha256).digest() for k in claves_del_llavero()]
             + [hmac.new(s.encode(), b"contecflow/ip-de-accesos-externos/v1", hashlib.sha256).digest()
                for s in _secretos()])
@@ -92,11 +96,10 @@ def copia(db: Session, org: str, prefijos: list[str]) -> list[dict]:
     """Copia RGPD: las IP guardadas de unas claves de externo."""
     if not prefijos:
         return []
-    from sqlalchemy import or_
     filas = (db.query(IpDeAccesoExterno)
              .filter(IpDeAccesoExterno.organization_id == org,
                      or_(*[empieza_por(IpDeAccesoExterno.externo, p) for p in prefijos]))
-             .order_by(IpDeAccesoExterno.created_at.desc()).limit(5000).all())
+             .order_by(IpDeAccesoExterno.created_at.desc()).limit(MAX_EXPORTACION_POR_PETICION).all())
     return [{"origen": f.origen, "acceso_id": f.acceso_id, "ip": f.ip,
              "en": f.created_at.isoformat() if f.created_at else None} for f in filas]
 
@@ -105,8 +108,6 @@ def suprimir(db: Session, org: str, prefijos: list[str]) -> dict:
     """Supresión RGPD: borra las IP de unas claves de externo salvo las que caen en un bloqueo legal. No confirma."""
     if not prefijos:
         return {"borradas": 0, "held": 0}
-    from sqlalchemy import or_
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     bloqueos = bloqueos_activos(db, org)
     base = db.query(IpDeAccesoExterno).filter(IpDeAccesoExterno.organization_id == org,
                                               or_(*[empieza_por(IpDeAccesoExterno.externo, p) for p in prefijos]))
@@ -117,14 +118,12 @@ def suprimir(db: Session, org: str, prefijos: list[str]) -> dict:
 
 
 def dias_de_retencion(db: Session, org: Optional[str]) -> int:
-    from app.services.settings_service.runtime import get_runtime_int
     dias = get_runtime_int(db, "EXTERNAL_ACCESS_IP_RETENTION_DAYS", org, default=DIAS_POR_DEFECTO) or DIAS_POR_DEFECTO
     return min(max(int(dias), 30), 3650)
 
 
 def purgar_vencidas(db: Session, org: str) -> int:
     """Borra las IP de la empresa con más días que su plazo, salvo bloqueo legal. No confirma."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     limite = datetime.now(timezone.utc) - timedelta(days=dias_de_retencion(db, org))
     bloqueos = bloqueos_activos(db, org)
     borradas = (db.query(IpDeAccesoExterno)

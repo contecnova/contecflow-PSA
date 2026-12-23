@@ -18,6 +18,10 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Iterable, Sequence
 
 from sqlalchemy import insert, select, String
+import importlib
+from app.db.contexto_de_tenant import con_empresa
+from app.db.seed_parts._sesion import SLUG_DEMO
+from app.models.mfa import Organization
 
 #: Semilla fija: dos siembras el mismo día producen los mismos datos.
 SEMILLA = 20161213
@@ -87,8 +91,6 @@ class Contexto:
 
     # ── Base ya sembrada por `app.db.seed` ────────────────────────────────────
     def _cargar_base(self, db) -> None:
-        from app.db.seed_parts._sesion import SLUG_DEMO
-        from app.models.mfa import Organization
 
         orgs = db.execute(select(Organization.id, Organization.slug).order_by(Organization.slug)).all()
         self.orgs = [o.id for o in orgs]
@@ -102,7 +104,6 @@ class Contexto:
             "proyectos": ("app.models.project", "Project"),
             "departamentos": ("app.models.settings", "Department"),
         }
-        import importlib
         for clave, (modulo, clase) in precarga.items():
             modelo = getattr(importlib.import_module(modulo), clase)
             consulta = select(modelo.id)
@@ -198,7 +199,6 @@ class Contexto:
         """
         if not filas:
             return []
-        from app.db.contexto_de_tenant import con_empresa
 
         tabla = modelo.__table__ if hasattr(modelo, "__table__") else modelo
         col_org = "organization_id" if "organization_id" in tabla.c else ("org_id" if "org_id" in tabla.c else None)

@@ -25,6 +25,12 @@ from datetime import time
 from sqlalchemy.orm import Session
 
 from app.models.ausencias import Turno
+from app.models.billing_reports import ApprovalStep, ApprovalWorkflow
+from app.models.politicas import Politica
+from app.services.ausencias import turnos
+from app.services.formato_regional import idioma_en_curso
+from app.services.politicas import servicio
+from app.services.textos_de_salida import texto
 
 #: (clave del nombre en el catálogo, inicio, fin, color, orden) de cada turno.
 TURNOS = (("turno_manana", "06:00", "14:00", "#f5b83d", 10), ("turno_tarde", "14:00", "22:00", "#4f8cff", 20),
@@ -33,7 +39,6 @@ _IDIOMAS = ("es", "en", "zh")
 
 
 def _t(clave: str, idioma: str) -> str:
-    from app.services.textos_de_salida import texto
     return texto(f"ejemplo.ausencias.{clave}", idioma)
 
 
@@ -43,6 +48,7 @@ def _en_todos(clave: str) -> set[str]:
 
 
 def _idioma(db: Session, usuario) -> str:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, org_id=getattr(usuario, "organization_id", None))
 
@@ -50,7 +56,6 @@ def _idioma(db: Session, usuario) -> str:
 def politica_de_ejemplo(idioma: str | None = None) -> dict:
     """El documento de la política (formato de `politicas.servicio.crear`), en `idioma` (sin él, el de la petición
     y si no hay, el de la instalación: PENDIENTE 64)."""
-    from app.services.formato_regional import idioma_en_curso
     idioma = idioma_en_curso(idioma)
     return {
         "dominio": "ausencias", "nombre": _t("politica", idioma), "prioridad": 200, "activa": True,
@@ -72,10 +77,6 @@ def politica_de_ejemplo(idioma: str | None = None) -> dict:
 
 
 def cargar(db: Session, usuario) -> dict:
-    from app.models.billing_reports import ApprovalStep, ApprovalWorkflow
-    from app.models.politicas import Politica
-    from app.services.ausencias import turnos
-    from app.services.politicas import servicio
     org = usuario.organization_id
     idioma = _idioma(db, usuario)
     creados = {"turnos": [], "flujo": None, "politica": None}

@@ -18,6 +18,12 @@ from app.services.documentos.adjuntos import Campo, Vista
 from app.services.client_portal_service.serializacion import doc_out
 from app.services.client_portal_service.autenticacion import logger
 from app.core.codigos_de_error import ErrorConCodigo
+import base64
+import hashlib
+import os
+from app.core.codigos_de_error import error
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.models.documents import Document
 
 
 # ── Documents ─────────────────────────────────────────────────────────────────
@@ -49,7 +55,6 @@ class DocumentoDelPortal(Vista):
 
 def documentos_de_proyectos(db: Session, project_ids) -> list:
     """Los documentos del portal de esos proyectos, del más nuevo al más antiguo."""
-    from app.models.documents import Document
     ids = [p for p in (project_ids or []) if p]
     if not ids:
         return []
@@ -85,7 +90,8 @@ def get_all_documents(project_id: str, db: Session) -> list:
 
 def upload_document(payload, project_id: str, current_user, db: Session) -> dict:
 
-    from app.core.codigos_de_error import error
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.conocimiento.eventos import fuente_cambiada
     proyecto = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
     if proyecto is None:
         raise error(404, "no_encontrado", que="proyecto")
@@ -99,7 +105,6 @@ def upload_document(payload, project_id: str, current_user, db: Session) -> dict
                    "firmado": False, "firmado_en": None, "firmante": None, "cargo_del_firmante": None,
                    "ip_de_firma": None, "pdf_firmado": None, "huella_del_pdf_firmado": None}))
     # Gestor documental F5 (docs/DOCUMENTOS.md §27.1): entra en el índice del portal tras confirmar.
-    from app.services.conocimiento.eventos import fuente_cambiada
     fuente_cambiada(db, "portal_documento", doc.id, getattr(doc, "organization_id", None))
     db.commit()
     db.refresh(doc.doc)
@@ -110,9 +115,10 @@ def editar_documento(doc_id: str, cambios: dict, current_user, db: Session) -> d
     """Corrige un documento publicado o lo retira del portal (`is_visible_to_client=False`, reversible).
 
     Lo que el cliente ya firmó es evidencia: no se cambia ni se retira."""
-    from app.core.codigos_de_error import error
-    from app.services.audit import audit_log
+    # import tardío: los tests sustituyen `audit_log`
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.conocimiento.eventos import fuente_cambiada
+    from app.services.audit import audit_log  # import tardío: ídem
     doc = documento_del_portal(db, doc_id)
     if doc is None:
         raise error(404, "no_encontrado", que="documento")
@@ -214,13 +220,14 @@ def sign_document(doc_id: str, signer_name: str, signer_email: str, signer_job_t
     # La marca del tenant en el certificado de firma: es lo que recibe el
     # cliente al firmar. Auditoria 2026-08, hallazgo 32. Se resuelve aqui, donde
     # hay `db`, y se pasa hecha: el ayudante no necesita dependencia de base.
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import PALETA_POR_DEFECTO, marca_de_organizacion
     marca = marca_de_organizacion(
         db, getattr(doc, "organization_id", None), base=PALETA_POR_DEFECTO,
     )
     # 18-11-2026: el certificado en el idioma del cliente que firma, con el
     # nombre de la empresa y la hora en su zona horaria.
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida, zona_horaria
     org_doc = getattr(doc, "organization_id", None)
     regional = {
@@ -240,8 +247,6 @@ def sign_document(doc_id: str, signer_name: str, signer_email: str, signer_job_t
         db.rollback()
         raise ErrorConCodigo("firma_sin_certificado")
     _apply_signature_metadata(doc, signer_name, signer_job_title, ip, now)
-    import base64
-    import hashlib
     huella = hashlib.sha256(base64.b64decode(pdf_b64)).hexdigest()
     doc.signed_pdf_sha256 = huella   # migración 196 (A17): la huella en su columna
     try:
@@ -258,7 +263,6 @@ def sign_document(doc_id: str, signer_name: str, signer_email: str, signer_job_t
 
 
 def download_signed_pdf(doc_id: str, current_client, db: Session) -> bytes:
-    import os
 
     _acc = current_client.get_project_ids()
     if not _acc:
@@ -276,7 +280,6 @@ def download_signed_pdf(doc_id: str, current_client, db: Session) -> bytes:
         contenido = f.read()
     # Migración 196 (A17): si el fichero no es el que se firmó, no se entrega.
     if doc.signed_pdf_sha256:
-        import hashlib
         if hashlib.sha256(contenido).hexdigest() != doc.signed_pdf_sha256:
             logger.error("PDF firmado %s alterado: su huella no coincide con la guardada", doc.id)
             raise ErrorConCodigo("pdf_firma_no_disponible")

@@ -9,6 +9,7 @@ from app.core.responses import APIResponse, APIListResponse
 from app.services import marketplace_service
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.services.conectores_marketplace import sincronizacion
 
 router = APIRouter()
 
@@ -87,7 +88,6 @@ def instance_config(
     db: Session = Depends(get_db),
     user=Depends(requiere_capacidad("integraciones.administrar")),
 ):
-    from app.services.conectores_marketplace import sincronizacion
     enforce_abac(db, user, "integration_instance", instance_id, action="read")
     return APIResponse.ok(data=sincronizacion.config_publica(db, instance_id, org_id))
 
@@ -99,7 +99,6 @@ def save_instance_config(
     db: Session = Depends(get_db),
     user=Depends(requiere_capacidad("integraciones.administrar")),
 ):
-    from app.services.conectores_marketplace import sincronizacion
     enforce_abac(db, user, "integration_instance", instance_id, action="update")
     valores = payload.get("config") if isinstance(payload.get("config"), dict) else {}
     return APIResponse.ok(data=sincronizacion.guardar_config(db, user, instance_id, valores))
@@ -112,7 +111,6 @@ def test_instance(
     db: Session = Depends(get_db),
     user=Depends(requiere_capacidad("integraciones.administrar")),
 ):
-    from app.services.conectores_marketplace import sincronizacion
     enforce_abac(db, user, "integration_instance", instance_id, action="read")
     return APIResponse.ok(data=sincronizacion.probar(db, instance_id, org_id, usuario=user))
 
@@ -125,8 +123,8 @@ def sync_instance(
     user=Depends(requiere_capacidad("integraciones.administrar")),
 ):
     """Con cola: 202 `{status: "queued"}` y el resultado en el estado de la instalación."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
-    from app.services.conectores_marketplace import sincronizacion
     enforce_abac(db, user, "integration_instance", instance_id, action="update")
     sincronizacion.instancia(db, instance_id, org_id)     # 404 en la petición, no en el worker
     resultado = encolar(sincronizacion.sincronizar, instance_id=instance_id, org_id=org_id,
@@ -146,7 +144,6 @@ def instance_records(
     db: Session = Depends(get_db),
     user=Depends(requiere_capacidad("integraciones.administrar")),
 ):
-    from app.services.conectores_marketplace import sincronizacion
     enforce_abac(db, user, "integration_instance", instance_id, action="read")
     return APIResponse.ok(data=sincronizacion.registros(db, instance_id, org_id, entidad=entidad, limite=limit,
                                                         desplazamiento=offset))

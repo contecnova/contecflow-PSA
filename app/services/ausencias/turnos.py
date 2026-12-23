@@ -32,6 +32,12 @@ from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.ausencias import AsignacionDeTurno, MiembroDePatron, PatronDeTurnos, Turno
 from app.services.horario import tramos as tr
+from app.core.memo_de_lectura import ambito, memo
+from app.models.advanced_config import Office
+from app.models.resources import Absence, AbsenceStatus
+from app.models.settings import Holiday
+from app.models.user import User
+from app.services.textos_de_salida import texto
 
 MAX_DIAS_DE_CUADRANTE = 120
 MAX_CICLO = 366
@@ -113,7 +119,6 @@ def turno_dict(t: Turno) -> dict:
 
 
 def turnos(db: Session, *, incluir_inactivos: bool = False) -> list[Turno]:
-    from app.core.memo_de_lectura import memo
 
     def cargar():
         q = db.query(Turno)
@@ -149,7 +154,6 @@ def _tramos_del_turno(datos: dict) -> tuple:
 
 
 def guardar_turno(db: Session, usuario, datos: dict, turno_id: Optional[str] = None) -> dict:
-    from app.models.advanced_config import Office
     t = turno(db, turno_id) if turno_id else Turno(id=str(uuid.uuid4()), organization_id=_org(db, usuario))
     nombre = (datos.get("nombre") or "").strip()
     if not nombre:
@@ -186,7 +190,6 @@ def guardar_turno(db: Session, usuario, datos: dict, turno_id: Optional[str] = N
 
 def borrar_turno(db: Session, usuario, turno_id: str) -> dict:
     """En uso (cuadrante, rotación o ausencia) se desactiva; si no, se borra."""
-    from app.models.resources import Absence
     t = turno(db, turno_id)
     en_rotacion = any(t.id in (_json(p.ciclo, []) or []) for p in db.query(PatronDeTurnos).all())
     en_uso = en_rotacion or db.query(AsignacionDeTurno.id).filter(AsignacionDeTurno.turno_id == t.id).first() \
@@ -204,8 +207,6 @@ def borrar_turno(db: Session, usuario, turno_id: str) -> dict:
 # ── Festivos ─────────────────────────────────────────────────────────────────
 
 def festivos(db: Session, desde: date, hasta: date) -> list:
-    from app.core.memo_de_lectura import ambito, memo
-    from app.models.settings import Holiday
 
     def cargar(d0: date, d1: date):
         return db.query(Holiday).filter(Holiday.date >= d0, Holiday.date <= d1).all()
@@ -225,18 +226,13 @@ def _festivo_para(festivos_del_dia: list, pais_de_oficina: Optional[str]) -> boo
     return False
 
 
-def _paises_de_oficinas(db: Session) -> dict:
-    from app.models.advanced_config import Office
-    return {o.id: (o.country or o.name or "") for o in db.query(Office).all()}
-
-
 def _oficinas(db: Session) -> dict:
-    from app.models.advanced_config import Office
     return {o.id: o for o in db.query(Office).all()}
 
 
 def _festivo_de_sede(festivos_del_dia: list, oficina) -> bool:
     """Festivo de la empresa, de esa sede o de su país/ciudad (rev. 180)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.horario.efectivo import _festivo
     return _festivo(festivos_del_dia, oficina) is not None
 
@@ -283,7 +279,6 @@ def _solapan(a_desde, a_hasta, b_desde, b_hasta) -> bool:
 
 def _validar_miembros(db: Session, miembros: list[dict]) -> None:
     """Cada miembro existe y no sale antes de entrar."""
-    from app.models.user import User
     for m in miembros:
         if db.query(User.id).filter(User.id == m.get("user_id")).first() is None:
             raise error_con_codigo(422, "rotacion_persona_inexistente")
@@ -299,7 +294,6 @@ def _sin_solapes_con_otras_rotaciones(db: Session, p: PatronDeTurnos, miembros: 
         d0, d1 = _fecha(m.get("desde"), "desde"), _fecha(m["hasta"], "hasta") if m.get("hasta") else None
         for o in otros:
             if o.user_id == m["user_id"] and _solapan(d0, d1, o.desde, o.hasta):
-                from app.services.textos_de_salida import texto
                 raise ErrorDeDominio(422, {"message": texto("aus.rotacion_solapada"),
                                            "errors": [f"user:{m['user_id']}"]})
 
@@ -344,7 +338,6 @@ def asignar(db: Session, usuario, cambios: list[dict]) -> int:
     """Fija (o quita, `quitar: true`) el turno de personas en días: la pantalla
     manda los cambios al soltar o al pulsar en el cuadrante. `turno_id` vacío =
     libre ese día."""
-    from app.models.user import User
     validos = {t.id for t in turnos(db, incluir_inactivos=True)}
     hechos = 0
     for c in cambios:
@@ -412,7 +405,6 @@ def _del_ambito(db: Session, nombre: str, ids: Optional[set], desde: date, hasta
     """PENDIENTE 79: dentro de un ámbito de lectura (`memo_de_lectura.leyendo`) que cubre el rango, las filas de
     todo el ámbito una vez (de sus personas o, si las pedidas no son suyas, de esas mismas) y `es_mia` filtra las de
     esta llamada; fuera, `cargar(ids, desde, hasta)` como siempre."""
-    from app.core.memo_de_lectura import ambito, memo
     amb = ambito(db, None, desde, hasta)
     if amb is None:
         return cargar(ids, desde, hasta)
@@ -431,7 +423,6 @@ def _festivos_por_dia(db: Session, desde: date, hasta: date) -> dict:
 
 def _sedes_de(db: Session, ids: Optional[set]) -> dict:
     """{user_id: office_id} de esas personas (o de todas)."""
-    from app.models.user import User
     q = db.query(User.id, User.office_id)
     if ids is not None:
         q = q.filter(User.id.in_(ids))
@@ -477,7 +468,6 @@ def efectivo(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[
 
 
 def _ambito_de(db: Session, user_id: str) -> bool:
-    from app.core.memo_de_lectura import ambito
     return ambito(db, [user_id]) is not None
 
 
@@ -491,6 +481,7 @@ def dias_que_cuentan(db: Session, user_id: str, inicio: date, fin: date, turno_i
     (con su horario). Cada día lleva `tramos` (horario teórico), `horas` (las
     del horario menos la pausa) y `pausa_minutos`.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.horario import efectivo as hor
     plan = hor.horario(db, user_id, inicio, fin, estados_ausencia=None)
     todos = {t.id: t for t in turnos(db, incluir_inactivos=True)}
@@ -502,7 +493,6 @@ def dias_que_cuentan(db: Session, user_id: str, inicio: date, fin: date, turno_i
         for h in festivos(db, inicio, fin):
             por_dia.setdefault(h.date, []).append(h)
         oficinas = _oficinas(db)
-    from app.models.user import User
     if _ambito_de(db, user_id) and (u := hor.personas(db, [user_id]).get(user_id)) is not None:
         sede = u.office_id  # PENDIENTE 79: la persona ya leída en el ámbito (antes, una consulta por petición)
     else:
@@ -533,7 +523,6 @@ def dias_que_cuentan(db: Session, user_id: str, inicio: date, fin: date, turno_i
 def cuadrante(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = None,
               departamento: Optional[str] = None, user_ids: Optional[list[str]] = None) -> dict:
     """El cuadrante para la pantalla: personas, días, celda por persona y día, festivos."""
-    from app.models.user import User
     _rango(desde, hasta)
     q = db.query(User).filter(User.is_active.is_(True))
     if equipo:
@@ -558,7 +547,6 @@ def cuadrante(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = 
 def _estados_de_ausencias(db: Session, user_ids: list, desde: date, hasta: date) -> tuple[dict, dict]:
     """({(user_id, fecha): estado} de las ausencias de día completo, gana `approved`;
     {(user_id, fecha): {estados}} de las ausencias por horas)."""
-    from app.models.resources import Absence, AbsenceStatus
     ausencias = db.query(Absence.user_id, Absence.start_date, Absence.end_date, Absence.status, Absence.start_time).filter(
         Absence.is_active.is_(True), Absence.user_id.in_(user_ids), Absence.start_date <= hasta,
         Absence.end_date >= desde,
@@ -609,7 +597,6 @@ def cobertura(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = 
     en espera y disponibles. `simular` = {"user_id", "dias": [{fecha, turno}]}
     resta además esa ausencia (la vista previa y el impacto para quien aprueba).
     """
-    from app.models.user import User
     _rango(desde, hasta)
     lista = [t for t in turnos(db) if (not equipo or not t.equipo or t.equipo == equipo)
              and (not departamento or not t.departamento or t.departamento == departamento)]

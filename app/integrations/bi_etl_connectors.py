@@ -20,15 +20,17 @@ import logging
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.codigos_de_error import ErrorConCodigo
 from app.core.config import settings
 from app.core.network import assert_safe_outbound_url
 from app.core.outbound_url import cliente_httpx  # auditoria 2026-11: redirecciones e IP final
 from app.models.settings import AppSetting
+from app.core.resumen_de_error import resumen_de_error
+import importlib.util
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +69,9 @@ def _plazo(timeout: Optional[float]) -> float:
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _store_key(connector: str, organization_id: Optional[str]) -> str:
@@ -200,7 +204,6 @@ class BaseConnector(ABC):
         """El ``pip install`` que falta, o ``None`` si se puede usar."""
         if not self.requiere:
             return None
-        import importlib.util
         try:
             encontrado = importlib.util.find_spec(self.requiere[0]) is not None
         except (ImportError, ValueError):
@@ -219,7 +222,7 @@ class BaseConnector(ABC):
         inyección en la consulta del proveedor.
         """
         if entity not in self.entidades:
-            raise ValueError(f"Entidad «{entity}» no soportada por {self.name}: {', '.join(self.entidades)}")
+            raise ErrorConCodigo("etl_entidad_no_soportada", entidad=entity, conector=self.name, admitidas=", ".join(self.entidades))
         return entity
 
     def probar(self, config: Dict[str, Any]) -> int:
@@ -293,7 +296,7 @@ class BaseConnector(ABC):
                 "ok": False,
                 "connector": self.name,
                 "records_ingested": 0,
-                "error": str(exc)[:500],
+                **resumen_de_error(exc, codigo="servicio_externo_fallido", servicio=self.name),
                 "started_at": started_at,
                 "finished_at": _iso_now(),
             }
@@ -369,7 +372,7 @@ class HubSpotConnector(BaseConnector):
         if entity == "contacts":
             resp = client.crm.contacts.basic_api.get_page(limit=_tam(), properties=["firstname", "lastname", "email", "company"])
             return [r.to_dict() for r in (resp.results or [])]
-        raise ValueError(f"Entidad no soportada: {entity}")
+        raise ErrorConCodigo("etl_entidad_no_soportada", entidad=entity, conector=self.name, admitidas=", ".join(self.entidades))
 
 
 # ── Jira connector ─────────────────────────────────────────────────────────────
@@ -456,7 +459,7 @@ class StripeConnector(BaseConnector):
                 }
                 for ch in (resp.data or [])
             ]
-        raise ValueError(f"Entidad no soportada: {entity}")
+        raise ErrorConCodigo("etl_entidad_no_soportada", entidad=entity, conector=self.name, admitidas=", ".join(self.entidades))
 
 
 # ── Xero connector ─────────────────────────────────────────────────────────────
@@ -520,7 +523,7 @@ class XeroConnector(BaseConnector):
                 }
                 for c in (resp.contacts or [])
             ]
-        raise ValueError(f"Entidad no soportada: {entity}")
+        raise ErrorConCodigo("etl_entidad_no_soportada", entidad=entity, conector=self.name, admitidas=", ".join(self.entidades))
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -981,7 +984,7 @@ class WebhookPluginConnector(BaseConnector):
     def extract(self, client: Any, entity: str = "default", filters: Optional[Dict] = None) -> List[Dict]:
         url = client.get("endpoint_url", "")
         if not url:
-            raise ValueError("Falta endpoint_url")
+            raise ErrorConCodigo("etl_falta_url")
         method = (client.get("method") or "GET").upper()
         headers = dict(client.get("headers") or {})
         if client.get("header_name") and client.get("header_value"):
@@ -1000,7 +1003,7 @@ class WebhookPluginConnector(BaseConnector):
             if data_path:
                 for segment in data_path.split("."):
                     if not isinstance(result, dict) or segment not in result:
-                        raise ValueError(f"data_path «{data_path}»: no hay «{segment}» en la respuesta")
+                        raise ErrorConCodigo("etl_ruta_de_datos_sin_campo", ruta=data_path, campo=segment)
                     result = result[segment]
 
             return result if isinstance(result, list) else [result]
@@ -1072,7 +1075,7 @@ SUPPORTED_CONNECTORS = list(_REGISTRY)
 def get_connector(name: str) -> BaseConnector:
     """Return connector instance by name; raises ValueError if unsupported."""
     if name not in _REGISTRY:
-        raise ValueError(f"Unsupported connector: {name!r}")
+        raise ErrorConCodigo("etl_conector_desconocido", conector=name)
     return _REGISTRY[name]
 
 

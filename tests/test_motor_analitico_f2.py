@@ -23,7 +23,10 @@ import pytest
 
 from app.core.errores import ErrorDeDominio
 from tests.conftest import auth
-from tests.test_motor_analitico_f1 import ORG_A, ORG_B, _clave, _usuario, motor  # noqa: F401  (fixture)
+from tests import test_motor_analitico_f1 as _f1
+from tests.test_motor_analitico_f1 import ORG_A, ORG_B, _clave, _usuario  # noqa: F401
+
+motor = _f1.motor   # fixture: asignada (no importada) para que pytest la vea sin que ruff marque cada parámetro
 
 RAIZ = Path(__file__).resolve().parents[1]
 pytest.importorskip("sqlglot")
@@ -85,6 +88,20 @@ def _certificar(db, org=ORG_A, clave="horas_imputadas"):
         m = db.query(AnaliticaMetrica).filter(AnaliticaMetrica.organization_id == org,
                                               AnaliticaMetrica.clave == clave).first()
         m.estado = "certificada"
+        db.commit()
+
+
+def _a_borrador(db, org=ORG_A, *claves):
+    """PENDIENTE 102: las de serie nacen certificadas por el producto; deja en borrador las indicadas
+    (todas si no se indica ninguna) para probar el camino sin métricas certificadas."""
+    from app.db.contexto_de_tenant import con_empresa
+    from app.models.analitica import AnaliticaMetrica
+    with con_empresa(db, org):
+        q = db.query(AnaliticaMetrica).filter(AnaliticaMetrica.organization_id == org)
+        if claves:
+            q = q.filter(AnaliticaMetrica.clave.in_(claves))
+        for m in q:
+            m.estado, m.certificada_por, m.certificada_en = "borrador", None, None
         db.commit()
 
 
@@ -294,7 +311,8 @@ def test_sql_libre_apagado_no_se_ofrece_y_se_audita_si_el_modelo_insiste(motor, 
 
 def test_metrica_sin_certificar_no_se_elige(motor, guion, ajustes_f2, monkeypatch):
     monkeypatch.setattr(ajustes_f2, "ANALITICA_REINTENTOS", 0)
-    g = guion(PLAN_METRICA)                     # horas_imputadas sigue en borrador
+    _a_borrador(motor)                          # PENDIENTE 102: sin ninguna certificada
+    g = guion(PLAN_METRICA)
     admin = _usuario(motor, "admin-test-id")
     with pytest.raises(ErrorDeDominio) as e:
         _preguntar(motor, admin)

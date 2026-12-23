@@ -35,10 +35,15 @@ def proveedores() -> list[ProveedorDeUso]:
 
 
 def _incluidos() -> None:
+    # import tardío: ciclo con app.services.alm_uso.proveedores.google
     from app.services.alm_uso.proveedores.google import GoogleWorkspace
+    # import tardío: ciclo con app.services.alm_uso.proveedores.internos
     from app.services.alm_uso.proveedores.internos import AccesoContecflow, AgenteInventario, SsoContecflow
+    # import tardío: ciclo con app.services.alm_uso.proveedores.jamf
     from app.services.alm_uso.proveedores.jamf import Jamf
+    # import tardío: ciclo con app.services.alm_uso.proveedores.microsoft
     from app.services.alm_uso.proveedores.microsoft import Intune, Microsoft365
+    # import tardío: ciclo con app.services.alm_uso.proveedores.okta
     from app.services.alm_uso.proveedores.okta import Okta
     for p in (Microsoft365(), Intune(), GoogleWorkspace(), Okta(), Jamf(), AccesoContecflow(), SsoContecflow(),
               AgenteInventario()):

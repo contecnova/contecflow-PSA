@@ -26,9 +26,12 @@ from app.core.codigos_de_error import error
 from app.db.precarga import precargar
 from app.models.certificaciones import CertComunicacion, CertIncidente, CertPrograma
 from app.services.certificaciones.comun import (
-    ahora, auditar, aware, config, elegir, fecha_hora, iso, json_de, nombre_de, org_de, propio, siguiente_codigo,
+    ahora, auditar, aware, config, elegir, fecha_hora, iso, nombre_de, org_de, propio, siguiente_codigo,
     usuario_de_la_empresa,
 )
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
+from app.services.textos_de_salida import texto
 
 ESTADOS = ("abierto", "alerta_enviada", "notificado", "informe_final", "cerrado", "descartado")
 TIPOS_COMUNICACION = ("alerta_temprana", "notificacion", "informe_intermedio", "informe_final", "otra")
@@ -70,7 +73,6 @@ def serializar(db: Session, inc: CertIncidente, detalle: bool = False, cfg=None)
     cfg = cfg or config(db, inc.organization_id)
     ticket = None
     if inc.ticket_id:
-        from app.models.service_desk.tickets import Ticket
         t = db.get(Ticket, inc.ticket_id)
         if t is not None:
             ticket = {"id": t.id, "number": t.number, "title": t.title}
@@ -95,8 +97,6 @@ def listar(db: Session, usuario, solo_abiertos: bool = False) -> list[dict]:
     if solo_abiertos:
         q = q.filter(CertIncidente.estado.notin_(("cerrado", "descartado")))
     filas = q.order_by(CertIncidente.detectado_en.desc()).all()
-    from app.models.service_desk.tickets import Ticket
-    from app.models.user import User
     en_sesion = (precargar(db, Ticket, (i.ticket_id for i in filas)),
                  precargar(db, User, (i.responsable_id for i in filas)))
     cfg = config(db, org)
@@ -108,7 +108,6 @@ def listar(db: Session, usuario, solo_abiertos: bool = False) -> list[dict]:
 def _ticket(db: Session, org: str, ref: Optional[str]):
     if not ref:
         return None
-    from app.models.service_desk.tickets import Ticket
     t = db.query(Ticket).filter(Ticket.organization_id == org, (Ticket.id == ref) | (Ticket.number == ref)).first()
     if t is None:
         raise error(422, "cert_campo_no_valido", campo="ticket")
@@ -195,7 +194,6 @@ def comunicar(db: Session, usuario, incidente_id: str, datos: dict) -> dict:
 
 def plantilla(db: Session, usuario, incidente_id: str, tipo: str, idioma: Optional[str] = None) -> dict:
     """Texto propuesto para la comunicación `tipo` a la autoridad, con los datos del incidente."""
-    from app.services.textos_de_salida import texto
     inc = propio(db, CertIncidente, incidente_id, usuario, "incidente_nis2")
     elegir(tipo, TIPOS_COMUNICACION, "tipo")
     if tipo == "otra":
@@ -210,6 +208,3 @@ def plantilla(db: Session, usuario, incidente_id: str, tipo: str, idioma: Option
     return {"tipo": tipo, "asunto": texto(f"cert.nis2.{tipo}.asunto", idioma, **params),
             "contenido": texto(f"cert.nis2.{tipo}.contenido", idioma, **params)}
 
-
-def avisos_enviados(inc: CertIncidente) -> dict:
-    return json_de(inc.avisos, {})

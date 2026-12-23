@@ -7,6 +7,7 @@ from app.models.project import Project
 from app.models.resources import ChangeRequest, Deliverable
 from app.models.sprints import Sprint
 from app.services.ai_chat.tool_execution.politica import por_proyecto_visible
+from app.services.contract_service import scope_contract_query
 
 
 def _get_milestones(tool_input, db, user, now, is_financial_role):
@@ -44,7 +45,6 @@ def _get_change_requests(tool_input, db, user, now, is_financial_role):
 
 def _get_contracts(tool_input, db, user, now, is_financial_role):
     # Segunda auditoría 2026-11: el alcance de `GET /contracts` (`scope_contract_query`).
-    from app.services.contract_service import scope_contract_query
     q = scope_contract_query(db.query(Contract), db, user)
     if tool_input.get("status"): q = q.filter(Contract.status == tool_input["status"])
     contracts = q.order_by(Contract.end_date.asc().nullslast()).limit(tool_input.get("limit", 20)).all()

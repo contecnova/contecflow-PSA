@@ -34,6 +34,8 @@ from app.services.service_desk.ai_auto_resolution_service import (
     validate_auto_resolution,
 )
 from app.core.codigos_de_error import error
+from app.core.resumen_de_error import resumen_de_error
+from app.db.contexto_de_tenant import fijar_contexto
 
 # El nombre del logger es el que tenia en el endpoint: no cambia donde se lee.
 _logger = logging.getLogger("sd_auto_resolution_endpoint")
@@ -50,6 +52,7 @@ def aplicar_auto_resolucion(db: Session, ticket: Ticket, current_user, force: bo
     # Auditoria 2026-11: era 0.65 fijo, distinto del 0.80 configurable del agente
     # autonomo: el mismo ticket se resolvia o no segun el camino. Ahora ambos usan
     # SD_AUTONOMY_RESOLVE_THRESHOLD de la organizacion; quien lo pide puede forzar.
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     umbral = get_runtime_float(db, "SD_AUTONOMY_RESOLVE_THRESHOLD", ticket.organization_id) or 0.80
     if analysis["confidence"] < umbral and not force:
@@ -59,6 +62,7 @@ def aplicar_auto_resolucion(db: Session, ticket: Ticket, current_user, force: bo
     # Apply resolution (23-11-2026, A-SD11: por la via central, con historial,
     # SLA, encuesta y auditoria; `analyze_ticket_for_resolution` puede haberlo
     # resuelto ya si la empresa tiene `auto_publish`).
+    # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
     from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
     ticket.resolution_text = analysis["suggestion"]
     ticket.root_cause = (analysis.get("root_cause", "") or "")[:255]
@@ -145,7 +149,7 @@ def registrar_fallo_del_trabajo(db, org, comenzado, exc) -> None:
         "completed_at": terminado.isoformat(),
         "duration_ms": int((terminado - comenzado).total_seconds() * 1000),
         "stats": None,
-        "error": str(exc)[:240],
+        **resumen_de_error(exc),
     }
     try:
         guardar_estado_del_trabajo(
@@ -199,7 +203,6 @@ def lanzar_trabajo(db: Session, org: str | None, limit: int, run_async: bool,
             # comportamiento y anade la capa implicita detras de la explicita,
             # que es justo lo que faltaba en los otros ocho sitios.
             # Auditoría 22-11-2026: sin empresa, contexto de sistema declarado.
-            from app.db.contexto_de_tenant import fijar_contexto
             fijar_contexto(session, org, "auto-resolución: pasada de todas las empresas")
             run_started = datetime.now(timezone.utc)
             try:
@@ -238,7 +241,7 @@ def lanzar_trabajo(db: Session, org: str | None, limit: int, run_async: bool,
                         "completed_at": run_finished.isoformat(),
                         "duration_ms": duration_ms,
                         "stats": None,
-                        "error": str(exc)[:240],
+                        **resumen_de_error(exc),
                     }
                     guardar_estado_del_trabajo(session, {
                             "running": False,

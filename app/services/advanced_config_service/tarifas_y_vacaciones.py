@@ -5,7 +5,9 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
+
+from app.core import timeutil
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
@@ -18,6 +20,8 @@ from app.models.resources import Absence, AbsenceStatus, AbsenceType
 from app.models.user import User as UserModel
 
 from app.services.advanced_config_service._comun import NotFoundError
+from app.core.codigos_de_error import error
+from app.services.settings_service.valores_de_negocio import maximo_de_dias_de_vacaciones
 
 
 # ── Vacation balances ─────────────────────────────────────────────────────────
@@ -25,7 +29,7 @@ from app.services.advanced_config_service._comun import NotFoundError
 def get_vacation_balances(year: Optional[int], db: Session) -> list:
 
     if not year:
-        year = datetime.now().year
+        year = timeutil.today().year   # PENDIENTE 114
     year_start = date(year, 1, 1)
     year_end = date(year + 1, 1, 1)
 
@@ -78,8 +82,6 @@ def update_vacation_balance(
     # 19-11-2026: el máximo era sólo el `max="60"` de la pantalla; ahora es el
     # ajuste de la empresa de la persona (`VACATION_MAX_DAYS_ENTITLED`) y lo
     # comprueba el servidor.
-    from app.core.codigos_de_error import error
-    from app.services.settings_service.valores_de_negocio import maximo_de_dias_de_vacaciones
     persona = db.get(UserModel, user_id)
     maximo = maximo_de_dias_de_vacaciones(db, registro=persona)
     if not (0 <= float(days_entitled) <= maximo):
@@ -100,6 +102,7 @@ def update_vacation_balance(
         db.flush()
     else:
         bal.days_entitled = days_entitled
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, actor, "UPDATE", "vacation_balance", bal.id,
               getattr(persona, "full_name", None) or user_id,

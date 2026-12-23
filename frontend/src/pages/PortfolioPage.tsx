@@ -151,7 +151,7 @@ function AddProjectModal({ portfolioId, existingIds, onClose, onAdded }: { portf
 
   const { data: allProjects = [] } = useQuery<ProjectItem[]>({
     queryKey: ['projects-for-portfolio'],
-    queryFn: () => projectsApi.list({}).then(r => r.data ?? []),
+    queryFn: () => projectsApi.opciones(),
   });
 
   const { mutate: addProject } = useMutation({

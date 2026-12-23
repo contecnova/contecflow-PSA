@@ -20,6 +20,13 @@ from app.core.codigos_de_error import error
 from app.models.fde import MODALIDADES
 from app.services.audit import audit_log
 from app.services.fde import comun
+from app.core.constantes import MAX_LISTA_SIN_PAGINAR
+from app.core.paginacion import avisar_si_tope
+from app.models.expenses import Expense
+from app.models.fde import EstanciaEnCliente as E
+from app.models.project import Project
+from app.models.resources import Absence
+from app.models.user import User
 
 
 def _ver(e, usuarios: dict, clientes: dict) -> dict:
@@ -30,7 +37,6 @@ def _ver(e, usuarios: dict, clientes: dict) -> dict:
 
 def listar(db, user, desde: Optional[date] = None, hasta: Optional[date] = None, client_id: Optional[str] = None,
            user_id: Optional[str] = None) -> list[dict]:
-    from app.models.fde import EstanciaEnCliente as E
     org = user.organization_id
     q = db.query(E).filter(E.organization_id == org)
     if not comun.puede_gestionar(db, user):
@@ -44,14 +50,13 @@ def listar(db, user, desde: Optional[date] = None, hasta: Optional[date] = None,
         q = q.filter(E.client_id == client_id)
     if user_id:
         q = q.filter(E.user_id == user_id)
-    filas = q.order_by(E.desde, E.codigo).limit(2000).all()
+    filas = avisar_si_tope(q.order_by(E.desde, E.codigo).limit(MAX_LISTA_SIN_PAGINAR).all(), MAX_LISTA_SIN_PAGINAR, "estancias.filas")
     usuarios = comun.nombres_de_usuarios(db, org, (e.user_id for e in filas))
     clientes = comun.nombres_de_clientes(db, org, (e.client_id for e in filas))
     return [_ver(e, usuarios, clientes) for e in filas]
 
 
 def _estancia(db, org: str, codigo: str):
-    from app.models.fde import EstanciaEnCliente as E
     e = db.query(E).filter(E.organization_id == org, E.codigo == comun.codigo_dado(codigo)).first()
     if e is None:
         raise error(404, "no_encontrado", que="estancia")
@@ -64,9 +69,6 @@ def _puede_editar(db, user, e) -> None:
 
 
 def ficha(db, user, codigo: str) -> dict:
-    from app.models.expenses import Expense
-    from app.models.project import Project
-    from app.models.resources import Absence
     org = user.organization_id
     e = _estancia(db, org, codigo)
     visibles = comun.clientes_visibles(db, user)
@@ -93,7 +95,6 @@ def ficha(db, user, codigo: str) -> dict:
 
 
 def _sin_solape(db, org: str, user_id: str, desde: date, hasta: date, salvo: Optional[str]) -> None:
-    from app.models.fde import EstanciaEnCliente as E
     q = db.query(E).filter(E.organization_id == org, E.user_id == user_id, E.desde <= hasta, E.hasta >= desde)
     if salvo:
         q = q.filter(E.id != salvo)
@@ -103,8 +104,6 @@ def _sin_solape(db, org: str, user_id: str, desde: date, hasta: date, salvo: Opt
 
 
 def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
-    from app.models.fde import EstanciaEnCliente as E
-    from app.models.user import User
     org = user.organization_id
     e = _estancia(db, org, codigo) if codigo else None
     if e is not None:

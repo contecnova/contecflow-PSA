@@ -32,6 +32,12 @@ from app.services import reserva_de_documentos as _reserva
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error as error_con_codigo
 from app.core.codigos_de_error import error_http
+import hashlib
+import json as _json
+from app.core.uploads import read_upload_within_limit_sync
+from app.db.session import publicar_empresa
+from app.services.documentos.permisos import mapa as _mapa
+from app.services.formato_regional import instruccion_de_idioma_para
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -44,6 +50,7 @@ _LECTOR = requiere_capacidad("documentos.ver")
 
 def _exigir_lector(db: Session, user: User) -> None:
     """Con sesión (sin token de módulo), el fichero de un documento también pide `documentos.ver`."""
+    # import tardío: los tests sustituyen `tiene`
     from app.core.capacidades import tiene
     if not tiene(db, user, "documentos.ver"):
         raise error_http(403, "sin_permiso", detail="Access denied")
@@ -147,7 +154,6 @@ def list_documents(
     current_user: User = Depends(_LECTOR),
 ):
     """List documents with optional filters and paginación obligatoria."""
-    from app.services.documentos.permisos import mapa as _mapa
     m = _mapa(db, current_user)   # uno para filtrar y serializar (PENDIENTE 60)
     docs_q, total = doc_svc.query_documents(db, current_user, category, tags, search, project_id, is_archived,
                                             carpeta_id=carpeta_id, tipo_id=tipo_id, clasificacion=clasificacion, m=m)
@@ -236,11 +242,11 @@ def upload_version(
     _reserva.exigir_libre(doc, current_user)
 
     # Check file size (convert MB to bytes)
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     org_id = getattr(current_user, "organization_id", None)
     _max_mb = get_runtime_int(db, "MAX_FILE_SIZE_MB", org_id) or settings.MAX_FILE_SIZE_MB
     max_file_size_bytes = _max_mb * 1024 * 1024
-    from app.core.uploads import read_upload_within_limit_sync
     content = read_upload_within_limit_sync(file, max_file_size_bytes)
     # content already holds the complete file bytes — no need to re-read
 
@@ -267,7 +273,6 @@ def upload_version(
         raise error_http(400, "almacenamiento_rechaza_archivo", detail=f"Archivo rechazado por el sistema de almacenamiento: {exc}")
 
     # Create version record (gestor documental F1: con su huella SHA-256 y su estado)
-    import hashlib
     try:
         version = doc_svc.create_document_version(db, doc, doc_id, file, change_note, current_user, s3_key, file_size,
                                                   huella=hashlib.sha256(content).hexdigest())
@@ -436,10 +441,10 @@ def create_and_upload(
 ):
     """Create a document record and upload the first file version in a single multipart request."""
     enforce_abac(db, current_user, "document", action="create")
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     _max_mb = get_runtime_int(db, "MAX_FILE_SIZE_MB", getattr(current_user, "organization_id", None)) or settings.MAX_FILE_SIZE_MB
     max_bytes = _max_mb * 1024 * 1024
-    from app.core.uploads import read_upload_within_limit_sync
     content = read_upload_within_limit_sync(file, max_bytes)
 
     # P0-2: Validate MIME type and magic bytes
@@ -449,12 +454,11 @@ def create_and_upload(
     try:
         DocumentCategory(category)
     # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except ValueError:
+    except ValueError:  # motivo: valor no valido: se ignora
         pass
     # Gestor documental F1: los metadatos llegan como JSON en el formulario.
     metadatos_dict = None
     if metadatos:
-        import json as _json
         try:
             metadatos_dict = _json.loads(metadatos)
         except ValueError:
@@ -508,7 +512,6 @@ def _documento_del_fichero(db: Session, version, current_user: Optional[User], t
         return doc, False
     if es_de_modulo:
         # Con solo el token, la descarga corre en la empresa del documento (como la del chat).
-        from app.db.session import publicar_empresa
         publicar_empresa(db, doc_de_modulo.organization_id)
         return doc_de_modulo, True
     return None, False
@@ -799,6 +802,7 @@ def ai_summary(
         raise error_con_codigo(400, "documento_sin_archivo")
     # Gestor documental F1 (D6): por encima del tope de clasificación no sale a un proveedor externo.
     # PENDIENTE 50: entonces va SOLO al proveedor local (si la empresa tiene uno); sin él, 409 como antes.
+    # import tardío: los tests sustituyen `ia_para_documento`
     from app.services.documentos.servicio import ia_para_documento
     eleccion = ia_para_documento(db, doc)
 
@@ -837,7 +841,6 @@ def ai_summary(
 
     # 18-11-2026: el resumen en el idioma de quien lo pide (antes, castellano
     # fijo en el visual y el idioma del documento en el de texto).
-    from app.services.formato_regional import instruccion_de_idioma_para
     _idioma_salida = instruccion_de_idioma_para(db, user_id=current_user.id) + " "
     system_prompt = (
         (

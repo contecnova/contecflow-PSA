@@ -24,6 +24,9 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cuaderno import acceso, config
 from app.services.cuaderno.acceso import DUENO
+from app.models.cuaderno import NotebookSection, NotebookShare
+from app.models.user import User
+from sqlalchemy import func
 
 TIPOS = ("user", "team", "department")
 #: Los agentes de código (MCP) del propio dueño (`target_id` = el dueño).
@@ -40,14 +43,12 @@ def _nombre_de(db: Session, tipo: str, destino: str) -> str:
     if tipo == AGENTES:
         return AGENTES          # la pantalla lo traduce por `target_type`
     if tipo == "user":
-        from app.models.user import User
         u = db.get(User, destino)
         return u.full_name if u else destino
     return destino
 
 
 def _exigir_destino(db: Session, usuario, tipo: str, destino: str) -> None:
-    from app.models.user import User
     org = _org(usuario)
     if tipo == "user":
         u = db.get(User, destino)
@@ -68,7 +69,6 @@ def _a_dict(db: Session, s) -> dict:
 
 
 def listar(db: Session, usuario, nb_id: str) -> list[dict]:
-    from app.models.cuaderno import NotebookShare
     nb, _ = acceso.cuaderno(db, usuario, nb_id, DUENO)
     return [_a_dict(db, s) for s in db.query(NotebookShare).filter(NotebookShare.notebook_id == nb.id)
             .order_by(NotebookShare.created_at)]
@@ -89,7 +89,6 @@ def _destino_y_permiso(db: Session, usuario, datos: dict) -> tuple:
 
 
 def _seccion_del_cuaderno(db: Session, nb, datos: dict) -> Optional[str]:
-    from app.models.cuaderno import NotebookSection
     seccion_id: Optional[str] = datos.get("section_id") or None
     if seccion_id:
         s = db.get(NotebookSection, seccion_id)
@@ -105,12 +104,11 @@ def _avisar_de_comparticion(db: Session, usuario, nb, destino: str) -> None:
                     resource="notebook", resource_id=nb.id, action_url=f"/notebook?notebook={nb.id}",
                     aviso={"titulo": "cuaderno.compartido", "params": {"persona": usuario.full_name,
                                                                         "cuaderno": nb.title}})
-    except Exception:  # noqa: BLE001 - el aviso no impide compartir
+    except Exception:  # el aviso no impide compartir
         logging.getLogger(__name__).debug("compartir: excepcion ignorada", exc_info=True)
 
 
 def compartir(db: Session, usuario, nb_id: str, datos: dict) -> dict:
-    from app.models.cuaderno import NotebookShare
     nb, _ = acceso.cuaderno(db, usuario, nb_id, DUENO)
     if nb.is_quick:
         raise error(422, "cuaderno_rapido_no_se_comparte")
@@ -143,7 +141,6 @@ def compartir(db: Session, usuario, nb_id: str, datos: dict) -> dict:
 
 
 def cambiar(db: Session, usuario, share_id: str, permiso: str) -> dict:
-    from app.models.cuaderno import NotebookShare
     s = db.get(NotebookShare, share_id)
     if s is None:
         raise error(404, "no_encontrado", que="comparticion")
@@ -158,7 +155,6 @@ def cambiar(db: Session, usuario, share_id: str, permiso: str) -> dict:
 
 
 def quitar(db: Session, usuario, share_id: str) -> None:
-    from app.models.cuaderno import NotebookShare
     s = db.get(NotebookShare, share_id)
     if s is None:
         raise error(404, "no_encontrado", que="comparticion")
@@ -171,6 +167,7 @@ def quitar(db: Session, usuario, share_id: str) -> None:
 
 def _exigir_agentes(db: Session, usuario) -> None:
     """Compartir con los agentes de código solo si la empresa lo permite."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.mcp_herramientas import cuaderno_por_mcp_encendido
     if not cuaderno_por_mcp_encendido(db, _org(usuario)):
         raise error(403, "mcp_cuaderno_apagado")
@@ -178,10 +175,8 @@ def _exigir_agentes(db: Session, usuario) -> None:
 
 def destinos(db: Session, usuario, q: str = "") -> dict:
     """Equipos y departamentos de la empresa (para el selector); las personas van por el selector común."""
-    from app.models.user import User
     org = _org(usuario)
     patron = f"%{(q or '').strip().lower()}%"
-    from sqlalchemy import func
     equipos = [t for (t,) in db.query(User.team).filter(User.organization_id == org, User.team.isnot(None),
                                                          func.lower(User.team).like(patron)).distinct().limit(50)]
     deptos = [d for (d,) in db.query(User.department).filter(User.organization_id == org, User.department.isnot(None),

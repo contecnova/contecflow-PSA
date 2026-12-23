@@ -8,6 +8,10 @@ from app.models.service_desk import RoutingRule, Ticket
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.service_desk import AgentGroup, AgentGroupMember
+from app.models.service_desk._enums import SupportLevel, TicketPriority
+from app.services.formato_regional import zona_horaria
+from sqlalchemy.orm import object_session
 
 logger = logging.getLogger(__name__)
 
@@ -116,8 +120,6 @@ def _momento(ticket) -> datetime:
         momento = momento.replace(tzinfo=timezone.utc)
     # Auditoria 2026-11-22 (4.3): la hora y el dia, en la zona de la empresa
     # (`DEFAULT_TIMEZONE`), no en UTC: «09:00-18:00» en Madrid no es en UTC.
-    from sqlalchemy.orm import object_session
-    from app.services.formato_regional import zona_horaria
     try:
         sesion = object_session(ticket)
     except Exception:  # objeto no mapeado (pruebas, simulaciones)
@@ -268,7 +270,6 @@ _CONDICIONES = {
 # si no vale, se ignora con un aviso en el log (la regla no rompe el alta).
 
 def _accion_assign_group(db, ticket, valor, org_id) -> None:
-    from app.models.service_desk import AgentGroup
     if db.query(AgentGroup.id).filter(AgentGroup.id == valor,
                                       AgentGroup.organization_id == org_id).first():
         ticket.assigned_group_id = valor
@@ -277,7 +278,6 @@ def _accion_assign_group(db, ticket, valor, org_id) -> None:
 
 
 def _accion_assign_user(db, ticket, valor, org_id) -> None:
-    from app.models.service_desk import AgentGroup, AgentGroupMember
     es_agente = (db.query(AgentGroupMember.id)
                  .join(AgentGroup, AgentGroup.id == AgentGroupMember.group_id)
                  .filter(AgentGroupMember.user_id == valor, AgentGroup.organization_id == org_id)
@@ -289,7 +289,6 @@ def _accion_assign_user(db, ticket, valor, org_id) -> None:
 
 
 def _accion_set_priority(db, ticket, valor, org_id) -> None:
-    from app.models.service_desk._enums import TicketPriority
     try:
         ticket.priority = TicketPriority(_norm_enum(valor)).value
     except ValueError:
@@ -297,7 +296,6 @@ def _accion_set_priority(db, ticket, valor, org_id) -> None:
 
 
 def _accion_set_support_level(db, ticket, valor, org_id) -> None:
-    from app.models.service_desk._enums import SupportLevel
     try:
         ticket.support_level = SupportLevel(_norm_enum(valor)).value
     except ValueError:
@@ -353,7 +351,7 @@ def apply_routing_rules(ticket: Ticket, db: Session) -> bool:
     if not org_id:
         return False
     rules = db.query(RoutingRule).filter(
-        RoutingRule.is_active == True,  # noqa: E712
+        RoutingRule.is_active == True,
         RoutingRule.organization_id == org_id,
     ).order_by(RoutingRule.priority).all()
 

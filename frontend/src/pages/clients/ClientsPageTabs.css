@@ -326,7 +326,7 @@
 .clpata-del:hover { color: var(--danger); }/* 24-11-2026: margen de las pestañas retirado; usan el estándar del kit (Tabs.css, GUIA §7.1). */
 
 .clpata-icono-opcion { display: inline-flex; align-items: center; color: var(--text-2); }
-@media (width <= 760px) {
+@media (width <= 640px) {
   .clpata-rejilla-dos-columnas { grid-template-columns: minmax(0, 1fr); }
 }
 

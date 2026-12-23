@@ -21,6 +21,10 @@ from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.topes_de_texto import TextoCodigo, TextoNombre, largo_de_columna
 from pydantic import Field
+from app.services.settings_service.por_empresa import capacidad_semanal_de_empresa
+from app.services.sla_service import parse_dias_laborables, parse_hora
+from datetime import date as _date
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -221,7 +225,6 @@ class SprintPlanIn(BaseModel):
 @router.post("/sprint-plans/generate")
 def generate_sprint_plan(p: SprintPlanIn, db: Session = Depends(get_db),
                          cu: User = Depends(requiere_capacidad("cmdb.gestionar"))):
-    from app.services.settings_service.por_empresa import capacidad_semanal_de_empresa
     capacidad = p.team_capacity if p.team_capacity is not None else int(capacidad_semanal_de_empresa(db))
     return APIResponse.ok(data=svc.generate_sprint_plan(
         p.project_id, p.sprint_id, p.name, capacidad, p.priorities or [], cu.id, db
@@ -272,7 +275,6 @@ class SLACalendarIn(BaseModel):
     @field_validator("timezone")
     @classmethod
     def _zona(cls, v: str) -> str:
-        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo(v)
         except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
@@ -282,20 +284,17 @@ class SLACalendarIn(BaseModel):
     @field_validator("work_start", "work_end")
     @classmethod
     def _hora(cls, v: str) -> str:
-        from app.services.sla_service import parse_hora
         parse_hora(v)
         return v
 
     @field_validator("work_days")
     @classmethod
     def _dias(cls, v: str) -> str:
-        from app.services.sla_service import parse_dias_laborables
         return ",".join(str(d) for d in sorted(parse_dias_laborables(v)))
 
     @field_validator("work_end")
     @classmethod
     def _fin_tras_inicio(cls, v: str, info) -> str:
-        from app.services.sla_service import parse_hora
         inicio = info.data.get("work_start")
         if inicio and parse_hora(v) <= parse_hora(inicio):
             raise ErrorConCodigo("jornada_fin_antes_inicio", detail="la jornada tiene que acabar después de empezar")
@@ -311,7 +310,6 @@ class SLAHolidayIn(BaseModel):
     @field_validator("holiday_date")
     @classmethod
     def _fecha(cls, v: str) -> str:
-        from datetime import date as _date
         try:
             return _date.fromisoformat(v).isoformat()
         except ValueError as exc:
@@ -321,12 +319,12 @@ class SLAHolidayIn(BaseModel):
 @router.get("/sla-calendars", response_model=APIListResponse[dict])
 def list_sla_calendars(
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):
     items = svc.list_sla_calendars(db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/sla-calendars")
@@ -355,12 +353,12 @@ def delete_sla_calendar(cal_id: str, db: Session = Depends(get_db),
 def list_holidays(
     cal_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):
     items = svc.list_sla_holidays(cal_id, db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/sla-calendars/{cal_id}/holidays")

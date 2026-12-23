@@ -15,6 +15,7 @@ import logging
 
 import httpx
 
+from app.core import dinero
 from app.core.config import settings
 from app.services.settings_service import outbound_http_timeout
 
@@ -45,6 +46,7 @@ def clave_secreta(db=None, org_id=None) -> str | None:
     global del entorno.
     """
     if org_id and db is not None:
+        # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
         from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
         return secreto_propio_de_la_organizacion(db, "stripe", "secret_key", "STRIPE_SECRET_KEY", org_id)
     return settings.STRIPE_SECRET_KEY or None
@@ -53,6 +55,7 @@ def clave_secreta(db=None, org_id=None) -> str | None:
 def secreto_del_webhook(db=None, org_id=None) -> str | None:
     """El secreto de firma del webhook de Stripe de ESA empresa (como `clave_secreta`)."""
     if org_id and db is not None:
+        # import tardío: los tests sustituyen `secreto_propio_de_la_organizacion`
         from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
         return secreto_propio_de_la_organizacion(db, "stripe", "webhook_secret", "STRIPE_WEBHOOK_SECRET", org_id)
     return getattr(settings, "STRIPE_WEBHOOK_SECRET", None) or None
@@ -63,18 +66,20 @@ def is_configured(db=None, org_id=None) -> bool:
     return bool(clave_secreta(db, org_id))
 
 
-def to_minor_units(amount: float, currency: str) -> int:
-    """Convierte un importe en unidades menores (céntimos) respetando zero-decimal."""
-    if currency.lower() in _ZERO_DECIMAL:
-        return int(round(float(amount)))
-    return int(round(float(amount) * 100))
+def to_minor_units(amount, currency: str) -> int:
+    """Convierte un importe en unidades menores (céntimos) respetando zero-decimal.
+
+    PENDIENTE 105: en `Decimal` con mitad hacia arriba (`app/core/dinero.py`). Antes `round(float(x) * 100)`:
+    1,005 € × 100 en binario es 100,49999… y salía 100 céntimos en vez de 101, y `round` va al par.
+    """
+    return dinero.a_unidades_menores(amount, 0 if currency.lower() in _ZERO_DECIMAL else dinero.ESCALA_DINERO)
 
 
 def create_checkout_session(
     *,
     invoice_id: str,
     invoice_number: str,
-    amount: float,
+    amount,
     currency: str,
     success_url: str,
     cancel_url: str,
@@ -138,7 +143,7 @@ def create_checkout_session(
     }
 
 
-def sesion_reutilizable(session_id: str | None, *, amount: float, currency: str,
+def sesion_reutilizable(session_id: str | None, *, amount, currency: str,
                         db=None, org_id=None) -> bool:
     """¿Sigue abierta la Checkout Session y cobra este mismo importe?
 

@@ -15,12 +15,13 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.user import User
+from app.services.alm_integracion.bajas import comprobar_desactivacion_manual
+from app.services.alm_integracion.kits import proponer
 
 logger = logging.getLogger(__name__)
 
 
 def comprobar_baja_manual(db: Session, user: User, confirmar: bool) -> None:
-    from app.services.alm_integracion.bajas import comprobar_desactivacion_manual
     comprobar_desactivacion_manual(db, user, confirmar)
 
 
@@ -31,6 +32,7 @@ def al_desactivar(db: Session, user: User, motivo: str, actor=None, *, confirmad
     ``tolerante``: un fallo de ALM no corta la desactivación (SCIM, trabajos);
     se hace en un punto de guardado para deshacer solo lo de ALM.
     """
+    # import tardío: los tests sustituyen `al_dar_de_baja`
     from app.services.alm_integracion.bajas import al_dar_de_baja, serializar_baja
     if not tolerante:
         baja = al_dar_de_baja(db, user, motivo, actor, confirmada_con_pendientes=confirmada)
@@ -48,7 +50,6 @@ def al_desactivar(db: Session, user: User, motivo: str, actor=None, *, confirmad
 
 def al_crear(db: Session, user: User, actor=None) -> None:
     """Propone el kit de alta. Nunca corta el alta."""
-    from app.services.alm_integracion.kits import proponer
     punto = db.begin_nested()
     try:
         proponer(db, user, actor)

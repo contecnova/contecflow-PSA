@@ -24,6 +24,7 @@ import logging
 
 from sqlalchemy import event
 from sqlalchemy.orm import Session
+from app.db.bloqueo_legal import comprobar_borrados
 
 log = logging.getLogger(__name__)
 
@@ -33,8 +34,10 @@ _CLASES: dict = {}
 
 def _clases_duenas() -> dict:
     """{clase: [(módulo, entidad)]} de las fichas cuyo borrado arrastra documentos de módulo."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.documentos.adjuntos import MODULOS
+    from app.services.documentos.adjuntos import _clase  # import tardío: ídem
     if not _CLASES:
-        from app.services.documentos.adjuntos import MODULOS, _clase
         for m in MODULOS.values():
             for entidad, ruta in m.cascada.items():
                 _CLASES.setdefault(_clase(ruta), []).append((m.clave, entidad))
@@ -42,6 +45,8 @@ def _clases_duenas() -> dict:
 
 
 def _cascada(session, flush_context, instances) -> None:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.documentos.adjuntos import enlazado
     if not session.deleted:
         return
     clases = _clases_duenas()
@@ -51,8 +56,8 @@ def _cascada(session, flush_context, instances) -> None:
             por_borrar.setdefault((clave_modulo, entidad), []).append(str(obj.id))
     if not por_borrar:
         return
+    # import tardío: ciclo con app.models.documents
     from app.models.documents import Document
-    from app.services.documentos.adjuntos import enlazado
     anadidos = False
     with session.no_autoflush:
         for (clave_modulo, entidad), ids in por_borrar.items():
@@ -62,13 +67,15 @@ def _cascada(session, flush_context, instances) -> None:
                     session.delete(doc)
                     anadidos = True
     if anadidos:
-        from app.db.bloqueo_legal import comprobar_borrados
         comprobar_borrados(session)
 
 
 def _apuntar(session, flush_context) -> None:
-    from app.models.documents import Document, DocumentVersion
-    from app.services.documentos.adjuntos import ALMACEN_DOCUMENTOS, ficheros_de
+    # import tardío: ciclo con app.models.documents
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.documentos.adjuntos import ALMACEN_DOCUMENTOS
+    from app.services.documentos.adjuntos import ficheros_de  # import tardío: ídem
+    from app.models.documents import Document, DocumentVersion  # import tardío: ídem
     pares = []
     for obj in session.deleted:
         if isinstance(obj, Document) and obj.modulo:
@@ -92,11 +99,12 @@ def _tras_confirmar(session) -> None:
     pares = session.info.pop(_CLAVE, None)
     if not pares:
         return
+    # import tardío: los tests sustituyen `borrar_fichero`
     from app.services.documentos.adjuntos import borrar_fichero
     for almacen, clave in dict.fromkeys(pares):
         try:
             borrar_fichero(almacen, clave)
-        except Exception:  # noqa: BLE001 - un fichero que no está no impide el resto
+        except Exception:  # un fichero que no está no impide el resto
             log.warning("documentos de módulo: no se pudo borrar el fichero %s (%s)", clave, almacen, exc_info=True)
 
 

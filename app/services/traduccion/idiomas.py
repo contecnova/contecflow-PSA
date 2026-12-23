@@ -58,7 +58,7 @@ def normalizar(codigo: Optional[str]) -> Optional[str]:
     return corto if corto in IDIOMAS else None
 
 
-from app.core.config import settings  # noqa: E402 (capa baja: solo ajustes)
+from app.core.config import settings  # capa baja: solo ajustes
 
 #: PENDIENTE 64 (10-12-2026): el idioma de la instalacion (`DEFAULT_LANGUAGE`, de fabrica `en`), unica
 #: constante de respaldo del backend. El literal vive solo en `app/core/config.py`. Vive aqui (sin

@@ -143,7 +143,7 @@ def subir(req_id: str, request: Request, file: UploadFile = File(...), tag: Opti
           personal_data: bool = Form(False), db: Session = Depends(get_db),
           cliente: ClientUser = Depends(get_current_client)):
     actor = de_cliente(cliente)
-    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT)
+    contenido = read_and_validate_upload_sync(file, UploadProfile.DOCUMENT, antivirus=False)   # 121: en documentos.subir
     entrada.adjuntar(db, actor, req_id, nombre=safe_filename(file.filename), content_type=file.content_type or "",
                      contenido=contenido, etiqueta=tag, datos_personales=personal_data, ip=_ip(request))
     return APIResponse.ok(data=entrada.detalle(db, actor, req_id, _idioma(request, cliente)))

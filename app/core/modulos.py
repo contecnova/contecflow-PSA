@@ -22,6 +22,8 @@ from fastapi import Request, status
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.session import sin_filtro_de_tenant
+from app.models.advanced_config import CustomRole
 
 #: modulo -> (prefijos de la API, rutas de la pantalla). Los nombres son los
 #: de `advanced_config_service.DEFAULT_MODULES`.
@@ -66,8 +68,6 @@ def _cubre(ruta: str, prefijo: str) -> bool:
 
 
 def _rol_efectivo(db: Session, user):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.advanced_config import CustomRole
 
     org = getattr(user, "organization_id", None)
     with sin_filtro_de_tenant(db):
@@ -138,6 +138,7 @@ def con_rutas_cerradas(db: Session, user):
     19-11-2026: también las capacidades efectivas (`app.core.capacidades`), que
     la pantalla usa para rutas, menú, pestañas y botones.
     """
+    # import tardío: ciclo con app.core.capacidades
     from app.core.capacidades import capacidades_efectivas
     user.blocked_routes = rutas_cerradas(db, user)
     user.capacidades = capacidades_efectivas(db, user)   # PENDIENTE 54: con las elevadas ahora

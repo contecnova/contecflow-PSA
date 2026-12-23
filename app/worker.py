@@ -1,6 +1,8 @@
 from celery import Celery, Task
 from celery.schedules import crontab
+from celery.signals import worker_init
 from app.core.config import settings
+from app.core.resumen_de_error import resumen_de_error
 
 
 class TareaDeSistema(Task):
@@ -16,8 +18,17 @@ class TareaDeSistema(Task):
 
     def __call__(self, *args, **kwargs):
         from app.db.contexto_de_tenant import trabajo_de_sistema
-        with trabajo_de_sistema(f"tarea:{self.name}"):
+        from app.db.tiempos_limite import como_tareas
+        # PENDIENTE 100: llamada en la API (APScheduler, en línea), con los tiempos límite de tareas, no los de la API.
+        with trabajo_de_sistema(f"tarea:{self.name}"), como_tareas():
             return super().__call__(*args, **kwargs)
+
+
+@worker_init.connect
+def _tiempos_limite_de_tareas(**_kwargs) -> None:
+    """PENDIENTE 100: el worker de Celery abre sus conexiones con `DB_TAREAS_*` (antes de crear los procesos hijos)."""
+    from app.db.tiempos_limite import TAREAS, fijar_perfil
+    fijar_perfil(TAREAS)
 
 
 celery_app = Celery(
@@ -479,6 +490,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.resumen_imputaciones_actualizar",
         "schedule": crontab(hour=2, minute=45),
     },
+    # PENDIENTE 147 (22-12-2026): rehace los resúmenes precalculados (presupuestos, rentabilidad, cumplimiento)
+    # que ya no valen o pasan de RESUMENES_PRECALCULADOS_REFRESCO_S; incremental, en la cola pesada.
+    "resumenes-precalculados": {
+        "task": "app.worker.resumenes_precalculados_recalcular",
+        "schedule": crontab(minute=f"*/{settings.RESUMENES_PRECALCULADOS_CADA_MIN}"),
+    },
     # PENDIENTE 79 (14-12-2026, pieza 7; docs/RENDIMIENTO.md «Mantenimiento de la base»): una vez por semana,
     # `REINDEX INDEX CONCURRENTLY` de los índices inválidos o con hinchazón medida (`REINDEX_*`) y aviso de
     # crecimiento al registro. En SQLite no hace nada.
@@ -504,6 +521,53 @@ if (settings.CELERY_COLA_DOCUMENTOS or "").strip():
         **(celery_app.conf.task_routes or {}),
         **{t: {"queue": settings.CELERY_COLA_DOCUMENTOS.strip()} for t in TAREAS_DE_DOCUMENTOS},
     }
+
+#: PENDIENTE 117 (22-12-2026): tareas que recorren todas las empresas o datos enteros (reindexar, purgar, entrenar,
+#: cargar almacenes). Van a `CELERY_COLA_PESADAS` (worker propio en docker-compose, concurrencia 1) con el tope de
+#: tiempo largo; las de documentos (transcribir) también tienen el largo.
+TAREAS_PESADAS = (
+    "app.worker.mantenimiento_reindexar", "app.worker.purgar_empresas_caducadas",
+    "app.worker.resumen_imputaciones_actualizar", "app.worker.analitica_cargar_almacenes",
+    "app.worker.ml_model_retrain", "app.worker.semantic_reentrenar", "app.worker.bi_ml_retrain",
+    "app.worker.aplicar_retencion", "app.worker.reuniones_retencion",
+    "app.worker.resumenes_precalculados_recalcular",
+)
+if (settings.CELERY_COLA_PESADAS or "").strip():
+    celery_app.conf.task_routes = {
+        **(celery_app.conf.task_routes or {}),
+        **{t: {"queue": settings.CELERY_COLA_PESADAS.strip()} for t in TAREAS_PESADAS},
+    }
+
+
+def configuracion_de_fiabilidad() -> dict:
+    """PENDIENTE 117: topes de tiempo, confirmación al terminar, prefetch y resultados (todo desde ajustes).
+
+    - `acks_late` + `reject_on_worker_lost`: si el worker muere a mitad, la tarea vuelve a la cola en vez de
+      perderse (entrega «al menos una vez»: tras una caída, la tarea a medias se repite entera; un envío de correo
+      o webhook a medias puede repetirse, lo que es preferible a perderlo).
+    - `visibility_timeout` del broker Redis por encima del tope más largo: si no, Redis reentregaría una tarea
+      larga que aún corre (con `acks_late` se ejecutaría dos veces).
+    - Nadie lee resultados (`AsyncResult`: 0 usos): no se guardan; si se activan, caducan.
+    """
+    largo = max(settings.CELERY_TAREA_LIMITE_S, settings.CELERY_TAREA_PESADA_LIMITE_S,
+                settings.CELERY_AGENT_TASK_TIME_LIMIT)
+    pesado = {"time_limit": settings.CELERY_TAREA_PESADA_LIMITE_S,
+              "soft_time_limit": settings.CELERY_TAREA_PESADA_AVISO_S}
+    return {
+        "task_time_limit": settings.CELERY_TAREA_LIMITE_S,
+        "task_soft_time_limit": settings.CELERY_TAREA_AVISO_S,
+        "task_annotations": {t: pesado for t in (*TAREAS_PESADAS, *TAREAS_DE_DOCUMENTOS)},
+        "task_acks_late": settings.CELERY_CONFIRMAR_AL_TERMINAR,
+        "task_reject_on_worker_lost": settings.CELERY_CONFIRMAR_AL_TERMINAR,
+        "worker_prefetch_multiplier": settings.CELERY_PREFETCH,
+        "task_ignore_result": not settings.CELERY_GUARDAR_RESULTADOS,
+        "result_expires": settings.CELERY_RESULTADOS_CADUCAN_S,
+        "broker_transport_options": {**(celery_app.conf.broker_transport_options or {}),
+                                     "visibility_timeout": largo + 600},
+    }
+
+
+celery_app.conf.update(**configuracion_de_fiabilidad())
 
 # Métricas del worker y del beat (22-11-2026, docs/OBSERVABILIDAD.md): tareas,
 # duración y fallos por nombre; servidor /metrics propio con CELERY_METRICS_PORT.
@@ -644,7 +708,7 @@ def sync_connector_data(connector_id: str, org_id: str | None = None):
         except (LookupError, ValueError) as exc:
             # Quitado o desactivado desde la ultima pasada: no es un fallo.
             _worker_logger.info("Conector %s de %s omitido: %s", connector_id, org_id, exc)
-            return {"connector_id": connector_id, "org_id": org_id, "ok": False, "error": str(exc)}
+            return {"connector_id": connector_id, "org_id": org_id, "ok": False, **resumen_de_error(exc)}
         return {"org_id": org_id, **r}
 
 
@@ -1338,6 +1402,13 @@ def resumen_imputaciones_actualizar():
     return actualizar()
 
 
+@celery_app.task(name="app.worker.resumenes_precalculados_recalcular")
+def resumenes_precalculados_recalcular():
+    """PENDIENTE 147: rehace en cada empresa los resúmenes precalculados que ya no valen (incremental)."""
+    from app.services.resumenes_precalculados import recalcular_empresa
+    return _por_organizacion("resumenes_precalculados", recalcular_empresa)
+
+
 @celery_app.task(name="app.worker.mantenimiento_reindexar")
 def mantenimiento_reindexar():
     """PENDIENTE 79, pieza 7: rehace en concurrente los índices inválidos o hinchados (`app/db/mantenimiento.py`)."""
@@ -1349,3 +1420,11 @@ def mantenimiento_reindexar():
 from app.services.conocimiento import eventos as _eventos_del_indice  # noqa: E402
 
 _eventos_del_indice.registrar()
+
+
+# Escuchadores de sesión completos antes de la primera petición o tarea (app/db/flujos_en_bpm.py).
+from app.db import flujos_en_bpm as _flujos_en_bpm  # noqa: E402
+# PENDIENTE 139: el oyente de los contadores en vivo se registra al cargarse (se importa por su efecto).
+from app.services import contadores_en_vivo as _contadores_en_vivo  # noqa: E402,F401
+
+_flujos_en_bpm.precargar(__name__)

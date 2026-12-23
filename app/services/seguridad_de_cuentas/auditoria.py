@@ -4,6 +4,7 @@ import logging
 
 from dataclasses import dataclass
 from typing import Optional
+from app.core.network import extract_client_ip
 
 
 @dataclass
@@ -16,7 +17,6 @@ class Origen:
     def de(cls, request) -> "Origen":
         if request is None:
             return cls()
-        from app.core.network import extract_client_ip
         try:
             ip = extract_client_ip(request)
         except Exception:
@@ -29,6 +29,7 @@ def auditar(db, actor, accion: str, objetivo=None, *, org_id: Optional[str] = No
             origen: Optional[Origen] = None, antes: Optional[dict] = None, despues: Optional[dict] = None,
             datos: Optional[dict] = None, recurso: str = "users"):
     """Entrada de `audit_log` con la empresa explícita. No confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     origen = origen or Origen()
     empresa = org_id or getattr(objetivo, "organization_id", None) or getattr(actor, "organization_id", None)

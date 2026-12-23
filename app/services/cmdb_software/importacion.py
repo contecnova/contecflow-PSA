@@ -28,6 +28,10 @@ from app.models.service_desk.cmdb import ConfigurationItem
 from app.services.audit import audit_log
 from app.services.cmdb_software import catalogo as cat
 from app.services.cmdb_software import formatos
+from app.models.alm import ALMAsset, ALMLicense, ALMSoftwareInstall
+from app.models.cmdb_software import SoftwareProductLicense
+from app.services.cmdb_software.identificadores import normalizar_texto
+from sqlalchemy import func, or_
 
 TAMANO_MAXIMO_MB = 25
 
@@ -144,6 +148,7 @@ def aplicar_componentes(db: Session, org, v: SoftwareVersion, componentes: list[
 def importar_fichero_de_componentes(db: Session, org, v: SoftwareVersion, contenido: bytes, nombre: Optional[str],
                                     formato: Optional[str], usuario=None, reemplazar: bool = False) -> dict:
     """SBOM o fichero de dependencias, o informe de Trivy/Grype (que trae también avisos)."""
+    # import tardío: ciclo con app.services.cmdb_software.escaneres
     from app.services.cmdb_software import escaneres
     comprobar_fichero(contenido)
     sha = _sha(contenido)
@@ -155,6 +160,7 @@ def importar_fichero_de_componentes(db: Session, org, v: SoftwareVersion, conten
     if escaneres.es_informe(datos):
         tipo, componentes, avisos = escaneres.leer_informe(contenido)
         resultado = aplicar_componentes(db, org, v, componentes, "scan", tipo, usuario, reemplazar, nombre, sha)
+        # import tardío: ciclo con app.services.cmdb_software.avisos
         from app.services.cmdb_software.avisos import guardar_avisos
         resultado["vulnerabilities"] = guardar_avisos(db, org, avisos, tipo)
         return resultado
@@ -162,7 +168,7 @@ def importar_fichero_de_componentes(db: Session, org, v: SoftwareVersion, conten
         r = formatos.leer(contenido, nombre, formato)
     except formatos.FormatoNoReconocido:
         raise error(422, "sw_formato_no_reconocido", nombre=nombre or formato or "?")
-    except Exception as e:  # noqa: BLE001 - un fichero roto es un 422, no un 500
+    except Exception as e:  # un fichero roto es un 422, no un 500
         raise error(422, "sw_fichero_no_valido", detalle=type(e).__name__)
     fuente = "sbom" if r.formato in ("cyclonedx", "spdx") else "lockfile"
     return aplicar_componentes(db, org, v, r.componentes, fuente, r.formato, usuario, reemplazar, nombre, sha)
@@ -204,7 +210,6 @@ def buscar_ci(db: Session, org, texto: Optional[str]) -> Optional[ConfigurationI
     if not texto:
         return None
     t = str(texto).strip()
-    from sqlalchemy import func, or_
     return (cat._q(db, ConfigurationItem, org)
             .filter(ConfigurationItem.is_active.is_(True),
                     or_(func.lower(ConfigurationItem.name) == t.lower(), func.lower(ConfigurationItem.code) == t.lower(),
@@ -286,7 +291,7 @@ def importar_csv(db: Session, org, contenido: bytes, usuario=None) -> dict:
         try:
             with db.begin_nested():
                 _importar_fila_csv(db, org, n, fila, usuario, resumen)
-        except Exception as e:  # noqa: BLE001 - una fila mala no tumba el resto
+        except Exception as e:  # una fila mala no tumba el resto
             logging.getLogger(__name__).warning("importar_csv: excepcion ignorada", exc_info=True)
             codigo = getattr(e, "code", None) or type(e).__name__
             resumen["errors"].append({"row": n, "error": codigo})
@@ -349,7 +354,7 @@ def _componentes_informados(d: dict) -> list:
     if sbom:
         try:
             comps = formatos.leer(json.dumps(sbom) if isinstance(sbom, (dict, list)) else str(sbom)).componentes
-        except Exception:  # noqa: BLE001 - un SBOM roto del agente no tumba el check-in
+        except Exception:  # un SBOM roto del agente no tumba el check-in
             logging.getLogger(__name__).debug("aplicar_inventario: excepcion ignorada", exc_info=True)
             comps = comps or []
     return comps
@@ -432,8 +437,6 @@ def importar_desde_alm(db: Session, org, usuario=None) -> dict:
     No duplica: el producto por nombre normalizado (y se vincula la licencia);
     la instancia por CI + producto (y se enlaza la instalación).
     """
-    from app.models.alm import ALMAsset, ALMLicense, ALMSoftwareInstall
-    from app.models.cmdb_software import SoftwareProductLicense
     resumen = {"installs": 0, "products_created": 0, "licenses_linked": 0, "instances_created": 0,
                "instances_linked": 0, "without_ci": 0}
     q = (db.query(ALMSoftwareInstall, ALMLicense, ALMAsset)
@@ -478,7 +481,6 @@ def importar_desde_alm(db: Session, org, usuario=None) -> dict:
 
 def productos_duplicados(db: Session, org, limite: int = 100) -> list[dict]:
     """Productos que parecen el mismo: mismo nombre normalizado o mismo CPE con claves distintas."""
-    from app.services.cmdb_software.identificadores import normalizar_texto
     grupos: dict[str, list[SoftwareProduct]] = {}
     for p in cat._q(db, SoftwareProduct, org).filter(SoftwareProduct.is_active.is_(True)).all():
         claves = {f"n:{normalizar_texto(p.name)}"}

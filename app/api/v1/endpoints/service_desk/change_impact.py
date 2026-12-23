@@ -39,10 +39,12 @@ from app.core.deps import requiere_capacidad
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.tenancy import org_scoped_or_404
 from app.core.topes_de_texto import TextoCodigo, TextoId
+from app.models.service_desk import ChangeStatus, ITSMChangeRequest
 
 
 def _idioma(db: Session, current_user: User) -> str:
     """El idioma de quien llama: los planes salen en el (19-11-2026, `textos.py`)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     return idioma_de_salida(db, user_id=str(current_user.id))
 
@@ -54,7 +56,6 @@ def _cambio_propio(db: Session, change_id: str, current_user: User) -> None:
     los planes y la simulacion de cualquier cambio por su id, de cualquier
     empresa. Ahora cada una comprueba la empresa antes de tocar nada.
     """
-    from app.models.service_desk import ITSMChangeRequest
     org_scoped_or_404(db, ITSMChangeRequest, change_id, current_user, detail="Change not found")
 
 
@@ -246,7 +247,6 @@ def cab_dashboard(
     Includes `auto_risk_score`, `auto_risk_label`, `impact_analyzed`, and
     `suggested_window` in every item so the CAB can triage without opening each CR.
     """
-    from app.models.service_desk import ChangeStatus
 
     requested_statuses = [s.strip() for s in status.split(",") if s.strip()]
     valid_statuses = [

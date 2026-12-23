@@ -76,7 +76,7 @@ def invalidar(espacio: Optional[str] = None) -> None:
     try:
         from app.core.settings_pubsub import publish_invalidation
         publish_invalidation("politicas", espacio)
-    except Exception:  # noqa: BLE001 — sin Redis queda el TTL
+    except Exception:  # sin Redis queda el TTL
         logger.debug("cache_de_politicas: aviso a otros workers no enviado", exc_info=True)
 
 

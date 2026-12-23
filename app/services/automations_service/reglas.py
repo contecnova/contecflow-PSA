@@ -29,6 +29,8 @@ from app.services.automations_service.disparo import _encendidas, proxima_ejecuc
 from app.services.automations_service._comun import _v
 from app.services.textos_de_salida import texto
 from app.core.codigos_de_error import error as error_con_codigo
+from app.models.cab import IntegrationType
+from app.services.textos_de_salida import texto as _texto_de_salida
 
 
 # ── «Probar»: simulacion ────────────────────────────────────────────────────
@@ -58,8 +60,8 @@ def simular(rule: AutomationRule, db: Session) -> dict:
     """Que haria la regla, sin hacerlo: no escribe, no envia, no llama a nadie."""
     org = rule.organization_id
     ctx = {"organization_id": org}
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _texto_de_salida
     _idioma = idioma_de_salida(db, org_id=org)
     _tx = lambda clave, **p: _texto_de_salida(clave, _idioma, **p)  # noqa: E731
     pasos = []
@@ -82,7 +84,6 @@ def simular(rule: AutomationRule, db: Session) -> dict:
         elif tipo == "call_webhook":
             error = _motivo_de_rechazo_ssrf(params["url"])
         elif tipo in ("send_slack_message", "send_teams_message"):
-            from app.models.cab import IntegrationType
             clave = "slack_webhook_url" if tipo == "send_slack_message" else "teams_webhook_url"
             integ = IntegrationType.slack if tipo == "send_slack_message" else IntegrationType.teams
             if not (params.get(clave) or params.get("webhook_url") or _webhook_de_la_integracion(db, integ, ctx)):
@@ -109,7 +110,6 @@ def get_automation_templates(idioma=None) -> list:
 
     23-11-2026: nombres, descripciones y mensajes en `idioma` (`textos_de_salida`,
     claves `plantilla_auto.<id>.*`); antes castellano fijo."""
-    from app.services.textos_de_salida import texto as _texto_de_salida
     _t = lambda clave: _texto_de_salida(clave, idioma)  # noqa: E731
     plantillas = [
         {

@@ -269,3 +269,7 @@
 .portal-dashboard-dias--accent { background: var(--accent-muted); color: var(--accent); }
 .portal-dashboard-dias--warning { background: var(--warning-bg); color: var(--warning); }
 .portal-dashboard-dias--danger { background: var(--danger-bg); color: var(--danger); }
+
+/* PENDIENTE 152: la guía de «Primeros pasos» y el resumen, debajo de la cabecera del inicio. */
+.portal-dashboard-bajo-cabecera { margin-bottom: var(--space-6); }
+.portal-dashboard-bajo-cabecera:empty { display: none; }

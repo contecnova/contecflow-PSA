@@ -45,6 +45,7 @@ def _autoridad(autoridad: str | None) -> dict[str, Any]:
     instancia de MSAL, que si no consulta login.microsoftonline.com y la rechaza (medido con el doble)."""
     if not autoridad:
         return {}
+    # import tardío: azure.identity no se carga al arrancar
     from azure.identity import AzureAuthorityHosts
     conocidas = {h.rstrip("/").lower() for h in vars(AzureAuthorityHosts).values() if isinstance(h, str) and "." in h}
     host = autoridad.rstrip("/").lower()
@@ -57,10 +58,13 @@ def _autoridad(autoridad: str | None) -> dict[str, Any]:
 @contextmanager
 def cliente(conf: dict[str, Any]) -> Iterator[Any]:
     """`ComputeManagementClient` con el principal de servicio de la conexión (cifrada); se cierra siempre."""
-    from azure.identity import ClientSecretCredential, DefaultAzureCredential
+    # import tardío: azure.identity no se carga al arrancar
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.cmdb.discovery import _exigir_credenciales_explicitas
+    from azure.identity import ClientSecretCredential, DefaultAzureCredential  # import tardío: ídem
+    # import tardío: azure.mgmt.compute no se carga al arrancar
     from azure.mgmt.compute import ComputeManagementClient
 
-    from app.services.cmdb.discovery import _exigir_credenciales_explicitas
     extra = _autoridad(conf.get("authority"))
     if conf.get("tenant_id") and conf.get("client_id") and conf.get("client_secret"):
         credencial = ClientSecretCredential(tenant_id=conf["tenant_id"], client_id=conf["client_id"],
@@ -125,14 +129,14 @@ def descubrir(conf: dict[str, Any], proveedor: str, ahora: str) -> list[dict[str
         if not grupo:
             try:
                 estados = estados_por_id(c)
-            except Exception:  # noqa: BLE001  sin statusOnly: se pide por máquina
+            except Exception:  # sin statusOnly: se pide por máquina
                 logger.info("Azure: statusOnly no disponible; estado por máquina", exc_info=True)
         for vm in vms:
             estado = estados.get((vm.id or "").lower())
             if estado is None:
                 try:
                     estado = _encendido(c.virtual_machines.instance_view(grupo_de_recursos(vm.id), vm.name))
-                except Exception:  # noqa: BLE001  el CI sale igual, con estado desconocido
+                except Exception:  # el CI sale igual, con estado desconocido
                     logger.debug("Azure: instance_view de %s falló", vm.name, exc_info=True)
                     estado = "unknown"
             salida.append(vm_como_ci(vm, estado, proveedor, ahora))

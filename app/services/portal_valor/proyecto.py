@@ -17,6 +17,14 @@ from __future__ import annotations
 from sqlalchemy import func
 
 from app.services.portal_valor import comun
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.financial import ProjectMilestone as H
+from app.models.imputation import Imputation as I
+from app.models.pipeline import Risk
+from app.models.project import ProjectPhase as F
+from app.models.resources import Deliverable as E
+from app.models.task import Task, Task as T
+from app.services.risk_scoring import risk_level, risk_score
 
 AVANCE_MINIMO = 0.05
 _ENTREGADO = ("delivered", "accepted")
@@ -29,8 +37,6 @@ def _url(valor):
 
 
 def _roadmap(db, org: str, p) -> dict:
-    from app.models.financial import ProjectMilestone as H
-    from app.models.resources import Deliverable as E
     columnas = {"entregado": [], "en_curso": [], "proximo": []}
     for e in db.query(E).filter(E.organization_id == org, E.project_id == p.id).order_by(E.planned_date, E.code):
         estado = getattr(e.status, "value", e.status)
@@ -49,7 +55,6 @@ def _roadmap(db, org: str, p) -> dict:
 
 
 def _avance(db, org: str, project_id: str) -> float:
-    from app.models.task import Task
     filas = db.query(Task.status, Task.estimated_hours).filter(Task.organization_id == org,
                                                                Task.project_id == project_id).all()
     filas = [(getattr(s, "value", s), h) for s, h in filas if getattr(s, "value", s) != "cancelled"]
@@ -62,10 +67,6 @@ def _avance(db, org: str, project_id: str) -> float:
 
 
 def _presupuesto(db, org: str, p) -> dict:
-    from app.models.billing_reports import Invoice, InvoiceStatus
-    from app.models.imputation import Imputation as I
-    from app.models.project import ProjectPhase as F
-    from app.models.task import Task as T
     consumidas = float(db.query(func.coalesce(func.sum(I.hours), 0)).filter(I.organization_id == org,
                                                                             I.project_id == p.id).scalar() or 0)
     previstas = float(p.budget_hours or 0) or None
@@ -91,8 +92,6 @@ def _presupuesto(db, org: str, p) -> dict:
 
 
 def _riesgos(db, org: str, p) -> list[dict]:
-    from app.models.pipeline import Risk
-    from app.services.risk_scoring import risk_level, risk_score
     filas = (db.query(Risk).filter(Risk.organization_id == org, Risk.project_id == p.id, Risk.is_active.isnot(False),
                                    Risk.visible_en_portal.is_(True), Risk.descripcion_cliente.isnot(None))
              .order_by(Risk.risk_score.desc().nullslast()).all())

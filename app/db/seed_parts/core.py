@@ -9,6 +9,44 @@ from app.db.session import SessionLocal
 from app.db.base import Base
 from app.db.session import engine
 from app.core.config import settings
+import json
+import os
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+from app.models.advanced_config import NumberingSequence, UserVacationBalance
+from app.models.clients import Client, ClientIndustry, ClientStatus
+from app.models.financial import ProjectMilestone
+from app.models.imputation import Imputation
+from app.models.mfa import Organization
+from app.models.pipeline import (
+    Contract,
+    ContractStatus,
+    ContractType,
+    Opportunity,
+    OpportunityStage,
+    Risk,
+    RiskImpact,
+    RiskProbability,
+    RiskStatus,
+    WorkOrder,
+)
+from app.models.project import Project, ProjectStatus, ProjectType
+from app.models.resources import (
+    Absence,
+    AbsenceStatus,
+    AbsenceType,
+    ChangeRequest,
+    ChangeRequestImpact,
+    ChangeRequestStatus,
+    Deliverable,
+    DeliverableStatus,
+    Skill,
+    SkillCategory,
+    SkillLevel,
+    UserSkill,
+)
+from app.models.settings import AppSetting, Department, Holiday
+from app.models.task import Task, TaskPriority, TaskStatus
+from app.models.user import User, UserRole
 
 def get_password_hash(p):
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -33,7 +71,6 @@ def default_seed_users():
     Se lee de forma perezosa (función, no constante de módulo) porque los
     valores dependen de `settings`, que se valida al importar configuración.
     """
-    from app.models.user import UserRole
 
     return [
             dict(username="admin",    email=settings.SUPERADMIN_EMAIL,    full_name="Admin Sistema",  role=UserRole.admin,    department="Direccion",      job_title="CTO",               hourly_rate=None,  weekly_capacity_hours=settings.DEFAULT_WEEKLY_CAPACITY_HOURS, is_superadmin=True),
@@ -65,7 +102,6 @@ def default_seed_users():
 
 def _sembrar_ajustes(db):
     """Ajustes de aplicacion con sus valores por defecto."""
-    from app.models.settings import AppSetting
 
     # 18-11-2026: moneda, zona, idioma y jornada ya no se siembran aquí; son las
     # claves de ejecución DEFAULT_* (ver ALIAS_DE_EJECUCION en settings_service/generales.py).
@@ -82,7 +118,6 @@ def _sembrar_departamentos(db, org):
     24-11-2026 (migración 208): antes se sembraban sin empresa y antes de crearla;
     el filtro de tenant los escondía a todos y `organization_id` ya es obligatorio.
     """
-    from app.models.settings import Department
 
     for d in ["Backend","Frontend","IA / Data","Infraestructura","Diseno UX","Gestion","RRHH","Ventas"]:
         if not db.query(Department).filter(Department.name==d, Department.organization_id==org.id).first():
@@ -95,7 +130,6 @@ def _sembrar_festivos(db, org):
     17-11-2026: con `organization_id` (antes sin empresa, y el horario efectivo
     solo cuenta los festivos de la empresa: no contaban). Las bases ya
     sembradas los pasan a cada empresa con la migracion 182."""
-    from app.models.settings import Holiday
 
     for d_str, name in [
         ("2025-01-01","Ano Nuevo"),("2025-01-06","Reyes"),
@@ -115,7 +149,6 @@ def _sembrar_festivos(db, org):
 
 def _sembrar_organizacion(db):
     """La organizacion por defecto. Devuelve la fila."""
-    from app.models.mfa import Organization
 
     org = db.query(Organization).filter(Organization.slug == "contecflow-demo").first()
     if not org:
@@ -137,8 +170,6 @@ def _sembrar_organizacion(db):
     return org
 
 def _es_org_vacia_por_defecto(db, org_id) -> bool:
-    from app.models.mfa import Organization
-    from app.models.project import Project
     org = db.query(Organization).filter(Organization.id == org_id).first()
     return bool(org and org.slug == "default"
                 and not db.query(Project.id).filter(Project.organization_id == org_id).first())
@@ -149,9 +180,7 @@ def _sembrar_usuarios(db, org):
 
     La contrasena se devuelve porque la ultima seccion la vuelve a
     imprimir al terminar, y calcularla dos veces daria dos distintas."""
-    from app.models.user import User
 
-    import json, os
     users_data_path = settings.SEED_USERS_DATA_PATH
     if os.path.exists(users_data_path):
         with open(users_data_path, "r") as f:
@@ -215,7 +244,6 @@ def _sembrar_usuarios(db, org):
 
 def _sembrar_catalogo_de_habilidades(db):
     """El catalogo de habilidades. Devuelve el indice por nombre."""
-    from app.models.resources import Skill, SkillCategory
 
     skills_data = [
         ("Python",SkillCategory.technical),("FastAPI",SkillCategory.technical),
@@ -245,7 +273,6 @@ def _sembrar_catalogo_de_habilidades(db):
 
 def _sembrar_habilidades_de_usuario(db, skills, users):
     """Asigna habilidades a los usuarios de la demostracion."""
-    from app.models.resources import SkillLevel, UserSkill
 
     user_skill_map = {
         "luis.vega":   [("Python",SkillLevel.expert),("FastAPI",SkillLevel.expert),("PostgreSQL",SkillLevel.advanced),("Docker",SkillLevel.intermediate),("Git",SkillLevel.expert),("Testing",SkillLevel.advanced)],
@@ -270,7 +297,6 @@ def _sembrar_habilidades_de_usuario(db, skills, users):
 
 def _sembrar_secuencias_de_numeracion(db):
     """Las secuencias de numeracion de cada entidad."""
-    from app.models.advanced_config import NumberingSequence
 
     # Idem: rama muerta, datos de demostracion.
     NUMBERING_SEQUENCES = [
@@ -287,12 +313,12 @@ def _sembrar_configuracion_de_alertas(db):
     """Umbrales de las alertas."""
     # Revisión 2026-11: los umbrales los siembra `advanced_config_service.seed_alert_configs`
     # con los tipos que lee el motor; aquí se sembraban otros nombres que nadie leía.
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.advanced_config_service import seed_alert_configs
     seed_alert_configs(db)
 
 def _sembrar_saldos_de_vacaciones(db, users):
     """Los saldos iniciales de vacaciones (la política se retiró el 08-12-2026: no la leía nadie)."""
-    from app.models.advanced_config import UserVacationBalance
 
     # Fields: user_id, year, days_entitled, days_taken, days_pending
     # Idem: `VACATION_USERS` no se declara; el `getattr` daba siempre esta lista.
@@ -309,9 +335,6 @@ def _sembrar_saldos_de_vacaciones(db, users):
 
 def _sembrar_clientes(db, users):
     """Los clientes de la demostracion. Devuelve la lista."""
-    import os
-    import json
-    from app.models.clients import Client, ClientIndustry, ClientStatus
 
     clients_data_path = settings.SEED_CLIENTS_DATA_PATH
     if os.path.exists(clients_data_path):
@@ -385,7 +408,6 @@ def _sembrar_proyectos(db, clients, org, users, today):
 
     Los devuelve SIEMPRE: si ya habia proyectos los lee de la base en vez
     de crearlos, porque cinco fases posteriores los necesitan."""
-    from app.models.project import Project, ProjectStatus, ProjectType
 
     if db.query(Project).count() == 0:
         projs_data = [
@@ -413,7 +435,6 @@ def _sembrar_proyectos(db, clients, org, users, today):
 
 def _sembrar_tareas(db, projects, users):
     """Tareas de los proyectos, si no hay ninguna."""
-    from app.models.task import Task, TaskPriority, TaskStatus
 
     if db.query(Task).count() == 0:
         tasks_data = [
@@ -437,7 +458,6 @@ def _sembrar_tareas(db, projects, users):
 
 def _sembrar_imputaciones(db, projects, users, today):
     """Imputaciones de horas, si no hay ninguna."""
-    from app.models.imputation import Imputation
 
     if db.query(Imputation).count() == 0:
         worker_proj = [
@@ -470,7 +490,6 @@ def _sembrar_imputaciones(db, projects, users, today):
 
 def _sembrar_ausencias(db, users, today):
     """Ausencias de la demostracion."""
-    from app.models.resources import Absence, AbsenceStatus, AbsenceType
 
     if db.query(Absence).count() == 0:
         db.add(Absence(user_id=users["luis.vega"].id,  type=AbsenceType.vacation, start_date=today+timedelta(days=14), end_date=today+timedelta(days=21), status=AbsenceStatus.approved, reason="Vacaciones verano"))
@@ -483,7 +502,6 @@ def _sembrar_ausencias(db, users, today):
 
 def _sembrar_oportunidades(db, clients, users, today):
     """Oportunidades del embudo comercial."""
-    from app.models.pipeline import Opportunity, OpportunityStage
 
     if db.query(Opportunity).count() == 0:
         opp_templates = [
@@ -508,7 +526,6 @@ def _sembrar_oportunidades(db, clients, users, today):
 
 def _sembrar_contratos(db, clients, projects, today):
     """Contratos y ordenes de trabajo."""
-    from app.models.pipeline import Contract, ContractStatus, ContractType, WorkOrder
 
     if db.query(Contract).count() == 0:
         contract_templates = [
@@ -545,7 +562,6 @@ def _sembrar_contratos(db, clients, projects, today):
 
 def _sembrar_riesgos(db, projects, users):
     """Riesgos de proyecto."""
-    from app.models.pipeline import Risk, RiskImpact, RiskProbability, RiskStatus
 
     if db.query(Risk).count() == 0:
         risks = [
@@ -562,7 +578,6 @@ def _sembrar_riesgos(db, projects, users):
 
 def _sembrar_peticiones_de_cambio(db, projects, users):
     """Peticiones de cambio."""
-    from app.models.resources import ChangeRequest, ChangeRequestImpact, ChangeRequestStatus
 
     if db.query(ChangeRequest).count() == 0:
         db.add(ChangeRequest(code="CR-0001",title="Anadir modulo facturacion automatica",description="Integrar generacion automatica de facturas con el ERP.",project_id=projects["PRJ-0002"].id,status=ChangeRequestStatus.approved,impact=ChangeRequestImpact.medium,cost_impact=1680,requested_by=users["carlos.ruiz"].id,approved_by=users["admin"].id))
@@ -572,7 +587,6 @@ def _sembrar_peticiones_de_cambio(db, projects, users):
 
 def _sembrar_entregables(db, projects, today):
     """Entregables con su estado."""
-    from app.models.resources import Deliverable, DeliverableStatus
 
     if db.query(Deliverable).count() == 0:
         deliverables = [
@@ -591,7 +605,6 @@ def _sembrar_entregables(db, projects, today):
 
 def _sembrar_hitos(db, projects, today):
     """Hitos de proyecto con su importe."""
-    from app.models.financial import ProjectMilestone
 
     if db.query(ProjectMilestone).count() == 0:
         p2 = projects.get("PRJ-0002")
@@ -625,31 +638,9 @@ def seed():
     # depende de qué haya importado antes quien llame. Pero eso también cambia
     # qué se crea, así que va aparte: el esquema de verdad lo gobierna Alembic
     # desde el hallazgo 11, y este `create_all` es el camino heredado.
-    from app.models.user import User  # noqa: F401
-    from app.models.clients import Client, ClientStatus, ClientIndustry  # noqa: F401
-    from app.models.project import Project, ProjectType, ProjectStatus  # noqa: F401
-    from app.models.task import Task, TaskStatus, TaskPriority  # noqa: F401
-    from app.models.imputation import Imputation  # noqa: F401
-    from app.models.settings import AppSetting, Department, Holiday  # noqa: F401
-    from app.models.financial import ProjectMilestone  # noqa: F401
-    from app.models.pipeline import (  # noqa: F401
-        Opportunity, OpportunityStage,
-        Contract, WorkOrder, ContractType, ContractStatus,
-        Risk, RiskProbability, RiskImpact, RiskStatus
-    )
-    from app.models.resources import (  # noqa: F401
-        Skill, UserSkill, SkillLevel, SkillCategory,
-        Absence, AbsenceType, AbsenceStatus,
-        ChangeRequest, ChangeRequestStatus, ChangeRequestImpact,
-        Deliverable, DeliverableStatus
-    )
-    from app.models.advanced_config import (  # noqa: F401
-        AlertConfig, NumberingSequence, UserVacationBalance
-    )
 
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "siembra de datos")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     print("Seeding Contecflow database...")
     today = date.today()

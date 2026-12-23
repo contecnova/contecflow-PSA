@@ -11,6 +11,8 @@ from sqlalchemy import Index, Column, String, Boolean, Integer, Text, DateTime, 
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.base import Base
+from sqlalchemy import event
+from sqlalchemy.orm import Mapper
 
 
 # ─── 1. WIKI ──────────────────────────────────────────────────────────────────
@@ -248,7 +250,7 @@ ENTIDADES_CON_HILO = ("task", "wiki_page", "epic", "project")
 _TABLA_A_ENTIDAD = {"tasks": "task", "wiki_pages": "wiki_page", "epics": "epic", "projects": "project"}
 
 
-def _borrar_hilo_de_la_entidad(mapper, connection, target):  # noqa: ARG001
+def _borrar_hilo_de_la_entidad(mapper, connection, target):
     """Al borrar de verdad una tarea, página wiki, épica o proyecto, su hilo se va con ella.
 
     `task_comments` y `wiki_comments` tenían clave ajena `ON DELETE CASCADE`; un hilo
@@ -266,8 +268,6 @@ def _borrar_hilo_de_la_entidad(mapper, connection, target):  # noqa: ARG001
 
 
 def _registrar_limpieza_de_hilos() -> None:
-    from sqlalchemy import event
-    from sqlalchemy.orm import Mapper
     if not event.contains(Mapper, "after_delete", _borrar_hilo_de_la_entidad):
         event.listen(Mapper, "after_delete", _borrar_hilo_de_la_entidad)
 

@@ -33,6 +33,10 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.core.capacidades import ROLES
+from app.models.advanced_config import CustomRole
+from app.models.settings import AppSetting
+from app.services.settings_service.runtime import _read_raw, invalidate_cache
 
 #: Versión del esquema de la preferencia de menú.
 VERSION = 1
@@ -115,7 +119,6 @@ def clave_personalizada(nombre: str) -> str:
 
 def normalizar_por_rol(valor: Any) -> dict:
     """`{"version": 1, "roles": {rol: menú}}` con roles reales (`users.role`) o `personalizado:<nombre>`."""
-    from app.core.capacidades import ROLES
     if not isinstance(valor, dict):
         raise _no_valido("se esperaba un objeto")
     roles = valor.get("roles") or {}
@@ -135,7 +138,6 @@ def normalizar_por_rol(valor: Any) -> dict:
 
 def leer(db: Session, org_id: Optional[str]) -> dict:
     """El menú por defecto de cada rol de la empresa (vacío si no hay o no se lee)."""
-    from app.services.settings_service.runtime import _read_raw
     crudo = _read_raw(db, CLAVE, org_id)
     if not crudo:
         return {"version": VERSION, "roles": {}}
@@ -162,16 +164,14 @@ def nombre_del_rol_personalizado(db: Session, user: Any) -> Optional[str]:
     rid = getattr(user, "custom_role_id", None)
     if not rid:
         return None
-    from app.models.advanced_config import CustomRole
     return db.query(CustomRole.name).filter(CustomRole.id == rid).scalar()
 
 
 def guardar(db: Session, org_id: Optional[str], valor: Any, usuario: Any = None,
             ip: Optional[str] = None, agente: Optional[str] = None) -> dict:
     """Guarda el menú por defecto de los roles de la empresa y lo deja en `audit_log`."""
-    from app.models.settings import AppSetting
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.settings_service.runtime import invalidate_cache
     nuevo = normalizar_por_rol(valor)
     anterior = leer(db, org_id)
     consulta = db.query(AppSetting).filter(AppSetting.key == CLAVE)

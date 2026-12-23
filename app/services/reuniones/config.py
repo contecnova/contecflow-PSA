@@ -21,6 +21,13 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import ErrorConCodigo
+from app.models.settings import AppSetting
+from app.services.integration_credentials_service import (
+    AJUSTE_REUNIONES,
+    guardar_secreto_de_conexion,
+    secreto_de_conexion,
+    secretos_de_conexion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +69,6 @@ AVISO_POR_DEFECTO = ("Esta reunión se graba y se transcribe para generar el act
 
 
 def _fila(db: Session, org: Optional[str]):
-    from app.models.settings import AppSetting
     q = db.query(AppSetting).filter(AppSetting.key == CLAVE)
     q = q.filter(AppSetting.organization_id == org) if org else q.filter(AppSetting.organization_id.is_(None))
     return q.first()
@@ -87,14 +93,12 @@ def _crudo(db: Session, org: Optional[str]) -> dict:
 
 def _secretos_guardados(db: Session, org: Optional[str]) -> dict[str, str]:
     """`{"<bloque>.<campo>": valor}` descifrados, del almacén común."""
-    from app.services.integration_credentials_service import AJUSTE_REUNIONES, secretos_de_conexion
     fila = _fila(db, org)
     return secretos_de_conexion(db, AJUSTE_REUNIONES, fila.id) if fila is not None else {}
 
 
 def secreto(db: Session, org: Optional[str], bloque: str, campo: str) -> str:
     """El secreto descifrado (o '')."""
-    from app.services.integration_credentials_service import AJUSTE_REUNIONES, secreto_de_conexion
     fila = _fila(db, org)
     if fila is None:
         return ""
@@ -103,8 +107,6 @@ def secreto(db: Session, org: Optional[str], bloque: str, campo: str) -> str:
 
 def _guardar_secreto(db: Session, org: Optional[str], bloque: str, campo: str, valor: str, actor_id) -> None:
     """Un secreto en el almacén común (cifrado, con auditoría). No confirma."""
-    from app.models.settings import AppSetting
-    from app.services.integration_credentials_service import AJUSTE_REUNIONES, guardar_secreto_de_conexion
     fila = _fila(db, org)
     if fila is None:
         fila = AppSetting(key=CLAVE, organization_id=org, value="{}",
@@ -144,6 +146,7 @@ def para_la_api(db: Session, org: Optional[str]) -> dict:
     cfg["zoom"]["webhook_url"] = url_de_webhook("zoom", org)
     cfg["bots"]["webhook_url"] = url_de_webhook("recall", org)
     cfg["bots"]["providers"] = list(PROVEEDORES_DE_BOTS)
+    # import tardío: los tests sustituyen `proveedores_permitidos`
     from app.services.reuniones.transcripcion import proveedores_permitidos, proveedores_configurados
     cfg["transcription"]["stt_providers"] = proveedores_configurados(db, org)
     permitidos = proveedores_permitidos(db, org)
@@ -226,7 +229,6 @@ def _contratos_de_terceros(cfg: dict, usuario) -> None:
 
 
 def _escribir_fila(db: Session, org: Optional[str], cfg: dict) -> None:
-    from app.models.settings import AppSetting
     fila = _fila(db, org)
     valor = json.dumps(cfg, ensure_ascii=False, default=str)
     if fila is None:
@@ -256,7 +258,6 @@ def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
 
 def guardar_campo_interno(db: Session, org: Optional[str], bloque: str, valores: dict) -> None:
     """Para el propio código (id de la suscripción de Graph...). No confirma."""
-    from app.models.settings import AppSetting
     cfg = _crudo(db, org)
     cfg.setdefault(bloque, {}).update(valores)
     fila = _fila(db, org)

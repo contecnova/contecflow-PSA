@@ -17,6 +17,14 @@ from dataclasses import dataclass
 from typing import Optional
 
 from sqlalchemy.orm import Session
+import httpx
+from app.core.encryption import decrypt_value
+from app.core.errores import ErrorDeDominio
+from app.core.metrics import track_external_call
+from app.db.session import sin_filtro_de_tenant
+from app.models.settings import IntegrationCredential
+from app.services.integration_credentials_service import PROVIDER_REGISTRY
+from app.services.settings_service import outbound_http_timeout
 
 
 @dataclass
@@ -50,12 +58,9 @@ _CODIGOS_HTTP = {401: "auth_failed", 403: "auth_failed", 429: "rate_limited", 45
 
 def publicar_json(db: Session, url: str, *, metrica: str, headers: dict, json=None, params=None):
     """POST con la salida protegida. Devuelve el JSON de la respuesta."""
-    import httpx
 
-    from app.core.errores import ErrorDeDominio
-    from app.core.metrics import track_external_call
+    # import tardío: los tests sustituyen `cliente_httpx`
     from app.core.outbound_url import cliente_httpx, validate_outbound_url
-    from app.services.settings_service import outbound_http_timeout
 
     try:
         validate_outbound_url(url, field=metrica, require_https=True)
@@ -83,10 +88,6 @@ def publicar_json(db: Session, url: str, *, metrica: str, headers: dict, json=No
 def credenciales_de_la_empresa(db: Session, clave: str, org_id: Optional[str]) -> dict:
     """Las credenciales de ESA empresa, descifradas. Sin respaldo global ni del entorno:
     los textos de una empresa nunca salen con las claves de otra."""
-    from app.core.encryption import decrypt_value
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import IntegrationCredential
-    from app.services.integration_credentials_service import PROVIDER_REGISTRY
 
     campos = {f[0]: f for f in PROVIDER_REGISTRY[clave]["fields"]}
     salida = {k: None for k in campos}

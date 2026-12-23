@@ -9,12 +9,14 @@ ORDEN 12 (antes de finanzas, que convierte importes con ellos):
   sembrados por finanzas; «Cargar histórico» en Configuración → Divisas lo hace después.
 """
 from __future__ import annotations
+from app.db.session import sin_filtro_de_tenant
+from app.models.settings import AppSetting
 
 ORDEN = 12
 
 
 def _activar_actualizacion(db) -> int:
-    from app.models.settings import AppSetting
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.settings_service import invalidate_cache
     hay = db.query(AppSetting.id).filter(AppSetting.key == "EXCHANGE_RATES_AUTO_UPDATE",
                                          AppSetting.organization_id.is_(None)).first()
@@ -28,7 +30,6 @@ def _activar_actualizacion(db) -> int:
 
 
 def sembrar(db, ctx) -> dict[str, int]:
-    from app.db.session import sin_filtro_de_tenant
     from app.services.exchange_rate_service import cargar_historico_bce
     with sin_filtro_de_tenant(db):
         ajustes = _activar_actualizacion(db)

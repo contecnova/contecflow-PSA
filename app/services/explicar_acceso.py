@@ -29,6 +29,13 @@ from typing import Optional
 
 from starlette.routing import Match
 from app.core.codigos_de_error import error
+from app.core.abac_dependency import _resolve_coverage
+from app.core.capacidades import CAPACIDADES
+from app.core.grc_catalog import action_for, module_for_path
+from app.db.session import sin_filtro_de_tenant
+from app.models.mfa import Organization
+from app.models.user import User
+from app.services.politica_de_visibilidad import ve_contacto_ajeno
 
 PERMITE, DENIEGA, NO_APLICA, NO_SE_SABE = "allow", "deny", "not_applicable", "unknown"
 
@@ -111,8 +118,6 @@ def _comprueba_en_el_cuerpo(endpoint) -> bool:
 
 def usuario_explicable(db, quien_pregunta, user_id: str):
     """El usuario a explicar: un admin, sólo gente de su empresa; el superadmin, cualquiera. 404 si no."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.user import User
     with sin_filtro_de_tenant(db):
         usuario = db.get(User, user_id)
     if usuario is None or (not quien_pregunta.is_superadmin
@@ -138,7 +143,6 @@ def _capa_sin_ruta(parcial) -> dict:
 def _capa_abac(db, usuario, camino: str) -> dict:
     """1. ABAC (dependencia del router): sólo si el prefijo está cubierto y la empresa tiene políticas."""
     from app.core import abac_enforce
-    from app.core.abac_dependency import _resolve_coverage
 
     cobertura = _resolve_coverage(camino)
     if cobertura is None or abac_enforce._abac_no_aplica(usuario, cobertura[0]):
@@ -159,7 +163,6 @@ def _capa_abac(db, usuario, camino: str) -> dict:
 def _capa_grc(db, usuario, metodo: str, camino: str) -> dict:
     """2. Matriz GRC (dependencia del router)."""
     from app.core import grc_enforce
-    from app.core.grc_catalog import action_for, module_for_path
 
     modulo, accion = module_for_path(camino), action_for(metodo, camino)
     if modulo is None or accion is None:
@@ -172,7 +175,6 @@ def _capa_grc(db, usuario, metodo: str, camino: str) -> dict:
 
 def _capa_cuenta(db, usuario, guardas: dict) -> dict:
     """3. Cuenta y empresa (dentro de get_current_user)."""
-    from app.models.mfa import Organization
 
     if guardas["client"] and not guardas["user"]:
         return _capa("account", DENIEGA, "portal_route")
@@ -226,7 +228,6 @@ def _rol_que_deniega(db, usuario, guardas: dict, rol) -> Optional[dict]:
     if guardas["roles"] and not (usuario.is_superadmin or rol in guardas["roles"]):
         return _capa("role", DENIEGA, "requires_roles", required=guardas["roles"], role=rol)
     if faltan:
-        from app.core.capacidades import CAPACIDADES
         return _capa("role", DENIEGA, "requires_capability", capabilities=faltan, role=rol,
                      required=sorted({r for c in faltan for r in CAPACIDADES[c].roles}))
     return None
@@ -286,7 +287,6 @@ def explicar(db, app, usuario, metodo: str, camino: str) -> dict:
 
 def permisos() -> list[str]:
     """Los permisos que se pueden preguntar, por su clave. El nombre lo pone la pantalla en su idioma (`permiso.*`)."""
-    from app.core.capacidades import CAPACIDADES
     return list(CAPACIDADES)
 
 
@@ -308,7 +308,6 @@ def _capas_del_permiso(db, usuario, nombre: str) -> list[dict]:
 def explicar_permiso(db, usuario, nombre: str, proyecto: Optional[str] = None) -> dict:
     """PENDIENTE 84 (17-12-2026): lo mismo, preguntado por un permiso y no por una operación de la API. Las políticas y
     la matriz se miran en la llamada que abre ese permiso (su `sonda`); con `proyecto`, también su permiso en él."""
-    from app.core.capacidades import CAPACIDADES
     if nombre not in CAPACIDADES:
         raise error(404, "no_encontrado", que="permiso")
     capas = [_capa_cuenta(db, usuario, {"client": False, "user": True}), *_capas_del_permiso(db, usuario, nombre)]
@@ -322,7 +321,6 @@ def explicar_permiso(db, usuario, nombre: str, proyecto: Optional[str] = None) -
 
 
 def _ve_el_organigrama(usuario) -> bool:
-    from app.services.politica_de_visibilidad import ve_contacto_ajeno
     return ve_contacto_ajeno(usuario)
 
 

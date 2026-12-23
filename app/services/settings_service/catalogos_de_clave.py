@@ -28,6 +28,8 @@ from app.models.settings import (CustomClientIndustry, CustomExpenseCategory, Cu
                                  CustomSupplierBillingUnit, CustomSupplierServiceType)
 from app.services.proveedores.tipos import DEFAULT_BILLING_UNITS, DEFAULT_SERVICE_TYPES
 from app.services.settings_service.catalogos import DEFAULT_PROJECT_TYPES, _exigir_propio, _sellar
+import importlib
+from sqlalchemy import event, inspect as _inspect
 
 DEFAULT_CLIENT_INDUSTRIES = [
     ("technology", "Tecnología", "#00d4ff"),
@@ -71,6 +73,7 @@ def _modelo(nombre: str):
 def _sembrar(db: Session, nombre: str) -> None:
     modelo, valores, _ = CATALOGOS[nombre]
     # 30-11-2026 (multitenant.md §7.5): los valores de fábrica son globales, nunca de la empresa que abre.
+    # import tardío: ciclo con app.services.catalogos_de_fabrica
     from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
     sembrar_globales_si_faltan(db, modelo, ({"value": value, "label": label, "color": color, "sort_order": i}
                                             for i, (value, label, color) in enumerate(valores)))
@@ -80,12 +83,12 @@ def listar(db: Session, nombre: str) -> list:
     """Valores activos del catálogo (globales + los de la empresa del contexto)."""
     _sembrar(db, nombre)
     modelo = _modelo(nombre)
-    return db.query(modelo).filter(modelo.is_active == True).order_by(modelo.sort_order).all()  # noqa: E712
+    return db.query(modelo).filter(modelo.is_active == True).order_by(modelo.sort_order).all()
 
 
 def crear(db: Session, nombre: str, datos: dict):
     modelo = _modelo(nombre)
-    if db.query(modelo).filter(modelo.value == datos["value"], modelo.is_active == True).first():  # noqa: E712
+    if db.query(modelo).filter(modelo.value == datos["value"], modelo.is_active == True).first():
         raise error(409, "elemento_duplicado", detail="Ya existe un valor con esa clave")
     item = modelo(**_sellar(db, datos))
     db.add(item); db.commit(); db.refresh(item)
@@ -132,7 +135,7 @@ def exigir_clave(db: Session, nombre: str, valor) -> Optional[str]:
         return None
     _sembrar(db, nombre)
     modelo, _, campo = CATALOGOS[nombre]
-    if db.query(modelo.id).filter(modelo.value == k, modelo.is_active == True).first() is None:  # noqa: E712
+    if db.query(modelo.id).filter(modelo.value == k, modelo.is_active == True).first() is None:
         raise _no_existe(campo, k)
     return k
 
@@ -164,7 +167,6 @@ _clases: dict = {}
 
 def _clase(modulo: str, nombre: str):
     if (modulo, nombre) not in _clases:
-        import importlib
         _clases[(modulo, nombre)] = getattr(importlib.import_module(modulo), nombre)
     return _clases[(modulo, nombre)]
 
@@ -172,7 +174,7 @@ def _clase(modulo: str, nombre: str):
 def _clave_valida(session, catalogo: str, k: str) -> bool:
     modelo, valores, _ = CATALOGOS[catalogo]
     with session.no_autoflush:
-        if session.query(modelo.id).filter(modelo.value == k, modelo.is_active == True).first() is not None:  # noqa: E712
+        if session.query(modelo.id).filter(modelo.value == k, modelo.is_active == True).first() is not None:
             return True
         if session.query(modelo.id).first() is None:
             return k in {v[0] for v in valores}
@@ -181,7 +183,6 @@ def _clave_valida(session, catalogo: str, k: str) -> bool:
 
 def validar_claves_antes_de_guardar(session, flush_context=None, instances=None) -> None:
     """`before_flush`: la clave de tipo/sector/categoría existe en su catálogo (o 422)."""
-    from sqlalchemy import inspect as _inspect
     candidatos = list(session.new) + [o for o in session.dirty if o not in session.new]
     if not candidatos:
         return
@@ -202,7 +203,7 @@ def validar_claves_antes_de_guardar(session, flush_context=None, instances=None)
 
 
 def _registrar() -> None:
-    from sqlalchemy import event
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session as _Session
     if not event.contains(_Session, "before_flush", validar_claves_antes_de_guardar):
         event.listen(_Session, "before_flush", validar_claves_antes_de_guardar)

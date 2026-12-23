@@ -16,6 +16,11 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.analitica.catalogo.fichas import PREFIJO_SERIE, capacidad_de, clave_de_alerta
+from app.models.analitica import AnaliticaMetrica
+from app.services.analitica import servicio
+from app.services.analitica.ajustes import cargar
+from app.services.analitica.gobierno.sistema import CAPACIDADES_DE_SISTEMA, identidad_de_sistema
+from app.services.analitica.metricas.modelo import MetricQuery, TimeWindow
 
 
 def normalizar(clave: str) -> str:
@@ -26,7 +31,6 @@ def retiradas(db: Session, organization_id: Optional[str]) -> set[str]:
     """Claves de alerta (sin prefijo) cuya métrica de serie está retirada en el catálogo de la empresa."""
     if not organization_id:
         return set()
-    from app.models.analitica import AnaliticaMetrica
     filas = db.query(AnaliticaMetrica.clave).filter(
         AnaliticaMetrica.organization_id == organization_id, AnaliticaMetrica.estado == "retirada",
         empieza_por(AnaliticaMetrica.clave, PREFIJO_SERIE)).all()
@@ -56,9 +60,6 @@ def declarativas_de_alerta(db: Session, organization_id: Optional[str]) -> dict[
     (sin capacidad extra): clave → {etiqueta_i18n}. Son las que se pueden elegir en una regla."""
     if db is None or not organization_id:
         return {}
-    from app.models.analitica import AnaliticaMetrica
-    from app.services.analitica.ajustes import cargar
-    from app.services.analitica.gobierno.sistema import CAPACIDADES_DE_SISTEMA
     filas = db.query(AnaliticaMetrica).filter(
         AnaliticaMetrica.organization_id == organization_id, AnaliticaMetrica.tipo == "declarativa",
         AnaliticaMetrica.estado == "certificada").all()
@@ -74,7 +75,6 @@ def declarativas_de_alerta(db: Session, organization_id: Optional[str]) -> dict[
 def es_declarativa(db: Session, organization_id: Optional[str], clave: str) -> bool:
     if db is None or not organization_id or not clave:
         return False
-    from app.models.analitica import AnaliticaMetrica
     return db.query(AnaliticaMetrica.id).filter(
         AnaliticaMetrica.organization_id == organization_id, AnaliticaMetrica.clave == clave,
         AnaliticaMetrica.tipo == "declarativa").first() is not None
@@ -94,9 +94,6 @@ def serie_declarativa(db: Session, organization_id: Optional[str], clave: str, h
     gobernado con la identidad de sistema. Si el motor no la sirve (borrador, retirada, capacidad),
     serie vacía: la regla no dispara y el motivo queda en `analitica_preguntas` como rechazo/log."""
     from app.core import timeutil
-    from app.services.analitica import servicio
-    from app.services.analitica.gobierno.sistema import identidad_de_sistema
-    from app.services.analitica.metricas.modelo import MetricQuery, TimeWindow
     hoy = hoy or timeutil.today()  # zona de la peticion, no la del servidor
     meses = _meses(hoy, MESES_DE_SERIE)
     consulta = MetricQuery(metric=clave, dimensions=[], limit=0,
@@ -104,12 +101,12 @@ def serie_declarativa(db: Session, organization_id: Optional[str], clave: str, h
     try:
         r = servicio.consultar_metrica(db, identidad_de_sistema(organization_id, "alertas"), clave, consulta,
                                        canal="alertas", pregunta=f"alerta: {clave}", presentar=False)
-    except Exception:  # noqa: BLE001  una métrica no servida no tumba la evaluación del resto
+    except Exception:  # una métrica no servida no tumba la evaluación del resto
         import logging
         logging.getLogger(__name__).info("alertas: %s no servida por el catálogo", clave, exc_info=True)
         try:
             db.rollback()
-        except Exception:  # noqa: BLE001
+        except Exception:  # motivo: la sesión ya se da por perdida; la alerta no servida se registra arriba
             logging.getLogger(__name__).debug("serie_declarativa: excepcion ignorada", exc_info=True)
         return []
     por_mes: dict[str, float] = {}

@@ -27,6 +27,8 @@ from app.models.project import Project
 from app.models.task import Task, TaskStatus
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.services.planificador.calendario import cargar_calendarios
+from app.services.planificador.cpm import inicio_minimo
 
 
 def _fila(t: Task, inicio_ant, fin_ant) -> dict:
@@ -45,7 +47,7 @@ class _Red:
     """Las tareas planificables del proyecto, sus vínculos de calendario y sus duraciones laborables."""
 
     def __init__(self, db: Session, raiz: Task, new_end_date: date):
-        from app.services.planificador.calendario import cargar_calendarios
+        # import tardío: ciclo con app.services.planificador.servicio
         from app.services.planificador.servicio import duracion_de, tareas_planificables
 
         proyecto = db.query(Project).filter(Project.id == raiz.project_id).first()
@@ -79,7 +81,6 @@ class _Red:
 
     def inicio_requerido(self, s: Task):
         """El inicio más temprano que exigen los vínculos de sus predecesoras con fin (None si ninguna)."""
-        from app.services.planificador.cpm import inicio_minimo
 
         requerido = None
         for p_dep in self.predecesoras.get(s.id, []):
@@ -130,6 +131,7 @@ def _sucesoras_a_revisar(red: _Red, actual: str, raiz_id: str, visitas: dict):
 
 def cascade_reschedule(task_id: str, new_end_date: date, db: Session) -> dict:
     """Mueve el fin de una tarea y propaga a sus sucesoras con los cuatro tipos de vínculo."""
+    # import tardío: ciclo con app.services.planificador.servicio
     from app.services.planificador.servicio import recalcular_si_procede
 
     raiz = db.query(Task).filter(Task.id == task_id).first()

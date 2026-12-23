@@ -3,7 +3,7 @@
 # Uso: make <target>
 # ══════════════════════════════════════════════════════════════════════════════
 
-.PHONY: help consultas-lentas install install-e2e dev dev-backend dev-frontend docs smoke health \
+.PHONY: help consultas-lentas carga install install-e2e dev dev-backend dev-frontend docs smoke health \
         test test-serial test-fast test-smoke test-module test-coverage test-e2e \
         quality-coverage-75 quality-types-75 quality-p3 build build-frontend \
         migrate migrate-create seed seed-full init-admin backup restore clean \
@@ -184,6 +184,10 @@ migrate: ## Aplica las migraciones (con copia previa si hay destructivas)
 consultas-lentas: ## Consultas SQL con más tiempo total (pg_stat_statements; PostgreSQL)
 	$(PYTHON) scripts/consultas_lentas.py
 
+carga: ## Prueba de carga aislada (base y Redis propios): preparar, medir con 4 workers y limpiar (PENDIENTE 104)
+	$(PYTHON) scripts/prueba_de_carga.py preparar
+	$(PYTHON) scripts/prueba_de_carga.py medir --workers 4 --json carga.json; rc=$$?; $(PYTHON) scripts/prueba_de_carga.py limpiar; exit $$rc
+
 migrate-create: ## Crea una migración nueva: make migrate-create MSG="descripcion"
 	$(PYTHON) -m alembic revision --autogenerate -m "$(MSG)"
 
@@ -214,7 +218,7 @@ clean: ## Limpia archivos temporales y caches
 # ── Seguridad ────────────────────────────────────────────────────────────────
 pip-audit: ## Analiza dependencias Python en busca de vulnerabilidades
 	$(PYTHON) -m pip install -q --require-hashes -r requirements-release.lock
-	$(PYTHON) -m pip_audit --require-hashes --disable-pip -r requirements.lock
+	$(PYTHON) -m pip_audit --require-hashes --disable-pip -r requirements.lock $$($(PYTHON) scripts/vulnerabilidades_aceptadas.py)
 
 # ── Auditoría local completa ─────────────────────────────────────────────────
 # Envoltorios finos sobre scripts/ci_local.sh, que es la ÚNICA implementación.

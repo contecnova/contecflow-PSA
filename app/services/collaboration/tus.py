@@ -44,6 +44,10 @@ from app.core.uploads import UploadProfile, max_bytes_for, validate_upload
 from app.services.collaboration._permissions import _org, assert_conversation_access
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+import time
+from app.services.collaboration._queue import task_queue
+from app.services.collaboration._thumbnails import generate_for_attachment
+from app.services.collaboration.files import crear_adjunto, nombre_para_clave_de_objeto
 
 _log = logging.getLogger(__name__)
 
@@ -128,7 +132,6 @@ def _escribir_meta(uid: str, datos: dict) -> None:
 def purgar_caducadas(horas: Optional[float] = None) -> int:
     """M78: borra las subidas a medias más viejas que `COLLAB_TUS_TTL_HOURS`
     (antes los `.tus` no se limpiaban nunca). Se llama al abrir cada subida."""
-    import time
     if horas is None:
         horas = float(getattr(settings, "COLLAB_TUS_TTL_HOURS", 24) or 24)
     limite = time.time() - horas * 3600
@@ -152,7 +155,7 @@ def _borrar_temporales(uid: str) -> None:
     for ruta in (_ruta_datos(uid), _ruta_meta(uid)):
         try:
             os.remove(ruta)
-        except FileNotFoundError:
+        except FileNotFoundError:  # motivo: fichero ya borrado: objetivo cumplido
             pass
         except OSError:
             _log.exception("Error eliminando el temporal TUS %s", ruta)
@@ -179,7 +182,6 @@ def parsear_metadata(cabecera: str) -> dict:
 
 def _nombre(propuesto: Optional[str]) -> str:
     """El mismo saneado que usa `/attachments`, no una copia con otras reglas."""
-    from app.services.collaboration.files import nombre_para_clave_de_objeto
 
     return nombre_para_clave_de_objeto(propuesto)
 
@@ -257,14 +259,14 @@ def materializar(db: Session, user, uid: str, meta: dict) -> Optional[str]:
     validación rechaza el fichero se limpian los temporales y no queda nada: no
     tiene sentido conservar en disco algo que no se va a poder crear.
     """
-    from app.services.collaboration.files import crear_adjunto
 
     with open(_ruta_datos(uid), "rb") as f:
         datos = f.read()
 
     nombre = _nombre(meta.get("name"))
     try:
-        validate_upload(nombre, meta.get("mime_type") or "", datos, PERFIL)
+        # 121: sin antivirus aquí: lo pasa `crear_adjunto` (cuarentena del chat).
+        validate_upload(nombre, meta.get("mime_type") or "", datos, PERFIL, antivirus=False)
     except ErrorDeDominio:
         _borrar_temporales(uid)
         raise
@@ -287,8 +289,6 @@ def materializar(db: Session, user, uid: str, meta: dict) -> Optional[str]:
         raise
 
     if not en_cuarentena:
-        from app.services.collaboration._queue import task_queue
-        from app.services.collaboration._thumbnails import generate_for_attachment
         task_queue.enqueue(generate_for_attachment, att.id)
 
     _borrar_temporales(uid)

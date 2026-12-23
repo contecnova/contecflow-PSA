@@ -137,7 +137,8 @@ def _bce(contenido):
 
 
 def test_historico_del_bce_idempotente_desde_una_fecha_y_tipo_de_cada_dia(db):
-    from app.services.exchange_rate_service import cargar_historico_bce, get_rate
+    from app.services.currency_rates_service import tipo_de_cambio as get_rate   # PENDIENTE 129: el resolutor único
+    from app.services.exchange_rate_service import cargar_historico_bce
     with _bce(_HISTORICO):
         r = cargar_historico_bce(db, desde="2026-01-01")
     # 2 días; 15-04: EUR→EUR, USD y GBP en los dos sentidos (5); 14-04: EUR→EUR y USD (3; GBP 0 no vale)

@@ -27,6 +27,14 @@ from sqlalchemy import and_, false, true
 
 from app.services.conocimiento.fuentes import _texto
 from app.services.conocimiento.fuentes._base import Origen
+from app.db.session import sin_filtro_de_tenant
+from app.models.conocimiento import ConocimientoIndexado as E
+from app.models.documents import Document, DocumentVersion
+from app.services.conocimiento import ajustes
+from app.services.conocimiento.extraer import Bloque, Extraccion, extraer as _extraer
+from app.services.conocimiento.trocear import huella
+from app.services.documentos import adjuntos as _gestor
+from app.services.documentos.adjuntos import enlazado
 
 FUENTE = "portal_documento"
 _PREFIJO_LOCAL = "/api/v1/documents/file/"
@@ -39,9 +47,8 @@ def _visible(Document):
 
 
 def _fila(db, org, doc_id):
-    from app.db.session import sin_filtro_de_tenant
+    # import tardío: ciclo con app.services.client_portal_service.documentos
     from app.services.client_portal_service.documentos import DocumentoDelPortal
-    from app.services.documentos import adjuntos as _gestor
     with sin_filtro_de_tenant(db):
         return DocumentoDelPortal.o_nada(_gestor.uno(db, MODULO, doc_id, org))
 
@@ -50,8 +57,6 @@ def version_del_gestor(db, org, file_url: Optional[str]):
     """La versión del gestor a la que apunta `file_url` (misma empresa), o `None` (externa o desconocida)."""
     if not file_url:
         return None
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.documents import Document, DocumentVersion
     ruta = unquote(urlparse(file_url).path or "")
     # D-27: solo versiones de documentos del gestor (nunca las de un documento de otro módulo).
     clave = ruta[len(_PREFIJO_LOCAL):] if ruta.startswith(_PREFIJO_LOCAL) else (
@@ -73,7 +78,7 @@ def _contenido_publico(db, org, d):
     version = version_del_gestor(db, org, d.file_url)
     if version is None:
         return None
-    from app.models.documents import Document
+    # import tardío: los tests sustituyen `clasificacion_efectiva`
     from app.services.documentos.servicio import clasificacion_efectiva
     doc = db.get(Document, version.document_id)
     if doc is None or doc.eliminado_en is not None or clasificacion_efectiva(db, doc) != "publico":
@@ -92,8 +97,7 @@ def cargar(db, org, doc_id):
         return _texto.origen(FUENTE, d.id, d.title or "", d.description or "", clasificacion)
 
     def extraer():
-        from app.services.conocimiento import ajustes
-        from app.services.conocimiento.extraer import Bloque, Extraccion, extraer as _extraer
+        # import tardío: los tests sustituyen `file_storage`
         from app.services.s3_service import file_storage
         aj = ajustes.de_indice(db, org)
         if version.file_size and version.file_size > aj.fichero_mb_max * 1024 * 1024:
@@ -103,14 +107,11 @@ def cargar(db, org, doc_id):
         bloques = [Bloque(texto=cabecera, parrafo=0)] + hecho.bloques if cabecera else hecho.bloques
         return Extraccion(bloques=bloques, extractor=hecho.extractor, paginas=hecho.paginas, aviso=hecho.aviso)
 
-    from app.services.conocimiento.trocear import huella
     return Origen(fuente=FUENTE, fuente_id=d.id, titulo=(d.title or "")[:255], clasificacion=clasificacion,
                   extraer=extraer, version_id=None, huella=huella(f"{clasificacion}\n{cabecera}\n{version.huella}"))
 
 
 def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
-    from app.models.documents import Document
-    from app.services.documentos.adjuntos import enlazado
     union = and_(F.fuente == FUENTE, F.fuente_id == Document.id, Document.organization_id == F.organization_id)
     cliente = (alcance or {}).get("cliente_portal") if user is None else None
     if cliente is None:
@@ -123,7 +124,6 @@ def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
 
 
 def clasificaciones(db, user, ids, mapa=None) -> dict:
-    from app.models.documents import Document
     if not ids:
         return {}
     return {d.id: _clasificacion(db, d.organization_id, d)
@@ -136,8 +136,6 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 def pendientes(db, org, limite: int) -> list[str]:
     """Visibles sin indexar (la fila no tiene `updated_at`: un cambio llega por el evento al guardar)."""
-    from app.models.conocimiento import ConocimientoIndexado as E
-    from app.models.documents import Document
     q = (db.query(Document.id)
          .outerjoin(E, and_(E.organization_id == Document.organization_id, E.fuente == FUENTE,
                             E.fuente_id == Document.id))
@@ -147,7 +145,6 @@ def pendientes(db, org, limite: int) -> list[str]:
 
 
 def todos(db, org) -> list[str]:
-    from app.models.documents import Document
     return [i for (i,) in db.query(Document.id).filter(Document.organization_id == org, _visible(Document))]
 
 

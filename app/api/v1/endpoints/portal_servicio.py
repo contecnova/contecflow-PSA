@@ -20,12 +20,13 @@ from app.models.portal_autoservicio import ClaveApiDelCliente
 from app.schemas import portal_servicio as s
 from app.services.portal_servicio import (agenda, alertas, apariencia, cumplimiento, documentacion,
                                           formacion_avance, integraciones, peticiones)
+from app.services.portal_valor.comun import cliente_de
+from urllib.parse import quote
 
 router = APIRouter()
 
 
 def _fichero(contenido: bytes, nombre: str, mime: str) -> Response:
-    from urllib.parse import quote
     return Response(content=contenido, media_type=mime,
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre)}"})
 
@@ -52,7 +53,8 @@ def marca(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_curre
 def marca_logotipo(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_current_client)):
     # PENDIENTE 96: la empresa sale de la sesión del portal, nunca de la URL (un cliente solo ve el de su proveedor).
     from app.services import logotipo_de_empresa
-    return logotipo_de_empresa.respuesta(logotipo_de_empresa.del_portal(db, cliente))
+    from app.api.descargas import respuesta_entera
+    return respuesta_entera(logotipo_de_empresa.descarga(logotipo_de_empresa.del_portal(db, cliente)))
 
 
 @router.get("/comparativa", summary="Comparativa anónima con empresas del mismo sector (con mínimo)")
@@ -257,7 +259,6 @@ def revocar_clave(clave: str, db: Session = Depends(get_db), cliente: ClientUser
 @router.get("/exportar", summary="Exportar los datos de mi empresa (JSON o CSV)")
 def exportar(formato: Literal["json", "csv"] = Query("json"), db: Session = Depends(get_db),
              cliente: ClientUser = Depends(get_current_client)):
-    from app.services.portal_valor.comun import cliente_de
     datos = integraciones.exportar(db, cliente.organization_id, cliente_de(db, cliente), formato)
     if formato == "csv":
         return _fichero(datos.encode("utf-8-sig"), "portal.csv", "text/csv")

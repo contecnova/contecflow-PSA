@@ -25,6 +25,11 @@ from typing import Any, Optional
 
 from sqlalchemy import text
 from app.services.textos_de_salida import texto
+from app.core.codigos_de_error import error
+from app.db.session import motor_de_analitica
+from app.services.analitica.catalogo.vistas import GUC_EMPRESA, ROL_ANALITICA
+from app.services.analitica.sql.coste import comprobar_coste
+from sqlalchemy.exc import OperationalError, TimeoutError as PoolAgotado
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -43,12 +48,10 @@ class Resultado:
 
 
 def _tiempo_agotado(ms: int):
-    from app.core.codigos_de_error import error
     return error(408, "analitica_tiempo_agotado", segundos=round(ms / 1000, 1))
 
 
 def _rol_disponible(conexion) -> bool:
-    from app.services.analitica.catalogo.vistas import ROL_ANALITICA
     clave = str(conexion.engine.url)
     if clave not in _ROL_DISPONIBLE:
         try:
@@ -56,7 +59,7 @@ def _rol_disponible(conexion) -> bool:
                 "SELECT pg_has_role(current_user, rolname, 'MEMBER') FROM pg_roles WHERE rolname = :r"),
                 {"r": ROL_ANALITICA}).first()
             _ROL_DISPONIBLE[clave] = bool(fila and fila[0])
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("_rol_disponible: excepcion ignorada", exc_info=True)
             _ROL_DISPONIBLE[clave] = False
     return _ROL_DISPONIBLE[clave]
@@ -102,11 +105,6 @@ def ejecutar_principal(db, sql: str, org_id: str, *, limite: int, tiempo_max_ms:
                 conexion.exec_driver_sql("PRAGMA query_only = OFF")
         return Resultado(columnas, filas, truncado, int((time.monotonic() - inicio) * 1000), bind.dialect.name,
                          avisos=["desarrollo: SQLite sin tiempo máximo ni control de coste"])
-    from app.services.analitica.catalogo.vistas import GUC_EMPRESA, ROL_ANALITICA
-    from app.services.analitica.sql.coste import comprobar_coste
-    from sqlalchemy.exc import TimeoutError as PoolAgotado
-    from app.db.session import motor_de_analitica
-    from sqlalchemy.exc import OperationalError
     avisos: list[str] = []
     try:
         motor = motor_de_analitica()

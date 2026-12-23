@@ -22,6 +22,15 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.billing_reports import ApprovalRequest
 from app.models.user import User
+from app.models.billing_reports import Invoice
+from app.models.expenses import Expense
+from app.models.financial import Timesheet
+from app.models.horas_extra import PeticionDeHorasExtra
+from app.models.mfa import Budget
+from app.models.project import Project
+from app.models.resources import Absence, ChangeRequest
+from app.services.approval_engine._base import _is_authorized, aprobadores_del_paso, scope_request_query
+from app.services.approval_engine.pasos import es_informativo, pasos_de
 
 # Pantalla donde vive cada tipo de entidad (las rutas de `frontend/src/permisos/navegacion.ts`).
 PANTALLA_DE: dict[str, str] = {
@@ -46,13 +55,11 @@ def _dato(clave: str, valor, tipo: str = "texto", moneda: Optional[str] = None) 
 def _proyecto(db: Session, project_id) -> Optional[str]:
     if not project_id:
         return None
-    from app.models.project import Project
     p = db.query(Project.code, Project.name).filter(Project.id == project_id).first()
     return " · ".join(x for x in (p.code, p.name) if x) if p else None
 
 
 def _gasto(db: Session, entidad_id: str) -> list:
-    from app.models.expenses import Expense
     e = db.query(Expense).filter(Expense.id == entidad_id).first()
     if not e:
         return []
@@ -64,7 +71,6 @@ def _gasto(db: Session, entidad_id: str) -> list:
 
 
 def _ausencia(db: Session, entidad_id: str) -> list:
-    from app.models.resources import Absence
     a = db.query(Absence).filter(Absence.id == entidad_id).first()
     if not a:
         return []
@@ -75,7 +81,6 @@ def _ausencia(db: Session, entidad_id: str) -> list:
 
 
 def _parte(db: Session, entidad_id: str) -> list:
-    from app.models.financial import Timesheet
     t = db.query(Timesheet).filter(Timesheet.id == entidad_id).first()
     if not t:
         return []
@@ -84,7 +89,6 @@ def _parte(db: Session, entidad_id: str) -> list:
 
 
 def _factura(db: Session, entidad_id: str) -> list:
-    from app.models.billing_reports import Invoice
     f = db.query(Invoice).filter(Invoice.id == entidad_id).first()
     if not f:
         return []
@@ -94,7 +98,6 @@ def _factura(db: Session, entidad_id: str) -> list:
 
 
 def _presupuesto(db: Session, entidad_id: str) -> list:
-    from app.models.mfa import Budget
     b = db.query(Budget).filter(Budget.id == entidad_id).first()
     if not b:
         return []
@@ -103,7 +106,6 @@ def _presupuesto(db: Session, entidad_id: str) -> list:
 
 
 def _cambio(db: Session, entidad_id: str) -> list:
-    from app.models.resources import ChangeRequest
     c = db.query(ChangeRequest).filter(ChangeRequest.id == entidad_id).first()
     if not c:
         return []
@@ -113,7 +115,6 @@ def _cambio(db: Session, entidad_id: str) -> list:
 
 
 def _horas_extra(db: Session, entidad_id: str) -> list:
-    from app.models.horas_extra import PeticionDeHorasExtra
     p = db.query(PeticionDeHorasExtra).filter(PeticionDeHorasExtra.id == entidad_id).first()
     if not p:
         return []
@@ -161,14 +162,11 @@ def _puede_ver(db: Session, req, pasos: list, usuario: User) -> bool:
     from app.core import capacidades
     if capacidades.tiene(db, usuario, "aprobaciones.administrar"):
         return True
-    from app.services.approval_engine._base import _is_authorized
     return any(_is_authorized(p, usuario, req.requested_by, db, req) for p in pasos)
 
 
 def detalle(db: Session, request_id: str, usuario: User) -> Optional[dict]:
     """La ficha, o `None` si no existe o este usuario no la puede ver."""
-    from app.services.approval_engine._base import _is_authorized, aprobadores_del_paso, scope_request_query
-    from app.services.approval_engine.pasos import es_informativo, pasos_de
 
     req = scope_request_query(db.query(ApprovalRequest), db, usuario).filter(ApprovalRequest.id == request_id).first()
     if not req:

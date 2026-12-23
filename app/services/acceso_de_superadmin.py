@@ -30,6 +30,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Iterator, Optional
 
 from app.core.codigos_de_error import error
+import json
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.db.contexto_de_tenant import con_empresa, contexto_de_sistema, declarar_sistema
+from app.db.session import exigir_organizacion_activa
+from app.models.acceso_de_superadmin import AccesoDeSuperadmin
+from app.models.enterprise import AuditLog
+from app.models.mfa import Organization
+from app.services.settings_service.runtime import get_runtime_int
 
 logger = logging.getLogger("contecflow.superadmin")
 
@@ -68,7 +76,9 @@ _AUSENTE = object()
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _utc(valor: Optional[datetime]) -> Optional[datetime]:
@@ -97,7 +107,6 @@ def es_ruta_de_plataforma(ruta: str) -> bool:
 
 def minutos_permitidos(db, pedidos: Optional[int]) -> int:
     """Los minutos de una elección: los pedidos (o el defecto), entre 5 y el tope del ajuste."""
-    from app.services.settings_service.runtime import get_runtime_int
     tope = get_runtime_int(db, "SUPERADMIN_ACCESS_MAX_MINUTES", None, default=MINUTOS_MAXIMO) or MINUTOS_MAXIMO
     defecto = get_runtime_int(db, "SUPERADMIN_ACCESS_DEFAULT_MINUTES", None,
                               default=MINUTOS_POR_DEFECTO) or MINUTOS_POR_DEFECTO
@@ -106,7 +115,6 @@ def minutos_permitidos(db, pedidos: Optional[int]) -> int:
 
 
 def configuracion(db) -> dict:
-    from app.services.settings_service.runtime import get_runtime_int
     return {
         "minutos_por_defecto": minutos_permitidos(db, None),
         "minutos_maximo": get_runtime_int(db, "SUPERADMIN_ACCESS_MAX_MINUTES", None,
@@ -117,7 +125,6 @@ def configuracion(db) -> dict:
 # ── Leer la elección de la sesión ───────────────────────────────────────────
 
 def _modelo():
-    from app.models.acceso_de_superadmin import AccesoDeSuperadmin
     return AccesoDeSuperadmin
 
 
@@ -125,7 +132,6 @@ def _modelo():
 def _sistema(db, motivo: str) -> Iterator:
     """Lectura entre empresas con motivo declarado (la sesión puede venir en estado `empresa`:
     la elección se lee antes de publicar la empresa y la tarea periódica corre por empresa)."""
-    from app.db.contexto_de_tenant import contexto_de_sistema
     claves = ("organization_id", "is_superadmin")
     previo = {k: db.info.get(k, _AUSENTE) for k in claves}
     db.info.pop("is_superadmin", None)
@@ -169,9 +175,6 @@ def fila_de_plataforma(db) -> Iterator:
 
 def _auditar(db, user, accion: str, acceso, *, cierre: Optional[str] = None, ip: Optional[str] = None) -> None:
     """La misma entrada en la auditoría de la empresa elegida y en la de la plataforma."""
-    from app.db.contexto_de_tenant import con_empresa
-    from app.models.enterprise import AuditLog
-    import json
     meta = {"acceso_id": acceso.id, "motivo": acceso.motivo, "minutos": acceso.minutos,
             "expira": _utc(acceso.expires_at).isoformat() if acceso.expires_at else None,
             **({"cierre": cierre} if cierre else {})}
@@ -192,7 +195,6 @@ def _auditar(db, user, accion: str, acceso, *, cierre: Optional[str] = None, ip:
 
 
 def _cerrar(db, user, acceso, cierre: str, accion: str) -> None:
-    from app.db.contexto_de_tenant import con_empresa
     with con_empresa(db, acceso.organization_id):
         acceso.closed_at = _ahora()
         acceso.cierre = cierre
@@ -218,8 +220,8 @@ def vigente(db, user, session_key: Optional[str]):
 
 
 def _cerrar_caducado(acceso_id: str, user) -> None:
+    # import tardío: los tests sustituyen `SessionLocal`
     from app.db.session import SessionLocal
-    from app.db.contexto_de_tenant import declarar_sistema
     db = SessionLocal()
     try:
         declarar_sistema(db, "superadmin: cerrar la empresa elegida caducada")
@@ -239,7 +241,6 @@ def _cerrar_caducado(acceso_id: str, user) -> None:
 def elegir(db, user, session_key: Optional[str], organization_id: str, motivo: str,
            minutos: Optional[int] = None, ip: Optional[str] = None):
     """Abre la empresa elegida de esta sesión (cierra la anterior como `cambio`). Confirma."""
-    from app.models.mfa import Organization
     if not getattr(user, "is_superadmin", False):
         raise error(403, "solo_superadmin")
     if not session_key:
@@ -258,7 +259,6 @@ def elegir(db, user, session_key: Optional[str], organization_id: str, motivo: s
         _cerrar(db, user, anterior, "cambio", AUDIT_SALIDA)
     duracion = minutos_permitidos(db, minutos)
     Acceso = _modelo()
-    from app.db.contexto_de_tenant import con_empresa
     with con_empresa(db, org.id):
         acceso = Acceso(organization_id=org.id, user_id=user.id, user_name=getattr(user, "full_name", None),
                         session_key=session_key, motivo=motivo[:500], minutos=duracion, ip_address=ip,
@@ -285,7 +285,6 @@ def salir(db, user, session_key: Optional[str], cierre: str = "salida") -> bool:
 def resumen(db, acceso) -> Optional[dict]:
     if acceso is None:
         return None
-    from app.models.mfa import Organization
     with _sistema(db, "superadmin: nombre de la empresa elegida"):
         org = db.get(Organization, acceso.organization_id)
     return {"id": acceso.id, "organization_id": acceso.organization_id,
@@ -296,9 +295,8 @@ def resumen(db, acceso) -> Optional[dict]:
 
 
 def empresas_para_elegir(db) -> list[dict]:
-    from app.models.mfa import Organization
     with _sistema(db, "superadmin: empresas entre las que elegir"):
-        filas = (db.query(Organization).filter(Organization.is_active == True)  # noqa: E712
+        filas = (db.query(Organization).filter(Organization.is_active == True)
                  .order_by(Organization.name).all())
     return [{"id": o.id, "name": o.name, "slug": o.slug} for o in filas]
 
@@ -315,6 +313,9 @@ def aplicar_a_la_peticion(db, user, request, session_key: Optional[str], *,
       anotada en el registro agregado.
     - Otra ruta sin empresa → 409 `empresa_requerida`.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.entrada_service import _fijar_en_memoria
+    from app.services.lecturas_de_superadmin import anotar  # import tardío: ídem
     estado = getattr(request, "state", None)
     if estado is not None:
         estado.sesion_sid = session_key   # para elegir/salir (`sid_de_la_peticion`)
@@ -337,8 +338,6 @@ def aplicar_a_la_peticion(db, user, request, session_key: Optional[str], *,
             estado.superadmin_modo = "sin_empresa"
         raise error(409, "empresa_requerida", detail="Elige una empresa para ver o cambiar sus datos",
                     motivo="superadmin")
-    from app.db.session import exigir_organizacion_activa
-    from app.services.entrada_service import _fijar_en_memoria
     db.info["organization_id"] = org
     db.info["is_superadmin"] = False
     db.info["superadmin_en_empresa"] = acceso_id or "credencial"
@@ -349,7 +348,6 @@ def aplicar_a_la_peticion(db, user, request, session_key: Optional[str], *,
         estado.superadmin_modo = "empresa"
         estado.superadmin_empresa = org
         estado.superadmin_acceso = acceso_id
-    from app.services.lecturas_de_superadmin import anotar
     anotar(db, user, request, org, acceso_id)
     return org
 
@@ -387,12 +385,13 @@ def aplicar_a_la_conexion(db, user, organization_id: Optional[str]) -> Optional[
 
     Devuelve la empresa aplicada o None. No toca a quien no es superadmin.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.entrada_service import _fijar_en_memoria
+    from app.services.entrada_service import pertenece_a_activa  # import tardío: ídem
     if not getattr(user, "is_superadmin", False):
         return getattr(user, "organization_id", None)
-    from app.services.entrada_service import _fijar_en_memoria
     org = organization_id if acceso_vigente_en(db, user.id, organization_id) else None
     if org is not None:
-        from app.services.entrada_service import pertenece_a_activa
         if not pertenece_a_activa(db, org):
             org = None
     _fijar_en_memoria(user, org)
@@ -428,7 +427,6 @@ def modo_plataforma(db) -> Iterator:
 def cerrar_caducados_y_purgar(db, org_id: str) -> dict:
     """Cierra (auditado) los accesos caducados de la empresa y borra los cerrados hace más
     de `SUPERADMIN_ACCESS_RETENTION_DAYS` (el rastro sigue en la auditoría)."""
-    from app.services.settings_service.runtime import get_runtime_int
     Acceso = _modelo()
     ahora = _ahora()
     cerrados = 0
@@ -440,7 +438,6 @@ def cerrar_caducados_y_purgar(db, org_id: str) -> dict:
                            default=DIAS_DE_RETENCION) or DIAS_DE_RETENCION
     # 30-11-2026 (inventario GRC/BPM): lo que coincide con un bloqueo legal (tipo `superadmin_accesses`
     # de app/db/bloqueo_legal.py) no se purga; el borrado masivo no pasa por el `before_flush`.
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     bloqueos = bloqueos_activos(db, org_id)
     borrados = (db.query(Acceso).filter(Acceso.organization_id == org_id, Acceso.closed_at.isnot(None),
                                         Acceso.closed_at < ahora - timedelta(days=int(dias)),

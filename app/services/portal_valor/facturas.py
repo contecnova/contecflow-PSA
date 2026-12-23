@@ -16,14 +16,20 @@ from __future__ import annotations
 
 from app.core.codigos_de_error import error
 from app.services.portal_valor import comun
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.financial import ProjectMilestone as H
+from app.models.portal_valor import PagoDelPortal as P
+from app.models.project import Project
+from app.services.cobros_service import cobro_de_sistema, por_cobrar
+from app.services.portal_valor import pasarelas
+from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 
 _EMITIDAS = ("sent", "overdue", "paid")
 _FACTURADO = ("invoiced", "paid")
 
 
 def _consulta(db, cliente):
-    from sqlalchemy import or_
-    from app.models.billing_reports import Invoice, InvoiceStatus
     comun.exigir(cliente, "can_view_budget")
     client_id = comun.cliente_de(db, cliente)
     proyectos = cliente.get_project_ids() or [""]
@@ -47,7 +53,6 @@ def _estado_de_cobro(inv, hoy) -> tuple[str, int]:
 
 
 def _ver(inv, hoy, proyectos: dict, en_curso: set) -> dict:
-    from app.services.cobros_service import por_cobrar
     cobro, dias = _estado_de_cobro(inv, hoy)
     return {"numero": inv.number, "proyecto": proyectos.get(inv.project_id), "total": comun.num(inv.total),
             "impuestos": comun.num(inv.tax_amount), "base": comun.num(inv.subtotal), "moneda": inv.currency,
@@ -57,8 +62,6 @@ def _ver(inv, hoy, proyectos: dict, en_curso: set) -> dict:
 
 
 def _prevision(db, cliente, client_id: str) -> list[dict]:
-    from app.models.financial import ProjectMilestone as H
-    from app.models.project import Project
     proyectos = [p for (p,) in db.query(Project.id).filter(Project.organization_id == cliente.organization_id,
                                                           Project.client_id == client_id)]
     proyectos = [p for p in proyectos if p in set(cliente.get_project_ids() or [])] or proyectos
@@ -74,10 +77,6 @@ def _prevision(db, cliente, client_id: str) -> list[dict]:
 
 
 def listar(db, cliente) -> dict:
-    from sqlalchemy.orm import joinedload
-    from app.models.billing_reports import Invoice
-    from app.models.portal_valor import PagoDelPortal as P
-    from app.services.portal_valor import pasarelas
     facturas = _consulta(db, cliente).options(joinedload(Invoice.rectificada)).order_by(Invoice.issue_date.desc()).limit(200).all()
     hoy = comun.hoy()
     proyectos = comun.nombres_de_proyectos(db, cliente.organization_id, [f.project_id for f in facturas])
@@ -85,25 +84,31 @@ def listar(db, cliente) -> dict:
                                                             P.invoice_id.in_([f.id for f in facturas] or [""]),
                                                             P.estado == "iniciado")}
     filas = [_ver(f, hoy, proyectos, en_curso) for f in facturas]
-    resumen: dict = {}
-    for f in filas:
-        r = resumen.setdefault(f["moneda"] or "", {"moneda": f["moneda"], "pendiente": 0.0, "vencido": 0.0,
-                                                    "pagado_anio": 0.0})
-        if f["cobro"] in ("pagada", "rectificada", "saldada"):   # entre original y rectificativa, el neto
-            if (f["pagada"] or "")[:4] == str(hoy.year):
-                r["pagado_anio"] += f["total"] or 0
-        else:
-            r["pendiente"] += f["por_cobrar"] or 0
-            if f["cobro"] == "vencida":
-                r["vencido"] += f["por_cobrar"] or 0
     pasarela = pasarelas.elegida(db, cliente.organization_id)
-    return {"facturas": filas, "resumen": list(resumen.values()),
+    return {"facturas": filas, "resumen": _resumen(filas, hoy),
             "prevision": _prevision(db, cliente, comun.cliente_de(db, cliente)),
             "pago_online": pasarela is not None, "pasarela": pasarela.clave if pasarela else None}
 
 
+def _resumen(filas: list[dict], hoy) -> list[dict]:
+    """Pendiente, vencido y pagado en el año por moneda; sumado en `Decimal` (PENDIENTE 105), a JSON número."""
+    from app.core import dinero
+    resumen: dict = {}
+    for f in filas:
+        r = resumen.setdefault(f["moneda"] or "", {"moneda": f["moneda"], "pendiente": dinero.CERO,
+                                                    "vencido": dinero.CERO, "pagado_anio": dinero.CERO})
+        if f["cobro"] in ("pagada", "rectificada", "saldada"):   # entre original y rectificativa, el neto
+            if (f["pagada"] or "")[:4] == str(hoy.year):
+                r["pagado_anio"] += dinero.a_decimal(f["total"])
+        else:
+            r["pendiente"] += dinero.a_decimal(f["por_cobrar"])
+            if f["cobro"] == "vencida":
+                r["vencido"] += dinero.a_decimal(f["por_cobrar"])
+    return [{**r, **{k: dinero.a_float(r[k]) for k in ("pendiente", "vencido", "pagado_anio")}}
+            for r in resumen.values()]
+
+
 def _factura(db, cliente, numero: str):
-    from app.models.billing_reports import Invoice
     inv = _consulta(db, cliente).filter(Invoice.number == numero).first()
     if inv is None:
         raise error(404, "no_encontrado", que="factura")
@@ -113,6 +118,7 @@ def _factura(db, cliente, numero: str):
 def pdf(db, cliente, numero: str) -> tuple[bytes, str]:
     from app.core.config import settings
     from app.services import invoice_pdf
+    # import tardío: app.services._pdf_marca carga reportlab.lib, que no se carga al arrancar
     from app.services._pdf_marca import PALETA_DE_FACTURA, marca_de_organizacion
     inv = _factura(db, cliente, numero)
     marca = marca_de_organizacion(db, cliente.organization_id, base=PALETA_DE_FACTURA,
@@ -127,12 +133,9 @@ def pdf(db, cliente, numero: str) -> tuple[bytes, str]:
 def pagar(db, cliente, numero: str) -> dict:
     """Abre un pago online de la factura con la pasarela configurada; devuelve la URL a la que ir."""
     from app.core.config import settings
-    from app.models.portal_valor import PagoDelPortal as P
-    from app.services.portal_valor import pasarelas
     inv = _factura(db, cliente, numero)
     if getattr(inv.status, "value", inv.status) == "paid":
         raise error(409, "factura_ya_pagada")
-    from app.services.cobros_service import por_cobrar
     if por_cobrar(inv) <= 0:
         raise error(409, "factura_sin_nada_por_cobrar")
     pasarela = pasarelas.elegida(db, cliente.organization_id)
@@ -154,7 +157,6 @@ def pagar(db, cliente, numero: str) -> dict:
 
 def cobro_confirmado(db, inv) -> None:
     """La pasarela (webhook de Stripe) confirmó el cobro: cierra los pagos del portal en curso. No confirma."""
-    from app.models.portal_valor import PagoDelPortal as P
     for pago in db.query(P).filter(P.organization_id == inv.organization_id, P.invoice_id == inv.id,
                                    P.estado == "iniciado"):
         pago.estado, pago.completado_at = "completado", comun.ahora()
@@ -162,9 +164,6 @@ def cobro_confirmado(db, inv) -> None:
 
 def confirmar_doble(db, cliente, codigo: str) -> dict:
     """Confirma un pago del doble de pruebas (sin dinero). Rechazado si el doble no está disponible."""
-    from app.models.billing_reports import Invoice
-    from app.models.portal_valor import PagoDelPortal as P
-    from app.services.portal_valor import pasarelas
     if not pasarelas.PASARELAS["doble"].disponible(db, cliente.organization_id):
         raise error(403, "portal_pasarela_de_pruebas")
     pago = db.query(P).filter(P.organization_id == cliente.organization_id, P.codigo == codigo,
@@ -178,7 +177,6 @@ def confirmar_doble(db, cliente, codigo: str) -> dict:
     pago.estado, pago.completado_at = "completado", comun.ahora()
     if inv is not None and getattr(inv.status, "value", inv.status) != "paid":
         # El cobro se apunta como los de la pasarela real (P74): cobro por el saldo y factura recalculada.
-        from app.services.cobros_service import cobro_de_sistema
         cobro_de_sistema(db, inv, medio="pasarela", referencia=pago.codigo)
     comun.auditar_cliente(db, cliente, "pay", "portal_pago", pago.id, pago.codigo,
                           {"factura": inv.number if inv else None, "pasarela": "doble", "estado": "completado"})

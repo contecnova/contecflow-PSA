@@ -37,6 +37,9 @@ from app.models.project import Project
 from app.models.task import Task, TaskPriority, TaskStatus
 from app.services.planificador.calendario import Calendario, cargar_calendarios
 from app.services.planificador.servicio import vinculos_de
+from app.models.user import User
+from app.services.planificador.servicio import proyecto_visible
+from app.services.settings_service.por_empresa import jornada_de_empresa
 
 _FUERA = (TaskStatus.done, TaskStatus.cancelled)
 _PRIORIDAD = {TaskPriority.critical: 0, TaskPriority.high: 1, TaskPriority.medium: 2, TaskPriority.low: 3}
@@ -110,7 +113,6 @@ def _carga_actual(db: Session, user_ids: set[str], cals: dict[str, Calendario], 
 
 
 def _proyectos_a_planificar(db: Session, user, project_id: Optional[str], org) -> list:
-    from app.services.planificador.servicio import proyecto_visible
     if project_id:
         return [proyecto_visible(db, user, project_id)]
     q = db.query(Project).filter(Project.is_active.is_(True)) if hasattr(Project, "is_active") else db.query(Project)
@@ -120,7 +122,7 @@ def _proyectos_a_planificar(db: Session, user, project_id: Optional[str], org) -
     for p in q.all():
         try:
             proyectos.append(proyecto_visible(db, user, p.id))
-        except Exception:  # noqa: BLE001 — sin acceso a ese proyecto: no se planifica
+        except Exception:  # sin acceso a ese proyecto: no se planifica
             logging.getLogger(__name__).debug("proponer: excepcion ignorada", exc_info=True)
     return proyectos
 
@@ -172,14 +174,13 @@ def _reservar_huecos(t: Task, cal, carga, desde: date, horas: float, tope: float
 def _nombres(db: Session, personas: set) -> dict:
     if not personas:
         return {}
-    from app.models.user import User
     return {u.id: u.full_name for u in db.query(User).filter(User.id.in_(personas)).all()}
 
 
 def proponer(db: Session, user, *, project_id: Optional[str] = None, max_tareas: int = 20) -> dict:
     """El plan propuesto (no guarda nada). Lo aplica `bulk-dates` desde la pantalla."""
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
-    from app.services.settings_service.por_empresa import jornada_de_empresa
 
     org = (db.info or {}).get("organization_id") or getattr(user, "organization_id", None)
     ids_proyecto = [p.id for p in _proyectos_a_planificar(db, user, project_id, org)]

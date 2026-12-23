@@ -22,6 +22,10 @@ from app.models.issue_types import (
 from app.models.epics import WikiSpace, WikiPage
 from app.core.codigos_de_error import error, ErrorConCodigo
 from app.services.textos_guardados import pintar_campo
+from app.services.project_service import scope_projects_query
+from app.services.tasks.queries import build_task_list_query
+from app.services.textos_de_salida import texto
+from sqlalchemy import and_
 
 
 #: (clave del nombre, valor, icono, color, clave de la descripcion, es subtarea, orden). Nombre y
@@ -108,8 +112,8 @@ def init_issue_types(project_id: str, db: Session) -> dict:
     if existing > 0:
         raise ErrorConCodigo("tipos_incidencia_ya_definidos", detail="Este proyecto ya tiene tipos de issue definidos")
     created = []
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto
     idioma = idioma_de_salida(db, org_id=proyecto.organization_id)
     for clave_nombre, value, icon, color, clave_desc, is_sub, order in SYSTEM_ISSUE_TYPES:
         it = IssueType(
@@ -240,6 +244,7 @@ def _tipo_de_dependencia(valor: str) -> EpicDepType:
 
 def update_epic_dependency(dep_id: str, cambios: dict, user, db: Session) -> dict:
     """Cambia el tipo y el desfase; las dos épicas no cambian (sería otra dependencia)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     d = db.query(EpicDependencyMeta).filter(EpicDependencyMeta.id == dep_id).first()
     if not d:
@@ -363,10 +368,7 @@ def _acotar_indice(query, db: Session, viewer):
     tareas, las de su listado (`build_task_list_query`). Las entradas sin proyecto
     quedan para quien ve todos los proyectos de la empresa.
     """
-    from sqlalchemy import and_
     from app.services import politica_de_visibilidad as _vis
-    from app.services.project_service import scope_projects_query
-    from app.services.tasks.queries import build_task_list_query
     proyectos = scope_projects_query(db.query(Project.id), db, viewer).subquery()
     tareas = build_task_list_query(db, viewer).with_entities(Task.id).subquery()
     en_su_proyecto = FTSEntry.project_id.in_(db.query(proyectos.c.id))

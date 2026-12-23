@@ -33,6 +33,15 @@ from app.services.ml_features import (
 from app.services.textos_de_salida import texto
 
 from app.core.perezoso import instalado
+import logging as _logging
+import threading
+from app.core.encryption import claves_secretas
+from app.core.escalas import nivel_por_probabilidad
+from app.models.project import Project, ProjectStatus
+from app.services.ai_modules import predict_overrun_ml
+from app.services.ml_features import carga_del_equipo_en_bloque, features_en_bloque
+from sqlalchemy import func
+from sqlalchemy.orm import lazyload
 
 # PENDIENTE 72: sklearn, numpy y joblib se importan al entrenar o predecir, no en cada worker al arrancar
 # (`app/core/perezoso.py`; sklearn con scipy eran ≈4 s de importación y su memoria residente).
@@ -42,6 +51,7 @@ _SKLEARN_AVAILABLE = instalado("sklearn", "numpy", "joblib")
 # ── Model persistence ──────────────────────────────────────────────────────────
 
 def _serialize_model(model) -> bytes:
+    # import tardío: joblib no se carga al arrancar
     import joblib
     buf = io.BytesIO()
     joblib.dump(model, buf)
@@ -56,10 +66,10 @@ def _serialize_model(model) -> bytes:
 
 
 def _deserialize_model(data: bytes):
+    # import tardío: joblib no se carga al arrancar
     import joblib
     if len(data) < 33:
         # Legacy unsigned model bytes — reject in production, warn in development
-        import logging as _logging
         _logging.getLogger(__name__).warning(
             "ML model bytes have no HMAC signature (legacy). "
             "Retrain to apply integrity protection."
@@ -70,7 +80,6 @@ def _deserialize_model(data: bytes):
         return joblib.load(io.BytesIO(data))
 
     sig, raw = data[:32], data[32:]
-    from app.core.encryption import claves_secretas
     # Firmado con la clave actual o con una anterior (rotacion de SECRET_KEY).
     if not any(_hmac.compare_digest(sig, _hmac.new(c.encode(), raw, hashlib.sha256).digest())
                for c in claves_secretas()):
@@ -96,7 +105,6 @@ def precargar_en_segundo_plano() -> None:
 
     16-12-2026: lo pagaba la primera persona que abría Proyectos en cada proceso (≈9 s esperando la insignia de
     riesgo). Sin modelos no se carga: la memoria se sigue ahorrando (PENDIENTE 72)."""
-    import threading
 
     def _precargar():
         try:
@@ -107,9 +115,9 @@ def precargar_en_segundo_plano() -> None:
             finally:
                 db.close()
             if hay_modelo:
-                import sklearn.ensemble  # noqa: F401
+                import sklearn.ensemble
                 import sklearn.pipeline  # noqa: F401
-        except Exception:  # noqa: BLE001 - es una precarga: sin ella, la primera predicción tarda
+        except Exception:  # es una precarga: sin ella, la primera predicción tarda
             logger.debug("precarga de sklearn: excepcion ignorada", exc_info=True)
 
     if _SKLEARN_AVAILABLE:
@@ -150,6 +158,7 @@ def train_model(db: Session, organization_id: str) -> dict:
             "samples": n,
         }
 
+    # import tardío: numpy no se carga al arrancar
     import numpy as np
     from sklearn.ensemble import GradientBoostingClassifier
     from sklearn.model_selection import cross_val_score
@@ -225,7 +234,6 @@ def _risk_level(cost_prob: float, sched_prob: float, db=None, org_id=None) -> st
     Segunda auditoría 2026-11 (hallazgo 17): los cortes propios eran
     0,70/0,50/0,30; ahora RISK_PROBABILITY_* (0,75/0,50/0,25 por defecto).
     """
-    from app.core.escalas import nivel_por_probabilidad
     return nivel_por_probabilidad(max(cost_prob, sched_prob), db=db, org_id=org_id)
 
 
@@ -253,11 +261,8 @@ def predict_projects(db: Session, project_ids: list, organization_id: str,
     consultas). Ahora las features, la carga del equipo, el modelo y la última predicción registrada se leen de una
     vez para todos (`ml_features.features_en_bloque`, `carga_del_equipo_en_bloque`). Mismo resultado por proyecto.
     """
-    from app.models.project import Project
-    from app.services.ml_features import carga_del_equipo_en_bloque, features_en_bloque
 
     ids = list(dict.fromkeys(str(i) for i in project_ids if i))
-    from sqlalchemy.orm import lazyload
     # Sin las fases (`selectin` en el modelo): la predicción no las usa.
     proyectos = {p.id: p for p in db.query(Project).options(lazyload(Project.phases)).filter(
         Project.id.in_(ids)).all()} if ids else {}
@@ -324,7 +329,6 @@ def _probabilidades_ml(modelo, lista_de_features: list) -> list:
 def _prediccion_de_proyecto(db: Session, project, data: dict, carga: float, modelo, overrun_prob,
                             organization_id: str) -> tuple:
     """``(predicción, id del modelo usado o None)`` de un proyecto con sus features ya calculadas."""
-    from app.services.ai_modules import predict_overrun_ml
 
     heuristic = predict_overrun_ml(
         cpi=data["cpi"], spi=data["spi"],
@@ -389,7 +393,6 @@ def _prediccion_de_proyecto(db: Session, project, data: dict, carga: float, mode
 
 def _ultimas_predicciones(db: Session, ids: list) -> dict:
     """``{project_id: (nivel, prob. coste, prob. plazo)}`` de la última predicción registrada, en una consulta."""
-    from sqlalchemy import func
     orden = func.row_number().over(partition_by=MLPredictionLog.project_id,
                                    order_by=MLPredictionLog.predicted_at.desc()).label("orden")
     sub = db.query(MLPredictionLog.project_id, MLPredictionLog.risk_level, MLPredictionLog.cost_overrun_prob,
@@ -450,8 +453,9 @@ def portfolio_risk_summary(db: Session, organization_id: str,
     a 0 proyectos cuando el admin pertenecía a una org distinta a donde
     estaban los datos (verificado: org "default" vs "Consultora").
     """
-    from app.models.project import Project, ProjectStatus
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.riesgo_de_proyecto import vigentes
     q = db.query(Project).filter(
         Project.status.in_([ProjectStatus.active, ProjectStatus.on_hold]),
     )
@@ -465,7 +469,6 @@ def portfolio_risk_summary(db: Session, organization_id: str,
 
     # D-32 (01-12-2026): la previsión sale de la fuente única del riesgo de proyecto
     # (`riesgo_de_proyecto.vigente`, la misma fila que la pestaña de señales), no de un cálculo aparte.
-    from app.services.riesgo_de_proyecto import vigentes
     riesgos = vigentes(db, active_projects)  # PENDIENTE 79: las filas recientes en una consulta, no una por proyecto
     for proj in active_projects:
         try:
@@ -546,7 +549,6 @@ def get_prediction_logs(
         q = q.filter(MLPredictionLog.project_id == project_id)
     logs = q.order_by(MLPredictionLog.predicted_at.desc()).limit(limit).all()
     # La pantalla ensenaba el id del proyecto: el nombre, en una sola consulta.
-    from app.models.project import Project
     ids = {l.project_id for l in logs if l.project_id}
     nombres = dict(db.query(Project.id, Project.name).filter(Project.id.in_(ids)).all()) if ids else {}
     return [

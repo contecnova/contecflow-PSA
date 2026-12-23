@@ -65,8 +65,15 @@ Reutiliza `exchange_rate_service`, `currency_sync` y el trabajo `actualizar-tipo
 
 - `cargar_historico_bce(db, desde)`: inserta en lote solo los días/pares que faltan (idempotente); filas globales
   (sin empresa), como la descarga diaria. En segundo plano (`encolar`).
-- Conversión: cada importe al tipo de **su fecha** (`get_rate` busca el último tipo ≤ fecha); un tipo propio de la
-  empresa gana al del BCE el mismo día.
+- Conversión: cada importe al tipo de **su fecha** (el resolutor único `currency_rates_service.tipo_exacto`, en
+  `Decimal`, o `tipo_de_cambio` en `float` para agregados: último tipo ≤ fecha, directo, inverso o cruzado por EUR;
+  PENDIENTE 129 retiró los dos `get_rate`); un tipo propio de la empresa gana al del BCE el mismo día.
+- **Dinero exacto** (PENDIENTE 105, 22-12-2026): la conversión de un importe se hace con `dinero.convertir(importe,
+  tipo, inverso=)` de `app/core/dinero.py` (en `Decimal`, redondeo comercial al céntimo de cada importe convertido) y
+  las sumas con `dinero.sumar` (sin error acumulado). Lo usan el resumen de facturas en la moneda de la empresa, el
+  informe multimoneda (`GET /api/v1/currency/report`) y las cifras de facturas y gastos del asistente. El tipo se
+  guarda con 6 decimales (`Rate`) y se lee como número; los presupuestos (real y comprometido) siguen sumando en
+  `float` (pendiente, fila 105 de `docs/auditoria/PENDIENTE.md`).
 - Pantalla **Configuración → Divisas** (capacidad `divisas.administrar`): última fecha publicada, días sin
   actualizar, monedas, histórico desde; «Actualizar ahora», «Cargar histórico» desde una fecha; tabla paginada con
   buscador (moneda o fecha). Aviso de tipos antiguos también en la ficha de cada presupuesto.

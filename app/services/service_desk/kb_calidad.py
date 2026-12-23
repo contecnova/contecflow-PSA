@@ -35,6 +35,17 @@ from app.models.service_desk import KBArticle, KBStatus
 from app.models.service_desk.kb_calidad import KBCorrection, KBFinding, KBGap
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+from app.db.session import sin_filtro_de_tenant
+from app.models.conocimiento import ConocimientoFragmento as F
+from app.models.task import ESTADOS_DE_TAREA_TERMINADOS, Task, TaskStatus
+from app.models.user import User
+from app.schemas.tasks import TaskCreate
+from app.services.conocimiento.vectores import coseno, coseno as _cosine
+from app.services.semantic_engine_service import ids_de_usuarios_del_ambito
+from app.services.service_desk.kb_sugerencias import _VACIAS, sugerir
+from app.services.service_desk.ticket_events import como_organizacion
+from app.services.task_service import create_task_record
+from collections import Counter
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +53,13 @@ logger = logging.getLogger(__name__)
 # ── Ajustes ─────────────────────────────────────────────────────────────────
 
 def _f(db: Session, clave: str, org: Optional[str]) -> float:
+    # import tardío: los tests sustituyen `get_runtime_float`
     from app.services.settings_service import get_runtime_float
     return float(get_runtime_float(db, clave, org) or 0)
 
 
 def _i(db: Session, clave: str, org: Optional[str]) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     return int(get_runtime_int(db, clave, org) or 0)
 
@@ -58,7 +71,6 @@ def _org(db: Session) -> Optional[str]:
 # ── Preguntas: clave y parecido ─────────────────────────────────────────────
 
 def _palabras(texto: str) -> set[str]:
-    from app.services.service_desk.kb_sugerencias import _VACIAS
     plano = unicodedata.normalize("NFKD", (texto or "").lower()).encode("ascii", "ignore").decode()
     return {p for p in re.findall(r"\w{3,}", plano) if p not in _VACIAS}
 
@@ -70,13 +82,13 @@ def clave_de(pregunta: str) -> str:
 
 def _vector(texto: str) -> Optional[list]:
     # F2 del gestor documental (30-11-2026, D5): el servicio único de vectores (modelo local guardable).
+    # import tardío: los tests sustituyen `codificar_uno`
     from app.services.conocimiento.vectores import codificar_uno
     return codificar_uno(texto)
 
 
 def _parecido(vec_a: Optional[list], palabras_a: set, corr: KBCorrection) -> float:
     if vec_a and corr.question_vec:
-        from app.services.conocimiento.vectores import coseno
         return float(coseno(vec_a, json.loads(corr.question_vec)))
     palabras_b = _palabras(corr.question)
     if not palabras_a or not palabras_b:
@@ -156,7 +168,6 @@ def fuentes(db: Session, pregunta: str, *, solo_publico: bool, user=None) -> lis
     """Artículos lo bastante relevantes para citarlos (umbral según cómo se buscó).
 
     Gestor documental F4: salen del índice común (fuente `kb`) con el permiso de `user`."""
-    from app.services.service_desk.kb_sugerencias import sugerir
     org = _org(db)
     maximo = max(1, _i(db, "SD_KB_RAG_MAX_SOURCES", org))
     umbral = {"vector": _f(db, "SD_KB_RAG_MIN_SCORE_VECTOR", org),
@@ -199,6 +210,7 @@ def contexto(db: Session, pregunta: str, *, solo_publico: bool, origen: Optional
 # ── Pasada diaria: caducados y contradicciones ──────────────────────────────
 
 def _avisar(db: Session, articulo: KBArticle, titulo: str, cuerpo: str) -> None:
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     destinatario = articulo.author_id or articulo.reviewer_id
     if destinatario:
@@ -257,7 +269,6 @@ def preguntar_contradiccion(db: Session, a: KBArticle, b: KBArticle, org: str) -
 
 def _pares_parecidos(db: Session, org: str, umbral: float) -> list:
     """(similitud, a, b) de los artículos publicados por encima del umbral, de más a menos parecidos."""
-    from app.services.conocimiento.vectores import coseno as _cosine
     # Gestor documental F4: el vector de cada artículo es el de su primer fragmento en el índice
     # común (antes, `sd_kb_articles.embedding`, retirado en la migración 226).
     vectores = vectores_de_articulos(db, org)
@@ -317,8 +328,6 @@ def _contradicciones(db: Session, org: str) -> dict:
 def vectores_de_articulos(db: Session, org: str) -> dict:
     """`{article_id: vector}` del primer fragmento de cada artículo en el índice común, todos con
     la MISMA firma (la más frecuente): vectores de modelos distintos no se comparan."""
-    from collections import Counter
-    from app.models.conocimiento import ConocimientoFragmento as F
     filas = (db.query(F.fuente_id, F.embedding, F.modelo_vector)
              .filter(F.organization_id == org, F.fuente == "kb", F.retirado_en.is_(None), F.orden == 0,
                      F.embedding.isnot(None)).all())
@@ -344,8 +353,6 @@ def pasada(db: Session, org: str) -> dict:
 
 
 def pasada_diaria(db: Session) -> dict:
-    from app.services.service_desk.ticket_events import como_organizacion
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         orgs = [o for (o,) in db.query(KBArticle.organization_id).filter(
             KBArticle.status == KBStatus.published, KBArticle.organization_id.isnot(None)).distinct()]
@@ -361,6 +368,7 @@ def pasada_diaria(db: Session) -> dict:
 
 
 def pasada_diaria_job() -> None:
+    # import tardío: los tests sustituyen `worker_db_session`
     from app.db.session import worker_db_session
     with worker_db_session() as db:
         logger.info("kb, pasada de calidad: %s", pasada_diaria(db))
@@ -376,10 +384,8 @@ def resumen(db: Session) -> dict:
         KBCorrection.created_at.desc()).limit(200).all()
     avisos = db.query(KBFinding).filter(KBFinding.status == "open").order_by(
         KBFinding.kind, KBFinding.first_seen_at.desc()).limit(200).all()
-    from app.models.user import User
     responsables = dict(db.query(User.id, User.full_name).filter(
         User.id.in_([g.owner_id for g in huecos if g.owner_id] or ["__none__"])).all())
-    from app.models.task import Task
     tareas = {i: (c, n) for i, c, n in db.query(Task.id, Task.code, Task.title).filter(
         Task.id.in_([g.task_id for g in huecos if g.task_id] or ["__none__"])).all()}
     return {
@@ -430,12 +436,13 @@ def cerrar(db: Session, modelo, fila_id: str, estado: str, usuario) -> None:
 
 ESTADOS_DE_SEGUIMIENTO = ("pendiente", "en_curso", "hecho")
 
-from app.core.codigos_de_error import error  # noqa: E402
+from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto_para
 
 
 def editar_correccion(db: Session, usuario, corr_id: str, cambios: dict) -> KBCorrection:
     """Corrige la respuesta guardada (y su pregunta, que se vuelve a vectorizar). Confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     corr = db.query(KBCorrection).filter(KBCorrection.id == corr_id).first()
     if corr is None:
@@ -464,10 +471,8 @@ def _usuario_de_la_empresa(db: Session, user_id: Optional[str]) -> Optional[str]
     """`user_id` si es una persona activa de la empresa de la sesión (si no, error)."""
     if not user_id:
         return None
-    from app.models.user import User
-    from app.services.semantic_engine_service import ids_de_usuarios_del_ambito
     org = _org(db)
-    existe = db.query(User.id).filter(User.id == user_id, User.is_active == True).first()  # noqa: E712
+    existe = db.query(User.id).filter(User.id == user_id, User.is_active == True).first()
     if existe is None:
         raise error(404, "no_encontrado", detail="Usuario no encontrado", que="usuario")
     if org:
@@ -481,6 +486,7 @@ def _usuario_de_la_empresa(db: Session, user_id: Optional[str]) -> Optional[str]
 def _avisar_responsable(db: Session, hueco: KBGap, clave: str, titulo: str, cuerpo: str) -> None:
     if not hueco.owner_id:
         return
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
     notify_user(db, hueco.owner_id, "system", titulo[:255], cuerpo, resource="kb_gap", resource_id=hueco.id,
                 action_url="/service-desk?tab=kb",
@@ -489,6 +495,7 @@ def _avisar_responsable(db: Session, hueco: KBGap, clave: str, titulo: str, cuer
 
 
 def _auditar(db: Session, usuario, accion: str, hueco: KBGap, antes: dict, despues: dict) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, "kb_gap", hueco.id, (hueco.question or "")[:200],
               old_values=antes, new_values=despues)
@@ -524,8 +531,6 @@ def actualizar_seguimiento(db: Session, usuario, gap_id: str, datos: dict) -> di
 def convertir_en_tarea(db: Session, usuario, gap_id: str, project_id: str, owner_id: Optional[str] = None,
                        due_date=None) -> dict:
     """Crea la tarea «Responder en la base: …» en `project_id` (con sus permisos) y la enlaza. Confirma."""
-    from app.schemas.tasks import TaskCreate
-    from app.services.task_service import create_task_record
     hueco = _hueco(db, gap_id)
     if hueco.task_id:
         raise error(409, "kb_hueco_ya_tiene_tarea", detail="La pregunta ya tiene tarea")
@@ -553,6 +558,7 @@ def convertir_en_tarea(db: Session, usuario, gap_id: str, project_id: str, owner
 
 def enlazar_articulo(db: Session, usuario, gap_id: str, article_id: Optional[str]) -> dict:
     """El artículo que responderá la pregunta. Si ya está publicado, la cierra ya. Confirma."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.kb_service import get_scoped_kb_article_or_404
     hueco = _hueco(db, gap_id)
     antes = _foto(hueco)
@@ -569,7 +575,6 @@ def _terminar_seguimiento(db: Session, hueco: KBGap, quien: Optional[str], motiv
     """Seguimiento hecho y su tarea terminada (si no lo estaba), con aviso. No confirma."""
     hueco.follow_status = "hecho"
     if hueco.task_id:
-        from app.models.task import ESTADOS_DE_TAREA_TERMINADOS, Task, TaskStatus
         tarea = db.query(Task).filter(Task.id == hueco.task_id).first()
         if tarea is not None and getattr(tarea.status, "value", tarea.status) not in ESTADOS_DE_TAREA_TERMINADOS:
             tarea.status = TaskStatus.done
@@ -583,6 +588,7 @@ def cerrar_al_publicar(db: Session, articulo: KBArticle, quien: Optional[str]) -
     Lo llaman los caminos de publicación de `kb_service` (alta publicada, edición
     a publicado, revisión aprobada) y `enlazar_articulo`.
     """
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     n = 0
     for hueco in db.query(KBGap).filter(KBGap.article_id == articulo.id, KBGap.status == "open").all():

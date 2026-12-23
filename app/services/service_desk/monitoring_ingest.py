@@ -33,6 +33,12 @@ from app.services.service_desk.ticket_events import como_organizacion
 from app.core.codigos_de_error import error
 from app.services.webhooks_entrantes.firma import verificar_token
 from app.services.textos_de_salida import texto_para
+from app.db.session import exigir_organizacion_activa, sin_filtro_de_tenant
+from app.models.settings import IntegrationCredential
+from app.schemas.service_desk import TicketUpdateIn
+from app.services.git_service import unica_empresa
+from app.services.integration_credentials_service import _field_spec, _resolve_value
+from app.services.service_desk.ticket_update_service import apply_ticket_update
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +71,6 @@ def token_de_cabeceras(propia: Optional[str], authorization: Optional[str]) -> O
 
 def organizacion_del_token(db: Session, token: Optional[str]) -> Optional[str]:
     """La organizacion cuyo token de monitorizacion es este. 403 si ninguna."""
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import IntegrationCredential
-    from app.services.integration_credentials_service import _resolve_value, _field_spec
 
     if not token:
         raise error(403, "token_requerido", detail="Falta X-Contecflow-Event-Token")
@@ -96,9 +99,7 @@ def _empresa_de_la_alerta(db: Session, org_id: Optional[str]) -> str:
     empresa activa es esa; con varias, el token tiene que ser de una. Y una
     empresa desactivada no recibe alertas.
     """
-    from app.db.session import exigir_organizacion_activa
     if org_id is None:
-        from app.services.git_service import unica_empresa
         org_id = unica_empresa(db)
         if org_id is None:
             raise error(403, "monitorizacion_token_global_varias_empresas")
@@ -179,8 +180,6 @@ def _tocada_por_alguien(db: Session, ticket: Ticket) -> bool:
 
 
 def _al_recuperarse(db: Session, fila: MonitoringAlert, org_id: Optional[str]) -> None:
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.service_desk.ticket_update_service import apply_ticket_update
 
     ahora = datetime.now(timezone.utc)
     fila.status, fila.resolved_at, fila.last_seen_at = "resolved", ahora, ahora
@@ -199,6 +198,7 @@ def _al_recuperarse(db: Session, fila: MonitoringAlert, org_id: Optional[str]) -
 
 def procesar(db: Session, org_id: Optional[str], source: str, alertas: list[Alerta]) -> dict:
     """Aplica las alertas. No confirma la transaccion."""
+    # import tardío: los tests sustituyen `build_channel_ticket`
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
 
     cuenta = {"created": 0, "repeated": 0, "resolved": 0, "ignored": 0}

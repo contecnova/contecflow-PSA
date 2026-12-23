@@ -25,6 +25,8 @@ import logging
 from dataclasses import dataclass
 
 from reportlab.lib import colors
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from dataclasses import replace
 
 _logger = logging.getLogger(__name__)
 
@@ -270,7 +272,6 @@ def marca_de_organizacion(db, organization_id, *, base=None,
     Sin logotipo subido, o si no se puede leer, el documento sale como antes. `con_logotipo=False` para quien solo
     quiere el nombre (`textos_de_salida.nombre_de_marca`): no lee la imagen.
     """
-    from dataclasses import replace
 
     if base is None:
         base = PALETA_POR_DEFECTO
@@ -318,7 +319,7 @@ def _logotipo_de(organization_id, clave) -> bytes | None:
     try:
         from app.services.logotipo_de_empresa import bytes_del_logotipo
         datos = bytes_del_logotipo(str(organization_id), clave)
-    except Exception:  # noqa: BLE001 - emitir el documento importa más que llevar el logotipo
+    except Exception:  # emitir el documento importa más que llevar el logotipo
         _logger.warning("no se pudo leer el logotipo de la organizacion %s", organization_id, exc_info=True)
         return None
     return datos[0] if datos else None
@@ -353,7 +354,7 @@ def logotipo_de_cabecera(paleta) -> list:
         imagen = Image(io.BytesIO(datos), width=ancho * escala, height=alto * escala)
         imagen.hAlign = "LEFT"
         return [imagen, Spacer(1, 6)]
-    except Exception:  # noqa: BLE001
+    except Exception:
         _logger.warning("el logotipo de la empresa no se pudo dibujar en el PDF; se omite", exc_info=True)
         return []
 
@@ -369,11 +370,14 @@ def marco_de_marca(marca: "MarcaDeDocumento", idioma: str | None = None, fuente:
     montan su propio `SimpleDocTemplate` (cuaderno, resumen ejecutivo de demanda) para llevar la
     misma marca que el resto. PENDIENTE 96: con el logotipo subido de la empresa delante, si lo hay.
     """
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.platypus import HRFlowable, Paragraph, Spacer
-    from app.core.constantes import NOMBRE_DEL_PRODUCTO
-    from app.core.timeutil import today
+    # import tardío: reportlab.lib.styles no se carga al arrancar
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.textos_de_salida import texto
+    from reportlab.lib.styles import ParagraphStyle  # import tardío: ídem
+    # import tardío: reportlab.platypus no se carga al arrancar
+    from reportlab.platypus import HRFlowable, Paragraph, Spacer
+    # import tardío: los tests sustituyen `today`
+    from app.core.timeutil import today
 
     paleta = marca.paleta
     nombre = marca.nombre or NOMBRE_DEL_PRODUCTO

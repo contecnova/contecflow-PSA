@@ -20,6 +20,6 @@
   text-decoration: none;
 }
 .breadcrumbs-separador {
-  color: var(--text-4);
+  color: var(--text-3);
   flex-shrink: 0;
 }

@@ -6,11 +6,11 @@ import json
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from app.models.reuniones import AIMeetingEvent
 
 
 def evento(db: Session, reunion, tipo: str, actor=None, datos: Optional[dict] = None) -> None:
     """Apunta un evento en `ai_meeting_events`. No confirma."""
-    from app.models.reuniones import AIMeetingEvent
     db.add(AIMeetingEvent(meeting_id=reunion.id, organization_id=reunion.organization_id, tipo=tipo,
                           actor_id=getattr(actor, "id", None),
                           datos=json.dumps(datos, ensure_ascii=False, default=str) if datos else None))
@@ -20,6 +20,7 @@ def auditar(db: Session, usuario, accion: str, reunion, metadata: Optional[dict]
             old_values: Optional[dict] = None, new_values: Optional[dict] = None) -> None:
     """Entrada en `audit_logs` (recurso `ai_meeting`). Sin sesión de usuario
     (webhooks, trabajos) se sella con la empresa de la reunión. No confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     entrada = audit_log(db, usuario, accion, "ai_meeting", reunion.id if reunion is not None else None,
                         (reunion.title or "")[:200] if reunion is not None else None,
@@ -27,7 +28,7 @@ def auditar(db: Session, usuario, accion: str, reunion, metadata: Optional[dict]
     if reunion is not None and getattr(entrada, "organization_id", None) is None:
         try:
             entrada.organization_id = reunion.organization_id
-        except Exception:  # noqa: S110 - modelo sin la columna en algún doble de prueba
+        except Exception:  # modelo sin la columna en algún doble de prueba
             logging.getLogger(__name__).debug("auditar: excepcion ignorada", exc_info=True)
 
 

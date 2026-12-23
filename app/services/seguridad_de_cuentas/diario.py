@@ -3,6 +3,12 @@ cuentas inactivas, avisos de caducidad de contraseña y dispositivos de confianz
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from app.db.session import _miembros_de
+from app.models.seguridad_de_cuentas import TrustedDevice
+from app.models.user import User
+from app.services.seguridad_de_cuentas import alertas, contrasenas
+from app.services.seguridad_de_cuentas.auditoria import auditar
+from app.services.seguridad_de_cuentas.politica import leer
 
 
 def _aware(d):
@@ -10,12 +16,6 @@ def _aware(d):
 
 
 def por_empresa(db, org: str) -> dict:
-    from app.db.session import _miembros_de
-    from app.models.seguridad_de_cuentas import TrustedDevice
-    from app.models.user import User
-    from app.services.seguridad_de_cuentas import alertas, contrasenas
-    from app.services.seguridad_de_cuentas.auditoria import auditar
-    from app.services.seguridad_de_cuentas.politica import leer
 
     ahora = datetime.now(timezone.utc)
     resumen = {"deactivated": 0, "expiry_warnings": 0, "devices_expired": 0}

@@ -17,6 +17,12 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional
 
 from sqlalchemy import select
+import app.models  # noqa: F401 (registra todos los modelos)
+import uuid
+from app.db.base import Base
+from app.models.user import User
+from app.models.user_cost import UserCostProfile
+from sqlalchemy import func
 
 #: Inflación anual aproximada usada para subir salarios, tarifas y precios (demo).
 IPC_ANUAL = {2016: -0.002, 2017: 0.02, 2018: 0.017, 2019: 0.007, 2020: -0.003, 2021: 0.031,
@@ -29,8 +35,6 @@ _MODELOS: dict[str, Any] = {}
 def M(tabla: str):
     """El modelo ORM de la tabla `tabla` (los modelos están repartidos en muchos ficheros)."""
     if not _MODELOS:
-        import app.models  # noqa: F401  (registra todos los modelos)
-        from app.db.base import Base
         # Solo la clase base de cada tabla: las subclases de herencia de tabla única (p. ej. las alertas de
         # monitorización sobre `notifications`) filtran sus consultas por discriminador.
         for m in Base.registry.mappers:
@@ -114,7 +118,6 @@ class Lote:
         self.tablas: dict[str, list[dict]] = {}
 
     def add(self, tabla: str, **campos) -> str:
-        import uuid
         if "id" in getattr(M(tabla), "__table__", M(tabla)).c:
             campos.setdefault("id", str(uuid.uuid4()))
         self.tablas.setdefault(tabla, []).append(campos)
@@ -148,9 +151,6 @@ class Persona:
 def plantilla(db, ctx) -> list[Persona]:
     """Las personas de la empresa demo con su periodo de empleo (alta = `hire_date`; baja = fin del
     último perfil de coste si la persona está inactiva)."""
-    from app.models.user import User
-    from app.models.user_cost import UserCostProfile
-    from sqlalchemy import func
     fin = dict(db.execute(select(UserCostProfile.user_id, func.max(UserCostProfile.valid_to))
                           .where(UserCostProfile.organization_id == ctx.org_id)
                           .group_by(UserCostProfile.user_id)).all())
@@ -180,7 +180,6 @@ def activas(personas: list[Persona], d: date) -> list[Persona]:
 
 def usuario_admin(db, ctx):
     """Un usuario administrador de la empresa demo (para servicios que piden `usuario`)."""
-    from app.models.user import User
     return db.query(User).filter(User.organization_id == ctx.org_id, User.role == "admin",
                                  User.is_active.is_(True)).order_by(User.created_at).first()
 

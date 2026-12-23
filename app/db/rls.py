@@ -30,6 +30,16 @@ from __future__ import annotations
 import logging
 
 from sqlalchemy import text
+import re
+from app.db import contexto_de_tenant as ctx, particiones
+from app.db.auditoria_inmutable import (
+    FUNCION_DE_PURGA,
+    TABLA_DE_CABEZAS,
+    _particiones_de_auditoria,
+    proteger_particion,
+)
+from app.db.base import Base
+from sqlalchemy import create_engine
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +49,6 @@ _TENANT = f"NULLIF(current_setting('{GUC}', true), '')"
 
 
 def _modelos_por_tabla() -> dict:
-    from app.db.base import Base
     salida = {}
     for mapper in Base.registry.mappers:
         tabla = getattr(mapper.class_, "__table__", None)
@@ -50,7 +59,6 @@ def _modelos_por_tabla() -> dict:
 
 def politicas() -> dict[str, tuple[str, str]]:
     """{tabla: (USING, WITH CHECK)} para cada tabla con columna de empresa."""
-    from app.db.base import Base
     modelos = _modelos_por_tabla()
     salida = {}
     for tabla in Base.metadata.sorted_tables:
@@ -91,7 +99,6 @@ def aplicar(conexion) -> int:
         n += 1
     # PENDIENTE 79 (migración 372): en las tablas particionadas, la misma política en cada partición (leer una
     # partición directamente tampoco se salta el aislamiento). Las nuevas la copian al crearse.
-    from app.db import particiones
     for t in particiones.TABLAS:
         if particiones.particionada(conexion, t.tabla):
             for p in particiones.particiones(conexion, t.tabla):
@@ -101,7 +108,6 @@ def aplicar(conexion) -> int:
 
 def crear_rol(conexion, nombre: str, clave: str) -> None:
     """Rol de la aplicación: puede leer y escribir datos, no saltarse RLS ni cambiar el esquema."""
-    import re
     if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", nombre):
         raise ValueError("nombre de rol no válido")
     existe = conexion.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :n"), {"n": nombre}).first()
@@ -119,6 +125,59 @@ def crear_rol(conexion, nombre: str, clave: str) -> None:
                           f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {nombre}"))
     conexion.execute(text(f'ALTER DEFAULT PRIVILEGES FOR ROLE "{dueno}" IN SCHEMA public '
                           f"GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {nombre}"))
+    quitar_borrado_de_auditoria(conexion, nombre)
+
+
+def crear_rol_de_monitorizacion(conexion, nombre: str, clave: str) -> None:
+    """PENDIENTE 130: el exportador de métricas lee estadísticas (`pg_monitor`), no datos, y con topes.
+
+    Antes iba con el superusuario y sin límites: medido, 95 s por consulta y 3,4 GB de ficheros temporales en 1h14.
+    Los topes van en el rol (`ALTER ROLE ... SET`), así no dependen de cómo conecte el exportador.
+    """
+    from app.core.config import settings
+    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", nombre):
+        raise ValueError("nombre de rol no válido")
+    existe = conexion.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :n"), {"n": nombre}).first()
+    accion = "ALTER" if existe else "CREATE"
+    conexion.execute(text(f"{accion} ROLE {nombre} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE "
+                          f"PASSWORD :clave"), {"clave": clave})
+    base = conexion.execute(text("SELECT current_database()")).scalar()
+    conexion.execute(text(f'GRANT CONNECT ON DATABASE "{base}" TO {nombre}'))
+    conexion.execute(text(f"GRANT pg_monitor TO {nombre}"))
+    tiempo = int(settings.MONITOR_DB_STATEMENT_TIMEOUT_MS)
+    temporales = int(settings.MONITOR_DB_TEMP_FILE_LIMIT_MB)
+    conexion.execute(text(f"ALTER ROLE {nombre} SET statement_timeout = {tiempo}"))
+    limite = f"'{temporales}MB'" if temporales > 0 else "-1"
+    conexion.execute(text(f"ALTER ROLE {nombre} SET temp_file_limit = {limite}"))
+
+
+#: PENDIENTE 107 (22-12-2026): lo que el rol de la aplicación NO puede hacer aunque tenga el resto de la tabla.
+#: `audit_logs` es de solo añadir: sin DELETE ni TRUNCATE (UPDATE se queda: el disparador solo deja vaciar `user_id`
+#: y encadenar filas sin `seq`). `audit_log_purge_permits`: solo leerla (la lee el disparador); abrir un permiso era
+#: la puerta para borrar el registro de cualquier empresa. La purga de una baja va por la función del dueño.
+REVOCADO_AL_ROL_DE_APLICACION = {
+    "audit_logs": "DELETE, TRUNCATE",
+    "audit_log_purge_permits": "INSERT, UPDATE, DELETE, TRUNCATE",
+}
+
+
+def quitar_borrado_de_auditoria(conexion, nombre: str) -> None:
+    """Revoca al rol `nombre` el borrado del registro de auditoría y la escritura de los permisos de purga, y le deja
+    ejecutar la purga legítima (`auditoria_inmutable.FUNCION_DE_PURGA`). Idempotente; solo en PostgreSQL."""
+    if conexion.dialect.name != "postgresql":
+        return
+    for tabla, privilegios in REVOCADO_AL_ROL_DE_APLICACION.items():
+        if conexion.execute(text("SELECT to_regclass(:t)"), {"t": tabla}).scalar():
+            conexion.execute(text(f'REVOKE {privilegios} ON "{tabla}" FROM {nombre}'))
+    if conexion.execute(text("SELECT to_regprocedure(:f)"), {"f": f"{FUNCION_DE_PURGA}(text)"}).scalar():
+        conexion.execute(text(f"GRANT EXECUTE ON FUNCTION {FUNCION_DE_PURGA}(text) TO {nombre}"))
+    # PENDIENTE 148 (migración 386): lo mismo en cada partición de `audit_logs` (los privilegios por defecto le dan
+    # DELETE) y la tabla de cabezas de la cadena, que solo puede leer (la escribe el disparador, del dueño).
+    for particion in _particiones_de_auditoria(conexion):
+        proteger_particion(conexion, particion, rol=nombre)
+    if conexion.execute(text("SELECT to_regclass(:t)"), {"t": TABLA_DE_CABEZAS}).scalar():
+        conexion.execute(text(f"REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON {TABLA_DE_CABEZAS} FROM {nombre}"))
+        conexion.execute(text(f"GRANT SELECT ON {TABLA_DE_CABEZAS} TO {nombre}"))
 
 
 def estado(conexion) -> dict:
@@ -156,7 +215,6 @@ def tenant_de(info: dict) -> str:
     cerraba y la base abría); sin contexto → NINGUNA con
     `TENANT_SESION_SIN_CONTEXTO=cerrar`, vacío con `avisar`.
     """
-    from app.db import contexto_de_tenant as ctx
     estado = ctx.estado(info)
     if estado == ctx.LIBRE:
         return ""
@@ -194,8 +252,10 @@ def main() -> int:
     (el dueño del esquema) o, si no está, con `DATABASE_URL`. Sin rol definido
     solo aplica las políticas.
     """
-    from sqlalchemy import create_engine
-    from app.core.config import settings
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.conocimiento import vectores_pg as _vectores_pg
+    from app.core.config import settings  # import tardío: ídem
+    # import tardío: ciclo con app.models
     import app.models  # noqa: F401  (registra los modelos para `politicas`)
     url = settings.DATABASE_MIGRATIONS_URL or settings.DATABASE_URL
     if not url.startswith("postgresql"):
@@ -207,13 +267,16 @@ def main() -> int:
         if usuario and clave:
             crear_rol(conexion, usuario, clave)
             print(f"rls: rol {usuario} listo (sin superusuario ni BYPASSRLS)")
+        monitor, clave_monitor = (settings.MONITOR_DB_USER or "").strip(), (settings.MONITOR_DB_PASSWORD or "").strip()
+        if monitor and clave_monitor:
+            crear_rol_de_monitorizacion(conexion, monitor, clave_monitor)
+            print(f"rls: rol de monitorización {monitor} listo (pg_monitor, con topes)")
         print(f"rls: {aplicar(conexion)} tablas con política")
         # Gestor documental F4 (30-11-2026): la KB ya no tiene vectores propios (`kb_vectores.py` y
         # `sd_kb_articles.embedding_vec` retirados, migración 226); van en el índice común, abajo.
         # Índice de conocimiento (F2 del gestor documental, migración 224, D3): si la base pasó después a
         # la imagen con pgvector, aquí se activa (extensión, columna y relleno desde el JSON), y los HNSW
         # parciales por dimensión. Sin la extensión no hace nada (búsqueda por texto completo).
-        from app.services.conocimiento import vectores_pg as _vectores_pg
         if conexion.execute(text("SELECT to_regclass('conocimiento_fragmentos')")).scalar():
             _vectores_pg.preparar_texto(conexion)
             print("rls: pgvector del índice de documentos "

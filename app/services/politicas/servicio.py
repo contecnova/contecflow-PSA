@@ -32,6 +32,17 @@ from app.services.politicas import catalogo, motor, resultados as res
 from app.services.politicas.condiciones import validar_arbol
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+import re
+from app.models.billing_reports import ApprovalGroup, ApprovalRequest
+from app.models.bookings import ExchangeRate
+from app.models.documents import Document
+from app.models.user import User, UserRole
+from app.services.approval_engine._base import _is_authorized
+from app.services.approval_engine.pasos import pasos_de
+from app.services.importacion.lector import leer_xlsx
+from app.services.politicas.catalogo import ENTIDADES, OPERADORES_POR_TIPO
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from itertools import islice
 
 AMBITO_CLAVES = ("departamentos", "equipos", "roles", "ubicaciones", "personas",
                  # Rev. 180: grupos y excepciones (personas o grupos que quedan fuera).
@@ -51,6 +62,7 @@ def _org(usuario) -> Optional[str]:
 
 def _auditar(db: Session, usuario, accion: str, recurso: str, fila: dict, antes: Optional[dict] = None) -> None:
     """Rastro en la cadena HMAC `audit_logs` (PENDIENTE 94 D, 21-12-2026: políticas y tablas no dejaban ninguno)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, usuario, accion, recurso, fila.get("id"), fila.get("nombre"),
               old_values=antes, new_values=None if accion == "DELETE" else fila)
@@ -82,8 +94,6 @@ def guardar_tipos_de_documento(db: Session, usuario, tipos: list[str]) -> list[s
     traduce (`pol.doc_<clave>`) o la enseña tal cual. No se puede quitar uno
     que use una política vigente o un justificante.
     """
-    import re
-    from app.models.documents import Document
     from app.services import settings_service as s
     limpios = list(dict.fromkeys(str(t).strip().lower() for t in tipos or [] if str(t).strip()))
     malos = [t for t in limpios if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", t)]
@@ -387,7 +397,6 @@ def borrar(db: Session, usuario, politica_id: str) -> dict:
 
 def historial(db: Session, politica_id: str) -> list[dict]:
     p = _politica(db, politica_id)
-    from app.models.user import User
     versiones = db.query(Politica).filter(Politica.familia_id == p.familia_id).order_by(Politica.version.desc()).all()
     ids = {x for v in versiones for x in (v.created_by, v.publicada_por) if x}
     nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
@@ -588,14 +597,12 @@ def _filas_de_xlsx(contenido: bytes, tope: int) -> list[list[str]]:
     reventaba en openpyxl con un 500 (`BadZipFile`); ahora es 422 `fichero_ilegible`, traducido.
     PENDIENTE 98: la lectura es la común de las importaciones (`importacion/lector.py`).
     """
-    from app.services.importacion.lector import leer_xlsx
     return [["" if c is None else (c.isoformat() if isinstance(c, (date, datetime)) else str(c)) for c in fila]
             for fila in leer_xlsx(contenido, tope, MAX_COLUMNAS_IMPORTACION)]
 
 
 def importar(db: Session, usuario, tabla_id: str, contenido: bytes, nombre: str) -> dict:
     """Lee un CSV o XLSX y devuelve las filas para revisarlas en la rejilla. NO guarda nada."""
-    from itertools import islice
     t = _tabla(db, tabla_id)
     if len(contenido or b"") > MAX_BYTES_IMPORTACION:
         raise error(413, "fichero_supera_mb", max=MAX_BYTES_IMPORTACION // (1024 * 1024))
@@ -674,9 +681,6 @@ def ultimas_evaluaciones(db: Session, usuario, dominio_clave: str, entidades: li
 def _es_aprobador(db: Session, usuario, dominio, entidad_id) -> bool:
     if not dominio.tipo_de_aprobacion:
         return False
-    from app.models.billing_reports import ApprovalRequest
-    from app.services.approval_engine._base import _is_authorized
-    from app.services.approval_engine.pasos import pasos_de
     for req in db.query(ApprovalRequest).filter(ApprovalRequest.entity_type == dominio.tipo_de_aprobacion,
                                                 ApprovalRequest.entity_id == str(entidad_id)).all():
         if any(d.approver_id == usuario.id for d in req.decisions or []):
@@ -690,15 +694,11 @@ def _es_aprobador(db: Session, usuario, dominio, entidad_id) -> bool:
 # ── Opciones para los selectores de la pantalla ──────────────────────────────
 
 def opciones(db: Session, usuario) -> dict:
-    from app.models.billing_reports import ApprovalGroup
-    from app.models.bookings import ExchangeRate
-    from app.models.user import User, UserRole
     activos = db.query(User).filter(User.is_active.is_(True))
     departamentos = sorted({d for (d,) in activos.with_entities(User.department).distinct() if d})
     equipos = sorted({d for (d,) in activos.with_entities(User.team).distinct() if d})
     roles = sorted({r.value for r in UserRole} | {str(getattr(r, "value", r)) for (r,) in
                                                    activos.with_entities(User.role).distinct() if r})
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     moneda_por_defecto = moneda_de_empresa(db)  # 18-11-2026: la de la empresa
     monedas = {moneda_por_defecto}
     for a, b in db.query(ExchangeRate.from_currency, ExchangeRate.to_currency).distinct().all():
@@ -787,7 +787,6 @@ def cargar_ejemplos(db: Session, usuario, dominio_clave: str) -> dict:
 
 
 def catalogo_publico() -> dict:
-    from app.services.politicas.catalogo import ENTIDADES, OPERADORES_POR_TIPO
     return {"dominios": [d.a_dict() for d in catalogo.dominios()],
             "operadores_por_tipo": {k: list(v) for k, v in OPERADORES_POR_TIPO.items()},
             "resultados": list(res.TIPOS), "tipos_de_aprobador": list(res.TIPOS_DE_APROBADOR),

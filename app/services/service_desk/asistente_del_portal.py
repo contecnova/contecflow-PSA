@@ -40,6 +40,11 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.service_desk import PortalAssistantAction, ServiceCategory, ServiceItem, Ticket
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
+from app.schemas.service_desk import TicketCreateIn
+from app.services.service_desk.ticket_creation_service import build_client_portal_ticket
+from app.services.traduccion.ajustes import idioma_por_defecto
+from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, normalizar
+from app.services.traduccion.servicio import TRADUCIDO, traducir_uno
 
 #: Cuantos tickets abiertos se ensenan como mucho al preguntar por «mis tickets».
 TOPE_DE_TICKETS = 5
@@ -68,6 +73,7 @@ def _ajuste(db: Session, clave: str, org_id, tipo: str = "str"):
 
 
 def _auditar(db: Session, cliente, accion: str, datos: dict) -> None:
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     audit_log(db, None, "PORTAL_ASSISTANT", "portal_assistant", cliente.id, accion,
               metadata={"client_user_id": cliente.id, "organization_id": cliente.organization_id, **datos})
@@ -82,6 +88,7 @@ def _servicio_de_contrasenas(db: Session, org_id) -> Optional[ServiceItem]:
 
 
 def _exigir(db: Session, cliente, herramienta: str) -> None:
+    # import tardío: ciclo con app.services.ai_chat.tool_execution.politica
     from app.services.ai_chat.tool_execution.politica import codigo_de_denegacion_del_portal
     motivo = codigo_de_denegacion_del_portal(db, cliente, herramienta)
     if motivo:
@@ -129,8 +136,6 @@ def _en_idioma_de_la_empresa(db: Session, cliente, texto: str) -> Optional[str]:
     """Traduccion en tiempo real (16-11-2026): el mensaje del cliente en el idioma
     de la empresa, para reconocer la peticion y buscar en el catalogo (que esta
     escrito en ese idioma). None si no hace falta o no se puede."""
-    from app.services.traduccion.ajustes import idioma_por_defecto
-    from app.services.traduccion.servicio import TRADUCIDO, traducir_uno
     r = traducir_uno(db, cliente.organization_id, texto, idioma_por_defecto(db, cliente.organization_id),
                      canal="portal_assistant")
     return r.texto if r.estado == TRADUCIDO else None
@@ -138,7 +143,7 @@ def _en_idioma_de_la_empresa(db: Session, cliente, texto: str) -> Optional[str]:
 
 def _al_idioma_del_cliente(db: Session, cliente, textos: list[str], idioma: Optional[str] = None) -> list[str]:
     """Titulos de tickets y nombres de servicios en el idioma del cliente (o tal cual)."""
-    from app.services.traduccion.idiomas import normalizar
+    # import tardío: los tests sustituyen `traducir`
     from app.services.traduccion.servicio import TRADUCIDO, traducir
     destino = normalizar(idioma) or normalizar(getattr(cliente, "language", None))
     if not destino or not textos:
@@ -150,7 +155,6 @@ def _al_idioma_del_cliente(db: Session, cliente, textos: list[str], idioma: Opti
 def idioma_de_la_respuesta(cliente, pedido: Optional[str]) -> str:
     """El idioma del portal en que se contesta: el que pide el portal, el del
     contacto o el primero del portal."""
-    from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL, normalizar
     for candidato in (pedido, getattr(cliente, "language", None)):
         codigo = normalizar(candidato)
         if codigo in IDIOMAS_DEL_PORTAL:
@@ -175,8 +179,6 @@ def _accion_del_cliente(db: Session, cliente, accion_id: str) -> PortalAssistant
 
 def confirmar(db: Session, cliente, accion_id: str) -> dict:
     """El cliente confirma: se crea su peticion del catalogo, como desde el portal."""
-    from app.schemas.service_desk import TicketCreateIn
-    from app.services.service_desk.ticket_creation_service import build_client_portal_ticket
 
     fila = _accion_del_cliente(db, cliente, accion_id)
     herramienta = {"catalog_request": "portal_catalog_request", "password_reset": "portal_password_reset"}.get(fila.action)

@@ -7,7 +7,10 @@
  * bolsa» vuelve a sacar las horas de la bolsa de las imputaciones de un rango.
  */
 import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import Pagination from '../../ui/Pagination'
+import { DEFAULT_PAGE_SIZE } from '../../../constants/pagination'
+import { SEARCH_DEBOUNCE_MS } from '../../../constants/timings'
 import { Calculator, Plus, Trash2, Users, Wallet } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
 import type { FichaLaboral, FichaLaboralIn, SaldoDeAusencia, SaldosDePersona, UnidadDeSaldo } from '../../../services/api/tipos-ausencias'
@@ -29,24 +32,32 @@ export default function PersonasYSaldos({ puedeEditar }: { puedeEditar: boolean 
   const [departamento, setDepartamento] = useState('')
   const [busca, setBusca] = useState('')
   const [abierta, setAbierta] = useState<SaldosDePersona | null>(null)
+  const [pagina, setPagina] = useState(1)
   const fichas = useQuery({ queryKey: ['ausencias', 'fichas'], queryFn: () => ausenciasApi.fichas(), enabled: puedeEditar })
+  // PENDIENTE 154 (22-12-2026): personas por páginas, con búsqueda y filtros en el servidor, que solo calcula los saldos
+  // de la página que se ve (antes, los de hasta 500 personas en cada apertura).
+  const filtros = { equipo: equipo || undefined, departamento: departamento || undefined, q: busca.trim() || undefined }
   const saldos = useQuery({
-    queryKey: ['ausencias', 'saldos-personas', equipo, departamento],
-    queryFn: () => ausenciasApi.saldosDePersonas({ equipo: equipo || undefined, departamento: departamento || undefined }),
+    queryKey: ['ausencias', 'saldos-personas', filtros, pagina],
+    queryFn: () => ausenciasApi.saldosDePersonasPorPaginas({ ...filtros, page: pagina, page_size: DEFAULT_PAGE_SIZE }),
+    placeholderData: keepPreviousData,
   })
-  const porPersona = useMemo(() => new Map((saldos.data ?? []).map(s => [s.user_id, s])), [saldos.data])
-  // Filas: las fichas (RRHH y administración) o, si no se ven, las personas con saldos.
-  const filas = useMemo(() => {
-    const base: FichaLaboral[] = fichas.data ?? (saldos.data ?? []).map(s => ({
-      user_id: s.user_id, nombre: s.nombre, equipo: s.equipo, departamento: s.departamento, office_id: null, hire_date: null,
-      employment_type: null, weekly_capacity_hours: null,
-    }))
+  const porPersona = useMemo(() => new Map((saldos.data?.items ?? []).map(s => [s.user_id, s])), [saldos.data])
+  const fichaDe = useMemo(() => new Map((fichas.data ?? []).map(f => [f.user_id, f])), [fichas.data])
+  // Filas: las personas de la página con su ficha (RRHH y administración) o, si no se ve, sus datos de los saldos.
+  const filas = useMemo(() => (saldos.data?.items ?? []).map(s => fichaDe.get(s.user_id) ?? {
+    user_id: s.user_id, nombre: s.nombre, equipo: s.equipo, departamento: s.departamento, office_id: null, hire_date: null,
+    employment_type: null, weekly_capacity_hours: null,
+  } as FichaLaboral), [saldos.data, fichaDe])
+  // «Recalcular bolsa» sigue siendo de todas las personas filtradas, no solo de la página.
+  const todasLasFiltradas = useMemo(() => {
     const texto = busca.trim().toLowerCase()
-    return base
+    return (fichas.data ?? [])
       .filter(f => (!equipo || f.equipo === equipo) && (!departamento || f.departamento === departamento))
       .filter(f => !texto || f.nombre.toLowerCase().includes(texto))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre))
-  }, [fichas.data, saldos.data, equipo, departamento, busca])
+  }, [fichas.data, equipo, departamento, busca])
+  const total = saldos.data?.total ?? 0
+  const cambiarFiltro = <V,>(fijar: (v: V) => void) => (v: V) => { fijar(v); setPagina(1) }
   const contratos = useMemo(() => [...new Set((fichas.data ?? []).map(f => f.employment_type).filter(Boolean) as string[])].sort(), [fichas.data])
 
   return (
@@ -55,11 +66,11 @@ export default function PersonasYSaldos({ puedeEditar }: { puedeEditar: boolean 
         <h2 id="ausadm-personas-titulo" className="ausadm-titulo">{ta('personas_titulo')}</h2>
       </div>
       <p className="ausadm-ayuda">{ta('personas_ayuda')}</p>
-      {puedeEditar && <RecalcularBolsa userIds={filas.map(f => f.user_id)} />}
+      {puedeEditar && <RecalcularBolsa userIds={todasLasFiltradas.map(f => f.user_id)} />}
       <div className="ds-toolbar">
-        <Buscador value={busca} onChange={setBusca} placeholder={ta('buscar_persona')} />
+        <Buscador value={busca} onChange={cambiarFiltro(setBusca)} retardo={SEARCH_DEBOUNCE_MS} placeholder={ta('buscar_persona')} />
         <Filtros equipo={equipo} departamento={departamento} equipos={opciones?.equipos ?? []}
-          departamentos={opciones?.departamentos ?? []} onEquipo={setEquipo} onDepartamento={setDepartamento} />
+          departamentos={opciones?.departamentos ?? []} onEquipo={cambiarFiltro(setEquipo)} onDepartamento={cambiarFiltro(setDepartamento)} />
       </div>
       {(fichas.isLoading || saldos.isLoading) && <Spinner label={ta('cargando')} />}
       {fichas.isError && <AvisoDeError error={fichas.error} defecto={ta('error_cargar')} />}
@@ -80,6 +91,8 @@ export default function PersonasYSaldos({ puedeEditar }: { puedeEditar: boolean 
           </tbody>
         </TablaSimple>
       )}
+      <Pagination page={pagina} totalPages={Math.max(1, Math.ceil(total / DEFAULT_PAGE_SIZE))} onChange={setPagina}
+        total={total} pageSize={DEFAULT_PAGE_SIZE} />
       {contratos.length > 0 && <datalist id="ausadm-contratos">{contratos.map(c => <option key={c} value={c}>{c}</option>)}</datalist>}
       {abierta && <SaldosDeUnaPersona persona={abierta} puedeEditar={puedeEditar} onCerrar={() => setAbierta(null)} />}
     </section>

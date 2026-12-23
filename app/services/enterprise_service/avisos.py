@@ -11,12 +11,12 @@ from app.models.enterprise import Notification
 from datetime import timedelta
 from sqlalchemy import func as _func
 from app.services.textos_de_salida import texto
+from app.core.archivo import filtrar as filtrar_archivo
 
 
 # ── Notifications ─────────────────────────────────────────────────────────────
 
 def get_my_notifications(current_user, unread_only: bool, page: int, page_size: int, db: Session, archivo=None) -> dict:
-    from app.core.archivo import filtrar as filtrar_archivo
     q = db.query(Notification).filter(
         Notification.user_id == current_user.id,
         Notification.is_active == True,

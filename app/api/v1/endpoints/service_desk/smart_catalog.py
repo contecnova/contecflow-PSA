@@ -23,6 +23,9 @@ from app.services.service_desk.smart_catalog_service import (
 )
 from app.core.topes_de_texto import TextoBusqueda, TextoId, TextoLargo, largo_de_columna
 from pydantic import Field
+from app.core.constantes import MAX_SUGERENCIAS
+from app.core.codigos_de_error import ErrorConCodigo, error
+from app.models.service_desk import ServiceItem, Ticket
 
 
 router = APIRouter(prefix="/catalog/smart", tags=["Smart Service Catalog"])
@@ -57,7 +60,7 @@ class ProvisioningConfigIn(BaseModel):
         # PENDIENTE 90: un tipo que el ejecutor no conoce se rechaza al guardar, no al aprovisionar.
         malos = [str(p.get("type")) for p in pasos if p.get("type") not in svc.TIPOS_DE_PASO]
         if malos:
-            raise ValueError(f"tipos de paso no válidos: {', '.join(malos)}")
+            raise ErrorConCodigo("aprovisionamiento_pasos_no_validos", tipos=", ".join(malos))
         return pasos
 
 
@@ -73,7 +76,7 @@ class ProvisionIn(BaseModel):
 @router.get("/popular", summary="Servicios más solicitados por volumen de tickets")
 def get_popular(
     weeks: int = Query(4, ge=1, le=52),
-    limit: int = Query(10, ge=1, le=50),
+    limit: int = Query(10, ge=1, le=MAX_SUGERENCIAS),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -83,7 +86,7 @@ def get_popular(
 @router.get("/recommendations", summary="Recomendaciones personalizadas para el usuario actual")
 def get_recommendations(
     query: Optional[str] = Query(None),
-    limit: int = Query(5, ge=1, le=20),
+    limit: int = Query(5, ge=1, le=MAX_SUGERENCIAS),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -157,8 +160,7 @@ def trigger_provisioning(
     el «no activado» sale como código traducible y la ejecución queda en la auditoría (tipos y resultado de
     cada paso, nunca su configuración: puede llevar credenciales).
     """
-    from app.core.codigos_de_error import error
-    from app.models.service_desk import ServiceItem, Ticket
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     org_id = empresa_activa(current_user)  # 23-11-2026 (A-SD13)

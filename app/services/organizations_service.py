@@ -22,6 +22,13 @@ from app.models.mfa import (
 )
 from app.services.audit import audit_log
 from app.core.codigos_de_error import error, ErrorConCodigo
+import secrets
+from app.core.events import EventType, emit_event
+from app.core.security import get_password_hash
+from app.db.session import sin_filtro_de_tenant
+from app.models.user import UserRole
+from app.services.grc_sod import sembrar_reglas_por_defecto
+from sqlalchemy import or_, select
 
 
 def serialize_organization(org: Organization, db: Session) -> dict:
@@ -65,7 +72,6 @@ def create_organization(payload_dict: dict, current_user: User, db: Session) -> 
     # la empresa nueva. Si se da su correo, se crea con una contrasena inicial.
     inicial = crear_primer_admin(db, org, org.admin_email, admin_name) if org.admin_email else None
     # Segunda auditoría 2026-11: la empresa nace con sus reglas SoD por defecto.
-    from app.services.grc_sod import sembrar_reglas_por_defecto
     sembrar_reglas_por_defecto(db, org.id, commit=False)
     db.commit(); db.refresh(org)
     audit_log(db, current_user, "ORG_CREATED", "organizations", org.id, org.name)
@@ -177,7 +183,6 @@ def assign_user_to_org(org_id: str, user_id: str, db: Session, actor: Optional[U
     audit_log(db, actor or user, "ORG_ASSIGN", "organizations", org.id,
               f"Asignado a organización {org.name}: {user.email or user.id}")
     db.commit()  # segunda auditoría 2026-11: el servicio ya había confirmado y la entrada se perdía
-    from app.core.events import emit_event, EventType
     emit_event(db, EventType.ORG_USER_ADDED, {"org_id": org.id, "user_id": user.id, "user_name": user.full_name},
                org_id=org.id, resource_type="organization", resource_id=org.id)
     return {"ok": True, "user": user.full_name, "org": org.name}
@@ -217,7 +222,6 @@ def remove_user_from_org(org_id: str, user_id: str, db: Session, actor: Optional
     audit_log(db, actor or user, "ORG_REMOVE", "organizations", org.id,
               f"Desvinculado de organización {org.name}: {user.email or user.id}")
     db.commit()  # segunda auditoría 2026-11: el servicio ya había confirmado y la entrada se perdía
-    from app.core.events import emit_event, EventType
     emit_event(db, EventType.ORG_USER_REMOVED, {"org_id": org.id, "user_id": user.id, "user_name": user_name},
                org_id=org.id, resource_type="organization", resource_id=org.id)
     return {"ok": True, "user": user_name, "org": org.name}
@@ -227,7 +231,6 @@ def remove_user_from_org(org_id: str, user_id: str, db: Session, actor: Optional
 
 def _usuarios_de(db: Session, org_id: str) -> int:
     """Usuarios activos de la empresa: los de su ficha y los de pertenencia."""
-    from sqlalchemy import or_, select
     return db.query(func.count(User.id)).filter(
         User.is_active.is_(True), User.is_superadmin.isnot(True),
         or_(User.organization_id == org_id,
@@ -244,7 +247,6 @@ def exigir_cupo(db: Session, org_id, recurso: str) -> None:
     """
     if not org_id:
         return
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         org = db.get(Organization, org_id)
         if org is None:
@@ -261,9 +263,6 @@ def exigir_cupo(db: Session, org_id, recurso: str) -> None:
 
 def crear_primer_admin(db: Session, org: Organization, email: str, nombre: str) -> str:
     """El administrador de la empresa nueva; devuelve su contrasena inicial (se ensena una vez)."""
-    import secrets
-    from app.core.security import get_password_hash
-    from app.models.user import UserRole
     email = email.strip().lower()
     if db.query(User).filter(User.email == email).first():
         raise ErrorConCodigo("usuario_correo_ya_existe", correo=email)

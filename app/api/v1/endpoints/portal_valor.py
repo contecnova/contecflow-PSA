@@ -20,12 +20,12 @@ from app.db.session import get_db
 from app.models.client_portal import ClientUser
 from app.schemas import portal_valor as s
 from app.services.portal_valor import aprobaciones, estado, facturas, informes, portada, proyecto, votos
+from urllib.parse import quote
 
 router = APIRouter()
 
 
 def _pdf(contenido: bytes, nombre: str) -> Response:
-    from urllib.parse import quote
     return Response(content=contenido, media_type="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre)}.pdf"})
 

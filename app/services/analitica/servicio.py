@@ -34,6 +34,28 @@ from sqlalchemy.orm import Session
 from app.services.analitica.ajustes import empresa_valida, limites
 from app.services.analitica.metricas.modelo import MetricQuery
 from app.services.formato_regional import idioma_en_curso
+from app.core.capacidades import nombre_de_capacidad
+from app.core.codigos_de_error import error
+from app.models.analitica import AnaliticaPregunta, AnaliticaRecibo
+from app.services.analitica.ajustes import cargar
+from app.services.analitica.catalogo.repositorio import esquema_de
+from app.services.analitica.explicar import anomalias as calculo, proyeccion
+from app.services.analitica.gobierno.alcance import alcance_de, capacidades
+from app.services.analitica.gobierno.auditoria import registrar
+from app.services.analitica.mejora import ejemplos, valoraciones
+from app.services.analitica.metricas import calculadas
+from app.services.analitica.metricas.compilador import compilar
+from app.services.analitica.metricas.gobierno import cargar_metrica, nombre_de_metrica
+from app.services.analitica.metricas.modelo import TimeWindow, definicion_de_fila
+from app.services.analitica.motor import almacen, ejecutar as motor
+from app.services.analitica.motor.almacen import cargar_empresa
+from app.services.analitica.motor.ejecutar import filas_json
+from app.services.analitica.motor.enrutador import Decision, enrutar
+from app.services.analitica.pregunta import conversaciones as conv
+from app.services.analitica.salida import legible as capa, recibos
+from app.services.analitica.sql.politica import aplicar, contexto_de
+from app.services.analitica.sql.sesion import Resultado, estado_del_rol
+from datetime import datetime, timezone
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -49,19 +71,17 @@ def _registrar_rechazo(db: Session, usuario, org: str, *, canal: str, pregunta: 
                        motivo: str, metrica: Optional[dict], alcance: Optional[dict],
                        conversacion_id: Optional[str] = None, idioma: Optional[str] = None) -> None:
     """El rechazo de la política se audita y se CONFIRMA aunque la petición termine en error."""
-    from app.services.analitica.gobierno.auditoria import registrar
     try:
         registrar(db, usuario, org, canal=canal, pregunta=pregunta, modo=modo, sql=sql, metrica=metrica,
                   alcance=alcance, estado="rechazada", motivo_rechazo=motivo, con_recibo=False,
                   conversacion_id=conversacion_id, idioma=idioma)
         db.commit()
-    except Exception:  # noqa: BLE001  el rechazo se devuelve igual
+    except Exception:  # el rechazo se devuelve igual
         db.rollback()
         logger.warning("analitica: no se pudo auditar un rechazo", exc_info=True)
 
 
 def _respuesta(fila, recibo, seguro, res, decision, alcance, metrica, avisos) -> dict:
-    from app.services.analitica.motor.ejecutar import filas_json
     return {
         "pregunta_id": fila.id, "columnas": res.columnas, "filas": filas_json(res.filas), "truncado": res.truncado,
         "motor": decision.como_dict(), "sql": seguro.sql if seguro else None, "metrica": metrica,
@@ -73,7 +93,6 @@ def _respuesta(fila, recibo, seguro, res, decision, alcance, metrica, avisos) ->
 def legible(db: Session, usuario, org: str, idioma: str, respuesta: dict, *, metrica=None, esquema=None,
             contexto=None, lim=None, base: Optional[str] = None) -> dict:
     """La respuesta por la capa legible única (§18.7), con el alcance y las columnas de `usuario`. Nunca lanza."""
-    from app.services.analitica.salida import legible as capa
     try:
         from app.services.analitica.catalogo.repositorio import esquema_de
         from app.services.analitica.gobierno.alcance import alcance_de, capacidades
@@ -85,7 +104,7 @@ def legible(db: Session, usuario, org: str, idioma: str, respuesta: dict, *, met
             contexto = contexto_de(esquema, org, caps, alcance_de(db, usuario, caps), lim.filas_max)
         cat = capa.catalogo(db, org, idioma, esquema, [metrica] if metrica is not None else [])
         lector = capa.Lector(org=org, politica=contexto, limites=lim)
-    except Exception:  # noqa: BLE001  sin catálogo ni política: se esconde lo técnico y se seudonimiza
+    except Exception:  # sin catálogo ni política: se esconde lo técnico y se seudonimiza
         logger.warning("analitica: salida legible sin catálogo", exc_info=True)
         cat, lector = capa.Catalogo(idioma=idioma), None
     return capa.presentar_respuesta(db, lector, cat, respuesta,
@@ -97,18 +116,6 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
                       pregunta: Optional[str] = None, idioma: Optional[str] = None,
                       conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.catalogo.repositorio import esquema_de
-    from app.services.analitica.gobierno.alcance import alcance_de, capacidades
-    from app.services.analitica.gobierno.auditoria import registrar
-    from app.services.analitica.metricas import calculadas
-    from app.services.analitica.metricas.compilador import compilar
-    from app.services.analitica.metricas.gobierno import cargar_metrica, nombre_de_metrica
-    from app.services.analitica.metricas.modelo import definicion_de_fila
-    from app.services.analitica.motor import ejecutar as motor
-    from app.services.analitica.motor.enrutador import Decision, enrutar
-    from app.services.analitica.sql.politica import contexto_de
-    from app.core.capacidades import nombre_de_capacidad
-    from app.core.codigos_de_error import error
 
     org = _org_de(usuario, org_id)
     inicio = time.monotonic()
@@ -130,8 +137,6 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
     avisos = [] if m.estado == "certificada" else ["métrica sin certificar (borrador): solo la ve el catálogo"]
 
     if m.tipo == "calculada":
-        from datetime import datetime, timezone
-        from app.services.analitica.sql.sesion import Resultado
         columnas, filas, extra = calculadas.ejecutar(db, org, m.handler, consulta, alcance, lim.filas_max,
                                                       idioma=idioma)
         decision = Decision(motor.dialecto_principal(db), "calculada", datetime.now(timezone.utc))
@@ -189,13 +194,6 @@ def ejecutar_sql(db: Session, usuario, sql: str, *, org_id: Optional[str] = None
                  idioma: Optional[str] = None, conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
     """SQL libre (D3): solo si la empresa lo permite; SIEMPRE por la política (lectura en dialecto PostgreSQL)."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.core.codigos_de_error import error
-    from app.services.analitica.catalogo.repositorio import esquema_de
-    from app.services.analitica.gobierno.alcance import alcance_de, capacidades
-    from app.services.analitica.gobierno.auditoria import registrar
-    from app.services.analitica.motor import ejecutar as motor
-    from app.services.analitica.motor.enrutador import enrutar
-    from app.services.analitica.sql.politica import aplicar, contexto_de
 
     org = _org_de(usuario, org_id)
     inicio = time.monotonic()
@@ -232,16 +230,15 @@ def ejecutar_sql(db: Session, usuario, sql: str, *, org_id: Optional[str] = None
 
 
 def estado_almacen(db: Session, usuario, org_id: Optional[str] = None) -> dict:
-    from app.services.analitica.motor import almacen
-    from app.services.analitica.sql.sesion import estado_del_rol
     org = _org_de(usuario, org_id)
     return {**almacen.estado_empresa(db, org), "rol_solo_lectura": estado_del_rol(db)}
 
 
 def cargar_almacen(db: Session, usuario, completa: bool = False, org_id: Optional[str] = None) -> dict:
     """Pide una carga del almacén de la empresa en segundo plano (en línea si no hay cola)."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
-    from app.services.analitica.motor.almacen import cargar_empresa
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = _org_de(usuario, org_id)
     audit_log(db, usuario, "UPDATE", "analitica_almacen", org, org, metadata={"evento": "analitica.almacen.cargar",
@@ -253,11 +250,6 @@ def cargar_almacen(db: Session, usuario, completa: bool = False, org_id: Optiona
 
 def recibo(db: Session, usuario, recibo_id: str, *, verificar: bool = False, org_id: Optional[str] = None) -> dict:
     """Un recibo: de quien preguntó o, con `analitica.auditar`, de cualquiera de la empresa."""
-    from app.core.codigos_de_error import error
-    from app.models.analitica import AnaliticaPregunta, AnaliticaRecibo
-    from app.services.analitica.ajustes import cargar
-    from app.services.analitica.gobierno.alcance import capacidades
-    from app.services.analitica.salida import recibos
     org = _org_de(usuario, org_id)
     r = db.query(AnaliticaRecibo).filter(AnaliticaRecibo.organization_id == org, AnaliticaRecibo.id == recibo_id).first()
     if r is None:
@@ -289,6 +281,7 @@ def preguntar(db: Session, usuario, pregunta: str, *, org_id: Optional[str] = No
     Nexus (`canal="nexus"`) y MCP (`canal="mcp"`).
     """
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
+    # import tardío: ciclo con app.services.analitica.pregunta.flujo
     from app.services.analitica.pregunta import flujo
     return flujo.preguntar(db, usuario, _org_de(usuario, org_id), pregunta, conversacion_id=conversacion_id,
                            aclaraciones=aclaraciones, canal=canal, idioma=idioma, preferencia=preferencia,
@@ -297,6 +290,7 @@ def preguntar(db: Session, usuario, pregunta: str, *, org_id: Optional[str] = No
 
 def preguntar_eventos(db: Session, usuario, pregunta: str, *, org_id: Optional[str] = None, **kw):
     """El mismo flujo como generador de eventos (`fase`, `aclaracion`, `respuesta`, `error`) para SSE."""
+    # import tardío: ciclo con app.services.analitica.pregunta.flujo
     from app.services.analitica.pregunta import flujo
     return flujo.eventos(db, usuario, _org_de(usuario, org_id), pregunta, **kw)
 
@@ -306,51 +300,44 @@ def explicar_cambio(db: Session, usuario, clave: str, periodo_a: dict, periodo_b
                     idioma: Optional[str] = None, preferencia: str = "auto") -> dict:
     """«¿Por qué ha cambiado?»: la métrica en dos periodos y el aporte de cada valor de la dimensión."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
+    # import tardío: ciclo con app.services.analitica.explicar.cambio
     from app.services.analitica.explicar import cambio
     return cambio.explicar(db, usuario, clave, periodo_a, periodo_b, dimension=dimension, org_id=org_id,
                            canal=canal, idioma=idioma, preferencia=preferencia)
 
 
 def conversaciones(db: Session, usuario, *, org_id: Optional[str] = None, page: int = 1, page_size: int = 30) -> dict:
-    from app.services.analitica.pregunta import conversaciones as conv
     return conv.listar(db, usuario, _org_de(usuario, org_id), page, page_size)
 
 
 def conversacion(db: Session, usuario, conversacion_id: str, *, org_id: Optional[str] = None) -> dict:
-    from app.services.analitica.pregunta import conversaciones as conv
     return conv.ver(db, usuario, _org_de(usuario, org_id), conversacion_id)
 
 
 def crear_conversacion(db: Session, usuario, *, titulo: str = "", canal: str = "pantalla", idioma: Optional[str] = None,
                        org_id: Optional[str] = None) -> dict:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.pregunta import conversaciones as conv
     c = conv.crear(db, usuario, _org_de(usuario, org_id), titulo=titulo, canal=canal, idioma=idioma)
     db.commit()
     return conv.serializar(c, [])
 
 
 def borrar_conversacion(db: Session, usuario, conversacion_id: str, *, org_id: Optional[str] = None) -> None:
-    from app.services.analitica.pregunta import conversaciones as conv
     conv.borrar(db, usuario, _org_de(usuario, org_id), conversacion_id)
 
 
 def historial(db: Session, usuario, *, org_id: Optional[str] = None, page: int = 1, page_size: int = 30) -> dict:
-    from app.services.analitica.pregunta import conversaciones as conv
     return conv.historial(db, usuario, _org_de(usuario, org_id), page, page_size)
 
 
 def valorar(db: Session, usuario, pregunta_id: str, valor: int, comentario: Optional[str] = None, *,
             org_id: Optional[str] = None) -> dict:
-    from app.services.analitica.gobierno.alcance import capacidades
-    from app.services.analitica.mejora import valoraciones
     return valoraciones.valorar(db, usuario, _org_de(usuario, org_id), pregunta_id, valor, comentario,
                                 capacidades(db, usuario))
 
 
 def guardar_ejemplo(db: Session, usuario, pregunta_id: str, *, tipo: str = "validada", plan: Optional[dict] = None,
                     sql: Optional[str] = None, org_id: Optional[str] = None) -> dict:
-    from app.services.analitica.mejora import ejemplos
     return ejemplos.guardar_desde_pregunta(db, usuario, _org_de(usuario, org_id), pregunta_id, tipo=tipo, plan=plan,
                                            sql=sql)
 
@@ -358,13 +345,11 @@ def guardar_ejemplo(db: Session, usuario, pregunta_id: str, *, tipo: str = "vali
 def listar_ejemplos(db: Session, usuario, *, activa: Optional[bool] = None, tipo: Optional[str] = None,
                     origen: Optional[str] = None, texto: Optional[str] = None, page: int = 1, page_size: int = 30,
                     org_id: Optional[str] = None) -> dict:
-    from app.services.analitica.mejora import ejemplos
     return ejemplos.listar(db, _org_de(usuario, org_id), activa=activa, tipo=tipo, origen=origen, texto=texto,
                            page=page, page_size=page_size)
 
 
 def activar_ejemplo(db: Session, usuario, ejemplo_id: str, activa: bool, *, org_id: Optional[str] = None) -> dict:
-    from app.services.analitica.mejora import ejemplos
     return ejemplos.activar(db, usuario, _org_de(usuario, org_id), ejemplo_id, activa)
 
 
@@ -374,7 +359,6 @@ def _serie_de_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
                       pregunta) -> tuple[dict, list[str], list[float]]:
     """La serie temporal de una métrica por el camino gobernado (auditada y con recibo)."""
     if consulta.time is None or not consulta.time.granularity:
-        from app.services.analitica.metricas.modelo import TimeWindow
         ventana = consulta.time or TimeWindow()
         consulta = consulta.model_copy(update={"time": ventana.model_copy(update={"granularity": "month"})})
     r = consultar_metrica(db, usuario, clave, consulta.model_copy(update={"dimensions": [], "limit": 0}),
@@ -387,7 +371,6 @@ def proyectar(db: Session, usuario, clave: str, consulta: MetricQuery, *, horizo
               org_id: Optional[str] = None, canal: str = "api", idioma: Optional[str] = None) -> dict:
     """Previsión de una métrica (serie por mes si no se pide grano) con el cálculo único del motor."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.explicar import proyeccion
     r, etiquetas, valores = _serie_de_metrica(db, usuario, clave, consulta, org_id=org_id, canal=canal,
                                               idioma=idioma, pregunta=f"proyectar {clave}")
     freq = {"day": "D", "week": "W", "month": "M", "quarter": "Q", "year": "Y"}.get(
@@ -401,7 +384,6 @@ def anomalias(db: Session, usuario, clave: str, consulta: MetricQuery, *, metodo
               org_id: Optional[str] = None, canal: str = "api", idioma: Optional[str] = None) -> dict:
     """Anomalías de la serie de una métrica con el cálculo único del motor; cada una dice su periodo."""
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
-    from app.services.analitica.explicar import anomalias as calculo
     r, etiquetas, valores = _serie_de_metrica(db, usuario, clave, consulta, org_id=org_id, canal=canal,
                                               idioma=idioma, pregunta=f"anomalias {clave}")
     salida = calculo.detectar(valores, metodo=metodo, umbral=umbral)

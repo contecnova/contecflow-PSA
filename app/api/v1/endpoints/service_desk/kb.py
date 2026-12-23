@@ -24,17 +24,37 @@ from app.core.codigos_de_error import error_http
 router = APIRouter()
 
 
-from app.core.deps import get_portal_client_or_user as lector_de_la_kb  # noqa: E402
-from app.services.service_desk.portal_auth_service import Lector  # noqa: E402
+from app.core.deps import get_portal_client_or_user as lector_de_la_kb
+from app.services.service_desk.portal_auth_service import Lector
 from app.core.topes_de_texto import TextoId
 from app.schemas._fechas import FechaOpcional
+from app.models.service_desk.kb_calidad import KBCorrection, KBFinding, KBGap
+from app.services.politica_de_visibilidad import es_externo
+from app.services.service_desk.kb_calidad import (
+    actualizar_seguimiento,
+    cerrar,
+    convertir_en_tarea,
+    crear_correccion as _crear,
+    editar_correccion as _editar,
+    enlazar_articulo,
+    pasada,
+    resumen,
+)
+from app.services.service_desk.kb_service import (
+    enviar_a_revision as svc,
+    exigir_que_pueda_publicar,
+    exigir_que_pueda_recuperar,
+    puede_publicar,
+    registrar_desvio,
+)
+from app.services.service_desk.kb_sugerencias import sugerir
+from app.services.traduccion.kb import localizar
 
 
 def _lector_externo(lector: Lector) -> bool:
     """Externos como internos (16-11-2026): el subcontratado lee la base como un
     agente, pero solo lo PUBLICADO. Antes, con sesion, recibia tambien
     borradores, articulos en revision y su historial de versiones."""
-    from app.services.politica_de_visibilidad import es_externo
     return lector.usuario is not None and es_externo(lector.usuario)
 
 
@@ -69,7 +89,6 @@ def _en_su_idioma(db: Session, items: list[dict], lector: Lector, lang: Optional
     """Traduccion en tiempo real (16-11-2026): el cliente del portal lee la version
     publicada (revisada) en su idioma —el de la pantalla del portal o el de su
     perfil— si la hay; si no, el original."""
-    from app.services.traduccion.kb import localizar
     return localizar(db, items, lang or getattr(lector.cliente, "language", None))
 
 
@@ -77,7 +96,6 @@ def _en_su_idioma(db: Session, items: list[dict], lector: Lector, lang: Optional
 def sugerir_articulos(q: str = Query(..., min_length=1, max_length=500), db: Session = Depends(get_db),
                       lector: Lector = Depends(lector_de_la_kb), lang: Optional[str] = Query(None, max_length=16)):
     """Va ANTES de `/kb/{article_id}`: si no, «suggest» se tomaria por un id."""
-    from app.services.service_desk.kb_sugerencias import sugerir
     items = sugerir(db, q, solo_publico=lector.solo_publico)
     if lector.cliente is not None:
         items = _en_su_idioma(db, items, lector, lang)
@@ -105,15 +123,14 @@ class EstadoIn(BaseModel):
 
 @router.get("/kb/quality", summary="Calidad de la base: preguntas sin respuesta, correcciones y avisos")
 def calidad_de_la_kb(db: Session = Depends(get_db), _rol: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_calidad import resumen
     return APIResponse.ok(data=resumen(db))
 
 
 @router.post("/kb/quality/run", summary="Pasar ahora la revisión de caducados y contradicciones (admin)")
 def pasar_calidad(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.administrar"))):
-    from app.services.service_desk.kb_calidad import pasada
     # Segunda auditoria 2026-11 (n.º 20): la pasada (comparaciones con IA entre
     # articulos) va al worker. Con cola: 202 `{status: "queued"}`.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     resultado = encolar(pasada, current_user.organization_id, _sesion=db)
     if resultado is EN_COLA:
@@ -124,8 +141,6 @@ def pasar_calidad(db: Session = Depends(get_db), current_user: User = Depends(re
 @router.post("/kb/corrections", summary="Dejar la respuesta buena para una pregunta (se aplica al momento)")
 def crear_correccion(payload: CorreccionIn, db: Session = Depends(get_db),
                      current_user: User = Depends(get_current_user), _rol: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_calidad import crear_correccion as _crear
-    from app.services.service_desk.kb_service import puede_publicar
     # Una corrección pasa por delante de los artículos: la deja quien puede publicar.
     if not puede_publicar(db, current_user):
         raise error_http(403, "kb_solo_publicadores", detail="Solo quien puede publicar en la base deja correcciones")
@@ -135,7 +150,6 @@ def crear_correccion(payload: CorreccionIn, db: Session = Depends(get_db),
 
 
 def _cambiar_estado(modelo, fila_id: str, payload: EstadoIn, db: Session, usuario: User):
-    from app.services.service_desk.kb_calidad import cerrar
     try:
         cerrar(db, modelo, fila_id, payload.status, usuario)
     except ValueError:
@@ -148,8 +162,6 @@ def _cambiar_estado(modelo, fila_id: str, payload: EstadoIn, db: Session, usuari
 @router.patch("/kb/corrections/{correction_id}", summary="Archivar o reactivar una corrección")
 def estado_correccion(correction_id: str, payload: EstadoIn, db: Session = Depends(get_db),
                       current_user: User = Depends(get_current_user), _rol: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.models.service_desk.kb_calidad import KBCorrection
-    from app.services.service_desk.kb_service import puede_publicar
     if not puede_publicar(db, current_user):
         raise error_http(403, "kb_solo_publicadores", detail="Solo quien puede publicar en la base cambia correcciones")
     return _cambiar_estado(KBCorrection, correction_id, payload, db, current_user)
@@ -158,8 +170,6 @@ def estado_correccion(correction_id: str, payload: EstadoIn, db: Session = Depen
 @router.put("/kb/corrections/{correction_id}", summary="Corregir el texto de una respuesta guardada")
 def editar_correccion(correction_id: str, payload: CorreccionEdicionIn, db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_calidad import editar_correccion as _editar
-    from app.services.service_desk.kb_service import puede_publicar
     if not puede_publicar(db, current_user):
         raise error_http(403, "kb_solo_publicadores", detail="Solo quien puede publicar en la base cambia correcciones")
     corr = _editar(db, current_user, correction_id, {k: v.strip() if isinstance(v, str) else v
@@ -170,7 +180,6 @@ def editar_correccion(correction_id: str, payload: CorreccionEdicionIn, db: Sess
 @router.patch("/kb/gaps/{gap_id}", summary="Descartar o reabrir una pregunta sin respuesta")
 def estado_hueco(gap_id: str, payload: EstadoIn, db: Session = Depends(get_db),
                  current_user: User = Depends(get_current_user), _rol: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.models.service_desk.kb_calidad import KBGap
     return _cambiar_estado(KBGap, gap_id, payload, db, current_user)
 
 
@@ -193,14 +202,12 @@ class ArticuloDeHuecoIn(BaseModel):
 @router.patch("/kb/gaps/{gap_id}/seguimiento", summary="Responsable, plazo y estado de seguimiento de una pregunta sin respuesta")
 def seguimiento_hueco(gap_id: str, payload: SeguimientoIn, db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_calidad import actualizar_seguimiento
     return APIResponse.ok(data=actualizar_seguimiento(db, current_user, gap_id, payload.model_dump(exclude_unset=True)))
 
 
 @router.post("/kb/gaps/{gap_id}/tarea", summary="Convertir una pregunta sin respuesta en tarea (avisa al responsable)")
 def tarea_de_hueco(gap_id: str, payload: TareaDeHuecoIn, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_calidad import convertir_en_tarea
     # La tarea se crea con las mismas reglas que `POST /tasks` (ABAC y proyecto visible).
     enforce_abac(db, current_user, "task", action="create")
     return APIResponse.ok(data=convertir_en_tarea(db, current_user, gap_id, payload.project_id,
@@ -210,20 +217,17 @@ def tarea_de_hueco(gap_id: str, payload: TareaDeHuecoIn, db: Session = Depends(g
 @router.put("/kb/gaps/{gap_id}/articulo", summary="Enlazar el artículo que responderá la pregunta (al publicarlo, se cierra)")
 def articulo_de_hueco(gap_id: str, payload: ArticuloDeHuecoIn, db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_calidad import enlazar_articulo
     return APIResponse.ok(data=enlazar_articulo(db, current_user, gap_id, payload.article_id))
 
 
 @router.patch("/kb/findings/{finding_id}", summary="Dar por resuelto o descartar un aviso")
 def estado_aviso(finding_id: str, payload: EstadoIn, db: Session = Depends(get_db),
                  current_user: User = Depends(get_current_user), _rol: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.models.service_desk.kb_calidad import KBFinding
     return _cambiar_estado(KBFinding, finding_id, payload, db, current_user)
 
 
 @router.post("/kb/{article_id}/deflected", summary="El artículo resolvió el problema sin abrir ticket")
 def marcar_desvio(article_id: str, db: Session = Depends(get_db), lector: Lector = Depends(lector_de_la_kb)):
-    from app.services.service_desk.kb_service import registrar_desvio
     registrar_desvio(db, article_id)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True})
@@ -237,7 +241,6 @@ class RevisionIn(BaseModel):
 @router.post("/kb/{article_id}/submit", summary="Enviar el artículo a revisión")
 def enviar_a_revision(article_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
                       _rol: User = Depends(requiere_capacidad("sd.completo"))):
-    from app.services.service_desk.kb_service import enviar_a_revision as svc
     a = get_scoped_kb_article_or_404(db, current_user, article_id)
     svc(db, a, current_user)
     _commit_or_rollback(db)
@@ -272,7 +275,6 @@ def get_kb_article(article_id: str, db: Session = Depends(get_db), lector: Lecto
 def create_kb_article(payload: KBArticleIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.completo")),  # auditoria 2026-09: dominio: los agentes escriben la base de conocimiento
 ):
-    from app.services.service_desk.kb_service import exigir_que_pueda_publicar
     exigir_que_pueda_publicar(db, current_user, payload.status)
     a = build_kb_article(db, payload, current_user.id)
     _commit_or_rollback(db); db.refresh(a)
@@ -283,7 +285,6 @@ def create_kb_article(payload: KBArticleIn, db: Session = Depends(get_db), curre
 def update_kb_article(article_id: str, payload: KBArticleUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.completo")),  # auditoria 2026-09: dominio: los agentes escriben la base de conocimiento
 ):
-    from app.services.service_desk.kb_service import exigir_que_pueda_publicar
     a = get_scoped_kb_article_or_404(db, current_user, article_id)
     if payload.status:
         exigir_que_pueda_publicar(db, current_user, payload.status)
@@ -336,7 +337,6 @@ def rollback_kb(
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.completo")),  # auditoria 2026-09: dominio: los agentes escriben la base de conocimiento
 ):
-    from app.services.service_desk.kb_service import exigir_que_pueda_recuperar
     article = get_scoped_kb_article_or_404(db, current_user, article_id)
     exigir_que_pueda_recuperar(db, current_user, article_id, version)
     rollback_kb_to_version(db, article, version, changed_by_user_id=current_user.id)

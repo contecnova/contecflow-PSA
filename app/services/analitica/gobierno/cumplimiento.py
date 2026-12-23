@@ -41,13 +41,16 @@ def controles(db, org: str, _control) -> list[dict]:
                                            AnaliticaMetrica.certificada_por == AnaliticaMetrica.creada_por).count()
     sin_certificador = certificadas.filter(AnaliticaMetrica.certificada_por.is_(None),
                                            AnaliticaMetrica.origen != "semilla").count()
+    # PENDIENTE 102: las de serie con la definición de fábrica las certifica el producto (sin persona).
+    por_el_producto = certificadas.filter(AnaliticaMetrica.certificada_por.is_(None),
+                                          AnaliticaMetrica.origen == "semilla").count()
     por_estado = {e: n for e, n in m.with_entities(AnaliticaMetrica.estado, func.count()).group_by(
         AnaliticaMetrica.estado)}
     salida.append(_control(
         "analytics_metric_certification_sod",
         "pass" if autocertificadas == 0 and sin_certificador == 0 else "attention",
         {"metrics_by_state": por_estado, "self_certified": autocertificadas,
-         "certified_without_certifier": sin_certificador},
+         "certified_without_certifier": sin_certificador, "certified_by_product": por_el_producto},
         "analitica_metricas (creada_por, certificada_por, estado)",
         ("ISO27001 A.5.3", "ISO27001 A.8.32", "SOC2 CC8.1", "SOX ITGC")))
 

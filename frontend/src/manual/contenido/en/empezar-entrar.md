@@ -24,6 +24,8 @@ Contecflow brings the work of a services company together in one place: clients,
 | Bell | Your notifications: what has been assigned to you, approved or commented on |
 | Your name | Language, light or dark theme, password and signing out |
 
+At the top of the menu on the left is {{menu_personal.esencial}}: the screens your role uses most. Below are the categories for your work, which expand when you click them, and {{menu_personal.mas}} with everything else. Nothing is missing: whatever you don't see at the top is inside {{menu_personal.mas}} or you can find it with the search box. If you open a screen that is inside {{menu_personal.mas}}, it expands on its own.
+
 ## Getting help from any screen
 
 The {{ayuda.abrir}} button in the top bar opens this manual at the page that explains the screen you are on. It opens in a new tab, so you can follow the steps without losing what you were doing.

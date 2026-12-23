@@ -25,6 +25,11 @@ from app.models.user import User
 from app.schemas import portal_servicio as s
 from app.services.portal_servicio import (agenda, alertas, alertas_destinos, apariencia, documentacion, formacion,
                                           formacion_asignar, formacion_informe, peticiones)
+from app.core.csrf import issue_csrf_cookie
+from app.core.idioma_de_la_peticion import actual
+from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
+from app.services.client_portal_service import CLIENT_TOKEN_EXPIRE_HOURS
+from urllib.parse import quote
 
 router_alertas = APIRouter()
 router_formacion = APIRouter()
@@ -37,7 +42,6 @@ _CLIENTES = requiere_capacidad("clientes.gestionar")
 
 
 def _fichero(contenido: bytes, nombre: str, mime: str) -> Response:
-    from urllib.parse import quote
     return Response(content=contenido, media_type=mime,
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre)}"})
 
@@ -234,7 +238,6 @@ def informe(client_id: str, db: Session = Depends(get_db), user: User = Depends(
 @router_formacion.get("/informe/{client_id}/descarga", summary="Informe de formación de un cliente (CSV o PDF)")
 def informe_descarga(client_id: str, formato: Literal["csv", "pdf"] = Query("pdf"), db: Session = Depends(get_db),
                      user: User = Depends(_FORMACION)):
-    from app.core.idioma_de_la_peticion import actual
     if formato == "csv":
         return _fichero(formacion_informe.informe_csv(db, user.organization_id, client_id, actual())
                         .encode("utf-8-sig"), "formacion.csv", "text/csv")
@@ -285,10 +288,7 @@ def demo(db: Session = Depends(get_db), user: User = Depends(_CLIENTES)):
 
 @router_autoservicio.post("/demo/sesion", summary="Entrar en el portal como el cliente de demostración")
 def demo_sesion(payload: s.DemoIn, response: Response, db: Session = Depends(get_db), user: User = Depends(_CLIENTES)):
-    from app.core.csrf import issue_csrf_cookie
-    from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
     resultado = apariencia.sesion_demo(db, user, payload.client_id)
-    from app.services.client_portal_service import CLIENT_TOKEN_EXPIRE_HOURS
     response.set_cookie("portal_access_token", resultado["token"], max_age=CLIENT_TOKEN_EXPIRE_HOURS * 3600,
                         **COOKIE_OPTS)
     issue_csrf_cookie(response)

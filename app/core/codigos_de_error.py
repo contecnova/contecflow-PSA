@@ -32,6 +32,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from app.core.errores import ErrorDeDominio
+from fastapi import HTTPException
 
 #: Codigo -> texto en castellano (el `detail` de siempre). Cada codigo tiene su
 #: clave `err_srv.<codigo>` en los 8 diccionarios del portal.
@@ -446,6 +447,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "anomalias_datos_insuficientes": "Hacen falta al menos 4 datos para detectar anomalías",
     "anomalias_pocos_datos": "Se necesitan al menos 4 datos para detectar anomalías",
     "antivirus_bloqueado": "El antivirus ha bloqueado el archivo",
+    "antivirus_no_disponible": "El antivirus no está disponible ahora y no se ha guardado el archivo. Inténtalo más tarde y, si se repite, avisa al administrador",
     "aprobacion_enlace_caducado": "El enlace ha caducado o no es válido: decide desde la bandeja de aprobaciones",
     "aprobacion_rol_requerido": "Esta aprobación la decide el rol «{rol}»",
     "aprobacion_sin_aprobador": "Una aprobación la tiene que decidir una persona",
@@ -456,6 +458,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "aprovisionamiento_ruta_no_permitida": "«{campo}» apunta fuera de la carpeta de aprovisionamiento",
     "aprovisionamiento_sin_empresa": "El aprovisionamiento necesita la empresa del flujo: no se ejecuta sin ella",
     "aprovisionamiento_url_no_permitida": "La URL de aprovisionamiento apunta a una red no permitida",
+    "aprovisionamiento_pasos_no_validos": "Tipos de paso de aprovisionamiento no válidos: {tipos}",
     "aprovisionamiento_url_no_valida": "La URL de aprovisionamiento tiene que ser una URL HTTPS válida",
     "asiento_periodo_cerrado": "No se puede revertir una entrada de un período cerrado",
     "asiento_reversion_no_revertible": "No se puede revertir una entrada de reversión",
@@ -1024,6 +1027,10 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "etiqueta_en_uso": "No se puede eliminar: la etiqueta está asociada a {n} página(s)",
     "etiqueta_privada_sin_duena": "Una etiqueta privada necesita su dueña",
     "etiqueta_ya_existe": "Esa etiqueta ya existe",
+    "etl_conector_desconocido": "Conector desconocido: {conector}",
+    "etl_entidad_no_soportada": "{conector} no admite la entidad «{entidad}». Admite: {admitidas}",
+    "etl_falta_url": "Falta la URL del servicio (endpoint_url)",
+    "etl_ruta_de_datos_sin_campo": "Ruta de datos «{ruta}»: la respuesta no tiene «{campo}»",
     "evaluacion_solo_evaluador": "Solo el evaluador puede modificar esta evaluación",
     "evaluador_no_elegible": "El evaluador no es elegible para el tipo «{tipo}»",
     "evaluadores_no_elegibles_peer": "{n} par(es) no son del mismo equipo/departamento",
@@ -1415,6 +1422,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "okr_objetivo_sin_proyecto": "El objetivo del resultado clave no tiene proyecto. Asígnale un proyecto antes de sincronizar.",
     "okr_solo_responsable": "Solo el responsable del resultado clave o de su objetivo registra su avance",
     "operacion_bd_fallida": "No se ha podido guardar en la base de datos",
+    "operacion_demasiado_larga": "La operación ha tardado demasiado y se ha cancelado: acota la búsqueda o el periodo, o inténtalo más tarde",
     "operacion_masiva_no_soportada": "Operación masiva no admitida: {metodo} {ruta}",
     "operacion_no_permitida_sistema": "Este elemento es del sistema y no se puede modificar",
     "operador_desconocido": "Operador desconocido: {operador}",
@@ -1679,10 +1687,13 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "rotacion_salida_antes_de_entrada": "Una persona sale de la rotación antes de entrar",
     "rotacion_turno_inexistente": "El ciclo usa un turno que no existe",
     "separacion_de_funciones_misma_persona": "Separación de funciones: esta acción la tiene que hacer otra persona",
+    "servicio_externo_fallido": "{servicio} no ha respondido bien. Consta en el registro; inténtalo más tarde y, si se repite, avisa al administrador",
     "servicio_externo_fallo": "El servicio externo ({servicio}) ha fallado",
+    "servicio_externo_http": "{servicio} ha respondido con el estado HTTP {estado}. Consta en el registro; revisa la configuración de la integración o inténtalo más tarde",
     "servicio_externo_respuesta_no_valida": "{servicio} ha devuelto una respuesta no válida",
     "servicio_externo_sin_conexion": "No se ha podido conectar con {servicio}",
     "servicio_no_disponible_temporal": "El servicio no está disponible temporalmente",
+    "servidor_ocupado": "El servidor está atendiendo muchas peticiones a la vez: vuelve a intentarlo en {segundos} s",
     "sesion_caducada_por_duracion": "La sesión ha alcanzado su duración máxima: vuelve a iniciar sesión",
     "sesion_inactiva": "La sesión se ha cerrado por inactividad",
     "sesion_otra_empresa": "Esta sesión es de otra organización",
@@ -2310,7 +2321,6 @@ def error_http(status_code: int, codigo: str, headers: Optional[dict] = None, *,
     """Como `error`, pero un `HTTPException` (19-11-2026): para la capa API,
     donde los `except HTTPException` y los tests que esperan `HTTPException`
     siguen igual. El manejador de `app/main.py` lee su `code`/`params`."""
-    from fastapi import HTTPException
 
     params = _serializables(params)
     exc = HTTPException(status_code, detail if detail is not None else texto(codigo, params), headers)

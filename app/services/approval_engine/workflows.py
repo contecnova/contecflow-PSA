@@ -15,6 +15,10 @@ from app.core.errores import ErrorDeDominio
 from app.services.approval_engine._base import _WORKFLOW_TEMPLATES, _matches_conditions, _parse_trigger_conditions, find_default_workflow, serialize_workflow
 from app.core.codigos_de_error import error
 from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
+from app.core.capacidades import ETIQUETAS_DE_ROL
+from app.db.transactions import atomic
+from app.schemas.approvals import validate_auto_approval_rules
+from app.services.textos_de_salida import texto
 
 def list_workflow_templates() -> list[dict]:
     return _WORKFLOW_TEMPLATES
@@ -24,7 +28,6 @@ def validate_workflow(db: Session, workflow_id: str) -> dict:
     if not w:
         raise error(404, "no_encontrado", detail="Flujo no encontrado", que="flujo")
     # 30-11-2026: avisos del validador en el idioma de quien valida (catálogo `aprob.validar.*`).
-    from app.services.textos_de_salida import texto
     issues: list[str] = []
     warnings: list[str] = []
     steps = sorted(w.steps or [], key=lambda s: s.step_order)
@@ -58,7 +61,6 @@ def validate_workflow(db: Session, workflow_id: str) -> dict:
 def publish_workflow(db: Session, workflow_id: str) -> ApprovalWorkflow:
     check = validate_workflow(db, workflow_id)
     if not check["valid"]:
-        from app.services.textos_de_salida import texto
         raise ErrorDeDominio(422, {"message": texto("aprob.flujo_no_publicable"), "issues": check["issues"]})
     w = get_workflow(db, workflow_id)
     if not w:
@@ -72,7 +74,6 @@ def clone_workflow_as_version(db: Session, workflow_id: str, suffix: Optional[st
     # Audit #C8: wraps the workflow + N child steps insertion in a single
     # transaction. Without atomic(), a failure inside the steps loop would
     # leave an orphan workflow with partial steps (no rollback was issued).
-    from app.db.transactions import atomic
 
     w = get_workflow(db, workflow_id)
     if not w:
@@ -110,7 +111,6 @@ def clone_workflow_as_version(db: Session, workflow_id: str, suffix: Optional[st
 
 def create_workflow_from_template(db: Session, template_id: str, override_name: Optional[str] = None) -> ApprovalWorkflow:
     # Audit #C8: workflow + steps must succeed atomically.
-    from app.db.transactions import atomic
 
     tpl = next((t for t in _WORKFLOW_TEMPLATES if t["id"] == template_id), None)
     if not tpl:
@@ -136,8 +136,8 @@ def simulate_workflow(db: Session, entity_type: str, context: dict) -> dict:
     """Simulate workflow selection + step route without creating a request."""
     # El mismo elector que al crear la solicitud (antes la simulacion elegia
     # con otra regla y prometia un flujo que la solicitud real no usaba).
+    # import tardío: ciclo con app.services.approval_engine._base
     from app.services.approval_engine._base import elegir_flujo
-    from app.services.textos_de_salida import texto
     chosen = elegir_flujo(db, entity_type, context)
 
     if not chosen:
@@ -177,7 +177,7 @@ def _contar_candidatos(db: Session, entity_type: str, context: dict) -> int:
     """Flujos activos cuyas condiciones encajan (los que `elegir_flujo` consideraria)."""
     n = 0
     for wf in db.query(ApprovalWorkflow).filter(ApprovalWorkflow.entity_type == entity_type,
-                                                ApprovalWorkflow.is_active == True).all():  # noqa: E712
+                                                ApprovalWorkflow.is_active == True).all():
         cond = _parse_trigger_conditions(wf.trigger_conditions)
         if cond and _matches_conditions(cond, context or {}):
             n += 1
@@ -216,7 +216,6 @@ def create_workflow(db: Session, payload_dict: dict):
     _validar_encadenado(db, payload_dict)
     # Audit #61: validate auto_approval_rules JSON-as-Text on write.
     if payload_dict.get("auto_approval_rules"):
-        from app.schemas.approvals import validate_auto_approval_rules
         try:
             payload_dict["auto_approval_rules"] = validate_auto_approval_rules(
                 payload_dict["auto_approval_rules"]
@@ -245,7 +244,6 @@ def update_workflow(db: Session, workflow_id: str, payload_dict: dict):
         return None
     # Audit #61: validate auto_approval_rules JSON-as-Text on update too.
     if "auto_approval_rules" in payload_dict and payload_dict["auto_approval_rules"]:
-        from app.schemas.approvals import validate_auto_approval_rules
         try:
             payload_dict["auto_approval_rules"] = validate_auto_approval_rules(
                 payload_dict["auto_approval_rules"]
@@ -334,7 +332,6 @@ def _resolve_step_approver_preview(db: Session, step: ApprovalStep, context: dic
 
     01-12-2026 (cierre del 12d): cuando no había nadie devolvía `user:<id>`, `role:pm (sin usuario
     activo)`, `manager:<no asignado>`...: identificadores y códigos a la vista, en castellano fijo."""
-    from app.services.textos_de_salida import texto
     if step.approver_type == "user":
         if not step.approver_user_id:
             return None
@@ -344,7 +341,6 @@ def _resolve_step_approver_preview(db: Session, step: ApprovalStep, context: dic
         u = db.query(User).filter(User.role == step.approver_role, User.is_active == True).first()
         if u:
             return u.full_name
-        from app.core.capacidades import ETIQUETAS_DE_ROL
         et = ETIQUETAS_DE_ROL.get(step.approver_role) or {}
         quien = et.get(idioma_en_curso()) or et.get(IDIOMA_DE_RESPALDO) or next(iter(et.values()), None)
         return texto("aprob.vista.sin_activo", quien=quien or step.approver_role)

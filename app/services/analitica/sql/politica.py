@@ -33,6 +33,8 @@ from typing import Optional
 
 from app.services.analitica.catalogo.esquema import Esquema
 from app.services.textos_de_salida import texto
+from app.core.codigos_de_error import error
+from app.services.analitica.ajustes import empresa_valida
 
 #: Capacidad que abre cada sensibilidad (además de `capacidad_requerida` de la columna).
 CAPACIDAD_POR_SENSIBILIDAD = {"personal": "analitica.datos_personales", "salarial": "costes.ver"}
@@ -55,7 +57,6 @@ _COMENTARIO = re.compile(r"--|/\*|\*/|#")
 
 
 def _rechazo(motivo: str, codigo: str = "analitica_sql_rechazado", **datos):
-    from app.core.codigos_de_error import error
     if codigo == "analitica_sql_rechazado":
         return error(422, codigo, motivo=motivo)
     return error(422 if codigo != "analitica_columna_no_permitida" else 403, codigo, **datos)
@@ -125,6 +126,7 @@ def _columnas_con_rgpd(permitida: "VistaPermitida"):
     Si la vista es la persona, la fila sale fuera; si solo la referencia, esa columna sale vacía (NULL) y la cifra
     de negocio se mantiene.
     """
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     columnas = [exp.column(c) for c in permitida.columnas_visibles]
     if permitida.rgpd is None:
@@ -142,6 +144,7 @@ def _sin_las_filas_fuera(interior, fuera):
     """La subconsulta sin las filas de las personas fuera (tal cual si `fuera` es None)."""
     if fuera is None:
         return interior
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
     return interior.where(exp.Not(this=exp.Paren(this=fuera)))
 
@@ -192,7 +195,7 @@ def _nombre_de_funcion(exp, f) -> str:
         return str(f.name or "").lower()
     try:
         return str(f.sql_name()).lower()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logging.getLogger(__name__).debug("_nombre_de_funcion: excepcion ignorada", exc_info=True)
         return type(f).__name__.lower()
 
@@ -247,7 +250,7 @@ def _sentencia_de_lectura(sqlglot, exp, crudo: str, lectura: str):
     """El árbol de la ÚNICA sentencia, que tiene que ser un SELECT o una unión/intersección/diferencia de SELECT."""
     try:
         arboles = [a for a in sqlglot.parse(crudo, read=lectura) if a is not None]
-    except Exception as exc:  # noqa: BLE001  sin árbol no se ejecuta nada
+    except Exception as exc:  # sin árbol no se ejecuta nada
         from app.core.codigos_de_error import error
         raise error(422, "analitica_sql_no_valido", motivo=str(exc)[:300]) from exc
     if len(arboles) != 1:
@@ -386,9 +389,10 @@ def _forzar_limite(exp, raiz, filas_max: int):
 def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
             escritura: Optional[str] = None) -> SqlSeguro:
     """Valida y reescribe `sql`. Lanza 422/403 con el motivo si algo no se admite."""
+    # import tardío: sqlglot no se carga al arrancar
     import sqlglot
+    # import tardío: sqlglot no se carga al arrancar
     from sqlglot import exp
-    from app.services.analitica.ajustes import empresa_valida
 
     escritura = escritura or lectura
     org = empresa_valida(contexto.org_id)

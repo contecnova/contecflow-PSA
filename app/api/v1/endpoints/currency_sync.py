@@ -9,6 +9,7 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.core.codigos_de_error import error_http
+from app.core.segundo_plano import EN_COLA, respuesta_en_cola
 
 router = APIRouter(tags=["Currency"])
 
@@ -24,7 +25,6 @@ def sync_ecb_exchange_rates(
     # Segunda auditoria 2026-11 (n.º 20): la descarga del BCE va al worker. Con
     # cola: 202 `{status: "queued"}` (un fallo queda en el log del worker, ya no
     # es un 502). Sin cola, como siempre. El rastro y la transacción, en el servicio.
-    from app.core.segundo_plano import EN_COLA, respuesta_en_cola
     result = pedir_sincronizacion_bce(db, current_user, force=force)
     if result is EN_COLA:
         return respuesta_en_cola()
@@ -40,6 +40,7 @@ def sync_openexchangerates(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("divisas.administrar")),
 ):
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
     app_id = get_credential(db, "open_exchange_rates", "app_id", org_id=getattr(current_user, "organization_id", None))
     if not app_id:
@@ -83,7 +84,6 @@ def cargar_historico(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("divisas.administrar")),
 ):
-    from app.core.segundo_plano import EN_COLA, respuesta_en_cola
     from app.services.exchange_rate_service import pedir_historico_bce
     result = pedir_historico_bce(db, current_user, desde)
     if result is EN_COLA:

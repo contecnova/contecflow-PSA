@@ -25,6 +25,11 @@ from app.models.user import UserRole
 from app.core.codigos_de_error import error
 from app.services.textos_guardados import pintar_campo as _pintar
 from app.services.textos_de_salida import texto
+from app.models.project import Project as _Proyecto
+from app.services.rotulos import nombres_de_estados_de_tarea
+from app.services.settings_service.catalogos import get_task_statuses
+from app.services.textos_de_salida import texto as _tx
+from sqlalchemy import or_
 
 if TYPE_CHECKING:
     pass
@@ -110,16 +115,15 @@ ENTIDAD_TAREA = "task"
 
 def _campos_de_tarea(db: Session, project_id: str):
     """Los campos de tarea activos que valen en ese proyecto: los suyos y los de la empresa."""
-    from sqlalchemy import or_
     return (db.query(CustomField)
-            .filter(CustomField.entity == ENTIDAD_TAREA, CustomField.is_active == True,  # noqa: E712
+            .filter(CustomField.entity == ENTIDAD_TAREA, CustomField.is_active == True,
                     or_(CustomField.project_id == project_id, CustomField.project_id.is_(None))))
 
 
 def _campo_del_proyecto(db: Session, project_id: str, field_id: str):
     f = db.query(CustomField).filter(
         CustomField.id == field_id, CustomField.project_id == project_id,
-        CustomField.entity == ENTIDAD_TAREA, CustomField.is_active == True,  # noqa: E712
+        CustomField.entity == ENTIDAD_TAREA, CustomField.is_active == True,
     ).first()
     if not f:
         raise error(404, "no_encontrado", detail="Campo no encontrado", que="campo")
@@ -189,7 +193,7 @@ def get_task_custom_values(project_id: str, task_id: str, db: Session) -> list:
         .join(CustomField, CustomField.id == CustomFieldValue.field_id)
         .options(joinedload(CustomFieldValue.field))
         .filter(CustomFieldValue.entity_id == task_id, CustomField.entity == ENTIDAD_TAREA,
-                CustomField.is_active == True)  # noqa: E712
+                CustomField.is_active == True)
         .all()
     )
     return [
@@ -331,9 +335,8 @@ def delete_transition(project_id: str, transition_id: str, db: Session) -> dict:
     # Soft-delete: mark as inactive
     t.is_active = False
     db.commit()
-    from app.models.project import Project as _Proyecto
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     _org = db.query(_Proyecto.organization_id).filter(_Proyecto.id == project_id).scalar()
     return {"ok": True, "message": _tx("flujo.transicion_eliminada", idioma_de_salida(db, org_id=_org))}
 
@@ -347,9 +350,8 @@ def init_default_workflow(project_id: str, db: Session) -> dict:
     if existing > 0:
         raise error(400, "proyecto_ya_tiene_flujo", detail="Este proyecto ya tiene un workflow definido")
 
-    from app.models.project import Project as _Proyecto
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     _org = db.query(_Proyecto.organization_id).filter(_Proyecto.id == project_id).scalar()
     _id = idioma_de_salida(db, org_id=_org)
     # D-29 (30-11-2026): los estados del flujo salen del catálogo de estados de tarea de la empresa
@@ -357,7 +359,6 @@ def init_default_workflow(project_id: str, db: Session) -> dict:
     # flujo guarda en `catalogo_id` el del catálogo del que sale), no de una segunda lista fija: valor, color y orden son los del
     # catálogo; el inicial es el marcado «por defecto» (o el primero). Los de fábrica conservan su nombre
     # traducido (`flujo.estado.*`, 23-11-2026); los propios de la empresa, su etiqueta.
-    from app.services.settings_service.catalogos import get_task_statuses
     iconos = {"todo": "⭕", "in_progress": "🔵", "in_review": "🟡", "done": "✅", "blocked": "🔴"}
     catalogo = list(get_task_statuses(db))
     inicial = next((c.value for c in catalogo if c.is_default), catalogo[0].value if catalogo else None)
@@ -420,7 +421,6 @@ def transition_task(project_id: str, task_id: str, payload, current_user, db: Se
     ).first()
     if not transition:
         # PENDIENTE 35: los estados con su nombre (un estado propio salía con su código).
-        from app.services.rotulos import nombres_de_estados_de_tarea
         nombres = nombres_de_estados_de_tarea(db, [task.status, to_state.value])
         raise error(400, "transicion_no_permitida", detail=f"No existe transición de '{task.status}' a '{to_state.value}'",
                     desde=nombres[getattr(task.status, "value", task.status)], hasta=nombres[to_state.value])

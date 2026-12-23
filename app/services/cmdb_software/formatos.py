@@ -24,6 +24,11 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from app.services.cmdb_software.identificadores import construir_purl, datos_de_conocido, parsear_purl
+import io
+import tomllib
+import zipfile
+from app.services.cmdb_software.identificadores import clave_de_paquete
+from defusedxml import ElementTree as ET
 
 
 class FormatoNoReconocido(ValueError):
@@ -178,7 +183,6 @@ def _cdx_xml_grafo(arbol) -> dict:
 
 
 def cyclonedx_xml(texto: str) -> Resultado:
-    from defusedxml import ElementTree as ET
     arbol = ET.fromstring(texto)
     raiz = {}
     rc = _xml_hijo(_xml_hijo(arbol, "metadata"), "component")
@@ -426,7 +430,6 @@ def requirements_txt(texto: str) -> Resultado:
 
 
 def _toml(texto: str) -> dict:
-    import tomllib
     return tomllib.loads(texto)
 
 
@@ -465,7 +468,6 @@ def _pom_dependencias(nodo) -> list[dict]:
 
 def _pom_info(texto: str) -> dict:
     """Coordenadas, padre, propiedades, dependencyManagement y dependencias de un POM."""
-    from defusedxml import ElementTree as ET
     raiz_x = ET.fromstring(texto)
     padre = _xml_hijo(raiz_x, "parent")
     info = {"groupId": _xml_texto(raiz_x, "groupId") or _xml_texto(padre, "groupId"),
@@ -497,7 +499,7 @@ def _pom_otros(otros: Optional[dict]) -> dict:
         try:
             i = _pom_info(t)
             poms[f"{i['groupId']}:{i['artifactId']}"] = i
-        except Exception:  # noqa: BLE001 - un POM roto no impide leer el resto
+        except Exception:  # un POM roto no impide leer el resto
             logging.getLogger(__name__).debug("pom_xml: excepcion ignorada", exc_info=True)
             continue
     return poms
@@ -811,8 +813,6 @@ ZIP_MAX_BYTES = 60 * 1024 * 1024
 
 def expandir(ficheros: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]:
     """Abre los .zip (sin rutas absolutas ni ``..``, con límite de ficheros y de tamaño descomprimido)."""
-    import io
-    import zipfile
     salida: list[tuple[str, bytes]] = []
     for nombre, contenido in ficheros:
         if (nombre or "").lower().endswith(".zip") or contenido[:4] == b"PK\x03\x04":
@@ -839,7 +839,6 @@ def expandir(ficheros: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]:
 
 
 def _clave_paquete(c: dict) -> str:
-    from app.services.cmdb_software.identificadores import clave_de_paquete
     return clave_de_paquete(c.get("type"), c.get("namespace"), c.get("name"))
 
 
@@ -868,7 +867,7 @@ def leer_varios(ficheros: list[tuple[str, bytes]]) -> Resultado:
             continue
         try:
             r = leer(contenido, nombre)
-        except Exception:  # noqa: BLE001 - lo que no se entiende se informa, no se inventa
+        except Exception:  # lo que no se entiende se informa, no se inventa
             logging.getLogger(__name__).debug("leer_varios: excepcion ignorada", exc_info=True)
             ignorados.append(nombre)
             continue
@@ -884,7 +883,6 @@ def leer_varios(ficheros: list[tuple[str, bytes]]) -> Resultado:
         clave = _clave_paquete(c)
         if not c.get("version") and clave in con_version:
             c = {**c, "version": con_version[clave]}
-            from app.services.cmdb_software.identificadores import construir_purl
             c["purl"] = construir_purl(c["type"], c.get("namespace"), c["name"], c["version"])
         k = (clave, c.get("version") or "")
         previo = unicos.get(k)

@@ -11,6 +11,7 @@ from sqlalchemy import and_, false, or_
 
 from app.services.client_portal_service.serializacion import survey_out
 from app.core.codigos_de_error import ErrorConCodigo
+import json
 
 
 # ── Wiki ──────────────────────────────────────────────────────────────────────
@@ -82,7 +83,6 @@ def contenido_de_wiki(texto):
     (`[{type, content}]`, como la guarda la wiki en JSON) o, si no es JSON de
     bloques, el texto tal cual (16-11-2026: antes salia la cadena JSON y el
     portal, que espera la lista, no podia pintarla ni traducir cada bloque)."""
-    import json
     if not texto:
         return []
     try:

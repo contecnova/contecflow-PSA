@@ -27,6 +27,9 @@ from app.models.client_portal import ClientUser
 from app.models.clients import Client
 from app.services.auth_service import entra
 from app.services.auth_service.sso import _dominio_permitido, resolve_sso_organization_id
+from app.db.session import publicar_empresa
+from app.services.client_portal_service.clientes import respuesta_de_entrada
+from app.services.seguridad_de_cuentas.auditoria import auditar
 
 
 def _cliente_del_portal(db: Session, config, email: str, claims: dict) -> Client:
@@ -51,7 +54,6 @@ def _alta(db: Session, config, email: str, nombre: Optional[str], claims: dict, 
                         sso_subject=claims.get("sub"), sso_config_id=config.id)
     db.add(cuenta)
     db.flush()
-    from app.services.seguridad_de_cuentas.auditoria import auditar
     auditar(db, None, "CREATE", cuenta, org_id=config.organization_id, origen=origen, recurso="client_user",
             despues={"client_org_id": cliente.id, "via": "sso_jit"},
             datos={"sso_config_id": config.id, "identidad": entra.huella_de_identidad(claims)})
@@ -68,15 +70,14 @@ def _exigir_acceso(cuenta: ClientUser, claims: dict) -> None:
 
 def entrar_con_sso(db: Session, config, email: str, nombre: Optional[str], claims: dict, origen=None) -> dict:
     """Busca o da de alta la cuenta del portal y devuelve lo mismo que el login con contraseña (token y cliente)."""
-    from app.db.session import exigir_organizacion_activa
-    from app.services.client_portal_service.clientes import respuesta_de_entrada
-    from app.services.seguridad_de_cuentas.auditoria import auditar
 
     email = (email or "").strip().lower()
     if not _dominio_permitido(config, email):
         raise error(403, "sso_dominio_no_permitido")
     org = resolve_sso_organization_id(db, config, email)
-    exigir_organizacion_activa(db, org)
+    # PENDIENTE 106 (22-12-2026): la configuración SSO ya dice la empresa; la búsqueda o el alta de la cuenta, la
+    # auditoría y la respuesta van en ella (filtro del ORM y RLS). Corta si está desactivada, como antes.
+    publicar_empresa(db, org)
     cuenta = (db.query(ClientUser)
               .filter(ClientUser.organization_id == org, func.lower(ClientUser.email) == email).first())
     if cuenta is None:

@@ -14,6 +14,7 @@ from app.core.codigos_de_error import error
 from app.models.fde import FASES_DE_INCORPORACION as FASES, RESULTADOS_DE_CALIDAD
 from app.services.audit import audit_log
 from app.services.fde import comun
+from app.models.fde import ClienteDespliegue as D, IncorporacionFuente as F
 
 
 def avance(fases: Optional[dict]) -> float:
@@ -35,7 +36,6 @@ def _ver(f, usuarios: dict, contactos: dict, despliegues: dict) -> dict:
 
 
 def _nombres(db, org: str, filas: list) -> tuple[dict, dict, dict]:
-    from app.models.fde import ClienteDespliegue as D
     usuarios, contactos = set(), {f.responsable_contacto_id for f in filas}
     for f in filas:
         for dato in (f.fases or {}).values():
@@ -49,7 +49,6 @@ def _nombres(db, org: str, filas: list) -> tuple[dict, dict, dict]:
 
 
 def listar(db, user, client_id: str) -> list[dict]:
-    from app.models.fde import IncorporacionFuente as F
     comun.exigir_cuenta(db, user, client_id)
     org = user.organization_id
     filas = db.query(F).filter(F.organization_id == org, F.client_id == client_id).order_by(F.codigo).all()
@@ -57,13 +56,8 @@ def listar(db, user, client_id: str) -> list[dict]:
     return [_ver(f, *nombres) for f in filas]
 
 
-def avance_de_cliente(db, org: str, client_id: str) -> dict:
-    return avance_de_clientes(db, org, [client_id])[client_id]
-
-
 def avance_de_clientes(db, org: str, client_ids: list) -> dict:
     """Avance de la incorporación de datos de varios clientes en UNA consulta (13-12-2026)."""
-    from app.models.fde import IncorporacionFuente as F
     fases: dict = {c: [] for c in client_ids}
     if client_ids:
         for cid, f in db.query(F.client_id, F.fases).filter(F.organization_id == org,
@@ -78,7 +72,6 @@ def avance_de_clientes(db, org: str, client_ids: list) -> dict:
 
 
 def _fuente(db, org: str, codigo: str):
-    from app.models.fde import IncorporacionFuente as F
     f = db.query(F).filter(F.organization_id == org, F.codigo == comun.codigo_dado(codigo)).first()
     if f is None:
         raise error(404, "no_encontrado", que="fuente_de_datos")
@@ -90,7 +83,6 @@ def _vista(db, org: str, f) -> dict:
 
 
 def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:
-    from app.models.fde import ClienteDespliegue as D, IncorporacionFuente as F
     org = user.organization_id
     f = _fuente(db, org, codigo) if codigo else None
     client_id = f.client_id if f is not None else datos.get("client_id")

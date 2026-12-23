@@ -33,6 +33,7 @@ from app.services.imputation_service import (
 )
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.constantes import MAX_LISTA_LARGA
 
 router = APIRouter()
 
@@ -45,7 +46,7 @@ def list_imputations(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(100, ge=1, le=500),
+    page_size: int = Query(100, ge=1, le=MAX_LISTA_LARGA),
     only_timer: bool = Query(False, description="Solo las que vienen del temporizador (historial de /timer)"),
     response: Response = None,
     db: Session = Depends(get_db),

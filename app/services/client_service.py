@@ -24,6 +24,7 @@ from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
 from app.core.config import settings
 from app.models.user import User
 from app.models.alm import ALMContract, ALMLicense
+from app.core import dinero
 from app.models.billing_reports import Invoice
 from app.models.client_portal import ClientUser
 from app.models.clients import Client, ClientStatus
@@ -37,6 +38,14 @@ from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
+from app.db.transactions import atomic
+from app.schemas.client_portal import ClientCreateIn
+from app.services.clientes_internos import unidades as _internos
+from app.services.politica_de_visibilidad import recortar_contacto_de_cliente
+from app.services.service_desk.ticket_query_service import escapar_like
+from app.services.settings_service.por_empresa import moneda_de_empresa
+from app.services.textos_de_salida import texto as _texto_de_salida
+from app.services.traduccion.idiomas import normalizar
 
 
 # ── Scoped query helpers ───────────────────────────────────────────────────────
@@ -78,7 +87,6 @@ def list_clients(
     if q:
         # M69 (auditoría 22-11-2026): `%` y `_` del texto buscado se escapan
         # (antes «_» casaba con cualquier carácter y «%» con todo).
-        from app.services.service_desk.ticket_query_service import escapar_like
         patron = f"%{escapar_like(q)}%"
         query = query.filter(
             Client.name.ilike(patron, escape="\\") |
@@ -117,8 +125,8 @@ def recuentos_de_clientes(db: Session, ids: list) -> dict:
     # (`primary_contact_id`) se leía con una consulta por cliente; ahora, una
     # para toda la página.
     for cid, contacto in db.query(ClientContact.client_id, ClientContact.id).filter(
-        ClientContact.client_id.in_(ids), ClientContact.is_active == True,  # noqa: E712
-        ClientContact.is_primary == True,  # noqa: E712
+        ClientContact.client_id.in_(ids), ClientContact.is_active == True,
+        ClientContact.is_primary == True,
     ).order_by(ClientContact.client_id, ClientContact.id).all():
         if recuentos[cid]["primary_contact_id"] is None:
             recuentos[cid]["primary_contact_id"] = contacto
@@ -153,12 +161,10 @@ def create_client_record(data: dict, current_user: User, db: Session) -> dict:
     # Audit #C8: create Client + ClientPortalConfig must succeed atomically;
     # an orphan portal config (or worse, a client without portal config) leaks
     # into the UI and breaks tenant onboarding.
-    from app.db.transactions import atomic
 
     if current_user.role not in (UserRole.admin, UserRole.pm) and not current_user.is_superadmin:
         raise error(403, "solo_admin_o_pm", detail="Solo admin o PM pueden crear clientes")
     _validar_estado(data)
-    from app.services.clientes_internos import unidades as _internos
     _internos.validar(data, None, getattr(current_user, "organization_id", None))
 
     with atomic(db):
@@ -218,7 +224,6 @@ def get_client_summary(client, db: Session, recuentos: Optional[dict] = None) ->
 
 
 def _campos_internos(db: Session, client) -> dict:
-    from app.services.clientes_internos import unidades as _internos
     return _internos.resumen(db, client)
 
 
@@ -375,7 +380,6 @@ def _con_zona(dt):
 
 
 def _moneda_de_la_empresa(db: Session, cliente) -> str:
-    from app.services.settings_service.por_empresa import moneda_de_empresa
     return moneda_de_empresa(db, registro=cliente)
 
 
@@ -424,15 +428,15 @@ _PENALIZACIONES_DE_SALUD: tuple[tuple, ...] = (
 def get_client_360(client_id: str, db: Session) -> dict:
     """Resumen ejecutivo de un cliente: KPIs, salud y alertas recientes."""
     c = db.query(Client).filter(
-        Client.id == client_id, Client.is_active == True,  # noqa: E712
+        Client.id == client_id, Client.is_active == True,
     ).first()
     if not c:
         raise ErrorDeDominio(404)
 
     ahora = datetime.now(timezone.utc)
     hace_30_dias = ahora - timedelta(days=30)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _texto_de_salida
     _idioma = idioma_de_salida(db, org_id=getattr(c, "organization_id", None))
     _tx = lambda clave, **p: _texto_de_salida(clave, _idioma, **p)  # noqa: E731
 
@@ -448,17 +452,17 @@ def get_client_360(client_id: str, db: Session) -> dict:
 
     enlaces_contrato = db.query(ClientContractLink).filter(
         ClientContractLink.client_id == client_id,
-        ClientContractLink.is_active == True,  # noqa: E712
+        ClientContractLink.is_active == True,
     ).all()
     enlaces_licencia = db.query(ClientLicenseLink).filter(
         ClientLicenseLink.client_id == client_id,
-        ClientLicenseLink.is_active == True,  # noqa: E712
+        ClientLicenseLink.is_active == True,
     ).all()
 
     por_vencer = _licencias_por_vencer(db, enlaces_licencia, ahora)
     usuarios_portal = db.query(func.count(ClientUser.id)).filter(
         ClientUser.client_org_id == client_id,
-        ClientUser.is_active == True,  # noqa: E712
+        ClientUser.is_active == True,
     ).scalar() or 0
 
     resumen = {
@@ -510,7 +514,6 @@ def update_client(cid: str, data: dict, current_user: User, db: Session) -> dict
         raise error(403, "solo_admin_o_pm", detail="Solo admin o PM pueden editar clientes")
     _validar_estado(data)
     c = get_scoped_client_or_404(db, current_user, cid)
-    from app.services.clientes_internos import unidades as _internos
     _internos.validar(data, c, getattr(current_user, "organization_id", None))
     antes_internos = _internos.foto(c)
     for k, v in data.items():
@@ -595,7 +598,7 @@ def _texto(v) -> str:
 
 def _buscar_contacto(db: Session, cid: str, email: str, nombre: str) -> Optional[ClientContact]:
     """Contacto activo del cliente con ese email (sin mayúsculas) o, sin email, ese nombre."""
-    q = db.query(ClientContact).filter(ClientContact.client_id == cid, ClientContact.is_active == True)  # noqa: E712
+    q = db.query(ClientContact).filter(ClientContact.client_id == cid, ClientContact.is_active == True)
     if email:
         return q.filter(func.lower(ClientContact.email) == email.lower()).first()
     if nombre:
@@ -607,7 +610,7 @@ def _marcar_principal(db: Session, cid: str, contacto: ClientContact) -> None:
     """Deja a `contacto` como único principal del cliente."""
     for otro in db.query(ClientContact).filter(
         ClientContact.client_id == cid,
-        or_(ClientContact.is_primary == True, ClientContact.role == ClientContactRole.primary),  # noqa: E712
+        or_(ClientContact.is_primary == True, ClientContact.role == ClientContactRole.primary),
         ClientContact.id != contacto.id,
     ).all():
         otro.is_primary = False
@@ -619,8 +622,8 @@ def _marcar_principal(db: Session, cid: str, contacto: ClientContact) -> None:
 
 def _id_del_principal(db: Session, cid: str) -> Optional[str]:
     fila = db.query(ClientContact.id).filter(
-        ClientContact.client_id == cid, ClientContact.is_active == True,  # noqa: E712
-        ClientContact.is_primary == True,  # noqa: E712
+        ClientContact.client_id == cid, ClientContact.is_active == True,
+        ClientContact.is_primary == True,
     ).first()
     return fila[0] if fila else None
 
@@ -629,7 +632,7 @@ def _poner_principal(db: Session, cliente: Client, contact_id: str) -> ClientCon
     """Marca un contacto activo del cliente como único principal y lo refleja en la ficha."""
     ct = db.query(ClientContact).filter(
         ClientContact.id == contact_id, ClientContact.client_id == cliente.id,
-        ClientContact.is_active == True,  # noqa: E712
+        ClientContact.is_active == True,
     ).first()
     if not ct:
         raise error(404, "no_encontrado", detail="Contacto no encontrado", que="contacto")
@@ -689,7 +692,7 @@ def vincular_usuario_del_portal(db: Session, usuario: ClientUser) -> Optional[Cl
     email = _texto(usuario.email)
     if contacto is None and email:
         contacto = db.query(ClientContact).filter(
-            ClientContact.client_id == usuario.client_org_id, ClientContact.is_active == True,  # noqa: E712
+            ClientContact.client_id == usuario.client_org_id, ClientContact.is_active == True,
             ClientContact.portal_user_id.is_(None),
             func.lower(ClientContact.email) == email.lower(),
         ).first()
@@ -723,7 +726,7 @@ def dar_acceso_al_portal(cid: str, contact_id: str, datos: dict, current_user: U
     cliente = get_scoped_client_or_404(db, current_user, cid)
     ct = db.query(ClientContact).filter(
         ClientContact.id == contact_id, ClientContact.client_id == cliente.id,
-        ClientContact.is_active == True,  # noqa: E712
+        ClientContact.is_active == True,
     ).first()
     if not ct:
         raise error(404, "no_encontrado", detail="Contacto no encontrado", que="contacto")
@@ -731,7 +734,7 @@ def dar_acceso_al_portal(cid: str, contact_id: str, datos: dict, current_user: U
         raise error(409, "contacto_ya_en_portal")
     if not _texto(ct.email):
         raise error(400, "contacto_sin_email")
-    from app.schemas.client_portal import ClientCreateIn
+    # import tardío: ciclo con app.services.client_portal_service
     from app.services.client_portal_service import create_client as crear_usuario_del_portal
     payload = ClientCreateIn(
         client_org_id=cliente.id, full_name=ct.full_name, email=_texto(ct.email),
@@ -768,6 +771,7 @@ def _auditar_contacto(db: Session, usuario: Optional[User], accion: str, ct: Cli
                       antes: Optional[dict] = None, despues: Optional[dict] = None, **meta) -> None:
     """Auditoría de contactos (datos personales): quién, cuándo y antes/después.
     Solo los campos que cambian; el llamante confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     if antes is not None and despues is not None:
         cambios = [k for k in despues if antes.get(k) != despues.get(k)]
@@ -789,7 +793,7 @@ def _contacto_out(ct: ClientContact) -> dict:
 def _contacto_activo_o_404(db: Session, cid: str, contact_id: str) -> ClientContact:
     ct = db.query(ClientContact).filter(
         ClientContact.id == contact_id, ClientContact.client_id == cid,
-        ClientContact.is_active == True,  # noqa: E712
+        ClientContact.is_active == True,
     ).first()
     if not ct:
         raise error(404, "no_encontrado", detail="Contacto no encontrado", que="contacto")
@@ -800,7 +804,6 @@ def list_contacts(cid: str, db: Session, current_user: Optional[User] = None) ->
     """Contactos activos, el principal primero. Acotado a la empresa; el
     externo (subcontratado) no recibe email, teléfono ni notas
     (`politica_de_visibilidad.recortar_contacto_de_cliente`)."""
-    from app.services.politica_de_visibilidad import recortar_contacto_de_cliente
     if current_user is not None:
         get_scoped_client_or_404(db, current_user, cid)
     contactos = db.query(ClientContact).filter(
@@ -1107,8 +1110,6 @@ def get_portal_config(cid: str, db: Session) -> dict:
 def _exigir_idioma_activo(db: Session, cliente, idioma: str) -> None:
     """El idioma por defecto del portal de un cliente tiene que estar entre los activos de la empresa (PENDIENTE 99)."""
     from app.services import idiomas_del_portal
-    from app.core.codigos_de_error import error
-    from app.services.traduccion.idiomas import normalizar
     if normalizar(str(idioma)) not in idiomas_del_portal.activos(db, cliente.organization_id):
         raise error(422, "portal_idioma_por_defecto_inactivo")
 
@@ -1159,7 +1160,7 @@ def list_client_invoices(cid: str, db: Session, pagina: Optional[Paginacion] = N
         "status": inv.status,
         "issue_date": str(inv.issue_date) if inv.issue_date else None,
         "due_date": str(inv.due_date) if inv.due_date else None,
-        "total_amount": inv.total,
+        "total_amount": dinero.a_float(inv.total),   # PENDIENTE 105: Decimal → número JSON
         "project_id": inv.project_id,
         "project_name": inv.project.name if inv.project else None,
         "client_name": inv.client_name,

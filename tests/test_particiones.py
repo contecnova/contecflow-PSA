@@ -80,20 +80,25 @@ def test_la_migracion_372_va_tras_la_371_y_coincide_con_el_modulo():
     m = _migracion()
     assert m.revision == "372_particionado_por_tiempo"
     assert m.down_revision == "371_resumen_mensual_de_imputaciones"
-    assert m.TABLAS == tuple((t.tabla, t.clave) for t in P.TABLAS)
-    # audit_logs no se particiona (docs/RENDIMIENTO.md: sin retención, cabeza de la cadena sin poda por fecha).
+    # Las dos primeras de `TABLAS` son las de la 372; las demás, de la 386 (PENDIENTE 148, tests/test_particionado_148.py).
+    assert m.TABLAS == tuple((t.tabla, t.clave) for t in P.TABLAS[:2])
     assert "audit_logs" not in {t for t, _ in m.TABLAS}
 
 
 def test_las_tablas_particionadas_son_de_solo_anadir_con_retencion():
-    """Cada tabla particionada tiene su tipo de retención (si no, borrar particiones no tendría regla)."""
+    """Cada tabla particionada con retención tiene su tipo (si no, borrar particiones no tendría regla); las de la 386
+    sin retención (`audit_logs`, `imputations`) no se borran nunca por particiones (PENDIENTE 148)."""
     from app.db.bloqueo_legal import TIPOS
     from app.db.base import Base
     import app.models  # noqa: F401
+    #: Claves ajenas que en PostgreSQL son disparadores (migración 386); en el modelo siguen declaradas.
+    sustituidas = {"imputations"}
     for t in P.TABLAS:
-        assert t.tipo_de_retencion in TIPOS
+        assert t.tipo_de_retencion is None or t.tipo_de_retencion in TIPOS
         tabla = Base.metadata.tables[t.tabla]
         assert tabla.c[t.clave].nullable is False, f"{t.tabla}.{t.clave}: la columna de partición es NOT NULL"
+        if t.tabla in sustituidas:
+            continue
         # Nada apunta a ella (PostgreSQL no deja claves ajenas hacia una clave primaria que no sea la suya).
         for otra in Base.metadata.tables.values():
             for fk in otra.foreign_keys:

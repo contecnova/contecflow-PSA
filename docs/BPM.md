@@ -390,7 +390,9 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   periódica → retirada auditada). **Revisión de preguntas analíticas** (`analytics_question_review`: valoración negativa
   o confianza frágil → triaje → corrección del catálogo o ejemplo validado → publicado en el banco de ejemplos → deriva
   vigilada; desde el 30-11-2026 el banco se revisa y un ejemplo que deriva se retira en `/metricas/catalogo` → «Ejemplos
-  validados», sin cambio del proceso, docs/MOTOR_ANALITICO.md §17.1). **Revisión Data Governance** (`data_governance_review`): su descripción añade que catalogar y clasificar
+  validados», sin cambio del proceso, docs/MOTOR_ANALITICO.md §17.1). 22-12-2026 (PENDIENTE 102): **Certificación de métricas** sin cambio de pasos, pero se aplica a las
+  métricas de la empresa; las de serie con la definición de fábrica llegan certificadas por el producto (auditado,
+  docs/MOTOR_ANALITICO.md §22) y, si la empresa edita una, vuelve a borrador y entra en este proceso. **Revisión Data Governance** (`data_governance_review`): su descripción añade que catalogar y clasificar
   incluye la sensibilidad de las columnas de la capa semántica. No hay proceso propio para informes programados y
   alertas: hoy son un único programa (`scheduled_reports`) y las alertas leen el catálogo único, sin flujo de
   aprobación que modelar. Textos en `textosLineales/{es,en,zh}.ts`; los siembra `sincronizar_catalogo_sembrado`.

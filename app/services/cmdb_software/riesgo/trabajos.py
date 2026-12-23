@@ -11,12 +11,13 @@ from datetime import timedelta
 from app.core import timeutil
 
 from sqlalchemy.orm import Session
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.cmdb_riesgo import RiskSnapshot
+from app.services.cmdb_software.correlacion import reevaluar
+from app.services.cmdb_software.riesgo import ajustes as aj, alertas, calculo, controles
 
 
 def diario(db: Session, org) -> dict:
-    from app.services.cmdb_software.correlacion import reevaluar
-    from app.services.cmdb_software.riesgo import ajustes as aj
-    from app.services.cmdb_software.riesgo import alertas, calculo, controles
     resumen: dict = {"controls_expired": controles.caducar(db, org)}
     if resumen["controls_expired"]:
         reevaluar(db, org, None)
@@ -27,13 +28,11 @@ def diario(db: Session, org) -> dict:
 
 
 def podar_historico(db: Session, org, dias: int) -> int:
-    from app.models.cmdb_riesgo import RiskSnapshot
     limite = timeutil.today() - timedelta(days=max(30, dias))
     q = db.query(RiskSnapshot).filter(RiskSnapshot.day < limite)
     if org:
         q = q.filter(RiskSnapshot.organization_id == org)
     # El borrado masivo no pasa por el `before_flush` del bloqueo legal: se excluye aquí lo bloqueado.
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     bloqueos = bloqueos_activos(db, org)
     if bloqueos:
         q = q.filter(~_condicion_bloqueada("sw_risk_snapshots", RiskSnapshot, bloqueos))

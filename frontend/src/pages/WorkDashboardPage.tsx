@@ -34,7 +34,7 @@ import { Button, Card, EmptyState, KpiCard, Section, BarraDeProgreso } from '../
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { useAppT } from '../i18n/AppLangContext'
-import { formateadorDeFecha, localeActivo } from '../utils/helpers'
+import { formateadorDeFecha, localeActivo, fmtFijo } from '../utils/helpers'
 import { STALE_DEFAULT_MS } from '../constants/timings'
 import { COUNT_ONLY_PAGE_SIZE, FULL_LIST_SIZE } from '../constants/pagination'
 import EnlaceARuta from '../components/fichas/EnlaceARuta'
@@ -84,7 +84,7 @@ function weekDateRangeLabel() {
 
 const TREND_MIN_BASELINE_HOURS = 8
 const formatTrendDelta = (delta: number) =>
-  !Number.isFinite(delta) || delta === 0 ? '0.0h' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)}h`
+  !Number.isFinite(delta) || delta === 0 ? `${fmtFijo(0, 1)}h` : `${delta > 0 ? '+' : ''}${fmtFijo(delta, 1)}h`
 const formatTrendPct = (deltaPct: number | null, baseline: number, t: (key: string) => string) =>
   deltaPct == null || !Number.isFinite(deltaPct)
     ? (baseline > 0 ? t('work_dashboard.base_baja') : t('work_dashboard.nuevo'))
@@ -315,15 +315,15 @@ export default function WorkDashboardPage(): JSX.Element {
                 label={t('work_dashboard.action_review_overdue')} />} />
             <KpiCard
               icon={<Clock />} label={t('work_dashboard.kpi_hours_week')}
-              value={hoursWeek.toFixed(1)}
+              value={fmtFijo(hoursWeek, 1)}
               warning={hoursWeekPct >= 50 && hoursWeekPct < 80} danger={hoursWeekPct < 50}
               sub={<KpiSub texto={semana ? `${semana} · ${t('work_dashboard.target_short')}: ${hoursTarget}h` : `${t('work_dashboard.target_word')}: ${hoursTarget}h`} />}
               origen={<OrigenDeLaCifra cifra={cifraSemana} />} />
             <KpiCard
               icon={<Calendar />} label={t('work_dashboard.kpi_hours_month')}
-              value={totalHoursMonth.toFixed(1)}
+              value={fmtFijo(totalHoursMonth, 1)}
               sub={<KpiSub
-                texto={prev > 0 ? `${t('work_dashboard.previous_month')}: ${prev.toFixed(1)}h` : undefined}
+                texto={prev > 0 ? `${t('work_dashboard.previous_month')}: ${fmtFijo(prev, 1)}h` : undefined}
                 to="/timesheets" label={t('work_dashboard.action_view_timesheets')} />}
               origen={cifraMes.valor !== null ? <OrigenDeLaCifra cifra={cifraMes} /> : undefined} />
             <KpiCard
@@ -345,7 +345,7 @@ export default function WorkDashboardPage(): JSX.Element {
           {isLoading ? <><GaugeCardSkeleton /><GaugeCardSkeleton /></> : <>
             <GaugeCard label={t('work_dashboard.gauge_hours_target')}
               value={hoursWeekPct} color={hoursColor}
-              sub={t('work_dashboard.hours_target_sub', { horas: hoursWeek.toFixed(1), objetivo: hoursTarget })} />
+              sub={t('work_dashboard.hours_target_sub', { horas: fmtFijo(hoursWeek, 1), objetivo: hoursTarget })} />
             <GaugeCard label={t('work_dashboard.gauge_tasks_completed')}
               value={taskCompletionPct} color={COLOR.success}
               sub={taskCompletionPct == null ? t('work_dashboard.no_tasks_assigned') : t('work_dashboard.task_resolution_ratio')} />
@@ -418,7 +418,7 @@ function TrendRow({ row, max, t }: TrendRowProps) {
       <div className="ds-row-between wd-trend-head">
         <div className="ds-stack-sm">
           <div className="wd-trend-label">{row.label}</div>
-          <div className="ds-muted">{row.hours.toFixed(1)}h {t('work_dashboard.total_lower')}</div>
+          <div className="ds-muted">{fmtFijo(row.hours, 1)}h {t('work_dashboard.total_lower')}</div>
         </div>
         <div className="wd-trend-right">
           <div className="wd-trend-delta" style={{ '--wd-color': row.color } as CSSProperties}>

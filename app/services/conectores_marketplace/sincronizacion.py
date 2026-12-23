@@ -28,6 +28,17 @@ from app.models.conectores_marketplace import RegistroDeConector
 from app.models.marketplace import IntegrationConnector, IntegrationInstance
 from app.services.conectores_marketplace.base import Contexto, ErrorDeConector, Registro
 from app.services.conectores_marketplace.proveedores import SLUGS, modulo
+from app.core.outbound_url import validar_url_o_valueerror
+from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+from app.models.clients import Client
+from app.models.user import User
+from app.services.alm_uso._comun import aware
+from app.services.integration_credentials_service import (
+    CONEXION_MARKETPLACE,
+    borrar_secretos_de_conexion,
+    guardar_secreto_de_conexion,
+)
+from sqlalchemy import func, not_
 
 logger = logging.getLogger(__name__)
 
@@ -86,17 +97,18 @@ def entidades(slug: str) -> list[str]:
 
 
 def sentidos(slug: str) -> list[str]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.marketplace_service import sentidos_del_conector
     return list(sentidos_del_conector(slug))
 
 
 def _config(db: Session, inst) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.marketplace_service import config_de_instancia
     return config_de_instancia(db, inst)
 
 
 def _guardar_config(db: Session, inst, config: dict, actor_id: Optional[str]) -> None:
-    from app.services.integration_credentials_service import CONEXION_MARKETPLACE, guardar_secreto_de_conexion
     guardar_secreto_de_conexion(db, proveedor=CONEXION_MARKETPLACE, conexion_id=inst.id, clave="config",
                                 valor=json.dumps(config), organization_id=inst.organization_id, actor_id=actor_id)
 
@@ -118,7 +130,6 @@ def config_publica(db: Session, instance_id: str, org_id: Optional[str]) -> dict
 def _validar(campo: dict, valor) -> str:
     texto = str(valor).strip()
     if campo["tipo"] == "url":
-        from app.core.outbound_url import validar_url_o_valueerror
         try:
             validar_url_o_valueerror(texto, field=campo["clave"], require_https=True)
         except ValueError:
@@ -163,6 +174,7 @@ def guardar_config(db: Session, usuario, instance_id: str, valores: dict) -> dic
     """Guarda la configuración: un secreto vacío conserva el guardado; un campo desconocido, 422.
 
     Al cambiar cualquier credencial se descarta el token guardado (se pedirá otro con las nuevas)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org_id = getattr(usuario, "organization_id", None)
     inst, con = instancia(db, instance_id, org_id)
@@ -191,6 +203,7 @@ def guardar_config(db: Session, usuario, instance_id: str, valores: dict) -> dic
 
 def contexto(db: Session, inst, cfg: dict, actor_id: Optional[str] = None, http=None) -> Contexto:
     from app.core.config import settings
+    # import tardío: los tests sustituyen `cliente_para`
     from app.services.conectores_marketplace.http import cliente_para
 
     slug = db.query(IntegrationConnector.slug).filter(
@@ -242,7 +255,6 @@ def _huella(r: Registro) -> str:
 
 
 def _usuarios_por_correo(db: Session, org: str, correos: set) -> dict:
-    from app.models.user import User
     if not correos:
         return {}
     filas = db.query(User.id, User.email).filter(User.organization_id == org,
@@ -251,8 +263,6 @@ def _usuarios_por_correo(db: Session, org: str, correos: set) -> dict:
 
 
 def _cliente(db: Session, org: str, r: Registro, crear: bool, usuario, creados: list) -> Optional[str]:
-    from app.models.clients import Client
-    from sqlalchemy import func
     q = db.query(Client).filter(Client.organization_id == org)
     c = q.filter(Client.tax_id == r.nif).first() if r.nif else None
     if c is None and r.nombre:
@@ -269,6 +279,7 @@ def _cliente(db: Session, org: str, r: Registro, crear: bool, usuario, creados: 
 def _guardar_registros(db: Session, inst, slug: str, entidad: str, registros: list, usuario,
                        crear_clientes: bool, completa: bool) -> dict:
     """Upsert por (instalación, entidad, id externo), con huella. Devuelve recuentos."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     org = inst.organization_id
     ahora = utcnow()
@@ -317,8 +328,6 @@ def _guardar_registros(db: Session, inst, slug: str, entidad: str, registros: li
 
 def _borrar_no_vistos(db: Session, inst, entidad: str, vistos: set) -> int:
     """Lo que la fuente ya no tiene se borra (minimización), salvo lo que está bajo bloqueo legal."""
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from sqlalchemy import not_
     q = db.query(RegistroDeConector).filter(RegistroDeConector.organization_id == inst.organization_id,
                                             RegistroDeConector.instance_id == inst.id,
                                             RegistroDeConector.entidad == entidad)
@@ -336,8 +345,8 @@ def _borrar_no_vistos(db: Session, inst, entidad: str, vistos: set) -> int:
 def sincronizar(db: Session, *, instance_id: str, org_id: Optional[str], actor_id: Optional[str] = None,
                 http=None) -> dict:
     """Lee cada entidad del conector y la guarda; un fallo en una entidad no para las demás."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.models.user import User
     inst, con = instancia(db, instance_id, org_id)
     if con.slug == "salesforce":
         from app.services import salesforce_service
@@ -383,8 +392,6 @@ def sincronizar(db: Session, *, instance_id: str, org_id: Optional[str], actor_i
 def registros(db: Session, instance_id: str, org_id: Optional[str], *, entidad: Optional[str] = None,
               limite: int = 100, desplazamiento: int = 0) -> dict:
     """Lo traído (código y nombre, nunca ids), con la persona y el cliente casados por su nombre."""
-    from app.models.clients import Client
-    from app.models.user import User
     inst, con = instancia(db, instance_id, org_id)
     # Sin JOIN: el filtro de empresa de `TenantSession` sobre `users` convertiría el outer join en un filtro.
     q = db.query(RegistroDeConector).filter(RegistroDeConector.organization_id == inst.organization_id,
@@ -411,9 +418,6 @@ def registros(db: Session, instance_id: str, org_id: Optional[str], *, entidad: 
 
 def al_desinstalar(db: Session, inst, actor_id: Optional[str] = None) -> int:
     """Borra lo traído por esa instalación (salvo bloqueo legal) y sus credenciales. No confirma."""
-    from app.services.integration_credentials_service import CONEXION_MARKETPLACE, borrar_secretos_de_conexion
-    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
-    from sqlalchemy import not_
     borrados = 0
     q = db.query(RegistroDeConector).filter(RegistroDeConector.organization_id == inst.organization_id,
                                             RegistroDeConector.instance_id == inst.id)
@@ -436,7 +440,6 @@ _INTERVALO = {"realtime": timedelta(hours=1), "hourly": timedelta(hours=1), "dai
 
 def pasada_programada(db: Session, org: str) -> dict:
     """Sincroniza las instalaciones con código cuya frecuencia toca (`manual`: nunca)."""
-    from app.services.alm_uso._comun import aware
     hechas, errores = 0, 0
     filas = (db.query(IntegrationInstance, IntegrationConnector.slug)
              .join(IntegrationConnector, IntegrationConnector.id == IntegrationInstance.connector_id)
@@ -451,7 +454,7 @@ def pasada_programada(db: Session, org: str) -> dict:
             r = sincronizar(db, instance_id=inst.id, org_id=org)
             hechas += 1
             errores += 0 if r.get("ok") else 1
-        except Exception:  # noqa: BLE001 - una instalación rota no para las demás
+        except Exception:  # una instalación rota no para las demás
             logger.warning("conector %s: sincronización programada fallida", slug, exc_info=True)
             db.rollback()
             errores += 1

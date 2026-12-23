@@ -21,6 +21,12 @@ from app.services.automations_service.acciones import (
     execute_actions,
 )
 from app.services.automations_service._comun import _v, logger
+from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.financial import Timesheet, TimesheetStatus
+from app.models.imputation import Imputation
+from app.models.mfa import Organization
+from app.models.project import ProjectStatus
+from app.services.service_desk.ticket_events import como_organizacion
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -28,6 +34,7 @@ from app.services.automations_service._comun import _v, logger
 # ═════════════════════════════════════════════════════════════════════════════
 
 def _encendidas(db: Session, org_id: Optional[str]) -> bool:
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
     valor = get_runtime_bool(db, "AUTOMATIONS_ENABLED", org_id)
     return True if valor is None else bool(valor)
@@ -47,6 +54,7 @@ def disparar(db: Session, trigger_type: str, context: dict, org_id: Optional[str
 
     `clave`: si la regla ya actuo con esta clave, no repite (barrido).
     """
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
 
     if not org_id or not _encendidas(db, org_id):
@@ -74,6 +82,7 @@ def disparar(db: Session, trigger_type: str, context: dict, org_id: Optional[str
 def _ejecutar_regla(db: Session, rule: AutomationRule, context: dict, profundidad: int,
                     clave: Optional[str]) -> dict:
     """Corre las acciones de una regla y deja constancia. No hace commit."""
+    # import tardío: ciclo con app.services.automation_events
     from app.services.automation_events import PROFUNDIDAD
     context = {**context, "rule_owner_id": rule.created_by}
     previa = db.info.get(PROFUNDIDAD)
@@ -129,6 +138,7 @@ def _barrer_tareas_vencidas(db: Session, org: str, hoy) -> int:
 
 
 def _barrer_tareas_que_vencen(db: Session, org: str, hoy) -> int:
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     dias = get_runtime_int(db, "AUTOMATIONS_DEADLINE_DAYS", org)
     dias = 2 if dias is None else dias
@@ -145,8 +155,6 @@ def _barrer_tareas_que_vencen(db: Session, org: str, hoy) -> int:
 
 def _barrer_presupuesto(db: Session, org: str, hoy) -> int:
     """Consumo = coste imputado / presupuesto, como el motor de alertas."""
-    from app.models.project import ProjectStatus
-    from app.models.imputation import Imputation
     proyectos = db.query(Project).filter(Project.organization_id == org, Project.status == ProjectStatus.active,
                                          Project.budget_amount > 0).all()
     if not proyectos:
@@ -164,7 +172,7 @@ def _barrer_presupuesto(db: Session, org: str, hoy) -> int:
 
 
 def _barrer_partes(db: Session, org: str, hoy) -> int:
-    from app.models.financial import Timesheet, TimesheetStatus
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     dia = get_runtime_int(db, "AUTOMATIONS_TIMESHEET_WEEKDAY", org) or 5
     if hoy.isoweekday() < dia:
@@ -184,7 +192,6 @@ def _barrer_partes(db: Session, org: str, hoy) -> int:
 
 def _barrer_facturas_vencidas(db: Session, org: str, hoy) -> int:
     """Enviadas y con el vencimiento pasado (nada marca hoy `overdue` por sí solo)."""
-    from app.models.billing_reports import Invoice, InvoiceStatus
     n = 0
     for f in db.query(Invoice).filter(Invoice.organization_id == org, Invoice.due_date < hoy,
                                       Invoice.status.in_([InvoiceStatus.sent, InvoiceStatus.overdue])):
@@ -214,7 +221,6 @@ if set(_BARRIDOS) != {k for k, d in CATALOGO_DISPARADORES.items() if d.get("scan
 
 def escanear(db: Session, org_id: Optional[str] = None) -> dict:
     """Disparadores de fecha y umbral. Solo mira las organizaciones con reglas activas."""
-    from app.services.service_desk.ticket_events import como_organizacion
     hoy = timeutil.today()
     salida = {}
     for disparador, barrer in _BARRIDOS.items():
@@ -237,7 +243,6 @@ def escanear(db: Session, org_id: Optional[str] = None) -> dict:
 # ── Reglas programadas (revisión 2026-11) ───────────────────────────────────
 
 def _zona_de(db: Session, org_id: Optional[str]):
-    from app.models.mfa import Organization
     org = db.get(Organization, org_id) if org_id else None
     return timeutil.resolve_zone(getattr(org, "timezone", None))
 
@@ -246,6 +251,7 @@ def proxima_ejecucion(db: Session, rule: AutomationRule, desde: Optional[datetim
     """Siguiente instante del cron de la regla, en la zona de su empresa (guardado en UTC)."""
     if _v(rule.trigger_type) != "scheduled" or not rule.schedule_cron:
         return None
+    # import tardío: apscheduler.triggers.cron no se carga al arrancar
     from apscheduler.triggers.cron import CronTrigger
     zona = _zona_de(db, rule.organization_id)
     disparador = CronTrigger.from_crontab(rule.schedule_cron, timezone=zona)
@@ -258,7 +264,6 @@ def _correr_programadas(db: Session, org_id: Optional[str] = None) -> int:
     """Las reglas programadas que ya tocan. Una vez por instante (`dedupe_key`)
     aunque el barrido se retrase: si se perdieron varios, corre una y salta al
     siguiente futuro, sin ponerse al día en ráfaga."""
-    from app.services.service_desk.ticket_events import como_organizacion
     ahora = datetime.now(timezone.utc)
     q = db.query(AutomationRule).filter(AutomationRule.trigger_type == "scheduled",
                                         AutomationRule.is_active.is_(True),

@@ -19,6 +19,10 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from app.services.conocimiento import ajustes
+from app.core.outbound_url import es_ip_de_red_local
+from app.models.ai_providers import AIProvider
+from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+from sqlalchemy import or_
 
 
 def _tipo(proveedor) -> str:
@@ -34,7 +38,6 @@ def _host_local(url: Optional[str]) -> bool:
     if host == "localhost" or host.endswith(".localhost"):
         return True
     # La clasificación de IP es la del guardia central de salidas (un solo sitio).
-    from app.core.outbound_url import es_ip_de_red_local
     return es_ip_de_red_local(host)
 
 
@@ -61,9 +64,7 @@ def proveedor_local(db, org, capacidad: str = "chat") -> Optional[object]:
     """El primer proveedor local activo y disponible de la empresa (o de plataforma), por prioridad, que ofrece
     `capacidad` en el catálogo (`chat`, `vision`; PENDIENTE 50: la visión de lo confidencial pide uno con visión)."""
     from app.services.ai_provider_service.catalogo import tiene_capacidad
-    from sqlalchemy import or_
 
-    from app.models.ai_providers import AIProvider
     from app.services.ai_provider_service.resolucion import _disponible
     q = db.query(AIProvider).filter(AIProvider.is_active.is_(True), _disponible(db))
     q = q.filter(or_(AIProvider.organization_id == org, AIProvider.organization_id.is_(None))) if org \
@@ -106,7 +107,6 @@ class Eleccion:
 def para_clasificacion(db, org, clasificacion: Optional[str], capacidad: str = "chat") -> Eleccion:
     """La regla única de D6 para cualquier llamada de IA sobre datos clasificados: hasta el tope, la IA de la empresa;
     por encima, solo un proveedor LOCAL con la capacidad pedida; si no lo hay, nada."""
-    from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
     encima = bool(clasificacion in CLASIFICACIONES and por_encima(clasificacion, tope_ia_externa(db, org)))
     if not encima:
         return Eleccion(permitido=True)

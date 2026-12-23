@@ -21,6 +21,8 @@ from __future__ import annotations
 from typing import Iterable, Optional
 
 from app.services.conocimiento import ajustes
+from app.services.ai_governance import detect_pii, redact_pii
+from app.services.documentos.comun import CLASIFICACIONES, maxima
 
 MODOS = ("no", "detectar", "enmascarar")
 
@@ -38,7 +40,6 @@ def revisar(db, org, bloques: Iterable, conteo: Optional[dict] = None, *, _modo:
             _tipos: Optional[set] = None) -> dict[str, int]:
     """Cuenta los datos personales de los bloques (y los enmascara en ellos con `enmascarar`). Devuelve el conteo
     acumulado por tipo (`conteo` se amplía si se pasa)."""
-    from app.services.ai_governance import detect_pii, redact_pii
     conteo = conteo if conteo is not None else {}
     m = _modo or modo(db, org)
     if m == "no":
@@ -63,7 +64,6 @@ def clasificacion_de_envio(db, org, clasificacion: Optional[str], conteo: dict) 
     personales detectados y sin enmascarar, la más alta de esa y la del ajuste."""
     if not conteo or modo(db, org) != "detectar":
         return clasificacion
-    from app.services.documentos.comun import CLASIFICACIONES, maxima
     minima = ajustes.texto(db, "CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION", org).lower()
     if minima not in CLASIFICACIONES:
         return clasificacion

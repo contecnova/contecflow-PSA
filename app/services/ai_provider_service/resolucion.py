@@ -14,6 +14,8 @@ from app.core.config import settings
 from app.core.encryption import encrypt_value
 from app.models.ai_providers import AIProvider
 from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG, modelo_por_defecto, requiere_clave
+from datetime import timedelta
+from sqlalchemy import case as sql_case, or_
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -129,12 +131,11 @@ def _disponible(db: Session = None):
     (fuera de la seleccion y del respaldo hasta que alguien lo editaba). Ahora
     se aparta `AI_PROVIDER_ERROR_COOLDOWN_SECONDS` y vuelve a probarse solo.
     """
-    from datetime import timedelta
-    from sqlalchemy import or_
     # Revisión 2026-11 (medido: el ajuste estaba en Admin y no tenía efecto): se
     # lee en tiempo real, con el valor de `.env` como respaldo.
     segundos = None
     if db is not None:
+        # import tardío: los tests sustituyen `get_runtime_int`
         from app.services.settings_service import get_runtime_int
         segundos = get_runtime_int(db, "AI_PROVIDER_ERROR_COOLDOWN_SECONDS")
     limite = datetime.now(timezone.utc) - timedelta(
@@ -176,7 +177,6 @@ def get_default_provider(
             AIProvider.created_at.asc(), AIProvider.id.asc()
         ).first()
         if not p:
-            from sqlalchemy import case as sql_case
             order_status = sql_case((AIProvider.status == "active", 0), else_=1)
             p = base_q.order_by(order_status, AIProvider.created_at.asc(), AIProvider.id.asc()).first()
         return p or proveedor_desde_entorno() or proveedor_de_credencial(db, organization_id)
@@ -197,7 +197,6 @@ def proveedores_disponibles(db: Session, organization_id=None) -> list:
     `call_ai` la pide una vez por llamada y la reutiliza para el proveedor por defecto y para el respaldo. Sin
     empresa, solo los de plataforma (M44): nunca los de otra empresa.
     """
-    from sqlalchemy import or_
     q = db.query(AIProvider).filter(_disponible(db), AIProvider.is_active == True)  # audit #36 soft-delete
     if organization_id:
         q = q.filter(or_(AIProvider.organization_id == organization_id, AIProvider.organization_id.is_(None)))

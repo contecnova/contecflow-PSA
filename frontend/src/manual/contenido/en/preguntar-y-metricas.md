@@ -52,7 +52,7 @@ A metric is a figure with a single definition. It makes "billable hours" mean th
 
 ### Certifying it
 
-Management certifies it, and never the person who created it. On its page, press {{analitica.certificar}} and confirm: it becomes the official figure in questions and reports. If someone changes it, it goes back to draft and has to be tested and certified again. {{analitica.retirar}} takes it out of circulation.
+Management certifies it, and never the person who created it. On its page, press {{analitica.certificar}} and confirm: it becomes the official figure in questions and reports. If someone changes it, it goes back to draft and has to be tested and certified again. {{analitica.retirar}} takes it out of circulation. The metrics that come with contecflow arrive already certified by the product (on its page, {{analitica.certificada}} says «The product»); if the company changes one, it goes back to draft and follows these same steps.
 
 ## Teaching the application how you talk
 

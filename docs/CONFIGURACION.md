@@ -1,6 +1,6 @@
 # Configuración del operador
 
-Mapa de la pantalla Configuración y del menú por defecto. Guía de uso: README, [§41](../README.md#41-configuración-mapa-de-secciones); lista completa de ajustes: [REFERENCIA_DE_AJUSTES.md](REFERENCIA_DE_AJUSTES.md).
+Mapa de la pantalla Configuración y del menú por defecto. Guía de uso: manual funcional, [§41](MANUAL_FUNCIONAL.md#41-configuración-mapa-de-secciones); lista completa de ajustes: [REFERENCIA_DE_AJUSTES.md](REFERENCIA_DE_AJUSTES.md).
 
 ## Criterio
 

@@ -18,12 +18,17 @@ from typing import Optional
 
 from app.core.errores import ErrorDeDominio
 from app.services.portal_servicio import comun
+from app.core.constantes import MAX_LISTA_COMPLETA, MAX_LISTA_SIN_PAGINAR
+from app.models.client_portal import ClientUser, client_user_projects
+from app.models.clients import Client
+from app.models.cmdb_software import SoftwareInstance, SoftwareProduct
+from app.models.fde import ClienteDespliegue
+from app.models.portal_autoservicio import PapelDelPortal
+from app.models.project import Project
 
 
 def _clientes_con_portal(db, org: str) -> list[str]:
     """Empresas cliente que tienen algún usuario del portal (por su empresa o por sus proyectos)."""
-    from app.models.client_portal import ClientUser, client_user_projects
-    from app.models.project import Project
     ids = {c for (c,) in db.query(ClientUser.client_org_id).filter(
         ClientUser.organization_id == org, ClientUser.client_org_id.isnot(None),
         ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None)).distinct()}
@@ -36,12 +41,10 @@ def _clientes_con_portal(db, org: str) -> list[str]:
 def clientes_afectados(db, org: str, productos: Optional[list] = None, despliegues: bool = False) -> list[str]:
     ids: set[str] = set()
     if productos:
-        from app.models.cmdb_software import SoftwareInstance
         ids |= {c for (c,) in db.query(SoftwareInstance.client_id).filter(
             SoftwareInstance.organization_id == org, SoftwareInstance.product_id.in_(list(productos)),
             SoftwareInstance.client_id.isnot(None), SoftwareInstance.is_active.isnot(False)).distinct()}
     if despliegues:
-        from app.models.fde import ClienteDespliegue
         ids |= {c for (c,) in db.query(ClienteDespliegue.client_id).filter(
             ClienteDespliegue.organization_id == org, ClienteDespliegue.is_active.is_(True),
             ClienteDespliegue.estado == "activo").distinct()}
@@ -66,7 +69,6 @@ def resolver(db, org: str, destino: Optional[dict]) -> dict[str, str]:
     if modo == "afectados":
         return _usuarios_de(db, org, clientes_afectados(db, org, d.get("productos"), bool(d.get("despliegues"))))
     if modo == "rol":
-        from app.models.portal_autoservicio import PapelDelPortal
         q = db.query(PapelDelPortal.client_user_id, PapelDelPortal.client_id).filter(
             PapelDelPortal.organization_id == org, PapelDelPortal.papel.in_(list(d.get("papeles") or [""])))
         if d.get("clientes"):
@@ -74,7 +76,6 @@ def resolver(db, org: str, destino: Optional[dict]) -> dict[str, str]:
         activos = _usuarios_activos(db, org, [u for u, _c in q.all()])
         return {u: c for u, c in q.all() if u in activos}
     if modo == "personas":
-        from app.models.client_portal import ClientUser
         salida = {}
         for cu in db.query(ClientUser).filter(ClientUser.organization_id == org,
                                               ClientUser.id.in_(list(d.get("personas") or [""])),
@@ -88,7 +89,6 @@ def resolver(db, org: str, destino: Optional[dict]) -> dict[str, str]:
 
 
 def _usuarios_activos(db, org: str, ids: list[str]) -> set[str]:
-    from app.models.client_portal import ClientUser
     if not ids:
         return set()
     return {i for (i,) in db.query(ClientUser.id).filter(ClientUser.organization_id == org, ClientUser.id.in_(ids),
@@ -104,14 +104,12 @@ def describir(db, org: str, destino: Optional[dict]) -> dict:
     refs = comun.refs_clientes(db, org, d.get("clientes") or [])
     salida["clientes"] = [refs[c] for c in d.get("clientes") or [] if c in refs]
     if d.get("productos"):
-        from app.models.cmdb_software import SoftwareProduct
         salida["productos"] = [p for (p,) in db.query(SoftwareProduct.name).filter(
             SoftwareProduct.organization_id == org, SoftwareProduct.id.in_(list(d["productos"]))).order_by(
             SoftwareProduct.name)]
     else:
         salida["productos"] = []
     if d.get("personas"):
-        from app.models.client_portal import ClientUser
         salida["personas"] = [{"nombre": n, "correo": e} for n, e in db.query(ClientUser.full_name, ClientUser.email)
                               .filter(ClientUser.organization_id == org, ClientUser.id.in_(list(d["personas"])))]
     else:
@@ -124,17 +122,14 @@ def opciones(db, org: str) -> dict:
 
     El `valor` viaja para guardar la elección; la pantalla solo pinta la etiqueta (código · nombre).
     """
-    from app.models.client_portal import ClientUser
-    from app.models.clients import Client
-    from app.models.cmdb_software import SoftwareProduct
     clientes = [{"valor": c.id, "codigo": c.short_name or "", "nombre": c.name}
                 for c in db.query(Client).filter(Client.organization_id == org,
                                                  Client.id.in_(_clientes_con_portal(db, org) or [""]))
-                .order_by(Client.name).limit(1000)]
+                .order_by(Client.name).limit(MAX_LISTA_COMPLETA)]
     productos = [{"valor": i, "nombre": n} for i, n in db.query(SoftwareProduct.id, SoftwareProduct.name).filter(
-        SoftwareProduct.organization_id == org).order_by(SoftwareProduct.name).limit(1000)]
+        SoftwareProduct.organization_id == org).order_by(SoftwareProduct.name).limit(MAX_LISTA_COMPLETA)]
     personas = [{"valor": u.id, "nombre": u.full_name, "correo": u.email} for u in db.query(ClientUser).filter(
         ClientUser.organization_id == org, ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None))
-        .order_by(ClientUser.full_name).limit(2000)]
+        .order_by(ClientUser.full_name).limit(MAX_LISTA_SIN_PAGINAR)]
     return {"clientes": clientes, "productos": productos, "papeles": comun.papeles_validos(db, org),
             "personas": personas}

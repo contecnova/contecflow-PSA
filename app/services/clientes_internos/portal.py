@@ -20,6 +20,15 @@ from app.services.audit import audit_log
 from app.services.clientes_internos import costes as C
 from app.services.clientes_internos import gobierno as G
 from app.services.clientes_internos import unidades as U
+from app.models.client_portal import UATSession, UATStatus
+from app.models.financial import ProjectMilestone
+from app.models.project import Project
+from app.models.service_desk.tickets import Ticket, TicketComment
+from app.models.user import User
+from app.services.clientes_internos import peticiones as P
+from app.services.clientes_internos.cargos import cargo_dict, cargo_o_404, listar
+from app.services.clientes_internos.presupuesto import estado
+from app.services.milestone_service import decide_milestone_approval
 
 ACTIVOS = ("planning", "active", "on_hold", "paused")
 
@@ -43,7 +52,6 @@ def yo(db: Session, usuario) -> dict:
 
 
 def _hitos_pendientes(db: Session, proyectos: list) -> list:
-    from app.models.financial import ProjectMilestone
     ids = [p.id for p in proyectos]
     if not ids:
         return []
@@ -53,7 +61,6 @@ def _hitos_pendientes(db: Session, proyectos: list) -> list:
 
 
 def _uats(db: Session, proyectos: list) -> list:
-    from app.models.client_portal import UATSession
     ids = [p.id for p in proyectos]
     if not ids:
         return []
@@ -61,12 +68,10 @@ def _uats(db: Session, proyectos: list) -> list:
 
 
 def resumen(db: Session, usuario, cid: str) -> dict:
-    from app.models.service_desk.tickets import Ticket
     unidad, p = U.exigir_papel(db, usuario, cid)
     proyectos = C.proyectos_de(db, unidad)
     presupuesto = None
     if p in U.VEN_COSTES:
-        from app.services.clientes_internos.presupuesto import estado
         presupuesto = estado(db, unidad)
     owner = unidad.business_owner
     sla = G.sla(db, unidad)
@@ -87,7 +92,6 @@ def resumen(db: Session, usuario, cid: str) -> dict:
 
 
 def proyectos(db: Session, usuario, cid: str) -> list[dict]:
-    from app.models.financial import ProjectMilestone
     unidad, _ = U.exigir_papel(db, usuario, cid)
     salida = []
     for p in sorted(C.proyectos_de(db, unidad), key=lambda x: (x.name or "").lower()):
@@ -113,7 +117,6 @@ def hitos(db: Session, usuario, cid: str) -> list[dict]:
 
 
 def _proyecto_de_la_unidad(db: Session, usuario, project_id: str, papeles: tuple):
-    from app.models.project import Project
     proyecto = db.get(Project, project_id)
     if proyecto is None or not proyecto.client_id:
         raise error(403, "interno_sin_acceso")
@@ -121,8 +124,6 @@ def _proyecto_de_la_unidad(db: Session, usuario, project_id: str, papeles: tuple
 
 
 def firmar_hito(db: Session, usuario, mid: str, aprobado: bool, nota: Optional[str]) -> dict:
-    from app.models.financial import ProjectMilestone
-    from app.services.milestone_service import decide_milestone_approval
     h = db.query(ProjectMilestone).filter(ProjectMilestone.id == mid, ProjectMilestone.is_active.is_(True)).first()
     if h is None:
         raise error(404, "no_encontrado", detail="Hito no encontrado", que="hito")
@@ -152,7 +153,6 @@ def uat(db: Session, usuario, cid: str) -> list[dict]:
 
 
 def firmar_uat(db: Session, usuario, sid: str, resultado: str, notas: Optional[str]) -> dict:
-    from app.models.client_portal import UATSession, UATStatus
     s = db.get(UATSession, sid)
     if s is None:
         raise error(404, "no_encontrado", detail="UAT no encontrada", que="uat")
@@ -175,7 +175,6 @@ def firmar_uat(db: Session, usuario, sid: str, resultado: str, notas: Optional[s
 
 
 def tickets(db: Session, usuario, cid: str) -> list[dict]:
-    from app.models.service_desk.tickets import Ticket
     unidad, _ = U.exigir_papel(db, usuario, cid)
     filas = db.query(Ticket).filter(Ticket.client_id == unidad.id).order_by(Ticket.created_at.desc()).limit(200).all()
     return [{"id": t.id, "number": t.number, "title": t.title, "status": _v(t.status), "priority": _v(t.priority),
@@ -189,7 +188,6 @@ def sla(db: Session, usuario, cid: str, desde: Optional[date] = None, hasta: Opt
 
 
 def coste(db: Session, usuario, cid: str, year: Optional[int] = None) -> dict:
-    from app.services.clientes_internos.presupuesto import estado
     unidad, _ = U.exigir_papel(db, usuario, cid, U.VEN_COSTES)
     hoy = timeutil.today()
     year = year or hoy.year
@@ -201,19 +199,16 @@ def coste(db: Session, usuario, cid: str, year: Optional[int] = None) -> dict:
 
 
 def cargos(db: Session, usuario, cid: str) -> list[dict]:
-    from app.services.clientes_internos.cargos import listar
     unidad, _ = U.exigir_papel(db, usuario, cid, U.VEN_COSTES)
     return listar(db, usuario, client_id=unidad.id, solo_emitidos=True)
 
 
 def peticiones(db: Session, usuario, cid: str) -> dict:
-    from app.services.clientes_internos import peticiones as P
     unidad, _ = U.exigir_papel(db, usuario, cid)
     return P.listar(db, usuario, unidad)
 
 
 def pedir(db: Session, usuario, cid: str, datos: dict) -> dict:
-    from app.services.clientes_internos import peticiones as P
     unidad, _ = U.exigir_papel(db, usuario, cid)
     return P.pedir(db, usuario, unidad, datos)
 
@@ -247,7 +242,6 @@ def _proyecto_de(db: Session, unidad, pid: str):
 
 
 def proyecto(db: Session, usuario, cid: str, pid: str) -> dict:
-    from app.models.financial import ProjectMilestone
     unidad, papel_ = U.exigir_papel(db, usuario, cid)
     p = _proyecto_de(db, unidad, pid)
     costes = papel_ in U.VEN_COSTES
@@ -274,8 +268,6 @@ def proyecto(db: Session, usuario, cid: str, pid: str) -> dict:
 
 def uat_detalle(db: Session, usuario, sid: str) -> dict:
     """Sesión UAT con sus casos e incidencias. Las credenciales de prueba no salen nunca por aquí."""
-    from app.models.client_portal import UATSession
-    from app.models.user import User
     s = db.get(UATSession, sid)
     if s is None:
         raise error(404, "no_encontrado", detail="UAT no encontrada", que="uat")
@@ -302,7 +294,6 @@ def uat_detalle(db: Session, usuario, sid: str) -> dict:
 
 def ticket(db: Session, usuario, cid: str, tid: str) -> dict:
     """Ticket de la unidad con sus comentarios públicos (las notas internas del equipo no salen)."""
-    from app.models.service_desk.tickets import Ticket, TicketComment
     unidad, _ = U.exigir_papel(db, usuario, cid)
     t = db.query(Ticket).filter(Ticket.id == tid, Ticket.client_id == unidad.id).first()
     if t is None:
@@ -320,7 +311,6 @@ def ticket(db: Session, usuario, cid: str, tid: str) -> dict:
 
 
 def cargo(db: Session, usuario, cid: str, chid: str) -> dict:
-    from app.services.clientes_internos.cargos import cargo_dict, cargo_o_404
     unidad, _ = U.exigir_papel(db, usuario, cid, U.VEN_COSTES)
     c = cargo_o_404(db, chid)
     if c.client_id != unidad.id or c.status not in ("emitido", "exportado"):

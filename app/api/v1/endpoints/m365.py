@@ -9,7 +9,6 @@ Calendar sync:
 
 Teams notifications:
   POST /m365/teams/notify             — send adaptive card to Teams channel
-  POST /m365/teams/webhooks/incoming  — receive Teams bot webhook payload
   GET  /m365/status                   — connection status + stats
 
 Milestones auto-sync:
@@ -41,7 +40,11 @@ from app.core import timeutil
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
-from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.core.resumen_de_error import resumen_de_error
+from app.core.async_db import run_db
+from app.services.integrations import send_teams_card
+from app.services.service_desk.scoping import empresa_activa
+from urllib.parse import quote
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -61,7 +64,6 @@ _graph_post_sync = m365_service.graph_post_sync
 
 def _empresa(usuario) -> Optional[str]:
     """Empresa activa: sus credenciales de Graph (23-11-2026, 03 A-MP3)."""
-    from app.services.service_desk.scoping import empresa_activa
     return empresa_activa(usuario)
 
 
@@ -69,7 +71,9 @@ def _empresa(usuario) -> Optional[str]:
 
 @router.get("/status")
 def m365_status(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # import tardío: los tests sustituyen `get_runtime_bool`
     from app.services.settings_service import get_runtime_bool
+    # import tardío: los tests sustituyen `webhook_de_teams_de_la_empresa`
     from app.services.m365_bi_embed_service import webhook_de_teams_de_la_empresa
     org_id = _empresa(current_user)
     origen = m365_service.origen_de_credenciales(db, org_id)
@@ -103,7 +107,6 @@ async def sync_calendar_events(
     _rol: User = Depends(requiere_capacidad("integraciones.administrar")),  # auditoria 2026-09: sensible: credenciales de Microsoft 365
 ):
     """Pull upcoming calendar events for the given user via Microsoft Graph."""
-    from app.core.async_db import run_db
     org = _empresa(_)
     await run_db(_require_m365, db, org)
     # Auditoria 2026-11 (#15): solo buzones de usuarios de la organizacion.
@@ -133,7 +136,6 @@ async def create_calendar_event(
     _rol: User = Depends(requiere_capacidad("integraciones.administrar")),  # auditoria 2026-09: sensible: credenciales de Microsoft 365
 ):
     """Create a calendar event in the specified user's Microsoft 365 calendar."""
-    from app.core.async_db import run_db
     org = _empresa(_)
     await run_db(_require_m365, db, org)
     buzon = await run_db(m365_service.buzon_de_la_organizacion, db, _, body.user_upn)
@@ -167,12 +169,10 @@ async def delete_calendar_event(
     # Audit #C7: ABAC enforcement reads from DB; offload to threadpool so the
     # sync ORM call does not block the event loop. The Graph API call is
     # legitimately async (httpx).
-    from app.core.async_db import run_db
     await run_db(enforce_abac, db, current_user, "m365_calendar_event", event_id, action="delete")
     org = _empresa(current_user)
     await run_db(_require_m365, db, org)
     buzon = await run_db(m365_service.buzon_de_la_organizacion, db, current_user, user_upn)
-    from urllib.parse import quote
     try:
         await _graph_delete(f"/users/{buzon}/events/{quote(event_id, safe='')}", db=db, org_id=org)
     except httpx.HTTPStatusError as e:
@@ -214,7 +214,7 @@ def sync_milestones_to_calendar(
             created.append({"milestone_id": ms.id, "event_id": result.get("id")})
         except Exception as e:
             logger.warning("sync_milestones_to_calendar: excepcion ignorada", exc_info=True)
-            errors.append({"milestone_id": ms.id, "error": str(e)})
+            errors.append({"milestone_id": ms.id, **resumen_de_error(e)})
 
     return APIResponse.ok(data={"created": len(created), "errors": errors, "details": created})
 
@@ -224,9 +224,8 @@ def sync_milestones_to_calendar(
 async def _webhook_de_teams(db, usuario):
     """El webhook de Teams de la empresa activa (2026-11-22, A-MP4: antes el
     `TEAMS_WEBHOOK_URL` global, el mismo canal para todas las empresas)."""
-    from app.core.async_db import run_db
+    # import tardío: los tests sustituyen `webhook_de_teams_de_la_empresa`
     from app.services.m365_bi_embed_service import webhook_de_teams_de_la_empresa
-    from app.services.service_desk.scoping import empresa_activa
     return await run_db(webhook_de_teams_de_la_empresa, db, empresa_activa(usuario))
 
 
@@ -238,6 +237,7 @@ async def send_teams_notification(
     db: Session = Depends(get_db),
 ):
     """Send an Adaptive Card-style message to a Microsoft Teams channel via incoming webhook."""
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
     webhook_url = body.webhook_url or await _webhook_de_teams(db, _rol)
     if not webhook_url:
@@ -258,8 +258,6 @@ async def send_teams_notification(
     }
     # D-13 (30-11-2026): el envio es el de la API unica de mensajeria
     # (`integrations.send_teams_card`, por `entrega_saliente`).
-    from app.core.async_db import run_db
-    from app.services.integrations import send_teams_card
 
     r = await run_db(send_teams_card, webhook_url, card, estados_ok=(200, 202),
                      timeout=outbound_http_timeout(default=15))
@@ -296,8 +294,6 @@ async def notify_project_milestone(
     }
     # 23-11-2026 (01 M7): mismo guardia que el envío síncrono (IP conectada).
     # D-13 (30-11-2026): por la API unica de mensajeria (valida la URL y la IP).
-    from app.core.async_db import run_db
-    from app.services.integrations import send_teams_card
     r = await run_db(send_teams_card, webhook_url, card, estados_ok=(200, 202),
                      timeout=outbound_http_timeout(default=15))
 
@@ -307,38 +303,9 @@ async def notify_project_milestone(
     return APIResponse.ok(data={"ok": True})
 
 
-@router.post("/teams/webhooks/incoming")
-def receive_teams_webhook(
-    payload: dict,
-    _: User = Depends(get_current_user),
-    _rol: User = Depends(requiere_capacidad("integraciones.administrar")),  # auditoria 2026-09: sensible: credenciales de Microsoft 365
-):
-    # Audit #C7: converted async→def — no awaits inside, was unnecessarily on
-    # the event loop. Now runs in FastAPI's threadpool.
-    """
-    Receive incoming messages from a Teams bot (e.g. task updates, commands).
-    Processes: 'create_task', 'list_projects', 'log_hours' commands from Teams chat.
-
-    NOTE (audit #94): the response strings below are *intentional* UX fallbacks
-    — short bot replies that point the user to the correct NexusPM screen.
-    They are NOT stub placeholders for a missing backend implementation;
-    the actual data (tasks, projects, imputations) lives in their own endpoints
-    and the Teams bot is only meant to be a thin shortcut. Keep them as
-    constants here so the bot's surface is reviewable in one place.
-    """
-    text = payload.get("text", "").lower().strip()
-    command = payload.get("command") or text.split()[0] if text else ""
-
-    # 30-11-2026: respuestas del catálogo (`m365.bot.*`, antes castellano fijo y con otro nombre de producto).
-    if "create_task" in command or "nueva tarea" in text:
-        return {"type": "message", "text": texto("m365.bot.tarea", producto=NOMBRE_DEL_PRODUCTO)}
-    if "log_hours" in command or "imputar" in text:
-        return {"type": "message", "text": texto("m365.bot.horas", producto=NOMBRE_DEL_PRODUCTO)}
-    if "projects" in command or "proyectos" in text:
-        return {"type": "message", "text": texto("m365.bot.proyectos", producto=NOMBRE_DEL_PRODUCTO)}
-
-    # Saludo / ayuda cuando no se reconoce la orden.
-    return {"type": "message", "text": texto("m365.bot.ayuda")}
+# PENDIENTE 133 (22-12-2026): fuera `POST /m365/teams/webhooks/incoming`. Se presentaba como el bot de Teams pero
+# pedía sesión de usuario (Teams no puede llamarla) y solo contestaba textos fijos «ve a la pantalla X». El bot
+# de Teams de verdad es `POST /integrations/teams/commands` (`app/services/teams_bot.py`, token de Bot Framework).
 
 
 # ── User presence ──────────────────────────────────────────────────────────────
@@ -354,7 +321,6 @@ async def get_users_presence(
     Uses POST /v1.0/communications/getPresencesByUserId (delegated or app permissions).
     Presence availability values: Available, Busy, DoNotDisturb, Away, BeRightBack, Offline, PresenceUnknown.
     """
-    from app.core.async_db import run_db
     org = _empresa(_)
     await run_db(_require_m365, db, org)
     upn_list = [u.strip() for u in upns.split(",") if u.strip()]

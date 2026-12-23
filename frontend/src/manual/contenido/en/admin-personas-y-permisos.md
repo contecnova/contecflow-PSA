@@ -41,7 +41,7 @@ Marta appears in the list. Give her the password in person or by phone and ask h
 
 They can no longer sign in right away, and everything they did is kept. If they come back, press {{settings_sections.activar}}: their equipment and licences have to be given to them again.
 
-> [!ojo] {{common.delete}} can't be undone. Use it only for an account created by mistake; for someone leaving, {{settings_sections.desactivar}}.
+> [!ojo] {{common.delete}} can't be undone, so it isn't in plain sight: it's in the "…" button of the row. Use it only for an account created by mistake; for someone leaving, {{settings_sections.desactivar}}.
 
 ## {{ajustes.s_roles}}: closing off what someone doesn't use
 

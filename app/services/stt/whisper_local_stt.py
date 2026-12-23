@@ -77,6 +77,7 @@ class WhisperLocalSTTProvider(STTProvider):
         ext = "".join(c for c in (filename.rsplit(".", 1)[-1] if "." in filename else "") if c.isalnum()).lower()[:5]
         ext = ext or "wav"
         if self.es_whisper_cpp() and ext not in FORMATOS_WHISPER_CPP:
+            # import tardío: ciclo con app.services.conocimiento.medios
             from app.services.conocimiento.medios import _ffmpeg_a_wav
             wav = _ffmpeg_a_wav(audio_bytes, filename)
             if wav:

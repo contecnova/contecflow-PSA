@@ -15,6 +15,9 @@ import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto, texto_para
+from app.models.service_desk import AgentGroupMember
+from app.models.user import UserRole
+from app.services.service_desk.kb_sugerencias import al_indice
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +41,7 @@ def list_kb_articles_scoped(
     """
     q = db.query(KBArticle).options(joinedload(KBArticle.author))
     if public_only:
-        q = q.filter(KBArticle.status == KBStatus.published, KBArticle.is_public == True)  # noqa: E712
+        q = q.filter(KBArticle.status == KBStatus.published, KBArticle.is_public == True)
     elif status:
         q = q.filter(KBArticle.status == status)
     else:
@@ -111,7 +114,7 @@ def _articulo_visible(db: Session, article_id: str, solo_publico: bool) -> KBArt
     """El articulo si quien lee puede verlo: un cliente solo lo publicado y publico."""
     q = db.query(KBArticle).filter(KBArticle.id == article_id)
     if solo_publico:
-        q = q.filter(KBArticle.status == KBStatus.published, KBArticle.is_public == True)  # noqa: E712
+        q = q.filter(KBArticle.status == KBStatus.published, KBArticle.is_public == True)
     article = q.first()
     if not article:
         raise ErrorDeDominio(404)
@@ -138,7 +141,6 @@ def serialize_kb_article_detail(article: KBArticle) -> dict:
 
 
 def build_kb_article(db: Session, payload, author_id: str) -> KBArticle:
-    from app.services.service_desk.kb_sugerencias import al_indice
 
     article = KBArticle(number=_next_kb_number(db), author_id=author_id, **payload.model_dump())
     db.add(article)
@@ -160,7 +162,6 @@ def get_scoped_kb_article_or_404(db: Session, current_user: User, article_id: st
 
 def delete_kb_article(db: Session, current_user, article_id: str) -> None:
     a = get_scoped_kb_article_or_404(db, current_user, article_id)
-    from app.services.service_desk.kb_sugerencias import al_indice
     al_indice(db, a)        # al confirmar, `cargar` no lo encuentra y lo retira del índice
     db.delete(a)
 
@@ -195,11 +196,11 @@ def apply_kb_article_update(
         "status": article.status,
     }
     if before != after:
-        from app.services.service_desk.kb_sugerencias import al_indice
         al_indice(db, article)
     if (getattr(before["status"], "value", before["status"]) != KBStatus.published.value
             and getattr(article.status, "value", article.status) == KBStatus.published.value):
         # 23-11-2026: cierra las preguntas sin respuesta enlazadas (y sus tareas).
+        # import tardío: ciclo con app.services.service_desk.kb_calidad
         from app.services.service_desk.kb_calidad import cerrar_al_publicar
         cerrar_al_publicar(db, article, changed_by_user_id)
     if before != after:
@@ -239,7 +240,6 @@ def create_kb_from_ticket(db: Session, ticket_id: str, title: str, author_id: st
     db.flush()
     _snapshot_kb_version(db, article, author_id, change_note="created from ticket")
     ticket.kb_article_id = article.id
-    from app.services.service_desk.kb_sugerencias import al_indice
     al_indice(db, article)
     return article
 
@@ -346,7 +346,6 @@ def rollback_kb_to_version(
         changed_by_user_id,
         change_note=f"rollback to v{version}",
     )
-    from app.services.service_desk.kb_sugerencias import al_indice
     al_indice(db, article)
 
 
@@ -357,7 +356,6 @@ def rollback_kb_to_version(
 # revisor: un miembro de la cola `SD_KB_REVIEWER_GROUP_ID` o un administrador.
 
 def puede_publicar(db: Session, user: User) -> bool:
-    from app.models.service_desk import AgentGroupMember
     from app.services import settings_service as _ss
 
     org = user.organization_id
@@ -383,17 +381,16 @@ def exigir_que_pueda_publicar(db: Session, user: User, nuevo_estado) -> None:
 
 
 def revisores(db: Session, user: User) -> list[str]:
-    from app.models.service_desk import AgentGroupMember
-    from app.models.user import UserRole
     from app.services import settings_service as _ss
 
     grupo = _ss.get_runtime_str(db, "SD_KB_REVIEWER_GROUP_ID", user.organization_id)
     if grupo:
         return [r[0] for r in db.query(AgentGroupMember.user_id).filter(AgentGroupMember.group_id == grupo).all()]
-    return [r[0] for r in db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True).all()]  # noqa: E712
+    return [r[0] for r in db.query(User.id).filter(User.role == UserRole.admin, User.is_active == True).all()]
 
 
 def enviar_a_revision(db: Session, article: KBArticle, user: User) -> None:
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
 
     if article.status not in (KBStatus.draft, KBStatus.draft.value):
@@ -409,8 +406,8 @@ def enviar_a_revision(db: Session, article: KBArticle, user: User) -> None:
 
 
 def revisar(db: Session, article: KBArticle, user: User, publicar: bool, comentario: Optional[str]) -> None:
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
-    from app.services.service_desk.kb_sugerencias import al_indice
 
     if article.status not in (KBStatus.in_review, KBStatus.in_review.value):
         raise error(409, "kb_no_en_revision")
@@ -423,6 +420,7 @@ def revisar(db: Session, article: KBArticle, user: User, publicar: bool, comenta
     if publicar and article.author_id:
         from app.services import settings_service as _ss
         if _ss.get_runtime_bool(db, "SD_KB_REQUIRE_REVIEW", user.organization_id):
+            # import tardío: ciclo con app.services.approval_engine._base
             from app.services.approval_engine._base import exigir_que_no_sea_suyo
             exigir_que_no_sea_suyo(db, article.author_id, user, "kb_article", article.id)
     article.reviewer_id = user.id
@@ -431,6 +429,7 @@ def revisar(db: Session, article: KBArticle, user: User, publicar: bool, comenta
         article.status = KBStatus.published
         article.published_at = article.published_at or datetime.now(timezone.utc)
         # 23-11-2026: cierra las preguntas sin respuesta enlazadas (y sus tareas).
+        # import tardío: ciclo con app.services.service_desk.kb_calidad
         from app.services.service_desk.kb_calidad import cerrar_al_publicar
         cerrar_al_publicar(db, article, user.id)
     else:

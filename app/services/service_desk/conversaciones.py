@@ -29,7 +29,6 @@ Canales en tiempo real (17-11-2026):
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -37,6 +36,11 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.service_desk import ChannelConversation, ChannelMessage, Ticket, TicketComment
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
+from app.models.documents import DocumentVersion
+from app.models.service_desk import TicketStatus
+from app.services.service_desk.adjuntos_de_canal import listar as adjuntos_del_ticket
+from app.services.service_desk.kb_sugerencias import sugerir
+from app.services.textos_de_salida import rotulo, texto
 
 CANALES = ("whatsapp", "livechat", "slack", "teams")
 ESTADOS = ("bot", "waiting_agent", "agent", "closed")
@@ -47,7 +51,9 @@ MAX_MENSAJE = 4096
 
 
 def _ahora():
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def abrir_o_seguir(db: Session, org_id, canal: str, external_id: Optional[str], *, client_user=None,
@@ -107,6 +113,7 @@ def _asegurar_ticket(db: Session, conv: ChannelConversation, primer_texto: str, 
         t = db.get(Ticket, conv.ticket_id)
         if t is not None:
             return t
+    # import tardío: los tests sustituyen `build_channel_ticket`
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
     nombre = conv.visitor_name or (client_user.full_name if client_user is not None else None)
     ticket = build_channel_ticket(
@@ -122,7 +129,7 @@ def _asegurar_ticket(db: Session, conv: ChannelConversation, primer_texto: str, 
 def _reactivar(db: Session, ticket: Ticket) -> None:
     """Responde el cliente a un ticket que esperaba por el: vuelve a curso y el SLA sigue
     (lo mismo que `comment_service.add_client_comment`). PENDIENTE 55 [A2]: por la máquina de estados."""
-    from app.models.service_desk import TicketStatus
+    # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
     from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
     if ticket.status != TicketStatus.pending_client:
         return
@@ -152,8 +159,8 @@ def _nota_de_adjunto(db: Session, org_id):
 
     01-12-2026 (cierre del 12d): «[adjunto: …]» y «[adjunto rechazado (size): …]» se escribían en
     castellano fijo y con el motivo en crudo; ahora del catálogo (`canal.adjunto*`, `canal.motivo.*`)."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import rotulo, texto
     idioma = idioma_de_salida(db, org_id=org_id)
 
     def nota(nombre: str, motivo=None) -> str:
@@ -176,7 +183,11 @@ def mensaje_del_cliente(db: Session, conv: ChannelConversation, texto: str, *, c
 
     Devuelve `{"message": ..., "bot": [...articulos...] | None, "duplicate": bool}`.
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.traduccion.kb import localizar
+    from app.services.traduccion.salida import idioma_del_cliente  # import tardío: ídem
     if reply_to:
+        # import tardío: ciclo con app.services.service_desk.chat_en_vivo
         from app.services.service_desk.chat_en_vivo import validar_cita
         reply_to = validar_cita(db, conv, reply_to)
     m = anotar(db, conv, "in", "customer", texto, external_message_id=external_message_id)
@@ -186,13 +197,10 @@ def mensaje_del_cliente(db: Session, conv: ChannelConversation, texto: str, *, c
     sugerencias = None
     respuesta_del_bot = None
     if con_bot and conv.status == "bot":
-        from app.services.service_desk.kb_sugerencias import sugerir
         sugerencias = sugerir(db, texto, solo_publico=True, limite=MAX_SUGERENCIAS_DEL_BOT)
         if sugerencias:
             # Traduccion en tiempo real: los articulos, en su version publicada
             # en el idioma del cliente si la hay.
-            from app.services.traduccion.kb import localizar
-            from app.services.traduccion.salida import idioma_del_cliente
             sugerencias = localizar(db, sugerencias, idioma_del_cliente(db, conv=conv)[0])
             respuesta_del_bot = anotar(db, conv, "out", "bot", "\n".join(
                 f"{s.get('number') or ''} {s.get('title')}".strip() for s in sugerencias))
@@ -310,8 +318,10 @@ def responder(db: Session, conv_id: str, agente, texto: str, *, client_text: Opt
     y plantilla en WhatsApp; el hilo del ticket en Slack). Fuera de la ventana y
     sin plantilla no se guarda nada: 409.
     """
-    from app.services.service_desk import canales_en_vivo, salida_por_canales
-    from app.services.traduccion import salida as _salida
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.comment_service import add_internal_comment
+    from app.services.traduccion import salida as _salida  # import tardío: ídem
+    from app.services.service_desk import canales_en_vivo, salida_por_canales  # import tardío: ídem
 
     conv = _de_la_empresa(db, conv_id, agente.organization_id)
     if conv.status == "closed":
@@ -319,6 +329,7 @@ def responder(db: Session, conv_id: str, agente, texto: str, *, client_text: Opt
     salida_por_canales.exigir_que_se_pueda_enviar(db, conv)
     if reply_to:
         # 24-11-2026 (chat en vivo completo): responder citando, de la misma conversacion.
+        # import tardío: ciclo con app.services.service_desk.chat_en_vivo
         from app.services.service_desk.chat_en_vivo import validar_cita
         reply_to = validar_cita(db, conv, reply_to)
     if conv.status != "agent":
@@ -331,7 +342,6 @@ def responder(db: Session, conv_id: str, agente, texto: str, *, client_text: Opt
     m.reply_to_message_id = reply_to
     _salida.anotar_autor(db, conv.organization_id, "channel_message", m.id, prep, agente, "channel_message")
     if conv.ticket_id:
-        from app.services.service_desk.comment_service import add_internal_comment
         t = db.get(Ticket, conv.ticket_id)
         if t is not None:
             comentario = add_internal_comment(db, t, t.id, texto, True, agente, salida=prep)
@@ -348,6 +358,7 @@ def responder(db: Session, conv_id: str, agente, texto: str, *, client_text: Opt
 def enviar_adjunto(db: Session, conv_id: str, agente, document_id: str,
                    caption: Optional[str] = None) -> ChannelMessage:
     """El agente envia un documento del ticket por el canal (WhatsApp o el hilo de Slack)."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     from app.services.service_desk import adjuntos_de_canal, canales_en_vivo, salida_por_canales
 
@@ -370,7 +381,6 @@ def enviar_adjunto(db: Session, conv_id: str, agente, document_id: str,
 def detalle_para_agente(db: Session, conv_id: str, org_id, desde: Optional[str] = None) -> dict:
     """Una conversacion de la empresa con sus mensajes y lo que se puede enviar
     por el canal (los adjuntos de su ticket, 17-11-2026)."""
-    from app.services.service_desk.adjuntos_de_canal import listar as adjuntos_del_ticket
     conv = _de_la_empresa(db, conv_id, org_id)
     ticket = db.get(Ticket, conv.ticket_id) if conv.ticket_id else None
     return {"conversation": serializar(db, conv), "messages": mensajes(db, conv, desde),
@@ -381,7 +391,7 @@ def del_ticket_para_adjuntos(db: Session, ticket_id: str, org_id) -> dict:
     """Conversaciones abiertas de WhatsApp/Slack de un ticket de la empresa y sus
     documentos: lo que la ficha del ticket puede enviar por el canal (17-11-2026).
     El envio va por `enviar_adjunto`, el mismo que usa la bandeja."""
-    from app.services.service_desk.adjuntos_de_canal import listar as adjuntos_del_ticket
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.service_desk.salida_por_canales import CANALES_DE_SALIDA
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id, Ticket.organization_id == org_id).first()
     if ticket is None:
@@ -431,6 +441,7 @@ def mensajes(db: Session, conv: ChannelConversation, desde: Optional[str] = None
             q = q.filter(ChannelMessage.created_at > ultimo.created_at)
     filas = q.order_by(ChannelMessage.created_at).limit(tope).all()
     # 24-11-2026: adjuntos, reacciones, citas y autores de todos en pocas consultas.
+    # import tardío: ciclo con app.services.service_desk.chat_en_vivo
     from app.services.service_desk.chat_en_vivo import extras as _extras
     todos = _extras(db, filas)
     if not para_cliente:
@@ -439,7 +450,6 @@ def mensajes(db: Session, conv: ChannelConversation, desde: Optional[str] = None
 
 
 def _nombre_del_adjunto(db: Session, document_id: str) -> Optional[str]:
-    from app.models.documents import DocumentVersion
     fila = (db.query(DocumentVersion.file_name).filter(DocumentVersion.document_id == document_id)
             .order_by(DocumentVersion.version_num.desc()).first())
     return fila[0] if fila else None
@@ -458,6 +468,7 @@ def serializar_mensaje(m: ChannelMessage, db: Optional[Session] = None, extras: 
     if db is not None and m.attachment_document_id:
         datos["attachment_name"] = _nombre_del_adjunto(db, m.attachment_document_id)
     if db is not None and extras is None:
+        # import tardío: ciclo con app.services.service_desk.chat_en_vivo
         from app.services.service_desk.chat_en_vivo import extras as _extras
         extras = _extras(db, [m]).get(m.id)
     if extras:
@@ -471,9 +482,10 @@ def serializar_para_cliente(db: Session, conv: ChannelConversation, m: ChannelMe
                             extras: Optional[dict] = None) -> dict:
     """Lo que ve el cliente: el texto del agente en su idioma (con el original si la
     empresa lo quiere), salvo si el agente lo edito o borro (entonces, tal cual)."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.traduccion.salida import texto_para_cliente
     datos = serializar_mensaje(m, db, extras)
     if m.author_type == "agent" and not m.edited_at and m.deleted_at is None:
-        from app.services.traduccion.salida import texto_para_cliente
         datos["body"] = texto_para_cliente(db, conv.organization_id, "channel_message", m.id, m.body)
     return datos
 
@@ -483,6 +495,8 @@ def _iso(dt) -> Optional[str]:
 
 
 def serializar(db: Session, c: ChannelConversation) -> dict:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.service_desk.canal_whatsapp import estado_de_la_ventana
     numero = db.query(Ticket.number).filter(Ticket.id == c.ticket_id).scalar() if c.ticket_id else None
     datos = {"id": c.id, "channel": c.channel, "status": c.status, "visitor_name": c.visitor_name,
              "external_id": c.external_id if c.channel != "livechat" else None,
@@ -491,6 +505,5 @@ def serializar(db: Session, c: ChannelConversation) -> dict:
              "client_read_at": _iso(c.client_read_at), "agent_read_at": _iso(c.agent_read_at),
              "last_message_at": _iso(c.last_message_at), "created_at": _iso(c.created_at)}
     if c.channel == "whatsapp":
-        from app.services.service_desk.canal_whatsapp import estado_de_la_ventana
         datos["whatsapp_window"] = estado_de_la_ventana(db, c)
     return datos

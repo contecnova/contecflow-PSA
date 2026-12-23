@@ -11,8 +11,9 @@ const SRC = path.resolve(__dirname, '..')
 
 /** Pantallas con lista archivable → la llamada que tiene que llevar `archivo`. */
 const PANTALLAS: Record<string, RegExp> = {
-  'pages/ProjectsPage.tsx': /projectsApi\.list\(\{[^}]*\barchivo\b/,
-  'pages/TasksPage.tsx': /tareas\.list\(\{[\s\S]*?\barchivo,[\s\S]*?\}\)/,
+  // PENDIENTE 138: los filtros van en un objeto (`filtros`, `filtrosDeLista`) que comparten la lista y su resumen.
+  'pages/ProjectsPage.tsx': /const filtros = \{[\s\S]*?\barchivo,[\s\S]*?\}[\s\S]*projectsApi\.list\(\{ \.\.\.filtros/,
+  'pages/TasksPage.tsx': /const filtrosDeLista = \{[\s\S]*?\barchivo,[\s\S]*?\}[\s\S]*tareas\.list\(\{ \.\.\.filtrosDeLista/,
   'pages/service-desk/QueueAndRoutingSections.tsx': /ticketsApi\.list\(\{[\s\S]*?\barchivo,[\s\S]*?\}\)/,
   'pages/NotificationsPage.tsx': /avisosApi\.listar<[^>]+>\(\{[^}]*\barchivo\b/,
 }

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 import app.services.budgets_service as _budgets
 import app.services.presupuestos_seguir as _seguir
+from app.core import timeutil
 from app.core.deps import requiere_capacidad
 from app.core.invalidacion_por_tablas import vigilar
 from app.core.responses import APIListResponse, APIResponse
@@ -47,9 +48,19 @@ vigilar(_CACHE, {"budgets", "budget_lines", "budget_campaigns", "budget_commitme
                  "alm_licenses", "alm_contracts", "exchange_rates"})
 
 
-def _en_cache(nombre: str, db: Session, usuario: User, calcular, **filtros):
+def _en_cache(nombre: str, db: Session, usuario: User, calcular, respuesta: Optional[Response] = None, **filtros):
+    """PENDIENTE 147: el resumen precalculado (`resumenes_precalculados`) si vale; si no, en vivo y guardado. Sin
+    resumen (apagado, sin Redis, vista de plataforma), la caché del panel de siempre. La hora del cálculo va en la
+    cabecera `X-Calculado-En`."""
+    from app.services import resumenes_precalculados as resumenes
     from app.services.dashboard_service import con_cache_del_panel
-    return con_cache_del_panel(_CACHE + nombre, db, getattr(usuario, "organization_id", None), calcular, **filtros)
+    datos, calculado_en = resumenes.servir(
+        db, _CACHE + nombre, filtros,
+        lambda: con_cache_del_panel(_CACHE + nombre, db, getattr(usuario, "organization_id", None), calcular,
+                                    **filtros))
+    if respuesta is not None:
+        respuesta.headers.update(resumenes.cabecera(calculado_en))
+    return datos
 
 
 class PresupuestoIn(BaseModel):
@@ -115,11 +126,12 @@ class VinculoIn(BaseModel):
 
 @router.get("/budgets", summary="Presupuestos (última versión de cada uno) con plan, real y previsión")
 def list_budgets(year: Optional[int] = None, ambito: Optional[str] = None, estado: Optional[str] = None,
-                 project_id: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
+                 project_id: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("presupuestos.gestionar")),
+                 response: Response = None):
     items = _en_cache("lista", db, current_user,
                       lambda: _budgets.listar(db, current_user, year=year, ambito=ambito, estado=estado,
                                               proyecto=project_id),
-                      year=year, ambito=ambito, estado=estado, proyecto=project_id)
+                      response, year=year, ambito=ambito, estado=estado, proyecto=project_id)
     return APIListResponse.ok(items=items, total=len(items))
 
 
@@ -131,14 +143,18 @@ def budget_names(db: Session = Depends(get_db), _rol: User = Depends(requiere_ca
 
 @router.get("/budgets/summary", summary="Resumen del ejercicio: plan, real y previsión por mes")
 def budget_summary(year: Optional[int] = Query(default=None), db: Session = Depends(get_db),
-                   current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
-    return APIResponse.ok(data=_en_cache("resumen", db, current_user, lambda: _budgets.resumen(db, current_user, year), year=year))
+                   current_user: User = Depends(requiere_capacidad("presupuestos.gestionar")), response: Response = None):
+    # PENDIENTE 147: sin año es el ejercicio en curso (lo mismo que calcula el servicio): una sola clave.
+    year = year or timeutil.today().year
+    return APIResponse.ok(data=_en_cache("resumen", db, current_user, lambda: _budgets.resumen(db, current_user, year),
+                                         response, year=year))
 
 
 @router.get("/budgets/control-board", summary="Cuadro de control: un renglón por presupuesto con su semáforo")
 def control_board(year: Optional[int] = Query(default=None), db: Session = Depends(get_db),
-                  current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
-    items = _en_cache("cuadro", db, current_user, lambda: _seguir.cuadro(db, current_user, year), year=year)
+                  current_user: User = Depends(requiere_capacidad("presupuestos.gestionar")), response: Response = None):
+    year = year or timeutil.today().year   # PENDIENTE 147: una sola clave para «sin año» y el año en curso
+    items = _en_cache("cuadro", db, current_user, lambda: _seguir.cuadro(db, current_user, year), response, year=year)
     return APIListResponse.ok(items=items, total=len(items))
 
 
@@ -351,7 +367,7 @@ def drilldown(budget_id: str, mes: str = Query(..., pattern=r"^\d{4}-\d{2}$"), t
     return APIListResponse.ok(items=items, total=len(items))
 
 
-from app.services.etiquetas_legibles import nombre_de_fichero as _nombre_de_fichero  # noqa: E402  sin ids a la vista (30-11-2026)
+from app.services.etiquetas_legibles import nombre_de_fichero as _nombre_de_fichero  # sin ids a la vista (30-11-2026
 
 
 @router.get("/budgets/{budget_id}/export.csv", summary="Seguimiento por mes y tipo en CSV")

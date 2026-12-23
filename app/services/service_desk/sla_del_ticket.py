@@ -20,6 +20,7 @@ from app.services.sla_service import (  # noqa: F401
     horas_sla_entre,
     norm_enum as _norm_enum,
 )
+from app.services.service_desk.reglas_sla import aplicar_regla
 
 logger = logging.getLogger(__name__)
 
@@ -113,5 +114,4 @@ def _recalcular_vencimientos(db, ticket) -> None:
     ticket.sla_resolution_due = res_due
     # SLA condicionales (mejoras de mercado 16-11-2026): si una regla de la
     # empresa encaja con el ticket, sus objetivos mandan sobre los de la politica.
-    from app.services.service_desk.reglas_sla import aplicar_regla
     aplicar_regla(db, ticket)

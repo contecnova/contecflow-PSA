@@ -3,6 +3,9 @@ from sqlalchemy.orm import Session
 from app.models.service_desk import SLAPolicy
 import logging
 from app.core.codigos_de_error import error
+from app.models.clients import Client
+from app.models.cmdb import SLACalendar
+from app.models.pipeline import Contract
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +39,6 @@ def list_sla_policies_payload(db: Session) -> list[dict]:
     Sin eso la asignacion por cliente o contrato (que manda sobre la politica
     por defecto) no se veia en ninguna pantalla.
     """
-    from app.models.clients import Client
-    from app.models.pipeline import Contract
 
     policies = db.query(SLAPolicy).filter(SLAPolicy.is_active == True).all()
     ids = [p.id for p in policies]
@@ -55,7 +56,6 @@ def list_sla_policies_payload(db: Session) -> list[dict]:
 def _exigir_calendario(db: Session, calendar_id) -> None:
     if not calendar_id:
         return
-    from app.models.cmdb import SLACalendar
     cal = db.get(SLACalendar, calendar_id)
     if cal is None or not cal.is_active:
         raise error(422, "no_encontrado", detail="El calendario elegido no existe", que="calendario")

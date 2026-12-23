@@ -26,6 +26,11 @@ from app.db.session import get_db, SessionLocal, publicar_contexto_de_tenant
 from app.models.user import User
 from app.services import bi_intelligence_service as svc
 from app.core.codigos_de_error import desde_valor
+from app.api.v1.endpoints.ws import _identidad_de_la_conexion, separar_identidad, usuario_en_su_organizacion_activa
+from app.core.async_db import run_db
+from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+from app.services.conexiones_vivas import CIERRE_SIN_ACCESO, correr_vigilado, usuario_sigue_dentro
+from app.services.scheduled_reports import destinatarios_del_informe
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +97,8 @@ def phase2_delivery_run_now(
     _ = current_user
     # Segunda auditoria 2026-11 (n.º 20): informe (PDF) + SMTP al worker. Con
     # cola: 202 `{status: "queued", recipients}`. Sin cola, como siempre.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
-    from app.services.scheduled_reports import destinatarios_del_informe
     destinatarios = destinatarios_del_informe(report_id, db)
     if destinatarios is None:
         return APIResponse.ok(data={"ok": False, "error": texto("ok.informe_no_encontrado")})
@@ -165,10 +170,8 @@ async def _autorizar_flujo_de_bi(websocket: WebSocket, ticket: Optional[str], to
     preproducción se rechaza con 4003: la pantalla reconectaba cada 2 s sin
     llegar a recibir nada.
     """
-    from app.api.v1.endpoints.ws import _identidad_de_la_conexion
 
     with SessionLocal() as db:
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
         _declarar_sistema(db, "ws: identidad por ticket")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         return await _identidad_de_la_conexion(websocket, db, ticket=ticket, token=token)
 
@@ -176,11 +179,8 @@ async def _autorizar_flujo_de_bi(websocket: WebSocket, ticket: Optional[str], to
 async def _organizacion_del_usuario(user_id: str, org_activa: Optional[str] = None) -> Optional[str]:
     """La organización ACTIVA del usuario (la del ticket, revalidada), con una
     sesión que se abre y se cierra aquí."""
-    from app.core.async_db import run_db
-    from app.api.v1.endpoints.ws import usuario_en_su_organizacion_activa
 
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "ws: identidad por ticket")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         user = await run_db(_usuario_activo, db, user_id)
@@ -242,18 +242,14 @@ async def _emitir_desde_redis(websocket: WebSocket, org_id: Optional[str]) -> bo
 
 async def _instantanea_de_bi(db, org_id: Optional[str]) -> dict:
     """Un tic, fuera del bucle de eventos (el mismo marco que publica el worker)."""
-    from app.core.async_db import run_db
 
     return await run_db(svc.instantanea_kpi, db, org_id)
 
 
 async def _emitir_por_sondeo(websocket: WebSocket, user_id: str, org_activa: Optional[str] = None) -> None:
     """Respaldo sin Redis: una instantánea cada ocho segundos."""
-    from app.core.async_db import run_db
-    from app.api.v1.endpoints.ws import usuario_en_su_organizacion_activa
 
     db = SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "ws: identidad por ticket")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
         while True:
@@ -295,7 +291,6 @@ async def phase2_realtime_stream(websocket: WebSocket, ticket: Optional[str] = Q
     partido por partir: cada trozo tiene un nombre que dice qué hace y ninguno
     necesita mirar a los otros.
     """
-    from app.api.v1.endpoints.ws import separar_identidad
 
     user_id, org_activa = separar_identidad(await _autorizar_flujo_de_bi(websocket, ticket, token))
     if not user_id:
@@ -306,8 +301,6 @@ async def phase2_realtime_stream(websocket: WebSocket, ticket: Optional[str] = Q
 
     # 29-11-2026 (multitenant §6.3): sin acceso vigente no se abre (antes, sin usuario
     # activo se suscribía al canal `global`) y, abierto, se revalida cada 30 s.
-    from app.core.async_db import run_db
-    from app.services.conexiones_vivas import CIERRE_SIN_ACCESO, correr_vigilado, usuario_sigue_dentro
 
     def comprobar():
         return run_db(usuario_sigue_dentro, user_id, org_id)
@@ -460,6 +453,7 @@ def send_delivery_now(
     # repartirlo (correo, Slack, Teams) va al worker. Con cola: 202
     # `{status: "queued", schedule_id}`; el resultado queda en el registro de
     # entregas. Sin cola, como siempre.
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
     try:
         delivery_svc.get_schedule(db, organization_id=org_id, schedule_id=schedule_id)

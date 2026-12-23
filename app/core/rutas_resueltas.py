@@ -22,6 +22,9 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from prometheus_fastapi_instrumentator.middleware import PrometheusInstrumentatorMiddleware
+from prometheus_fastapi_instrumentator.routing import _get_route_name
+
+from app.core.indice_de_rutas import candidatas
 
 _SIN_VALOR = object()
 
@@ -73,8 +76,9 @@ class LimiteConRutasRecordadas(SlowAPIMiddleware):
         if not limiter.enabled:
             return await call_next(request)
         rutas = app.routes
+        # PENDIENTE 120: solo las rutas que pueden casar (índice por prefijo); misma «última que casa».
         handler = manejadores.obtener(clave_de(request.scope, rutas),
-                                      lambda: _find_route_handler(rutas, request.scope))
+                                      lambda: _find_route_handler(candidatas(rutas, request.scope), request.scope))
         if _should_exempt(limiter, handler):
             return await call_next(request)
         error_response, should_inject_headers = sync_check_limits(limiter, request, handler, app)
@@ -91,8 +95,19 @@ class MetricasConRutasRecordadas(PrometheusInstrumentatorMiddleware):
 
     def _get_handler(self, request: Request):
         rutas = getattr(request.scope.get("app"), "routes", None) or ()
-        return plantillas.obtener(clave_de(request.scope, rutas), lambda: super(
-            MetricasConRutasRecordadas, self)._get_handler(request))
+        return plantillas.obtener(clave_de(request.scope, rutas), lambda: self._resolver(request, rutas))
+
+    def _resolver(self, request: Request, rutas):
+        """PENDIENTE 120: `get_route_name` sobre las candidatas del índice; si ninguna casa (404, barra final), la
+        función de la biblioteca entera, que además mira la redirección por barra."""
+        nombre = _get_route_name(request.scope, candidatas(rutas, request.scope)) if rutas else None
+        if nombre is None:
+            return super()._get_handler(request)
+        if self.should_include_root_path:
+            raiz = getattr(request.scope.get("app"), "root_path", "") or ""
+            if raiz:
+                nombre = raiz.rstrip("/") + nombre
+        return nombre, True
 
 
 def usar_en_metricas(app) -> bool:

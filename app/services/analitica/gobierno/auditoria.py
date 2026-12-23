@@ -17,6 +17,9 @@ from sqlalchemy.orm import Session
 
 from app.models.analitica import AnaliticaPregunta, AnaliticaRecibo
 from app.services.analitica.ajustes import volcar
+from app.services.analitica.ajustes import cargar
+from app.services.analitica.salida import recibos
+from datetime import datetime
 
 
 def registrar(db: Session, usuario, org: str, *, canal: str, pregunta: str, modo: str, sql: Optional[str] = None,
@@ -27,8 +30,8 @@ def registrar(db: Session, usuario, org: str, *, canal: str, pregunta: str, modo
               con_recibo: bool = True, evento: Optional[str] = None,
               extra: Optional[dict] = None) -> tuple[AnaliticaPregunta, Optional[AnaliticaRecibo]]:
     """Guarda la pregunta, el evento encadenado y (si hay respuesta) el recibo firmado. No confirma."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
-    from app.services.analitica.salida import recibos
 
     fila = AnaliticaPregunta(
         organization_id=org, conversacion_id=conversacion_id, user_id=getattr(usuario, "id", None), canal=canal,
@@ -39,7 +42,6 @@ def registrar(db: Session, usuario, org: str, *, canal: str, pregunta: str, modo
         motivo_rechazo=(motivo_rechazo or None) and str(motivo_rechazo)[:2000], ms=ms, idioma=idioma)
     frescura = (decision or {}).get("frescura")
     if frescura:
-        from datetime import datetime
         try:
             fila.frescura = datetime.fromisoformat(frescura)
         except ValueError:
@@ -75,7 +77,6 @@ def registrar(db: Session, usuario, org: str, *, canal: str, pregunta: str, modo
 
 
 def serializar_pregunta(p: AnaliticaPregunta) -> dict[str, Any]:
-    from app.services.analitica.ajustes import cargar
     return {"id": p.id, "user_id": p.user_id, "canal": p.canal, "pregunta": p.pregunta, "modo": p.modo,
             "sql": p.sql, "metrica": p.metrica_clave, "version": p.metrica_version, "motor": p.motor,
             "motivo_motor": p.motivo_motor, "frescura": p.frescura.isoformat() if p.frescura else None,

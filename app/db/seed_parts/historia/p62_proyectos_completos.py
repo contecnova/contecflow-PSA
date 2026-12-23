@@ -488,6 +488,7 @@ class _Documentos:
         self.org = c.est.ctx.org_id
 
     def generar(self) -> None:
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
         from app.services.documentos.carpetas import carpeta_de_ficha
         p, c = self.p, self.c
         self.carpeta = carpeta_de_ficha(c.est.db, self.org, "project", p["id"]).id

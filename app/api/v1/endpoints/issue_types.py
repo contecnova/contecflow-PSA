@@ -73,12 +73,12 @@ class FTSIndexIn(BaseModel):
 def list_issue_types(
     project_id: str,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    page_size: int | None = Query(None, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):
     items = _svc.list_issue_types(project_id, db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.pagina(items, page, page_size)
 
 
 @router.post("/issue-types/{project_id}/init", summary="Inicializar tipos de issue estándar")

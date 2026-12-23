@@ -32,6 +32,8 @@ import httpx
 from app.core.config import settings
 from app.services.settings_service import outbound_http_timeout
 from app.services.textos_de_salida import texto
+import hmac as _hmac
+from app.core.errores import ErrorDeDominio
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +75,7 @@ PROVIDERS: dict[str, OAuthProvider] = {
         redirect_env="GITHUB_REDIRECT_URI",
         # 19-11-2026: GitHub Enterprise Server con GITHUB_WEB_BASE.
         auth_url=f"{settings.GITHUB_WEB_BASE.rstrip('/')}/login/oauth/authorize",
-        token_url=f"{settings.GITHUB_WEB_BASE.rstrip('/')}/login/oauth/access_token",  # noqa: S106
+        token_url=f"{settings.GITHUB_WEB_BASE.rstrip('/')}/login/oauth/access_token",
         scopes=["repo", "read:user", "read:org"],
     ),
     "gitlab": OAuthProvider(
@@ -82,7 +84,7 @@ PROVIDERS: dict[str, OAuthProvider] = {
         redirect_env="GITLAB_REDIRECT_URI",
         # 19-11-2026: GitLab propio con GITLAB_BASE_URL.
         auth_url=f"{settings.GITLAB_BASE_URL.rstrip('/')}/oauth/authorize",
-        token_url=f"{settings.GITLAB_BASE_URL.rstrip('/')}/oauth/token",  # noqa: S106
+        token_url=f"{settings.GITLAB_BASE_URL.rstrip('/')}/oauth/token",
         scopes=["api", "read_user", "read_repository"],
     ),
     "google_calendar": OAuthProvider(
@@ -102,7 +104,7 @@ PROVIDERS: dict[str, OAuthProvider] = {
         client_id_env="MS365_CLIENT_ID", client_secret_env="MS365_CLIENT_SECRET",  # noqa: S106
         redirect_env="MS365_REDIRECT_URI",
         auth_url=settings.MICROSOFT_OAUTH_BASE + "/{tenant}/oauth2/v2.0/authorize",
-        token_url=settings.MICROSOFT_OAUTH_BASE + "/{tenant}/oauth2/v2.0/token",  # noqa: S106
+        token_url=settings.MICROSOFT_OAUTH_BASE + "/{tenant}/oauth2/v2.0/token",
         scopes=["offline_access", "Calendars.ReadWrite", "Mail.Send", "User.Read"],
     ),
 }
@@ -165,9 +167,7 @@ def auth_url_for(kind: str, integration_id: str, *, user_id: Optional[str] = Non
 
 def consumir_estado(state: str, vinculo: Optional[str]) -> tuple[Optional[dict], str]:
     """El estado pendiente, si la firma vale, no se uso y lo trae el mismo navegador."""
-    import hmac as _hmac
 
-    from app.core.errores import ErrorDeDominio
     from app.services import oauth_state
 
     try:

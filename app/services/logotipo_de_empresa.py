@@ -33,6 +33,11 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.core.config import settings
+from app.core.tenancy import assert_org_id_is_own
+from app.core.uploads import UploadProfile, detect_mime_from_magic, validate_upload
+from app.models.white_label import OrgBranding
+from app.services.s3_service import clave_de_documento
+from app.core.descargas import Descarga
 
 _logger = logging.getLogger(__name__)
 
@@ -56,6 +61,7 @@ def _almacen():
 
 def tope_en_bytes(db: Session, org_id: str) -> int:
     """El tamaño máximo del logotipo de esa empresa: su ajuste, nunca por encima del tope global."""
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     mb = int(get_runtime_int(db, "MARCA_LOGOTIPO_MAX_MB", org_id) or settings.MARCA_LOGOTIPO_MAX_MB)
     return max(1, min(mb, int(settings.MAX_FILE_SIZE_MB))) * _MB
@@ -68,7 +74,6 @@ def tipo_de_imagen(contenido: bytes, nombre: str, tipo_declarado: Optional[str])
     tiene que ser uno de los tres (sin firma conocida, p. ej. un SVG renombrado a .png, no pasa) → Pillow lo abre y
     lo verifica (una imagen rota o con más píxeles que su tope, fuera).
     """
-    from app.core.uploads import UploadProfile, detect_mime_from_magic, validate_upload
     if not contenido:
         raise error(400, "fichero_vacio")
     validate_upload(nombre or "", tipo_declarado or "", contenido, UploadProfile.LOGO)
@@ -80,7 +85,7 @@ def tipo_de_imagen(contenido: bytes, nombre: str, tipo_declarado: Optional[str])
         from PIL import Image
         with Image.open(io.BytesIO(contenido)) as imagen:
             imagen.verify()
-    except Exception as exc:  # noqa: BLE001 - cualquier fallo al abrirla es «no es una imagen válida»
+    except Exception as exc:  # cualquier fallo al abrirla es «no es una imagen válida»
         raise error(415, "subida_tipo_no_permitido", detail=f"La imagen no se puede leer: {exc.__class__.__name__}",
                     tipo=real) from exc
     return real
@@ -120,19 +125,17 @@ def bytes_del_logotipo(org_id: str, clave: Optional[str]) -> Optional[tuple[byte
         return base64.b64decode(guardado["b64"]), guardado["tipo"]
     try:
         contenido = _almacen().get_file_bytes(clave, organization_id=org_id)
-    except Exception:  # noqa: BLE001 - sin logotipo antes que un error en la cabecera o en una factura
+    except Exception:  # sin logotipo antes que un error en la cabecera o en una factura
         _logger.warning("no se pudo leer el logotipo de la empresa %s", org_id, exc_info=True)
         return None
     if not contenido:
         return None
-    from app.core.uploads import detect_mime_from_magic
     tipo = detect_mime_from_magic(contenido) or "application/octet-stream"
     cache.guardar(_CACHE, org_id, {"b64": base64.b64encode(contenido).decode("ascii"), "tipo": tipo}, partes=partes)
     return contenido, tipo
 
 
 def _fila(db: Session, org_id: str, user=None, crear: bool = False):
-    from app.models.white_label import OrgBranding
     fila = db.query(OrgBranding).filter(OrgBranding.organization_id == org_id).first()
     if fila is None and crear:
         fila = OrgBranding(organization_id=org_id, created_by=getattr(user, "id", None))
@@ -149,7 +152,7 @@ def _borrar_del_almacen(org_id: str, clave: Optional[str]) -> None:
     cache.invalidar(_CACHE, org_id)
     try:
         _almacen().delete_file(clave, organization_id=org_id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         _logger.warning("no se pudo borrar el logotipo anterior de la empresa %s", org_id, exc_info=True)
 
 
@@ -159,10 +162,10 @@ def subir(db: Session, user, org_id: str, contenido: bytes, nombre: str, tipo_de
     La guarda de empresa va **antes** de nada, como en `branding_service.guardar_marca`: `org_id` llega por la ruta
     y la rama de creación no la filtra la sesión.
     """
-    from app.core.tenancy import assert_org_id_is_own
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
+    # import tardío: ciclo con app.services.branding_service
     from app.services.branding_service import _organizacion
-    from app.services.s3_service import clave_de_documento
 
     assert_org_id_is_own(user, org_id, detail="Organization not found")
     _organizacion(db, org_id)
@@ -190,7 +193,7 @@ def subir(db: Session, user, org_id: str, contenido: bytes, nombre: str, tipo_de
 
 def quitar(db: Session, user, org_id: str) -> bool:
     """Quita el logotipo subido (la marca vuelve a como estaba sin él). Idempotente: sin logotipo, nada (False)."""
-    from app.core.tenancy import assert_org_id_is_own
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
 
     assert_org_id_is_own(user, org_id, detail="Organization not found")
@@ -213,7 +216,6 @@ def al_restablecer_la_marca(org_id: str, clave: Optional[str]) -> None:
 
 def de_mi_empresa(db: Session, user, org_id: str) -> tuple[bytes, str]:
     """El logotipo de la empresa para una persona de ella, o 404 (ajena o sin logotipo: lo mismo)."""
-    from app.core.tenancy import assert_org_id_is_own
     assert_org_id_is_own(user, org_id, detail="Organization not found")
     return _de(db, org_id)
 
@@ -231,11 +233,13 @@ def _de(db: Session, org_id: str) -> tuple[bytes, str]:
     return datos
 
 
-def respuesta(datos: tuple[bytes, str]):
-    """La imagen con caché privada del navegador (la URL lleva la versión) y sin que el navegador adivine el tipo."""
-    from fastapi.responses import Response
+def descarga(datos: tuple[bytes, str]) -> Descarga:
+    """La imagen con caché privada del navegador (la URL lleva la versión) y sin que el navegador adivine el tipo.
+
+    Sin objetos HTTP (auditoría 2026-11, ítem 36): la ruta la convierte con `app.api.descargas.respuesta_entera`.
+    """
     contenido, tipo = datos
-    return Response(content=contenido, media_type=tipo, headers={
+    return Descarga(contenido=contenido, media_type=tipo, cabeceras={
         "Cache-Control": f"private, max-age={int(settings.MARCA_LOGOTIPO_CACHE_S)}",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",

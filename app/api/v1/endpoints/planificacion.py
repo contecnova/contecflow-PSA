@@ -33,6 +33,8 @@ from app.core.codigos_de_error import error
 
 from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
 from app.core.topes_de_texto import TextoId, largo_de_columna
+from app.services.planificador.carga import carga_por_semana
+from app.services.politica_de_visibilidad import ve_modulo_financiero
 
 router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 
@@ -93,14 +95,12 @@ def apply_leveling(project_id: str, payload: AplicarNivelacion, db: Session = De
 def get_workload(project_id: Optional[str] = None, desde: Optional[date] = Query(None, alias="from"),
                  weeks: Optional[int] = Query(None, ge=1, le=26),
                  db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("proyectos.usar"))):
-    from app.services.planificador.carga import carga_por_semana
     return APIResponse.ok(data=carga_por_semana(db, current_user, project_id, desde, weeks))
 
 
 # ── Valor ganado ─────────────────────────────────────────────────────────────
 
 def _exigir_finanzas(db: Session, user) -> None:
-    from app.services.politica_de_visibilidad import ve_modulo_financiero
     if not ve_modulo_financiero(db, user, "budgets"):
         raise error(403, "valor_ganado_financiero")
 

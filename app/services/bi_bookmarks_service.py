@@ -13,19 +13,23 @@ import logging
 
 import json
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
 from app.models.settings import AppSetting
 from app.models.user import User
+import secrets
+from app.db.session import publicar_empresa
+from datetime import datetime, timedelta, timezone
 
 BOOKMARKS_KEY = "bi.bookmarks"
 
 
 def _iso_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware().isoformat()
 
 
 def _setting_row(db: Session, key: str, organization_id: Optional[str]) -> Optional[AppSetting]:
@@ -194,8 +198,7 @@ def generate_share_token(
     # (`<empresa>.<aleatorio>`) para buscarlo en UN blob, no con LIKE en los de
     # todas las empresas; caduca (`BI_BOOKMARK_SHARE_DAYS`) y se puede revocar
     # (`revoke_share_token`). Un marcador tiene un solo enlace vivo.
-    import secrets
-    from datetime import datetime, timedelta, timezone
+    # import tardío: los tests sustituyen `get_runtime_int`
     from app.services.settings_service import get_runtime_int
     dias = int(get_runtime_int(db, "BI_BOOKMARK_SHARE_DAYS", organization_id) or 0)
     ambito = organization_id or "global"
@@ -254,8 +257,6 @@ def get_bookmark_by_share_token(db: Session, token: str) -> dict[str, Any]:
     M56: el token dice en qué blob está (`<empresa>.<aleatorio>`); solo los
     antiguos sin prefijo se buscan en todos. Caducado → no encontrado.
     """
-    from datetime import datetime, timezone
-    from app.models.settings import AppSetting
 
     if "." in (token or ""):
         rows = db.query(AppSetting).filter(
@@ -280,7 +281,6 @@ def get_bookmark_by_share_token(db: Session, token: str) -> dict[str, Any]:
         # 29-11-2026 (revisión multitenant): lo que sigue, en la empresa del token
         # (y una empresa desactivada deja de servir sus enlaces).
         if org_id:
-            from app.db.session import publicar_empresa
             publicar_empresa(db, org_id)
         bookmarks = _get_json(db, BOOKMARKS_KEY, org_id, default=[])
         bm = next((b for b in bookmarks if b.get("id") == bookmark_id), None)

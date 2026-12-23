@@ -19,13 +19,14 @@ from typing import Optional
 from sqlalchemy import and_
 
 from app.services.conocimiento.fuentes import _texto
+from app.db.session import sin_filtro_de_tenant
+from app.models.service_desk import KBArticle, KBStatus
+from app.services.politica_de_visibilidad import es_externo
 
 FUENTE = "kb"
 
 
 def _articulo(db, org, articulo_id):
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.service_desk import KBArticle
     with sin_filtro_de_tenant(db):
         return db.query(KBArticle).filter(KBArticle.id == articulo_id, KBArticle.organization_id == org).first()
 
@@ -50,13 +51,11 @@ def cargar(db, org, articulo_id):
 
 
 def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
-    from app.models.service_desk import KBArticle, KBStatus
     alcance = alcance or {}
     union = and_(F.fuente == FUENTE, F.fuente_id == KBArticle.id, KBArticle.organization_id == F.organization_id)
     conds = [KBArticle.status != KBStatus.archived]
     externo = False
     if user is not None:
-        from app.services.politica_de_visibilidad import es_externo
         externo = es_externo(user)
     if user is None or externo or alcance.get("solo_publicado") or alcance.get("solo_publico"):
         conds.append(KBArticle.status == KBStatus.published)
@@ -66,7 +65,6 @@ def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
 
 
 def clasificaciones(db, user, ids, mapa=None) -> dict:
-    from app.models.service_desk import KBArticle
     if not ids:
         return {}
     return {a.id: clasificacion_de(a) for a in db.query(KBArticle).filter(KBArticle.id.in_(list(ids)))}
@@ -77,12 +75,10 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 
 def pendientes(db, org, limite: int) -> list[str]:
-    from app.models.service_desk import KBArticle, KBStatus
     return _texto.pendientes_por_fecha(db, org, FUENTE, KBArticle, [KBArticle.status != KBStatus.archived], limite)
 
 
 def todos(db, org) -> list[str]:
-    from app.models.service_desk import KBArticle, KBStatus
     return [i for (i,) in db.query(KBArticle.id).filter(KBArticle.organization_id == org,
                                                         KBArticle.status != KBStatus.archived)]
 

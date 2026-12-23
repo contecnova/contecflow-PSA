@@ -17,6 +17,8 @@ En {{work_dashboard.section_hours_trend}} se ve cuántas horas has apuntado cada
 
 Cuando no queda nada por atender, el resumen dice {{work_dashboard.all_in_order_title}}.
 
+Las horas de las tarjetas son la cifra oficial de la empresa, la misma que en los informes. Si una tarjeta dice {{dashkit.cifra_del_panel}}, la cifra sale del propio panel: es correcta, pero no es la oficial. Avisa a dirección si te extraña.
+
 ![El panel de Luis, con sus tareas y sus horas](captura:mi-dia-y-avisos-panel)
 
 ## Atender un aviso

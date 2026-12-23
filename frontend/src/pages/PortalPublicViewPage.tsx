@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
-import { LangContext, TextosDeInterfazDelPortal, useLang, useEtiquetaEstado } from './portal-client/portalClientContext'
-import { idiomaInicialDelPortal } from '../i18n/portalTranslations'
+import { ProveedorDeIdiomaDelPortal, TextosDeInterfazDelPortal, useLang, useEtiquetaEstado } from './portal-client/portalClientContext'
+import { idiomaInicialDelPortal } from '../i18n/portalIdiomas'
 import { fmtDate, fijarIdiomaDeFormato } from '../utils/helpers'
 import { EmptyState, Cargando } from '../components/ui'
 import { Flag, Package } from 'lucide-react'
@@ -31,11 +31,11 @@ export default function PortalPublicViewPage(): JSX.Element {
   fijarIdiomaDeFormato(idioma)
   useEffect(() => () => fijarIdiomaDeFormato(null), [])
   return (
-    <LangContext.Provider value={idioma}>
+    <ProveedorDeIdiomaDelPortal lang={idioma}>
       <TextosDeInterfazDelPortal>
         <VistaPublica />
       </TextosDeInterfazDelPortal>
-    </LangContext.Provider>
+    </ProveedorDeIdiomaDelPortal>
   )
 }
 

@@ -26,6 +26,14 @@ from app.core.config import settings as _env_settings
 from app.core.encryption import decrypt_value
 from app.models.settings import IntegrationCredential
 from app.core.codigos_de_error import ErrorConCodigo
+import json
+import re
+from app.core.secret_utils import _is_sensitive_key
+from app.db.session import sin_filtro_de_tenant
+from app.models.settings import AppSetting
+from app.services.acceso_de_superadmin import fila_de_plataforma
+from app.services.cifrado import cifrar_secreto
+from sqlalchemy import event
 
 logger = logging.getLogger("contecflow.integrations")
 
@@ -302,7 +310,6 @@ def es_campo_secreto(provider: str, key: str) -> bool:
 
 def _invalidar_al_confirmar(db: Session, provider: str) -> None:
     """Caché local ya; la de los demás procesos, cuando quien llama confirme."""
-    from sqlalchemy import event
     _invalidate_cache_local(provider)
 
     def _tras_confirmar(_sesion) -> None:
@@ -345,7 +352,7 @@ def invalidate_cache(provider: Optional[str] = None) -> None:
         from app.core.settings_pubsub import publish_invalidation
         publish_invalidation("integration", provider)
     except Exception:
-        logger.debug("invalidate_cache: fallo best-effort ignorado", exc_info=True)
+        logger.warning("invalidate_cache: no se pudo avisar a otros procesos; pueden usar credenciales en cache", exc_info=True)
 
 
 #: M93 (auditoría 22-11-2026): proveedores que el propio registro declara «sin
@@ -421,8 +428,6 @@ def secreto_propio_de_la_organizacion(
     """
     if not org_id:
         return None
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.settings import AppSetting
 
     with sin_filtro_de_tenant(db):
         fila = db.query(IntegrationCredential).filter(
@@ -509,7 +514,6 @@ def list_providers() -> list[dict[str, Any]]:
 
 def _cifrar(db: Session, org_id: Optional[str], value: str) -> str:
     """PENDIENTE 54: con la clave de la empresa (sobre del KMS) si la tiene; si no, `encrypt_value`."""
-    from app.services.cifrado import cifrar_secreto
     return cifrar_secreto(db, org_id, value)
 
 
@@ -565,7 +569,6 @@ def _upsert_credential(
             # 01-12-2026: `org_id=None` es la credencial GLOBAL del despliegue. Sin declararlo,
             # el sellado del flush le ponía la empresa de la sesión (o la de la ficha del
             # superadmin) y la «global» acababa siendo de una empresa.
-            from app.services.acceso_de_superadmin import fila_de_plataforma
             with fila_de_plataforma(db):
                 db.add(row)
                 db.flush()
@@ -609,6 +612,7 @@ def _exigir_destino_permitido(provider: str, key: str, value) -> None:
     la IP conectada. Un host interno legítimo va en OUTBOUND_PRIVATE_HOSTS_ALLOWED."""
     if "url" not in key.lower() and key.lower() != "host":
         return
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validar_host_saliente, validate_outbound_url
     if key.lower() == "host":
         validar_host_saliente(str(value), field=f"{provider}.{key}")
@@ -664,6 +668,8 @@ def set_credential(
     confirme quien llama (para guardar varias credenciales y otros ajustes en una sola
     transacción, como la pantalla de e-firma).
     """
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.identificadores_reclamables import comprobar_credencial
     field = _field_spec(provider, key)
     if field is None:
         raise ErrorConCodigo("integracion_campo_desconocido", detail=f"unknown integration field: {provider}.{key}", proveedor=provider, campo=key)
@@ -673,7 +679,6 @@ def set_credential(
 
     # 29-11-2026 (multitenant §6.1): el número de WhatsApp o de Twilio que enruta
     # mensajes hacia una empresa no puede declararlo otra (409 `identificador_ya_reclamado`).
-    from app.services.identificadores_reclamables import comprobar_credencial
     comprobar_credencial(db, provider, key, value, org_id)
 
     # Capture old value pre-write (raw — encrypted form for secrets).
@@ -695,6 +700,7 @@ def set_credential(
     # M93 (auditoría 22-11-2026): el cambio y su auditoría van en la MISMA
     # transacción (antes la auditoría se escribía después del commit y, si
     # fallaba, se tragaba: un cambio de credencial sin rastro).
+    # import tardío: los tests sustituyen `record_change`
     from app.services.settings_audit_service import record_change
     record_change(
         db,
@@ -764,7 +770,6 @@ TABLA_DE_CADA_PROVEEDOR = {
 
 
 def _fila_de_conexion(db: Session, proveedor: str, conexion_id: str, clave: str) -> Optional[IntegrationCredential]:
-    from app.db.session import sin_filtro_de_tenant
     # Por `conexion_id` (el id de la fila de la conexión, único): no hace falta la empresa y así
     # lo leen también los trabajos de fondo y los webhooks, que corren sin empresa publicada.
     with sin_filtro_de_tenant(db):
@@ -789,7 +794,6 @@ def secretos_de_conexion(db: Session, proveedor: str, conexion_id: Optional[str]
     """Todos los secretos de la conexión, `{clave: valor}` descifrados."""
     if not conexion_id:
         return {}
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         filas = (db.query(IntegrationCredential)
                  .filter(IntegrationCredential.provider == proveedor,
@@ -829,6 +833,7 @@ def guardar_secreto_de_conexion(db: Session, *, proveedor: str, conexion_id: str
             db.add(fila)
         fila.value_encrypted, fila.value, fila.is_secret, fila.updated_by = nuevo, None, True, actor_id
     db.flush()
+    # import tardío: los tests sustituyen `record_change`
     from app.services.settings_audit_service import record_change
     record_change(db, scope="integration", provider=proveedor, key=f"{clave}@{conexion_id}", is_secret=True,
                   old_value=anterior, new_value=nuevo, actor_id=actor_id, organization_id=organization_id,
@@ -852,7 +857,6 @@ def mover_secretos_de_conexion(db: Session, proveedor: str, conexion_id: Optiona
     """Los secretos de la conexión pasan a la empresa `organization_id` (la conexión cambió de empresa)."""
     if not conexion_id:
         return 0
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         filas = (db.query(IntegrationCredential)
                  .filter(IntegrationCredential.provider == proveedor,
@@ -868,7 +872,6 @@ def mover_secretos_de_conexion(db: Session, proveedor: str, conexion_id: Optiona
 
 def _rutas_secretas(valor, prefijo: str = "") -> list[tuple[str, str]]:
     """[(ruta, valor)] de las cadenas con nombre sensible (`secret_utils`), en cualquier nivel."""
-    from app.core.secret_utils import _is_sensitive_key
     salida: list[tuple[str, str]] = []
     if isinstance(valor, dict):
         for k, v in valor.items():
@@ -885,7 +888,6 @@ def _rutas_secretas(valor, prefijo: str = "") -> list[tuple[str, str]]:
 
 def _sin_secretos(valor):
     """La configuración sin las cadenas sensibles (se quedan en el almacén común)."""
-    from app.core.secret_utils import _is_sensitive_key
     if isinstance(valor, dict):
         return {k: _sin_secretos(v) for k, v in valor.items()
                 if not (isinstance(v, str) and v and _is_sensitive_key(str(k)))}
@@ -895,7 +897,6 @@ def _sin_secretos(valor):
 
 
 def _poner(destino, ruta: str, valor) -> None:
-    import re
     partes = [p for p in re.split(r"\.|(\[\d+\])", ruta) if p]
     actual = destino
     for i, parte in enumerate(partes):
@@ -919,7 +920,6 @@ def _poner(destino, ruta: str, valor) -> None:
 
 def config_de_conexion(db: Session, fila) -> dict:
     """La configuración de una fila de `integration_configs` con sus secretos (del almacén común)."""
-    import json
     try:
         cfg = json.loads(fila.config or "{}")
     except (TypeError, ValueError):
@@ -934,7 +934,6 @@ def config_de_conexion(db: Session, fila) -> dict:
 
 def guardar_config_de_conexion(db: Session, fila, config: Optional[dict], *, actor_id: Optional[str] = None) -> None:
     """Guarda la configuración: lo no secreto en la fila; cada secreto, en el almacén común. No confirma."""
-    import json
     actuales = {k for k in secretos_de_conexion(db, CONEXION_INTEGRACION, fila.id) if k.startswith("config.")}
     nuevos = dict(_rutas_secretas(config or {})) if config else {}
     fila.config = json.dumps(_sin_secretos(config)) if config else None
@@ -996,7 +995,6 @@ def es_ajuste_de_credencial(clave: str) -> bool:
 
 
 def _fila_interna(db: Session, proveedor: str, clave: str, org_id: Optional[str]) -> Optional[IntegrationCredential]:
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         q = db.query(IntegrationCredential).filter(
             IntegrationCredential.provider == proveedor, IntegrationCredential.key == clave,
@@ -1036,6 +1034,7 @@ def guardar_secreto_interno(db: Session, *, proveedor: str, clave: str, valor: O
             db.add(fila)
         fila.value_encrypted, fila.value, fila.is_secret, fila.updated_by = nuevo, None, True, actor_id
     db.flush()
+    # import tardío: los tests sustituyen `record_change`
     from app.services.settings_audit_service import record_change
     record_change(db, scope="integration", provider=proveedor, key=clave, is_secret=True, old_value=anterior,
                   new_value=nuevo, actor_id=actor_id, organization_id=org_id, en_la_transaccion=True)
@@ -1049,7 +1048,6 @@ def fila_de_ajuste(db: Session, clave: str, org_id: Optional[str], *, crear: boo
 
     Con `crear`, la crea vacía (`{}`) y la escribe (flush) para tener su id. No confirma.
     """
-    from app.models.settings import AppSetting
     q = db.query(AppSetting).filter(AppSetting.key == clave)
     q = q.filter(AppSetting.organization_id == org_id) if org_id else q.filter(AppSetting.organization_id.is_(None))
     fila = q.first()

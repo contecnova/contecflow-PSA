@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIResponse, APIListResponse
+from app.schemas.salidas import RegistroDeTiempoDeTicketSalida, TicketSalida
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.services.sla_service import ticket_out as _ticket_out
 from app.schemas.service_desk import (
@@ -59,11 +60,12 @@ from app.services.service_desk.semantic_feedback_service import (
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.archivo import Archivo
 from app.core.topes_de_texto import TextoCodigo
+from app.services.traduccion.textos_del_sistema import en_idioma
 
 router = APIRouter()
 
 
-@router.get("/tickets", summary="Listar tickets con filtros")
+@router.get("/tickets", response_model=APIListResponse[TicketSalida], summary="Listar tickets con filtros")
 def list_tickets(
     status: Optional[str] = None, priority: Optional[str] = None,
     ticket_type: Optional[str] = None, assigned_to: Optional[str] = None,
@@ -91,7 +93,7 @@ def list_tickets(
     )
 
 
-@router.get("/tickets/my-queue", summary="Mi cola de trabajo")
+@router.get("/tickets/my-queue", response_model=APIListResponse[TicketSalida], summary="Mi cola de trabajo")
 def my_queue(
     page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
@@ -108,7 +110,7 @@ def my_queue(
     return APIListResponse.ok(items=items, total=total, page=page, page_size=page_size)
 
 
-@router.get("/tickets/my-queue/prioritized", summary="Mi cola priorizada por riesgo SLA y valor de negocio")
+@router.get("/tickets/my-queue/prioritized", response_model=APIListResponse[TicketSalida], summary="Mi cola priorizada por riesgo SLA y valor de negocio")
 def my_queue_prioritized(
     page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
@@ -129,7 +131,6 @@ def _salida_para_el_cliente(client):
     """`ticket_out` para el portal de clientes: los tickets que abrio el sistema
     (plantillas de `textos_del_sistema`, en 8 idiomas) salen en el idioma de la
     ficha del cliente, no en el que se escribieron (16-11-2026)."""
-    from app.services.traduccion.textos_del_sistema import en_idioma
     idioma = getattr(client, "language", None)
 
     def salida(ticket, **kw):
@@ -137,7 +138,7 @@ def _salida_para_el_cliente(client):
     return salida
 
 
-@router.get("/tickets/client/my", summary="Mis tickets (cliente)")
+@router.get("/tickets/client/my", response_model=APIListResponse[TicketSalida], summary="Mis tickets (cliente)")
 def client_my_tickets(
     status: Optional[str] = None,
     page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
@@ -155,7 +156,7 @@ def client_my_tickets(
     return APIListResponse.ok(items=items, total=total, page=page, page_size=page_size)
 
 
-@router.get("/tickets/client/{ticket_id}", summary="Detalle de ticket (cliente portal)")
+@router.get("/tickets/client/{ticket_id}", response_model=APIResponse[TicketSalida], summary="Detalle de ticket (cliente portal)")
 def get_ticket_client(
     ticket_id: str,
     db: Session = Depends(get_db),
@@ -164,7 +165,7 @@ def get_ticket_client(
     return APIResponse.ok(data=client_ticket_detail_payload(db, client.id, ticket_id, _salida_para_el_cliente(client)))
 
 
-@router.get("/tickets/{ticket_id}", summary="Detalle de ticket")
+@router.get("/tickets/{ticket_id}", response_model=APIResponse[TicketSalida], summary="Detalle de ticket")
 def get_ticket(ticket_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIResponse.ok(data=ticket_detail_payload(db, current_user, ticket_id, _ticket_out))
 
@@ -292,7 +293,7 @@ def log_time(ticket_id: str, payload: TimeLogIn, db: Session = Depends(get_db), 
     return APIResponse.ok(data=result)
 
 
-@router.get("/tickets/{ticket_id}/time-logs", summary="Tiempo registrado en el ticket: quién, cuándo y cuánto")
+@router.get("/tickets/{ticket_id}/time-logs", response_model=APIListResponse[RegistroDeTiempoDeTicketSalida], summary="Tiempo registrado en el ticket: quién, cuándo y cuánto")
 def list_time_logs(ticket_id: str, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("sd.trabajar"))):
     ticket = get_scoped_ticket_for_ops_or_404(db, current_user, ticket_id)
@@ -354,7 +355,7 @@ def submit_csat(
     return APIResponse.ok(data=result)
 
 
-@router.get("/tickets/{ticket_id}/links", summary="Ver tickets vinculados")
+@router.get("/tickets/{ticket_id}/links", response_model=APIListResponse[dict], summary="Ver tickets vinculados")
 def get_ticket_links(ticket_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIListResponse.ok(items=list_ticket_links_payload(db, ticket_id))
 
@@ -414,12 +415,12 @@ def resume_sla(ticket_id: str, db: Session = Depends(get_db), current_user: User
     return APIResponse.ok(data=result)
 
 
-@router.get("/tickets/{ticket_id}/sla/events", summary="Historial de eventos SLA")
+@router.get("/tickets/{ticket_id}/sla/events", response_model=APIListResponse[dict], summary="Historial de eventos SLA")
 def get_sla_events(ticket_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIListResponse.ok(items=list_sla_events(db, ticket_id))
 
 
-@router.get("/tickets/{ticket_id}/watchers", summary="Ver seguidores del ticket")
+@router.get("/tickets/{ticket_id}/watchers", response_model=APIListResponse[dict], summary="Ver seguidores del ticket")
 def get_watchers(ticket_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIListResponse.ok(items=watchers_para(db, current_user, ticket_id))
 
@@ -474,7 +475,7 @@ def auto_assign_ticket(ticket_id: str, db: Session = Depends(get_db), current_us
     return APIResponse.ok(data=result)
 
 
-@router.get("/tickets/{ticket_id}/routing-candidates", summary="Candidatos de asignación ML rankeados por score")
+@router.get("/tickets/{ticket_id}/routing-candidates", response_model=APIResponse[dict], summary="Candidatos de asignación ML rankeados por score")
 def routing_candidates(
     ticket_id: str,
     db: Session = Depends(get_db),
@@ -500,13 +501,13 @@ def smart_assign_ticket(
     return APIResponse.ok(data=result)
 
 
-@router.get("/tickets/{ticket_id}/ai-explain", summary="Explicación de confianza IA para asignación y auto-resolución")
+@router.get("/tickets/{ticket_id}/ai-explain", response_model=APIResponse[dict], summary="Explicación de confianza IA para asignación y auto-resolución")
 def explain_ai_decision(ticket_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIResponse.ok(
         data=explicacion_de_decision_de_ia(db, current_user, ticket_id))
 
 
-@router.get("/tickets/{ticket_id}/merges", summary="Ver merges de un ticket")
+@router.get("/tickets/{ticket_id}/merges", response_model=APIListResponse[dict], summary="Ver merges de un ticket")
 def get_merges(ticket_id: str, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return APIListResponse.ok(items=list_ticket_merges_payload(db, ticket_id))
 

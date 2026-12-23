@@ -31,6 +31,8 @@ from typing import Iterator, Optional
 from sqlalchemy import create_engine, event
 
 from app.core.config import settings
+from app.core.consultas_por_peticion import registrar_motor
+from app.db import tiempos_limite
 
 logger = logging.getLogger("contecflow.lectura")
 
@@ -61,6 +63,8 @@ def configurada() -> bool:
 
 def crear_motor(url: str, *, nombre: str, pool_size: int, max_overflow: int, pool_timeout: int):
     """Motor hacia una réplica: pool propio y limitado, tiempo de conexión corto y su `application_name`."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.session import _nombre_de_conexion
     if url.startswith("sqlite"):
         motor = create_engine(url, connect_args={"check_same_thread": False})
 
@@ -70,11 +74,10 @@ def crear_motor(url: str, *, nombre: str, pool_size: int, max_overflow: int, poo
             cur.execute("PRAGMA query_only = ON")
             cur.close()
     else:
-        from app.db.session import _nombre_de_conexion
         connect_args = {**_nombre_de_conexion(nombre), "connect_timeout": int(settings.DATABASE_READ_CONNECT_TIMEOUT_S)}
         motor = create_engine(url, pool_size=pool_size, max_overflow=max_overflow, pool_timeout=pool_timeout,
                               pool_pre_ping=True, pool_recycle=settings.DB_POOL_RECYCLE, connect_args=connect_args)
-    from app.core.consultas_por_peticion import registrar_motor
+        tiempos_limite.instalar(motor)   # PENDIENTE 100: los mismos tiempos límite que la principal
     registrar_motor(motor)   # las consultas de la réplica cuentan en la línea de la petición
     return motor
 
@@ -112,7 +115,7 @@ def _comprobar(motor) -> tuple[bool, str]:
         with motor.connect() as conexion:
             retraso = retraso_s(conexion)
             conexion.rollback()
-    except Exception as exc:  # noqa: BLE001 — no responde: se lee de la principal
+    except Exception as exc:  # no responde: se lee de la principal
         logger.debug("réplica de lectura: la comprobación falló", exc_info=True)  # el motivo lo registra quien llama
         return False, f"no responde ({type(exc).__name__}: {str(exc).splitlines()[0][:160] if str(exc) else ''})"
     maximo = float(settings.DATABASE_READ_MAX_LAG_S)
@@ -152,8 +155,9 @@ def olvidar_estado() -> None:
 
 
 def _clase_de_sesion():
-    from app.db.session import TenantSession
 
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.db.session import TenantSession
     class SesionDeLectura(TenantSession):
         """`TenantSession` de solo lectura contra la réplica (RLS y filtro de empresa como la de la petición)."""
 
@@ -206,7 +210,7 @@ def sesion_de_lectura(db, motivo: str) -> Iterator:
     lectura.info["solo_lectura"] = motivo
     try:
         lectura.connection()   # coge la conexión ya: si la réplica cae o su pool está lleno, a la principal
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         lectura.close()
         marcar_caida(motor, motivo, exc)
         lectura = None

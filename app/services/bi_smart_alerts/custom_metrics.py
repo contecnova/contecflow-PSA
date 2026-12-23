@@ -10,6 +10,7 @@ from app.models.user import User
 
 from .constants import CUSTOM_METRICS_KEY, SUPPORTED_METRICS
 from .persistence import _get_json, _iso_now, _set_json
+from app.services.bi_smart_alerts.catalogo import normalizar
 
 
 def list_custom_metrics(db: Session, *, organization_id: Optional[str]) -> list[dict[str, Any]]:
@@ -21,7 +22,6 @@ def _datos_validados(payload: dict[str, Any]) -> dict[str, Any]:
     label = str(payload.get("label", "")).strip()
     if not label:
         raise ValueError("label_required")
-    from app.services.bi_smart_alerts.catalogo import normalizar
     operand_a = normalizar(payload.get("operand_a", ""))
     if operand_a not in SUPPORTED_METRICS:
         raise ValueError("invalid_operand_a")
@@ -70,6 +70,7 @@ def create_custom_metric(
 def update_custom_metric(db: Session, *, organization_id: Optional[str], key: str, payload: dict[str, Any],
                          current_user: User) -> Optional[dict[str, Any]]:
     """Corrige una métrica propia sin cambiar su clave: las reglas que la vigilan siguen valiendo."""
+    # import tardío: los tests sustituyen `audit_log`
     from app.services.audit import audit_log
     customs = list_custom_metrics(db, organization_id=organization_id)
     fila = next((c for c in customs if c.get("key") == key), None)

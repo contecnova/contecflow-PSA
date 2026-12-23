@@ -13,12 +13,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from app.services.demanda.definicion import CON_JUSTIFICACION
+from app.core.config import settings
 
 
 def controles(db, org, _control) -> list:
     from app.models.demanda import DemandRequest, DemandTransition
     from app.services.demanda.motor import ABIERTOS, cadenas_rotas, estado_del_plazo
-    desde = datetime.now(timezone.utc) - timedelta(days=90)
+    desde = datetime.now(timezone.utc) - timedelta(days=settings.DEMANDA_VENTANA_DIAS)
     bypass = db.query(DemandTransition).filter(DemandTransition.organization_id == org,
                                                DemandTransition.is_bypass.is_(True),
                                                DemandTransition.created_at >= desde).all()

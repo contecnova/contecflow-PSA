@@ -39,6 +39,11 @@ from app.services.service_desk import canal_slack, canal_whatsapp, conversacione
 # 24-11-2026: chat en vivo completo (docs/portal/CHAT_DEL_PORTAL.md §10).
 from app.services.service_desk import chat_en_vivo as _vivo
 from app.core.topes_de_texto import largo_de_columna
+import json
+from app.db.session import publicar_empresa
+from app.services.webhooks_entrantes import procesar_de_proveedor
+from fastapi.responses import Response
+from urllib.parse import quote
 
 router = APIRouter(prefix="/channels", tags=["Service Desk - Canales"])
 
@@ -96,6 +101,7 @@ async def slack_interactions(request: Request, db: Session = Depends(sesion_de_s
 async def slack_events(request: Request, db: Session = Depends(sesion_de_sistema("slack: firma del workspace"))):
     """`url_verification` contesta el `challenge`; `event_callback` se verifica y se
     procesa fuera de la peticion (Slack reintenta si no hay 200 en 3 s)."""
+    # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar
     cuerpo = await request.body()
     payload, org = await run_db(canal_slack.leer_evento, db, cuerpo,
@@ -104,10 +110,11 @@ async def slack_events(request: Request, db: Session = Depends(sesion_de_sistema
     if payload.get("type") == "url_verification":
         return PlainTextResponse(str(payload.get("challenge") or "")[:200])
     if payload.get("type") == "event_callback":
-        db.info["organization_id"], db.info["is_superadmin"] = org, False
+        # PENDIENTE 106 (22-12-2026): `publicar_empresa` en vez de tocar `info` a mano: el mismo filtro y RLS, y
+        # además corta si la empresa del workspace está desactivada.
+        await run_db(publicar_empresa, db, org)
         # D-17: anotada en el sitio común de webhooks entrantes; un reintento de Slack con el mismo
         # `event_id` ya encolado no se encola otra vez.
-        from app.services.webhooks_entrantes import procesar_de_proveedor
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="slack", organization_id=org, evento=(payload.get("event") or {}).get("type"),
             id_externo=payload.get("event_id"), cuerpo=cuerpo, cabeceras=request.headers,
@@ -132,7 +139,6 @@ def whatsapp_verify(
 
 @router.post("/whatsapp/webhook", include_in_schema=False, summary="Mensajes de WhatsApp (Meta Cloud API)")
 async def whatsapp_webhook(request: Request, db: Session = Depends(sesion_de_sistema("whatsapp: firma de Meta"))):
-    import json
     cuerpo = await request.body()
     try:
         payload = json.loads(cuerpo or b"{}")
@@ -178,8 +184,6 @@ def livechat_agent(conv_id: str, db: Session = Depends(get_db), client=Depends(g
 
 def _fichero(datos: bytes, mime: str, nombre: str):
     """Siempre como descarga, con el tipo real, `nosniff` y sin cache (como el chat del portal)."""
-    from urllib.parse import quote
-    from fastapi.responses import Response
     return Response(content=datos, media_type=mime, headers={
         "Content-Disposition": "attachment; filename*=UTF-8''" + quote(nombre or "archivo"),
         "X-Content-Type-Options": "nosniff",
@@ -418,7 +422,9 @@ def operator_call_recording(conv_id: str, call_id: str, db: Session = Depends(ge
 
 @router.get("/status", summary="Qué canales tiene configurados la empresa (admin)")
 def channels_status(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.administrar"))):
+    # import tardío: los tests sustituyen `get_credential`
     from app.services.integration_credentials_service import get_credential
+    # import tardío: los tests sustituyen `secreto_de_firma_de_slack`
     from app.services.integrations import secreto_de_firma_de_slack
     org = current_user.organization_id
     whatsapp = bool(get_credential(db, "whatsapp", "phone_number_id", org)) and bool(

@@ -26,6 +26,8 @@ from sqlalchemy.orm import Session
 
 from app.models.enterprise import AuditLog
 from app.services import historiales as H
+from app.models.service_desk import Ticket
+from app.services.textos_guardados import idioma_del_lector, pintar
 
 #: Recurso de los eventos del ticket (el mismo que `ticket_events.RECURSO_EVENTO`; aquí sin importar el
 #: módulo, que registra escuchadores de la sesión).
@@ -57,7 +59,6 @@ def _organizacion(db: Session, ticket) -> Optional[str]:
     if ticket is None:
         return None
     if isinstance(ticket, str):
-        from app.models.service_desk import Ticket
         with db.no_autoflush:
             fila = db.get(Ticket, ticket)
         return getattr(fila, "organization_id", None) or (getattr(db, "info", None) or {}).get("organization_id")
@@ -226,7 +227,6 @@ def lineas_del_sla(db: Session, ticket_id: str, organization_id: Optional[str] =
 
 def linea_del_sla(db: Session, ticket_id: str) -> list[dict]:
     """`GET /sd/tickets/{id}/sla/events`, con la forma de siempre."""
-    from app.services.textos_guardados import idioma_del_lector, pintar
     idioma = idioma_del_lector(db)
     return [{
         "id": e.id,

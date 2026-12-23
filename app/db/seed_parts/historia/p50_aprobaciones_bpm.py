@@ -26,6 +26,8 @@ from datetime import date, timedelta
 from sqlalchemy import select, update
 
 from app.db.seed_parts.historia._util_b import Lote, M, Recuento, js, plantilla, usuario_admin, utc
+import json
+from datetime import datetime, timezone
 
 ORDEN = 50
 
@@ -206,7 +208,6 @@ def _aprobador(quien: str, grupos: dict) -> dict:
 
 
 def _instante(base, horas: int):
-    from datetime import datetime, timezone
     if not isinstance(base, datetime):
         base = datetime.combine(base, datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=9)
     return base + timedelta(hours=horas * 13)
@@ -360,7 +361,10 @@ class _Bpmn:
         self.db, self.ctx, self.lote, self.b, self.rng = db, ctx, lote, b, ctx.rng
 
     def sembrar(self) -> None:
-        from app.services.bpmn_process_service import PROCESS_CATALOGUE, _elementos_bpmn, seed_catalogue
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+        from app.services.bpmn_process_service import PROCESS_CATALOGUE
+        from app.services.bpmn_process_service import _elementos_bpmn  # import tardío: ídem
+        from app.services.bpmn_process_service import seed_catalogue  # import tardío: ídem
         seed_catalogue(self.db, organization_id=self.ctx.org_id)
         P = M("bpmn_processes")
         procesos = dict(self.db.execute(select(P.key, P.id).where(P.organization_id == self.ctx.org_id)).all())
@@ -414,7 +418,9 @@ class _Demanda:
         self.db, self.ctx, self.lote, self.b, self.rng = db, ctx, lote, b, ctx.rng
 
     def sembrar(self) -> None:
-        from app.services.demanda.biblioteca import PLANTILLAS, instalar
+        # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+        from app.services.demanda.biblioteca import PLANTILLAS
+        from app.services.demanda.biblioteca import instalar  # import tardío: ídem
         admin = usuario_admin(self.db, self.ctx)
         if admin is None:
             return
@@ -470,7 +476,6 @@ class _Demanda:
 
 
 def _json(texto):
-    import json
     try:
         return json.loads(texto) if texto else {}
     except ValueError:

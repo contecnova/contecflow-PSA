@@ -38,7 +38,9 @@ from app.services.textos_de_salida import texto_para
 
 
 def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _cambio(db: Session, change_id: str) -> ITSMChangeRequest:
@@ -55,9 +57,9 @@ def miembros_del_cab(db: Session, change: ITSMChangeRequest) -> list[str]:
         return []
     q = db.query(AgentGroupMember.user_id).filter(AgentGroupMember.group_id == grupo)
     if getattr(change.change_type, "value", change.change_type) == ChangeType.emergency.value:
-        q = q.filter(AgentGroupMember.is_lead == True)  # noqa: E712
+        q = q.filter(AgentGroupMember.is_lead == True)
     ids = [r[0] for r in q.all()]
-    activos = {r[0] for r in db.query(User.id).filter(User.id.in_(ids), User.is_active == True).all()}  # noqa: E712
+    activos = {r[0] for r in db.query(User.id).filter(User.id.in_(ids), User.is_active == True).all()}
     return [i for i in ids if i in activos]
 
 
@@ -111,6 +113,7 @@ def start_cab_workflow(
     quorum: Optional[int] = None,
 ) -> dict:
     """Pone el cambio en revision del CAB y pide el voto a cada miembro."""
+    # import tardío: los tests sustituyen `notify_user`
     from app.services.notifications import notify_user
 
     change = _cambio(db, change_id)
@@ -199,7 +202,7 @@ def cast_cab_vote(db: Session, *, change_id: str, voter: User, approve: bool, no
 
 def assign_executor(db: Session, *, change_id: str, executor_user_id: str, manager: User) -> dict:
     change = _cambio(db, change_id)
-    if not db.query(User.id).filter(User.id == executor_user_id, User.is_active == True).first():  # noqa: E712
+    if not db.query(User.id).filter(User.id == executor_user_id, User.is_active == True).first():
         raise ValueError("executor_not_found")
     change.implementer_id = executor_user_id
     db.flush()

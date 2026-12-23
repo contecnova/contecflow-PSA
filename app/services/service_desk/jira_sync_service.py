@@ -38,7 +38,11 @@ logger = logging.getLogger(__name__)
 
 # ── Mapas y cliente: los de `jira_service` ────────────────────────────────────
 
-from app.services import jira_service as _jira  # noqa: E402
+from app.services import jira_service as _jira
+import json as _json
+from app.core.asignacion import es_asignable
+from app.services.service_desk.ticket_update_service import cambiar_prioridad
+from app.services.settings_service import outbound_http_timeout
 
 _DEFAULT_PRIORITY_MAP = _jira.TICKET_A_JIRA_PRIORIDAD
 _DEFAULT_STATUS_MAP = _jira.TICKET_A_JIRA_ESTADO
@@ -48,7 +52,6 @@ jira_token_en_claro = _jira.token_en_claro
 
 def _jira_client(config: JiraConfig, db=None) -> httpx.Client:
     """El cliente de `jira_service` con las credenciales de la configuracion."""
-    from app.services.settings_service import outbound_http_timeout
 
     return _jira.cliente_de_configuracion(config, timeout=outbound_http_timeout(db, default=15.0))
 
@@ -266,6 +269,7 @@ def apply_jira_update_to_ticket(
         if mapped and mapped != ticket.status.value:
             # Auditoria 2026-11-22 (servicios m-z, 4.3): por el flujo central
             # (historial, SLA, resolucion, encuesta y auditoria), no a mano.
+            # import tardío: los tests sustituyen `cambiar_estado_por_automatismo`
             from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
             cambiar_estado_por_automatismo(db, ticket, mapped, origen="jira",
                                            metadatos={"jira_issue_key": sync_map.jira_issue_key})
@@ -279,7 +283,6 @@ def apply_jira_update_to_ticket(
             reverse_map.update({v.lower(): k for k, v in custom.items()})
         mapped_p = reverse_map.get(jira_priority)
         if mapped_p and mapped_p != ticket.priority.value:
-            from app.services.service_desk.ticket_update_service import cambiar_prioridad
             cambiar_prioridad(db, ticket, TicketPriority(mapped_p))
             changed = True
 
@@ -386,9 +389,9 @@ def run_incremental_sync(db: Session, config_id: str) -> dict:
 #     filtro no actuara.
 
 
-from app.models.jira_integration import JiraConfig as _JiraConfig  # noqa: E402
-from app.models.jira_integration import JiraSyncLog as _JiraSyncLog  # noqa: E402
-from app.models.service_desk import Ticket as _Ticket  # noqa: E402
+from app.models.jira_integration import JiraConfig as _JiraConfig
+from app.models.jira_integration import JiraSyncLog as _JiraSyncLog
+from app.models.service_desk import Ticket as _Ticket
 
 
 def _org_de(user) -> "str | None":
@@ -440,7 +443,7 @@ def configuracion_activa_propia(db: Session, user, config_id: str) -> _JiraConfi
         .filter(
             _JiraConfig.id == config_id,
             _JiraConfig.organization_id == _org_de(user),
-            _JiraConfig.is_active == True,  # noqa: E712
+            _JiraConfig.is_active == True,
         )
         .first()
     )
@@ -484,6 +487,7 @@ def registro_de_sincronizacion(db: Session, config: _JiraConfig, *,
 
 def crear_configuracion(db: Session, user, datos: dict) -> _JiraConfig:
     """Guarda una configuracion de Jira nueva para la organizacion del usuario."""
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     datos = dict(datos)
@@ -520,9 +524,8 @@ def aplicar_cambios_de_configuracion(db: Session, config: _JiraConfig, cambios: 
     Tres campos no se asignan por nombre: el token va a la columna cifrada y los
     dos mapas se serializan. El resto es asignacion directa.
     """
-    import json as _json
 
-    from app.core.asignacion import es_asignable
+    # import tardío: los tests sustituyen `validate_outbound_url`
     from app.core.outbound_url import validate_outbound_url
 
     for clave, valor in cambios.items():
@@ -554,7 +557,6 @@ def procesar_webhook(db: Session, issue: dict, issue_key: str, org_id: Optional[
     clientes. Ahora solo los enlaces de configuraciones de `org_id`, la
     organizacion cuyo secreto autentico el webhook. Sin organizacion, nada.
     """
-    from app.models.jira_integration import JiraSyncDirection, JiraSyncMap
 
     if not org_id:
         return {"ok": True, "skipped": "no organization"}
@@ -574,7 +576,7 @@ def procesar_webhook(db: Session, issue: dict, issue_key: str, org_id: Optional[
             .filter(
                 _JiraConfig.id == enlace.config_id,
                 _JiraConfig.organization_id == org_id,
-                _JiraConfig.is_active == True,  # noqa: E712
+                _JiraConfig.is_active == True,
             )
             .first()
         )

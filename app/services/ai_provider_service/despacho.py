@@ -29,6 +29,7 @@ from app.services.ai_provider_service.gasto import (
     _org_de_la_llamada,
     _registrar_uso,
 )
+from app.services.textos_de_salida import IDIOMA_DE_RESPALDO, TEXTOS, texto
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -222,18 +223,15 @@ CLAVE_AVISO_SIN_PROVEEDOR = "ia.sin_proveedor"
 
 
 def aviso_sin_proveedor() -> str:
-    from app.services.textos_de_salida import texto
     return texto(CLAVE_AVISO_SIN_PROVEEDOR)
 
 
 def es_sin_proveedor(texto_ia) -> bool:
     """True si `texto_ia` es el aviso «sin proveedor» en cualquiera de sus idiomas."""
-    from app.services.textos_de_salida import TEXTOS
     return isinstance(texto_ia, str) and texto_ia in set(TEXTOS[CLAVE_AVISO_SIN_PROVEEDOR].values())
 
 
 def _aviso_de_respaldo() -> str:
-    from app.services.textos_de_salida import IDIOMA_DE_RESPALDO, TEXTOS
     return TEXTOS[CLAVE_AVISO_SIN_PROVEEDOR][IDIOMA_DE_RESPALDO]
 
 

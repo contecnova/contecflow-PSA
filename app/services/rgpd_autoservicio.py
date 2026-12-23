@@ -32,6 +32,17 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.cab import GDPRRequest, GDPRRequestStatus, GDPRRequestType
 from app.services.audit import audit_log
+from app.models.client_portal import ClientUser
+from app.services.cab_service.gdpr import (
+    _CON_COPIA,
+    _copia_caducada,
+    _leer_copia,
+    _plazo,
+    _tipo,
+    _ttl_de_copia,
+    create_gdpr_request,
+)
+from datetime import timedelta
 
 #: Derechos que la persona puede pedir sobre sí misma (RGPD arts. 15 a 18 y 20).
 TIPOS_PEDIBLES = ("access", "portability", "rectification", "erasure", "restriction")
@@ -68,17 +79,14 @@ def _propias(db: Session, sujeto):
 
 
 def _es_contacto_del_portal(sujeto) -> bool:
-    from app.models.client_portal import ClientUser
     return isinstance(sujeto, ClientUser)
 
 
 def _con_copia(req: GDPRRequest) -> bool:
-    from app.services.cab_service.gdpr import _CON_COPIA, _tipo
     return _tipo(req) in _CON_COPIA and req.status == GDPRRequestStatus.completed and bool(req.export_data)
 
 
 def _ficha(db: Session, req: GDPRRequest) -> dict:
-    from app.services.cab_service.gdpr import _copia_caducada
     return {
         "id": req.id,  # solo para pedir la copia; la pantalla no lo muestra
         "request_type": getattr(req.request_type, "value", req.request_type),
@@ -108,7 +116,6 @@ def pedir(db: Session, sujeto, tipo_pedido: str, notas: Optional[str]) -> dict:
     _exigir_sin_abierta(db, sujeto, tipo)
     if _es_contacto_del_portal(sujeto):
         return _pedir_como_contacto(db, sujeto, tipo, notas)
-    from app.services.cab_service.gdpr import create_gdpr_request
     payload = SimpleNamespace(request_type=tipo, subject_user_id=sujeto.id, subject_email=None, notes=notas)
     res = create_gdpr_request(payload, sujeto, db)
     _avisar_a_administradores(db, sujeto.organization_id, tipo)
@@ -116,9 +123,7 @@ def pedir(db: Session, sujeto, tipo_pedido: str, notas: Optional[str]) -> dict:
 
 
 def _pedir_como_contacto(db: Session, contacto, tipo: GDPRRequestType, notas: Optional[str]) -> dict:
-    from datetime import timedelta
     from app.core import timeutil
-    from app.services.cab_service.gdpr import _plazo
     org = contacto.organization_id
     plazo = timeutil.today() + timedelta(days=_plazo(db, org))
     req = GDPRRequest(organization_id=org, request_type=tipo, subject_user_id=None,
@@ -136,7 +141,6 @@ def _pedir_como_contacto(db: Session, contacto, tipo: GDPRRequestType, notas: Op
 
 def copia_propia(db: Session, solicitud_id: str, sujeto) -> dict:
     """La copia de una solicitud de acceso o portabilidad COMPLETADA del propio sujeto (auditada)."""
-    from app.services.cab_service.gdpr import _copia_caducada, _leer_copia, _tipo, _ttl_de_copia
     req = _propias(db, sujeto).filter(GDPRRequest.id == solicitud_id).first()
     if req is None:
         raise error(404, "no_encontrado", detail="Solicitud no encontrada", que="solicitud")

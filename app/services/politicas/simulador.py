@@ -20,6 +20,7 @@ from app.core.errores import ErrorDeDominio
 from app.services.politicas import catalogo, motor
 from app.services.politicas.servicio import _fecha, _org, detalle, validar
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 def _compilar_doc(doc: dict) -> dict:
@@ -52,7 +53,6 @@ def simular(db: Session, usuario, *, politica_id: Optional[str] = None, document
     doc = documento if documento is not None else detalle(db, politica_id)
     errores = validar(db, usuario, doc)
     if errores:
-        from app.services.textos_de_salida import texto
         raise ErrorDeDominio(422, {"message": texto("pol.validar.con_errores"), "errors": errores})
     dominio = catalogo.dominio(doc["dominio"])
     org = _org(usuario)

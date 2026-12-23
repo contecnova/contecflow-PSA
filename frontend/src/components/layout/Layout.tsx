@@ -23,7 +23,7 @@ import { useSwipeGesture } from '../../hooks/useSwipeGesture'
 import { useAppLang, EVENTO_IDIOMA_ELEGIDO } from '../../i18n/AppLangContext'
 import {
   Calendar, MessageSquare, Brain, Search, LogOut, ChevronRight, ChevronLeft, Menu, X,
-  Timer, CircleHelp, Keyboard, Plus, Inbox, Mic, SlidersHorizontal, RotateCcw, NotebookPen,
+  Timer, CircleHelp, Keyboard, Plus, Inbox, Mic, SlidersHorizontal, RotateCcw, NotebookPen, MoreHorizontal,
 } from 'lucide-react'
 import { CLOCK_TICK_MS, DROPDOWN_DELAY_MS, POLL_DEFAULT_MS, STALE_5_MIN_MS, STALE_LIVE_MS } from '../../constants/timings'
 import './Layout.css'
@@ -35,9 +35,13 @@ import {
 } from './menuLateral'
 import useMenuPersonal from '../../hooks/useMenuPersonal'
 import { aplicarMenu } from '../../permisos/menuPersonal'
+// PENDIENTE 144 (22-12-2026): «Lo esencial» del rol arriba, sus categorías y el resto en «Más».
+import { esRutaEsencial, primerNivel, rutaEnMas } from '../../permisos/menuPorRol'
+import { PUNTOS_DE_CORTE } from '../ui/puntosDeCorte'
 import { puedeAbrir } from '../../permisos/navegacion'
 import { paginaDeLaRuta } from '../../manual/indice'
 import { px } from '../../utils/estilos'
+import { registrarYNulo } from '../../utils/registrarFallo'
 // «Mi cuaderno» (migración 202): panel de notas rápidas; el editor se carga al abrirlo.
 const PanelRapido = lazy(() => import('../cuaderno/PanelRapido'))
 // PENDIENTE 72 (docs/auditoria/72_CHUNK_INDEX.md, propuesta B): los paneles solo se pintan al abrirse; fuera del JS
@@ -720,6 +724,12 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   const menuPersonal = useMenuPersonal()
   const [personalizando, setPersonalizando] = useState<boolean>(false)
   const gruposDelMenu = useMemo(() => aplicarMenu(navGroups, menuPersonal.efectivo), [navGroups, menuPersonal.efectivo])
+  // PENDIENTE 144: con «Todo» y la barra ancha, a primer nivel solo «Lo esencial» del rol, sus categorías y «Más».
+  const niveles = useMemo(() => primerNivel(gruposDelMenu, user?.role), [gruposDelMenu, user?.role])
+  const enEsencial = esRutaEsencial(location.pathname, niveles.esenciales)
+  const enMas = !enEsencial && rutaEnMas(location.pathname, niveles.mas)
+  const [masAbierto, setMasAbierto] = useState<boolean>(false)
+  useEffect(() => { if (enMas) setMasAbierto(true) }, [enMas])
   const panelDe = (id?: string): string | undefined => {
     const p = id ? PANEL_DE_CATEGORIA[id] : undefined
     return p && canOpen(p) && puedeAbrir(p, puede) ? p : undefined
@@ -727,7 +737,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
     const abrir = () => {
       setPersonalizando(true); setCollapsed(false)
-      if (window.innerWidth <= 1024) setMobileOpen(true)
+      if (window.innerWidth <= PUNTOS_DE_CORTE.portatil) setMobileOpen(true)
     }
     window.addEventListener(EVENTO_PERSONALIZAR_MENU, abrir)
     return () => window.removeEventListener(EVENTO_PERSONALIZAR_MENU, abrir)
@@ -774,7 +784,8 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   const { data: activeTimer } = useQuery<ActiveTimer | null>({
     queryKey: ['timer-current'],
     enabled: marcoAbierto,
-    queryFn: () => imputationsApi.timerCurrent().then(r => r.data as unknown as ActiveTimer | null).catch(() => null),
+    // Accesorio: sin cronómetro legible la barra no lo pinta; el fallo queda en la consola (una vez: se sondea).
+    queryFn: () => imputationsApi.timerCurrent().then(r => r.data as unknown as ActiveTimer | null).catch(registrarYNulo('barra: cronómetro', { unaVez: true })),
     refetchInterval: cronometroEnVivo ? false : POLL_DEFAULT_MS,
     retry: false,
     staleTime: STALE_LIVE_MS,
@@ -798,7 +809,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   }, [activeTimer])
   const [isOverlayNav, setIsOverlayNav] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
-    return window.innerWidth <= 1024
+    return window.innerWidth <= PUNTOS_DE_CORTE.portatil
   })
 
   useEffect(() => {
@@ -811,9 +822,9 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
     const handleResize = () => {
       const width = window.innerWidth
-      setCollapsed(width < 1280)
-      setIsOverlayNav(width <= 1024)
-      if (width > 1024) setMobileOpen(false)
+      setCollapsed(width < PUNTOS_DE_CORTE.escritorio)
+      setIsOverlayNav(width <= PUNTOS_DE_CORTE.portatil)
+      if (width > PUNTOS_DE_CORTE.portatil) setMobileOpen(false)
     }
     handleResize()
     window.addEventListener('resize', handleResize)
@@ -959,18 +970,52 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
               </div>
             )}
 
-            {gruposDelMenu.map(group => {
-              const visible = group.items.some(i => !i.divider)
-              if (!visible) return null
-              if (workspace !== 'all' && !WORKSPACE_GROUPS[workspace]?.includes(group.id || '')) return null
-              return (
+            {(() => {
+              const pintarGrupo = (group: NavGroupConfig) => (
                 <NavGroup key={group.id} group={group} collapsed={collapsed} panel={panelDe(group.id)}
                   alertCount={alertCount} approvalCount={approvalCount} t={t}
                   open={openGroup === group.id}
                   onToggle={() => setOpenGroup(g => (g === group.id ? null : (group.id ?? null)))}
-                  onActive={() => setOpenGroup(group.id ?? null)} />
+                  // PENDIENTE 144: una pantalla de «Lo esencial» no despliega además su categoría.
+                  onActive={() => { if (!enEsencial || workspace !== 'all' || collapsed) setOpenGroup(group.id ?? null) }} />
               )
-            })}
+              // Barra plegada (iconos) o un espacio de trabajo concreto: todas sus categorías, como antes.
+              if (collapsed || workspace !== 'all') {
+                return gruposDelMenu
+                  .filter(g => g.items.some(i => !i.divider))
+                  .filter(g => workspace === 'all' || WORKSPACE_GROUPS[workspace]?.includes(g.id || ''))
+                  .map(pintarGrupo)
+              }
+              return (
+                <>
+                  {niveles.esenciales.length > 0 && (
+                    <div className="nav-esencial" role="group" aria-label={t('menu_personal.esencial')}>
+                      <div className="layo-lema-aplicacion nav-esencial__titulo">{t('menu_personal.esencial')}</div>
+                      <div className="layo-lista-elementos">
+                        {niveles.esenciales.map(item => (
+                          <NavItem key={item.to} item={item} collapsed={false} alertCount={alertCount} approvalCount={approvalCount} t={t} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {niveles.principales.map(pintarGrupo)}
+                  {niveles.mas.length > 0 && (
+                    <div className="layo-elemento-con-margen">
+                      <IconButton ariaLabel={t('menu_personal.mas_ayuda', { n: niveles.mas.length })}
+                        title={t('menu_personal.mas_ayuda', { n: niveles.mas.length })}
+                        className={`layo-boton-grupo ${enMas ? 'layout-icono-activo' : 'layout-icono-apagado'}`}
+                        onClick={() => setMasAbierto(a => !a)} aria-expanded={masAbierto} aria-controls="nav-mas">
+                        <span className="layo-icono-grupo"><MoreHorizontal size={12} /></span>
+                        <span className="u-flex1">{t('menu_personal.mas')}</span>
+                        {!masAbierto && <span className="layo-contador">{niveles.mas.length}</span>}
+                        <ChevronRight size={12} className={`layout-chevron-grupo ${masAbierto ? 'layout-chevron-abierto' : 'layout-chevron-cerrado'}`} />
+                      </IconButton>
+                      {masAbierto && <div id="nav-mas" className="nav-mas">{niveles.mas.map(pintarGrupo)}</div>}
+                    </div>
+                  )}
+                </>
+              )
+            })()}
             </>
           )}
         </nav>

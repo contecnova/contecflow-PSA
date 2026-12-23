@@ -3,25 +3,31 @@
 D-04 (30-11-2026): ya no siembra `sla_schedules` (retirada; los calendarios SLA son
 `sla_calendars`, con su propia semilla)."""
 from app.core.config import settings
+import bcrypt as _bcrypt
+import calendar
+import json
+from app.db.base import Base as _Base
+from app.db.seed_parts._sesion import sesion_de_siembra
+from app.models.bookings import (
+    ApiKey,
+    BookingType,
+    DependencyType,
+    ExchangeRate,
+    RecurringFrequency,
+    RecurringInvoice,
+    ResourceBooking,
+    TaskDependency,
+)
+from app.models.project import Project
+from app.models.task import Task
+from app.models.user import User
+from datetime import date, timedelta
 
 def seed_v13():
     """Seed v13 demo data: task dependencies, bookings, exchange rates, SLA schedules, API keys."""
-    import json
-    from datetime import date, timedelta
-    from app.models.user import User
-    from app.models.project import Project
-    from app.models.task import Task
-    from app.models.bookings import (
-        TaskDependency, DependencyType,
-        ResourceBooking, BookingType,
-        ExchangeRate,
-        ApiKey, RecurringInvoice, RecurringFrequency,
-    )
 
-    from app.db.base import Base as _Base
     from app.db.session import engine as _eng
     _Base.metadata.create_all(bind=_eng)
-    from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
     print("  Seeding v13 modules...")
 
@@ -82,7 +88,6 @@ def seed_v13():
 
     # ── API Key demo ───────────────────────────────────────────────────────────
     if admin:
-        import bcrypt as _bcrypt
         raw_key = settings.SEED_API_KEY_DEMO
         hashed = _bcrypt.hashpw(raw_key.encode(), _bcrypt.gensalt()).decode()
         db.add(ApiKey(
@@ -99,7 +104,6 @@ def seed_v13():
 
     # ── Recurring Invoice demo ─────────────────────────────────────────────────
     if project and admin:
-        import calendar
         last_day = calendar.monthrange(today.year, today.month)[1] # noqa: F841
         next_month_1 = date(today.year if today.month < 12 else today.year+1,
                            today.month % 12 + 1, 1)

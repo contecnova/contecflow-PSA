@@ -20,6 +20,11 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.proveedores.tipos import NO_ACTIVOS, modos
+from app.core.codigos_de_error import ErrorConCodigo
+from app.models.enterprise import Subcontractor, SubcontractorWorker
+from app.models.proveedores import SupplierWorkPackage
+from app.models.task import Task
+from sqlalchemy import event, inspect as _inspect
 
 
 def _rechazo(codigo: str, **params):
@@ -28,8 +33,6 @@ def _rechazo(codigo: str, **params):
 
 def validar_proveedor_asignable(session, supplier_id: str, project_id: Optional[str] = None,
                                 work_package_id: Optional[str] = None) -> None:
-    from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierWorkPackage
     sub = session.get(Subcontractor, supplier_id)
     if sub is None:
         raise error(404, "no_encontrado", detail="Proveedor no encontrado", que="proveedor")
@@ -48,7 +51,6 @@ def validar_proveedor_asignable(session, supplier_id: str, project_id: Optional[
 
 def validar_persona_asignable(session, user_id: str) -> None:
     """La persona externa de un proveedor suspendido/de baja (o ella de baja) no recibe trabajo."""
-    from app.models.enterprise import Subcontractor, SubcontractorWorker
     w = session.query(SubcontractorWorker).filter(SubcontractorWorker.user_id == user_id).first()
     if w is None:
         return
@@ -58,14 +60,12 @@ def validar_persona_asignable(session, user_id: str) -> None:
 
 
 def _cambia(obj, atributo: str, nueva: bool) -> bool:
-    from sqlalchemy import inspect as _inspect
     if nueva:
         return getattr(obj, atributo, None) is not None
     return _inspect(obj).attrs[atributo].history.has_changes()
 
 
 def validar_tareas_antes_de_guardar(session, flush_context=None, instances=None) -> None:
-    from app.models.task import Task
     candidatos = [o for o in list(session.new) + list(session.dirty) if isinstance(o, Task)]
     if not candidatos:
         return
@@ -88,7 +88,6 @@ def validar_tareas_antes_de_guardar(session, flush_context=None, instances=None)
 
 def participa_en_desarrollo(db, user_id: str) -> bool:
     """¿Puede esta persona entrar en formacion y evaluaciones internas?"""
-    from app.models.enterprise import Subcontractor, SubcontractorWorker
     w = db.query(SubcontractorWorker).filter(SubcontractorWorker.user_id == user_id).first()
     if w is None:
         return True
@@ -102,13 +101,12 @@ def exigir_desarrollo_permitido(db, user_id: Optional[str], como_valor: bool = F
     if not user_id or participa_en_desarrollo(db, user_id):
         return
     if como_valor:
-        from app.core.codigos_de_error import ErrorConCodigo
         raise ErrorConCodigo("externo_sin_desarrollo_interno")
     raise _rechazo("externo_sin_desarrollo_interno")
 
 
 def _registrar() -> None:
-    from sqlalchemy import event
+    # import tardío: los tests sustituyen `Session`
     from sqlalchemy.orm import Session as _Session
     if not event.contains(_Session, "before_flush", validar_tareas_antes_de_guardar):
         event.listen(_Session, "before_flush", validar_tareas_antes_de_guardar)

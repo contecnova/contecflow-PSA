@@ -15,6 +15,11 @@ from app.services.sla_service import next_ci_number as _next_ci_number
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.models.cmdb_zonas import ZonaDeSeguridad
+from app.models.service_desk import CIClass, Ticket
+from app.services.service_desk.historial_del_ci import anotar, entradas, serializar
+from app.services.service_desk.scoping import scope_ticket_query
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +135,6 @@ def _clase_propia(db: Session, payload: CIIn, org_id) -> None:
     if not payload.ci_class:
         payload.ci_class = None
         return
-    from app.models.service_desk import CIClass
     clase = db.query(CIClass).filter(CIClass.organization_id == org_id, CIClass.key == payload.ci_class,
                                      CIClass.is_active.is_(True)).first()
     if clase is None:
@@ -174,7 +178,6 @@ def _historial(db: Session, ci: ConfigurationItem, user: Optional[User], accion:
 
     Los argumentos fijos van solo por posición: los datos del texto (`**params`) pueden llamarse
     igual (`campo=...` en «historial.ci_campo»)."""
-    from app.services.service_desk.historial_del_ci import anotar
     anotar(db, ci, accion, campo, None if antes is None else _valor(antes),
            None if despues is None else _valor(despues), actor_id=user.id if user else None,
            clave=clave, params=params)
@@ -199,9 +202,6 @@ def delete_ci(db: Session, ci: ConfigurationItem, current_user: User) -> None:
 
 def ci_detail_payload(db: Session, current_user: User, ci_id: str) -> dict:
     """La ficha del CI: lo de la lista, su zona y sus últimos tickets, solo los que esta persona puede ver."""
-    from app.models.cmdb_zonas import ZonaDeSeguridad
-    from app.models.service_desk import Ticket
-    from app.services.service_desk.scoping import scope_ticket_query
     ci = get_scoped_ci_or_404(db, current_user, ci_id)
     zona = db.get(ZonaDeSeguridad, ci.zona_id) if ci.zona_id else None
     tickets = scope_ticket_query(db.query(Ticket), db, current_user).filter(
@@ -215,7 +215,6 @@ def ci_detail_payload(db: Session, current_user: User, ci_id: str) -> dict:
 
 def ci_changelog(db: Session, ci: ConfigurationItem, limit: int = 100) -> list[dict]:
     """Migracion 256: leido de la auditoria comun encadenada, con la forma de siempre."""
-    from app.services.service_desk.historial_del_ci import entradas, serializar
     return serializar(db, entradas(db, ci.id, limite=limit, organization_id=ci.organization_id))
 
 
@@ -277,7 +276,6 @@ def get_ci_deprecation_impact_payload(
     )
 
     # 30-11-2026: recomendaciones del catálogo (`cmdb.retirar.*`) en el idioma de la petición.
-    from app.services.textos_de_salida import texto
     recommendations = [texto("cmdb.retirar.reemplazo"), texto("cmdb.retirar.ventana")]
     if assets_by_status.get("in_use", 0) > 0:
         recommendations.append(texto("cmdb.retirar.comunicar"))

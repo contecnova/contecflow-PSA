@@ -28,6 +28,7 @@ def list_active_sessions(
     current_jti = _current_refresh_jti(request)
     now = datetime.now(timezone.utc)
     sessions = _svc.get_active_user_sessions(db, current_user.id, now)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     _idioma = idioma_de_salida(db, user_id=current_user.id)
     items = [

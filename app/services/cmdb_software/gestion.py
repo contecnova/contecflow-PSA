@@ -42,6 +42,19 @@ from app.models.service_desk.cmdb import ConfigurationItem
 from app.services.audit import audit_log
 from app.services.cmdb_software import ajustes
 from app.services.cmdb_software.correlacion import ABIERTOS, ORDEN_SEV, VIVOS
+from app.core.umbrales import tono_de
+from app.models.billing_reports import ApprovalRequest
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
+from app.models.service_desk.tickets import Ticket
+from app.models.user import User
+from app.schemas import TaskCreate
+from app.schemas.service_desk import ProblemIn, TicketCreateIn
+from app.services.service_desk.change_service import create_change_record
+from app.services.service_desk.comment_service import add_internal_comment
+from app.services.service_desk.problem_service import create_problem_record
+from app.services.service_desk.ticket_creation_service import build_internal_ticket
+from app.services.task_service import create_task_record
+from app.services.textos_de_salida import texto as _tx
 
 TRANSICIONES = {
     "open": ("triaged", "in_progress", "mitigated", "false_positive"),
@@ -57,7 +70,9 @@ PRIORIDAD_TICKET = {"critical": "p1_critical", "high": "p2_high", "medium": "p3_
 
 
 def ahora() -> datetime:
-    return datetime.now(timezone.utc)
+    # import tardío: los tests sustituyen `utcnow_aware`
+    from app.core.timeutil import utcnow_aware  # PENDIENTE 146: un único reloj
+    return utcnow_aware()
 
 
 def _q(db, modelo, org):
@@ -82,7 +97,6 @@ def _dias_restantes(f: VulnerabilityFinding) -> Optional[float]:
 def serializar(db: Session, f: VulnerabilityFinding, v: Optional[Vulnerability] = None,
                p: Optional[SoftwareProduct] = None, i: Optional[SoftwareInstance] = None,
                host: Optional[ConfigurationItem] = None, padre: Optional[tuple] = None, org=None) -> dict:
-    from app.core.umbrales import tono_de
     v = v or db.get(Vulnerability, f.vulnerability_id)
     p = p or db.get(SoftwareProduct, f.product_id)
     if i is None and f.instance_id:
@@ -98,7 +112,7 @@ def serializar(db: Session, f: VulnerabilityFinding, v: Optional[Vulnerability] 
     if restantes is not None:
         try:
             tono = tono_de("vencimiento", restantes, db=db, org_id=org or f.organization_id)
-        except Exception:  # noqa: BLE001 - el semáforo es informativo
+        except Exception:  # el semáforo es informativo
             logging.getLogger(__name__).debug("serializar: excepcion ignorada", exc_info=True)
             tono = "danger" if restantes < 0 else None
     return {
@@ -223,6 +237,7 @@ def listar(db: Session, org, estado: Optional[str] = None, severidad: Optional[s
 
 
 def detalle(db: Session, org, f: VulnerabilityFinding) -> dict:
+    # import tardío: ciclo con app.services.cmdb_software.analisis
     from app.services.cmdb_software.analisis import impacto
     datos = serializar(db, f, org=org)
     v = db.get(Vulnerability, f.vulnerability_id)
@@ -264,8 +279,8 @@ def cambiar(db: Session, org, f: VulnerabilityFinding, datos: dict, usuario) -> 
 # ── Remediación ──────────────────────────────────────────────────────────────
 
 def _contexto_texto(db, f: VulnerabilityFinding) -> tuple[str, str, list[str]]:
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     datos = serializar(db, f)
     _id = idioma_de_salida(db, org_id=getattr(f, "organization_id", None))
     titulo = _tx("sw_remediacion.titulo", _id, vuln=datos['vuln_id'], producto=datos['product_name'],
@@ -295,8 +310,6 @@ def _contexto_texto(db, f: VulnerabilityFinding) -> tuple[str, str, list[str]]:
 
 def _remediar_con_ticket(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
                          descripcion: str, cis: list[str], prioridad: str) -> str:
-    from app.schemas.service_desk import TicketCreateIn
-    from app.services.service_desk.ticket_creation_service import build_internal_ticket
     t = build_internal_ticket(db, TicketCreateIn(title=titulo, description=descripcion, ticket_type="incident",
                                                  priority=prioridad, ci_id=cis[0] if cis else None,
                                                  tags="vulnerabilidad"), usuario.id)
@@ -306,8 +319,6 @@ def _remediar_con_ticket(db: Session, f: VulnerabilityFinding, usuario, datos: d
 
 def _remediar_con_problema(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
                            descripcion: str, cis: list[str], prioridad: str) -> str:
-    from app.schemas.service_desk import ProblemIn
-    from app.services.service_desk.problem_service import create_problem_record
     p = create_problem_record(db, usuario, ProblemIn(title=titulo, description=descripcion, priority=prioridad,
                                                      ci_id=cis[0] if cis else None,
                                                      owner_user_id=f.assignee_user_id))
@@ -318,9 +329,8 @@ def _remediar_con_problema(db: Session, f: VulnerabilityFinding, usuario, datos:
 
 def _remediar_con_cambio(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
                          descripcion: str, cis: list[str], prioridad: str) -> str:
-    from app.services.service_desk.change_service import create_change_record
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     _id = idioma_de_salida(db, org_id=getattr(f, "organization_id", None))
     fixed = f.fixed_version or _tx("sw_remediacion.version_corregida", _id)
     c = create_change_record(db, usuario, {
@@ -335,7 +345,7 @@ def _remediar_con_cambio(db: Session, f: VulnerabilityFinding, usuario, datos: d
         from app.services.service_desk.change_impact_service.cab import score_and_persist
         with db.begin_nested():
             score_and_persist(db, c.id)
-    except Exception:  # noqa: BLE001 - el cambio queda creado aunque no se puntúe ahora
+    except Exception:  # el cambio queda creado aunque no se puntúe ahora
         logging.getLogger(__name__).debug("remediar: excepcion ignorada", exc_info=True)
     return c.id
 
@@ -353,8 +363,6 @@ def _proyecto_de_tarea(db: Session, f: VulnerabilityFinding, datos: dict) -> Opt
 
 def _remediar_con_tarea(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
                         descripcion: str, cis: list[str], prioridad: str) -> str:
-    from app.schemas import TaskCreate
-    from app.services.task_service import create_task_record
     proyecto = _proyecto_de_tarea(db, f, datos)
     if not proyecto:
         raise error(422, "sw_sin_proyecto")
@@ -432,18 +440,18 @@ def pedir_excepcion(db: Session, org, f: VulnerabilityFinding, datos: dict, usua
     # Baja (auditoría 22-11-2026): antes un `except Exception` lo tragaba todo
     # y `abrir` hacía `rollback` (la excepción recién creada se perdía o quedaba
     # sin aprobador). Ahora `propagar=True`: si falla, falla todo el alta.
+    # import tardío: ciclo con app.services.approval_engine.fuentes
     from app.services.approval_engine import fuentes
     v = db.get(Vulnerability, f.vulnerability_id)
     p = db.get(SoftwareProduct, f.product_id)
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     fuentes.abrir(db, "vuln_exception", e.id,
                   _tx("sw_remediacion.excepcion", idioma_de_salida(db, org_id=org),
                       vuln=v.vuln_id if v else '', producto=p.name if p else '',
                       version=f.affected_version or '', fecha=caduca.isoformat()), usuario.id,
                   contexto={"severity": f.severity, "kev": bool(v and v.kev), "days": (caduca - hoy).days},
                   propagar=True)
-    from app.models.billing_reports import ApprovalRequest
     req = db.query(ApprovalRequest).filter(ApprovalRequest.entity_type == "vuln_exception",
                                            ApprovalRequest.entity_id == e.id).first()
     if req is not None:
@@ -544,8 +552,8 @@ MAX_EN_EL_TICKET = 40
 def _texto_del_grupo(db: Session, org, producto: SoftwareProduct, version: Optional[str],
                      hallazgos: list[VulnerabilityFinding]) -> tuple[str, str]:
     """(título, descripción) del ticket que corrige todos los hallazgos de una versión de un producto."""
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _tx
     _id = idioma_de_salida(db, org_id=org)
 
     def lista(valores: list[str]) -> str:
@@ -578,8 +586,6 @@ def _texto_del_grupo(db: Session, org, producto: SoftwareProduct, version: Optio
 
 def _ticket_abierto_del_grupo(db: Session, org, producto_id: str, version: Optional[str], prioridad: str):
     """El ticket automático sin cerrar de esa versión que ya tiene al menos esa prioridad, o None."""
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
-    from app.models.service_desk.tickets import Ticket
     iguales_o_mas = sorted({p for p in PRIORIDAD_TICKET.values() if p <= prioridad})   # p1_… < p2_… < p3_…
     return (db.query(Ticket).join(VulnerabilityFinding, VulnerabilityFinding.ticket_id == Ticket.id)
             .filter(VulnerabilityFinding.organization_id == org, VulnerabilityFinding.product_id == producto_id,
@@ -593,9 +599,6 @@ def _ticket_abierto_del_grupo(db: Session, org, producto_id: str, version: Optio
 def _ticket_para_grupo(db: Session, org, producto: SoftwareProduct, version: Optional[str],
                        hallazgos: list[VulnerabilityFinding], dueno) -> bool:
     """Enlaza los hallazgos al ticket abierto de esa versión o abre uno. ``True`` si lo abre."""
-    from app.schemas.service_desk import TicketCreateIn
-    from app.services.service_desk.comment_service import add_internal_comment
-    from app.services.service_desk.ticket_creation_service import build_internal_ticket
     prioridad = min(PRIORIDAD_TICKET.get(f.severity, "p3_medium") for f in hallazgos)
     titulo, descripcion = _texto_del_grupo(db, org, producto, version, hallazgos)
     t = _ticket_abierto_del_grupo(db, org, producto.id, version, prioridad)
@@ -624,7 +627,6 @@ def tickets_automaticos(db: Session, org, ids_nuevos: list[str]) -> int:
     **Uno por versión de producto que hay que actualizar**, no uno por hallazgo (16-12-2026): la corrección es la
     misma para todas sus vulnerabilidades y para todos los sitios donde está. Con uno por hallazgo, una empresa con
     29 productos abrió 20 853 tickets en una noche (serían 90) y decenas de miles de avisos."""
-    from app.models.user import User
     minimo = ajustes.leer(db, org).get("auto_ticket_min_severity")
     if not minimo or not ids_nuevos:
         return 0
@@ -648,7 +650,7 @@ def tickets_automaticos(db: Session, org, ids_nuevos: list[str]) -> int:
         try:
             with db.begin_nested():
                 n += _ticket_para_grupo(db, org, producto, version, hallazgos, dueno)
-        except Exception:  # noqa: BLE001 - un ticket que no se puede abrir no para el resto
+        except Exception:  # un ticket que no se puede abrir no para el resto
             logging.getLogger(__name__).warning("tickets_automaticos: no se pudo abrir el de %s %s",
                                                 producto.name, version, exc_info=True)
     return n

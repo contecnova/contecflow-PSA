@@ -320,6 +320,7 @@ opciones en `aclaraciones` (se pegan a la pregunta). A mitad de una corrección 
 | Módulo apagado o tope por persona (Gobierno de IA) | módulo `analitica` | 403/429 `modulo_ia_*` |
 | Intentos de corrección | `ANALITICA_REINTENTOS` (0-5) | el error del último intento |
 | Tokens por llamada | `ANALITICA_TOKENS_MAX` | — |
+| Métricas que ve el modelo por pregunta (las más pertinentes; las de la conversación, el glosario y los ejemplos van siempre) | `ANALITICA_METRICAS_AL_MODELO` (0 = todas) | — |
 
 Los límites cortan **antes** de crear filas (no consumen la cuota) y dejan el evento `analitica.limite`.
 
@@ -583,7 +584,8 @@ herramienta usa su cálculo de siempre. Así la cifra de Nexus es **la de BI**:
 
 La política de cada una (su ruta REST y capacidad) no cambia. Mientras una métrica de semilla esté en
 borrador, la sirve solo a quien tiene `analitica.catalogo`; al resto, el cálculo operativo con
-`motivo: analitica_metrica_no_certificada`. Certificar las 6 métricas usadas cierra la diferencia.
+`motivo: analitica_metrica_no_certificada`. Certificar las 6 métricas usadas cierra la diferencia. Desde el PENDIENTE 102 (22-12-2026, §22) las de serie nacen certificadas por el producto: la diferencia solo
+queda si la empresa edita una (vuelve a borrador hasta que la certifica otra persona).
 
 ### 13.3 MCP (`app/services/mcp_herramientas.py`)
 
@@ -1421,3 +1423,58 @@ propios deben poder asignarse (cambiar la columna a texto con migración) es del
 
 `como_dict` informa `personas_excluidas` (cuántas, sin quiénes). Las pantallas de BI de siempre usan `RutaConRgpd`.
 Detalle en [docs/seguridad/rgpd_tratamiento.md](seguridad/rgpd_tratamiento.md).
+
+## 22. Las métricas de serie nacen certificadas por el producto (PENDIENTE 102, 22-12-2026; sin migración)
+
+**Hecho medido** (auditoría del 22-12-2026): la siembra dejaba las 287 métricas de serie en `borrador` y
+`servicio.consultar_metrica` responde 403 `analitica_metrica_no_certificada` a quien no tiene `analitica.catalogo`
+(empleado, RR. HH.…). En el e2e, 25×403 de `/analitica/metricas/*/consultar` (`horas_imputadas` ×6, tickets, SLA…),
+8 «informe exec_kpi_summary: bloque … no servido» y, en «Mi día», «La métrica «Horas imputadas» no está certificada».
+Ninguna instalación nueva tenía el panel bien hasta que un administrador certificara a mano una por una.
+
+**Decisión** (`catalogo/semilla.py`):
+
+- Una métrica de **serie** (`origen='semilla'`) en `borrador` cuya definición es **exactamente** la de la semilla
+  (misma huella `version`) y que se puede servir la **certifica el producto**: `estado='certificada'`,
+  `certificada_por` vacío (no la certifica ninguna persona) y `certificada_en` la hora. «Se puede servir»: una
+  declarativa compila con todas sus dimensiones contra la capa semántica de la semilla (en tandas del tope de
+  `MetricQuery.dimensions`, que `auditorias_total` supera); una calculada tiene su cálculo registrado. Medido: las 287
+  pasan (`tests/test_metricas_de_serie_certificadas_102.py`).
+- Así **nace** la siembra, así se **arreglan solas** las empresas ya sembradas (el arranque, `sincronizar_todas`, pasa
+  por todas: no hace falta migración de datos) y así queda una de serie tras una **versión nueva** de la semilla que
+  cambia su definición: la certificación anterior caduca (D9, `UPDATE` con `analitica.descertificar.semilla`) y la
+  definición nueva la certifica el producto (`APPROVE`), los dos eventos en la cadena. Si solo añade dimensiones sigue
+  como en §18.7.
+- **No se tocan**: las **retiradas** (decisión de la empresa) ni las **editadas** por la empresa (`gobierno.editar`
+  las pasa a `origen='empresa'` y a borrador: necesitan ensayo y certificación por un administrador distinto de quien
+  las creó, D9). Las que crea la empresa siguen naciendo en borrador. No hay «descertificar» a mano: lo único que
+  una empresa hace a propósito con una de serie es editarla o retirarla, y las dos se respetan.
+- **Auditoría**: un solo `APPROVE` por empresa y sincronización (no 287), sin persona, con `evento:
+  analitica.certificar.sistema`, el motivo traducido (`metrica.semilla_certificada`) y la lista de claves y huellas
+  en `metadata.metricas`. El `resource_name` (255) lleva las claves que caben; antes se juntaban todas y en PostgreSQL
+  no habría cabido. El evento de descertificación lleva ahora también `evento`, `metricas` y `organization_id`.
+- **Rendimiento** (medido): la comprobación se hace una vez por definición y proceso (caché por huella; las
+  definiciones de serie son iguales en todas las empresas): 1,5 s la primera vez en el arranque, 14 ms las 287
+  después; en una empresa ya certificada no se compila nada (solo se miran las de serie en borrador).
+- **Informe de cumplimiento** (`gobierno/cumplimiento.py`, control `analytics_metric_certification_sod`): nueva
+  evidencia `certified_by_product`. Las certificadas sin persona de origen `semilla` ya no contaban como
+  `certified_without_certifier`.
+- **«Preguntar a los datos»** (`pregunta/contexto.py`): con las de serie certificadas, el modelo solo ve las que quien
+  pregunta puede consultar (las que exigen `capacidad_requerida` —salariales, personales, auditorías: 46 de 287— se
+  quitan, como en `listar`). Medido: el catálogo entero para el modelo son 41 074 caracteres (287 métricas); queda
+  propuesto acotarlo por pertinencia (ver la entrega del PENDIENTE 102).
+
+**Pantallas** (`DashKit.tsx`, `useCifraDelCatalogo.ts`, `FichaDeMetrica.tsx`):
+
+- Si aun así una tesela recibe `analitica_metrica_no_certificada` o `analitica_metrica_retirada`
+  (`MOTIVOS_DE_GOBIERNO`), quien no tiene `analitica.catalogo` ve solo «Dato del panel» (sin jerga ni enlaces); quien
+  la tiene ve el motivo y «Ver la métrica en el catálogo» (`/metricas?metrica=<clave>`; la clave va en la URL, nunca en
+  el texto). Textos `dashkit.cifra_del_panel` y `dashkit.ver_en_el_catalogo` en es/en/zh.
+- La ficha de una métrica certificada por el producto dice «Certificada: El producto (definición de fábrica), el
+  <fecha>» (`analitica.certificada_por_producto`) en lugar de «—, el <fecha>».
+- `exec_kpi_summary` y los informes de sistema: sus 8 bloques son de serie sin `capacidad_requerida`, así que la
+  narrativa vuelve a tener cifras sin certificar nada a mano.
+
+**GRC**: control en [INVENTARIO_GRC_BPM.md §7.56](INVENTARIO_GRC_BPM.md). BPM: `metric_certification` no cambia para
+las métricas de la empresa; las de serie llegan certificadas por el producto ([BPM.md](BPM.md)). UAT-MIT-268 y
+UAT-BI-191.

@@ -27,6 +27,8 @@ from app.schemas.collaboration import AttachmentOut
 from app.services.collaboration import files as svc
 from app.services.collaboration._storage import FileStorage
 from app.core.codigos_de_error import error_http
+from app.services.collaboration._queue import task_queue
+from app.services.collaboration._thumbnails import generate_for_attachment
 
 router = APIRouter()
 
@@ -46,7 +48,8 @@ def upload_attachment(
     # Lectura acotada + validación de tipo (extensión, MIME declarado, bytes
     # mágicos y coherencia entre ellos). Antes esto no validaba NADA del
     # contenido: bastaba renombrar un ejecutable para subirlo.
-    datos = read_and_validate_upload_sync(file, UploadProfile.ATTACHMENT)
+    # 121: el antivirus lo pasa el servicio (`escanear`: cuarentena del chat).
+    datos = read_and_validate_upload_sync(file, UploadProfile.ATTACHMENT, antivirus=False)
     nombre = svc.nombre_para_clave_de_objeto(file.filename)
 
     att, en_cuarentena = svc.crear_adjunto(
@@ -64,8 +67,6 @@ def upload_attachment(
         )
 
     if not en_cuarentena:
-        from app.services.collaboration._queue import task_queue
-        from app.services.collaboration._thumbnails import generate_for_attachment
 
         task_queue.enqueue(generate_for_attachment, att.id)
         svc.indexar_texto(db, att, datos, nombre, file.content_type)
@@ -84,7 +85,8 @@ def upload_new_version(
 ):
     # Esta vía no tenía ni el tope de 500 MB que sí tenía la de creación: era un
     # `await file.read()` sin límite.
-    datos = read_and_validate_upload_sync(file, UploadProfile.ATTACHMENT)
+    # 121: el antivirus lo pasa el servicio (`escanear`: cuarentena del chat).
+    datos = read_and_validate_upload_sync(file, UploadProfile.ATTACHMENT, antivirus=False)
     att, _ = svc.subir_version(
         db, current_user, attachment_id, datos=datos, notas=notes)
     return AttachmentOut(**svc.salida_de_adjunto(db, att))

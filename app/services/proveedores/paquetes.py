@@ -20,10 +20,18 @@ from app.models.proveedores import SupplierReport
 from app.services.audit import audit_log
 from app.services.proveedores import serializar as ser
 from app.services.proveedores.tipos import SCOPE_TYPES, WP_TRANSICIONES, modos
+from app.models.client_portal import UATSession
+from app.models.enterprise import Subcontractor
+from app.models.financial import ProjectMilestone
+from app.models.project import Project, ProjectPhase
+from app.models.proveedores import SupplierWorkPackage
+from app.models.resources import Deliverable, DeliverableStatus
+from app.models.task import Task
+from app.services.proveedores import ficha
+from datetime import datetime, timezone
 
 
 def _contar_tareas(db: Session, ids: list) -> dict:
-    from app.models.task import Task
     if not ids:
         return {}
     filas = db.query(Task.supplier_work_package_id, func.count(Task.id)).filter(
@@ -32,7 +40,6 @@ def _contar_tareas(db: Session, ids: list) -> dict:
 
 
 def exigir(db: Session, wp_id: str):
-    from app.models.proveedores import SupplierWorkPackage
     w = db.query(SupplierWorkPackage).options(joinedload(SupplierWorkPackage.project)).filter(
         SupplierWorkPackage.id == wp_id).first()
     if w is None:
@@ -45,7 +52,6 @@ def _uno(db: Session, w) -> dict:
 
 
 def listar(db: Session, sub_id: Optional[str] = None, project_id: Optional[str] = None) -> list:
-    from app.models.proveedores import SupplierWorkPackage
     q = db.query(SupplierWorkPackage).options(joinedload(SupplierWorkPackage.project))
     if sub_id:
         q = q.filter(SupplierWorkPackage.subcontractor_id == sub_id)
@@ -57,10 +63,6 @@ def listar(db: Session, sub_id: Optional[str] = None, project_id: Optional[str] 
 
 
 def _validar_alcance(db: Session, w) -> None:
-    from app.models.client_portal import UATSession
-    from app.models.financial import ProjectMilestone
-    from app.models.project import Project, ProjectPhase
-    from app.models.resources import Deliverable
     if w.scope_type not in SCOPE_TYPES:
         raise error(422, "proveedor_alcance_no_valido", alcance=w.scope_type)
     if not db.query(Project.id).filter(Project.id == w.project_id).first():
@@ -81,8 +83,6 @@ def _validar_alcance(db: Session, w) -> None:
 
 
 def crear(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierWorkPackage
-    from app.services.proveedores import ficha
     ficha.exigir_activo(sub)
     if "outsourcing" not in modos(sub):
         raise error(422, "proveedor_sin_modo", modo="outsourcing", proveedor=sub.name)
@@ -117,9 +117,6 @@ def actualizar(db: Session, w, datos: dict, actor) -> dict:
 
 
 def _aceptar_alcance(db: Session, w, actor) -> None:
-    from app.models.client_portal import UATSession
-    from app.models.financial import ProjectMilestone
-    from app.models.resources import Deliverable, DeliverableStatus
     if w.uat_session_id:
         uat = db.get(UATSession, w.uat_session_id)
         estado = getattr(uat.status, "value", uat.status) if uat else None
@@ -159,7 +156,6 @@ def transicion(db: Session, w, accion: str, actor, motivo: Optional[str] = None)
         w.rejection_reason = motivo
         w.rejections = (w.rejections or 0) + 1
     elif accion == "cancel":
-        from app.models.task import Task
         # Las tareas externalizadas de un paquete cancelado vuelven a estar sin asignar.
         db.query(Task).filter(Task.supplier_work_package_id == w.id).update(
             {"supplier_id": None, "supplier_work_package_id": None}, synchronize_session=False)
@@ -174,7 +170,6 @@ def transicion(db: Session, w, accion: str, actor, motivo: Optional[str] = None)
 
 def externalizar_tareas(db: Session, w, task_ids: list, actor) -> dict:
     """Las tareas del proyecto del paquete pasan a la empresa (sin asignado)."""
-    from app.models.task import Task
     if w.status in ("accepted", "cancelled"):
         raise error(409, "proveedor_paquete_cerrado")
     tareas = db.query(Task).filter(Task.id.in_(task_ids), Task.project_id == w.project_id).all()
@@ -191,8 +186,6 @@ def externalizar_tareas(db: Session, w, task_ids: list, actor) -> dict:
 
 
 def del_proyecto(db: Session, project_id: str) -> dict:
-    from app.models.enterprise import Subcontractor
-    from app.models.task import Task
     filas = db.query(Task, Subcontractor.name).join(Subcontractor, Subcontractor.id == Task.supplier_id).filter(
         Task.project_id == project_id, Task.is_active.isnot(False)).all()
     return {
@@ -206,15 +199,15 @@ def del_proyecto(db: Session, project_id: str) -> dict:
 # ── Informes de avance y periodicos ─────────────────────────────────────────
 
 def listar_informes(db: Session, sub_id: str) -> list:
-    from app.models.proveedores import SupplierReport
     return [ser.informe(r) for r in db.query(SupplierReport).filter(SupplierReport.subcontractor_id == sub_id)
             .order_by(SupplierReport.created_at.desc()).all()]
 
 
 def crear_informe(db: Session, sub, datos: dict, actor) -> dict:
     """Informe registrado por el responsable interno (el proveedor lo sube desde su portal: `portal`)."""
-    from app.models.proveedores import SupplierReport, SupplierWorkPackage
-    from app.services.proveedores.portal import _validar_adjuntos_enlace, validar_informe
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.proveedores.portal import _validar_adjuntos_enlace
+    from app.services.proveedores.portal import validar_informe  # import tardío: ídem
     datos = {k: v for k, v in datos.items() if v is not None}
     adjuntos = _validar_adjuntos_enlace(datos.pop("attachments", None))
     datos = validar_informe(db, sub, datos)
@@ -236,9 +229,7 @@ def crear_informe(db: Session, sub, datos: dict, actor) -> dict:
 
 
 def revisar_informe(db: Session, informe_id: str, notas: Optional[str], actor) -> dict:
-    from datetime import datetime, timezone
 
-    from app.models.proveedores import SupplierReport
     r = db.query(SupplierReport).filter(SupplierReport.id == informe_id).first()
     if r is None:
         raise error(404, "no_encontrado", detail="Informe no encontrado", que="informe")

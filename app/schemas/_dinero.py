@@ -14,7 +14,11 @@ redondeado: la capa Python sigue en `float` como `Money(asdecimal=False)`, así 
 `Decimal` (`TypeError`) y la base guarda el importe exacto en NUMERIC. Un `float` representa sin error todo importe
 de hasta 15 cifras significativas (hasta 9,9 billones con céntimos), muy por encima de cualquier importe real.
 
-Al serializar sale **número** JSON (no texto): la API no cambia de forma y el frontend no se toca.
+Al serializar sale **número** JSON (no texto): la API no cambia de forma y el frontend no se toca. Un `Decimal` de
+las columnas `MoneyExact` (facturas y sus líneas) también sale como número.
+
+PENDIENTE 105 (22-12-2026): los servicios calculan con `app/core/dinero.py`, que lee ese `float` por su forma más corta
+(`str(0.1)` = «0.1»), así que el importe ya redondeado aquí llega exacto al cálculo en `Decimal`.
 """
 from __future__ import annotations
 

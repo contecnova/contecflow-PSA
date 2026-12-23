@@ -42,6 +42,7 @@ def export_pdf(
     source_id = payload.source_id
     # 18-11-2026: sin nombre, el de la empresa (`OrgBranding`) o el del producto
     # (antes «Contecflow» fijo), y el PDF en el idioma de quien lo pide.
+    # import tardío: los tests sustituyen `idioma_de_salida`
     from app.services.formato_regional import idioma_de_salida
     params = {
         "company_name": payload.company_name or None,

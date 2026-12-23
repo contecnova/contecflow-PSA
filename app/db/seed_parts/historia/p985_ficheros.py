@@ -35,7 +35,12 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Optional
 
+from app.core.config import settings
+
 from sqlalchemy import bindparam, text
+from app.db.seed_parts.historia._util_b import M
+from app.db.seed_parts.historia.p64_conocimiento import _docx, _xlsx
+from xml.sax.saxutils import escape
 
 ORDEN = 985
 SIEMPRE = True
@@ -113,6 +118,7 @@ def pdf(titulo: str, parrafos: list[str], tabla: Optional[list[list]] = None) ->
 @lru_cache(maxsize=1)
 def _plantilla_pptx() -> dict[str, bytes]:
     """Una presentación de una diapositiva con marcas, hecha una vez con python-pptx; por fichero solo cambia el texto."""
+    # import tardío: pptx no se carga al arrancar
     from pptx import Presentation
     pr = Presentation()
     s = pr.slides.add_slide(pr.slide_layouts[1])
@@ -125,7 +131,6 @@ def _plantilla_pptx() -> dict[str, bytes]:
 
 
 def pptx(titulo: str, parrafos: list[str], tabla=None) -> bytes:
-    from xml.sax.saxutils import escape
     partes = dict(_plantilla_pptx())
     diapositiva = partes["ppt/slides/slide1.xml"].decode("utf-8")
     cuerpo = "</a:t></a:r></a:p><a:p><a:r><a:rPr lang=\"es-ES\" dirty=\"0\"/><a:t>".join(
@@ -140,7 +145,6 @@ def pptx(titulo: str, parrafos: list[str], tabla=None) -> bytes:
 
 
 def generar(formato: str, titulo: str, parrafos: list[str], tabla: Optional[list[list]] = None) -> bytes:
-    from app.db.seed_parts.historia.p64_conocimiento import _docx, _xlsx
     if formato == "pdf":
         return pdf(titulo, parrafos, tabla)
     if formato == "docx":
@@ -186,6 +190,7 @@ def _existe(clave: str, org: str, listadas: Optional[set]) -> bool:
         return False
     if listadas is not None:
         return clave in listadas
+    # import tardío: los tests sustituyen `file_storage`
     from app.services.s3_service import file_storage
     return file_storage.get_file_size(clave, organization_id=org) is not None
 
@@ -198,6 +203,7 @@ _DESTINO: dict[str, object] = {}
 def _subir(org: str, contenido: bytes, nombre: str, documento_id: str, version: int, formato: str) -> tuple[str, int]:
     """Lo mismo que `file_storage.upload_file` (primer destino de la empresa, cifrado si tiene clave)."""
     if org not in _DESTINO:
+        # import tardío: los tests sustituyen `file_storage`
         from app.services.s3_service import file_storage
         _DESTINO[org] = file_storage._destinos(None, org)[0]
     return _DESTINO[org].upload_file(contenido, nombre, documento_id, version,
@@ -283,7 +289,6 @@ def _version(org, did, clave, nombre, tam, formato, contenido, autor, cuando, n=
 
 
 def _insertar(db, tabla: str, filas: list[dict]) -> int:
-    from app.db.seed_parts.historia._util_b import M
     if not filas:
         return 0
     t = M(tabla).__table__
@@ -301,6 +306,7 @@ def _comercio(categoria: str, descripcion: str) -> str:
 
 
 def _justificantes_de_gasto(db, ctx) -> dict[str, int]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.documentos.adjuntos import tipo_de
     org = ctx.org_id
     gastos = db.execute(text(
@@ -319,7 +325,7 @@ def _justificantes_de_gasto(db, ctx) -> dict[str, int]:
         cuando = g.submitted_at or datetime(g.expense_date.year, g.expense_date.month, g.expense_date.day, 19,
                                             tzinfo=timezone.utc)
         comercio = _comercio(categoria, g.description or "")
-        importe = f"{float(g.amount or 0):,.2f} {g.currency or 'EUR'}".replace(",", "X").replace(".", ",").replace("X", ".")
+        importe = f"{float(g.amount or 0):,.2f} {g.currency or settings.DEFAULT_CURRENCY}".replace(",", "X").replace(".", ",").replace("X", ".")
         titulo = f"Justificante {g.code or ''} · {g.description or categoria}".strip()
         nombre = f"justificante-{_slug(g.code or did[:8])}.pdf"
         contenido = pdf(f"Factura simplificada · {comercio}",
@@ -344,6 +350,7 @@ def _justificantes_de_gasto(db, ctx) -> dict[str, int]:
 # ── Justificantes de ausencia ────────────────────────────────────────────────
 
 def _justificantes_de_ausencia(db, ctx) -> dict[str, int]:
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
     from app.services.documentos.tipos import tipo_de_clave
     org = ctx.org_id
     tipos = {c: (i, (n or {}).get("es") if isinstance(n, dict) else None) for i, c, n in db.execute(text(

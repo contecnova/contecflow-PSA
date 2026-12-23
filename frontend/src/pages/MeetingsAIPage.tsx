@@ -28,6 +28,7 @@ import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
+import { hasta } from '../components/ui/puntosDeCorte'
 import { fmtDate } from '../utils/helpers'
 import { reunionesApi, ESTADOS_REUNION } from '../services/api/reuniones'
 import { CLAVES, EstadoDeReunion, OrigenDeReunion, REFRESCO_EN_CURSO_MS, enCurso } from '../components/reuniones/comun'
@@ -53,7 +54,7 @@ function useRetrasado<T>(valor: T, ms = 350): T {
 
 export default function MeetingsAIPage() {
   const t = useAppT()
-  const isNarrow = useMediaQuery('(max-width: 900px)')
+  const isNarrow = useMediaQuery(hasta('tabletaAncha'))
   const [modal, setModal] = useState<ModalAbierto>(null)
   const [params] = useSearchParams()
   const deLaUrl = params.get('meeting')

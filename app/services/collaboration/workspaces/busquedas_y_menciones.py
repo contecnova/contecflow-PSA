@@ -14,6 +14,9 @@ from app.core.timeutil import utcnow
 from app.models.user import User
 from app.services.collaboration._permissions import _org
 from app.core.codigos_de_error import error
+from app.models.epics import SavedFilter
+from app.services.collaboration._search_query import parse as parse_query
+from app.services.vistas_guardadas import AMBITO_COLABORACION, config_de, poner_config
 
 
 # ── Busquedas guardadas ──────────────────────────────────────────────────────
@@ -25,8 +28,6 @@ from app.core.codigos_de_error import error
 # falso). Misma API y misma respuesta que antes.
 
 def _busquedas(db: Session, user):
-    from app.models.epics import SavedFilter
-    from app.services.vistas_guardadas import AMBITO_COLABORACION
     return db.query(SavedFilter).filter(
         SavedFilter.entity_type == AMBITO_COLABORACION,
         SavedFilter.created_by == user.id,
@@ -36,7 +37,6 @@ def _busquedas(db: Session, user):
 
 def list_saved_searches(db: Session, user) -> list[dict]:
     """Las busquedas guardadas: primero las fijadas, luego por uso reciente."""
-    from app.services.vistas_guardadas import config_de
     salida = []
     filas = _busquedas(db, user).all()
     # Por último uso (las nunca usadas, «» , al final) y, estable, las fijadas delante.
@@ -53,9 +53,6 @@ def list_saved_searches(db: Session, user) -> list[dict]:
 
 
 def save_search(db: Session, user, *, name: str, query: str, is_pinned: bool) -> dict:
-    from app.models.epics import SavedFilter
-    from app.services.collaboration._search_query import parse as parse_query
-    from app.services.vistas_guardadas import AMBITO_COLABORACION, poner_config
 
     name = (name or "").strip()
     query = (query or "").strip()
@@ -78,7 +75,6 @@ def delete_saved_search(db: Session, user, saved_id: str) -> None:
     No lanza si no existe: borrar dos veces lo mismo no es un error, y el
     endpoint ya se comportaba asi.
     """
-    from app.models.epics import SavedFilter
     fila = _busquedas(db, user).filter(SavedFilter.id == saved_id).first()
     if fila:
         db.delete(fila)
@@ -87,8 +83,6 @@ def delete_saved_search(db: Session, user, saved_id: str) -> None:
 
 def registrar_uso_de_busqueda(db: Session, user, saved_id: str) -> str:
     """Suma un uso a la busqueda guardada y devuelve su texto de consulta."""
-    from app.models.epics import SavedFilter
-    from app.services.vistas_guardadas import config_de, poner_config
     fila = _busquedas(db, user).filter(SavedFilter.id == saved_id).first()
     if not fila:
         raise error(404, "no_encontrado_generico", detail="No encontrada")

@@ -25,6 +25,9 @@ from typing import Callable
 
 from fastapi import Request, Response
 from fastapi.routing import APIRoute
+from app.db.contexto_de_tenant import fijar_contexto
+from app.db.session import get_db
+from starlette.concurrency import run_in_threadpool
 
 #: Claves que identifican a la persona de una fila.
 CLAVES_DE_PERSONA = ("user_id", "usuario_id")
@@ -83,8 +86,6 @@ def _filtrar_con_sesion(request: Request, org: str, cuerpo: bytes, donde: str) -
     La sesión sale de `get_db` tal como la resuelve la app (sus sustituciones incluidas), con el contexto de la
     empresa; corre en el pool de hilos para no bloquear el bucle de eventos.
     """
-    from app.db.contexto_de_tenant import fijar_contexto
-    from app.db.session import get_db
     from app.services import rgpd_tratamiento as rt
     fabrica = request.app.dependency_overrides.get(get_db, get_db)
     generador = fabrica()
@@ -119,7 +120,6 @@ class RutaConRgpd(APIRoute):
             org = getattr(request.state, "organizacion", None)
             if not org or "application/json" not in (respuesta.headers.get("content-type") or ""):
                 return respuesta
-            from starlette.concurrency import run_in_threadpool
             cuerpo = await run_in_threadpool(_filtrar_con_sesion, request, org, getattr(respuesta, "body", b""), donde)
             if cuerpo is None:
                 return respuesta

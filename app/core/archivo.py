@@ -25,6 +25,9 @@ from typing import Optional
 from sqlalchemy import and_, func, or_
 
 from app.core.config import settings
+from app.models.project import ProjectStatus
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
+from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 
 
 class Archivo(str, enum.Enum):
@@ -61,18 +64,15 @@ def _condicion(modelo, limite: datetime):
     """Expresión SQL «está archivado» del modelo, o None si el modelo no se archiva."""
     nombre = modelo.__tablename__
     if nombre == "projects":
-        from app.models.project import ProjectStatus
         terminados = (ProjectStatus.completed, ProjectStatus.closed, ProjectStatus.cancelled, ProjectStatus.archived)
         return and_(modelo.status.in_(terminados), or_(
             and_(modelo.end_date_real.isnot(None), modelo.end_date_real < limite.date()),
             and_(modelo.end_date_real.is_(None), modelo.updated_at.isnot(None), modelo.updated_at < limite),
         ))
     if nombre == "tasks":
-        from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
         return _terminado_antes(modelo.status.in_(ESTADOS_DE_TAREA_TERMINADOS),
                                 func.coalesce(modelo.completed_at, modelo.updated_at, modelo.created_at), limite)
     if nombre == "sd_tickets":
-        from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
         return _terminado_antes(modelo.status.in_(ESTADOS_DE_TICKET_CERRADOS),
                                 func.coalesce(modelo.closed_at, modelo.resolved_at, modelo.updated_at, modelo.created_at),
                                 limite)
