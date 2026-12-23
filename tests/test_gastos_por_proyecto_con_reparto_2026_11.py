@@ -10,11 +10,15 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
+from app.core import timeutil
 from app.models.expenses import Expense, ExpenseAllocation, ExpenseStatus
 from app.models.user import User
-from app.services import expense_service
 from app.services.metrics import revenue_expenses as m
 from tests.test_presupuestos_2026_11 import proyecto  # noqa: F401  (fixture: p-b1 y p-b2)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 D, H = date(2026, 1, 1), date(2026, 12, 31)
 
@@ -46,9 +50,8 @@ def test_EL_HALLAZGO_las_metricas_por_proyecto_cuentan_su_parte(db, proyecto):
 
 
 def test_la_herramienta_del_asistente_no_revienta(db, proyecto):
-    from datetime import datetime
 
     from app.services.ai_chat.tool_execution.finance import _get_expenses
     pm = _gastos(db)
-    r = _get_expenses({"project_id": "p-b2"}, db, pm, datetime.now(), True)
+    r = _get_expenses({"project_id": "p-b2"}, db, pm, timeutil.utcnow(), True)
     assert {e["id"] for e in r["expenses"]} == {"g-rep", "g-borr", "g-reem"} and r["expenses"][0]["date"]

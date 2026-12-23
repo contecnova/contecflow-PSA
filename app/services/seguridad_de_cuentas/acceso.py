@@ -9,9 +9,10 @@ from __future__ import annotations
 import logging
 
 import ipaddress
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
+from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.services.seguridad_de_cuentas.politica import PoliticaDeCuenta, _csv, _lista
 from app.services.seguridad_de_cuentas.politica import leer
@@ -42,10 +43,10 @@ def dentro_de_horario(db, org_id, rol: str, p: PoliticaDeCuenta, ahora: Optional
     if not p.ACCESS_HOURS or rol in _csv(p.ACCESS_HOURS_EXEMPT_ROLES):
         return True
     try:
-        local = (ahora or datetime.now(timezone.utc)).astimezone(ZoneInfo(_zona(db, org_id)))
+        local = (ahora or timeutil.utcnow_aware()).astimezone(ZoneInfo(_zona(db, org_id)))
     except Exception:
         logging.getLogger(__name__).debug("dentro_de_horario: excepcion ignorada", exc_info=True)
-        local = (ahora or datetime.now(timezone.utc))
+        local = (ahora or timeutil.utcnow_aware())
     if str(local.isoweekday()) not in set(_lista(p.ACCESS_DAYS)):
         return False
     ini, fin = [x.strip() for x in p.ACCESS_HOURS.split("-")]

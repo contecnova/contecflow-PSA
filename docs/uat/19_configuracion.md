@@ -18,7 +18,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 | Aprobaciones y políticas (Flujos de aprobación, Políticas y reglas, Flujos de demanda) | UAT-CFG-097 a UAT-CFG-102 |
 | IA e idiomas (Proveedores de IA, Gobierno de IA, Idiomas, Traducción, Asignación por IA, Asistente de reuniones) | UAT-CFG-103 a UAT-CFG-112, UAT-CFG-294 y UAT-CFG-295 |
 | Integraciones (Credenciales, Firma electrónica, Fuentes de licencias, Microsoft 365, Informes de Microsoft 365, Git, Jira, Empresa: SSO/webhooks/OAuth, Registro de webhooks, Portal de desarrolladores, MCP, Ticket→PR, Importar datos) | UAT-CFG-113 a UAT-CFG-137 |
-| Seguridad y GRC (Seguridad de cuentas, Recertificación, Verificación en dos pasos, GRC y SoD, auditoría HMAC, RGPD, retención, bloqueo legal, Certificaciones, Elevación temporal, Clasificación, Cifrado, Administración del chat) | UAT-CFG-138 a UAT-CFG-180 |
+| Seguridad y GRC (Seguridad de cuentas, Recertificación, Verificación en dos pasos, GRC y SoD, auditoría HMAC, RGPD, retención, bloqueo legal, Certificaciones, Elevación temporal, Clasificación, Cifrado, Administración del chat) | UAT-CFG-138 a UAT-CFG-180, UAT-CFG-307 |
 | Portal de clientes (Formularios públicos, Traducciones del portal, Chat del portal) | UAT-CFG-181 a UAT-CFG-186 |
 | Alertas y métricas (Alertas, Métricas) | UAT-CFG-187 a UAT-CFG-190 |
 | Sistema (Config. dinámica, Nivel de log, Estado del sistema, Actualizaciones) | UAT-CFG-191 a UAT-CFG-199 |
@@ -2445,4 +2445,16 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Esperado:**
   - En la fila ya no hay un botón rojo «Eliminar»; está en el menú, en rojo.
   - Pide la misma confirmación de siempre («Eliminar permanentemente») y, al confirmar, la borra. Esc o pulsar fuera cierran el menú sin hacer nada.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-307 · Marcos y evidencias: cuándo se midió el informe
+- **Ruta:** `/settings/grc` (pestaña «Marcos y evidencias») · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** resúmenes precalculados en marcha (`RESUMENES_PRECALCULADOS_ACTIVO=true`, Redis arriba) y la tarea ya pasó una vez. PENDIENTE 159.
+- **Pasos:**
+  1. Abrir la pestaña y mirar encima de la tabla de controles.
+  2. Cambiar de marco (SOC 2, ISO 27001).
+  3. Con `RESUMENES_PRECALCULADOS_ACTIVO=false`, volver a abrirla.
+- **Esperado:**
+  - Encima de la tabla, discreto: «Calculado el … (hace N minutos)» en el idioma de la persona; al pasar el ratón explica que el informe se recalcula cada cierto tiempo.
+  - Paso 3: no sale nada (el informe se mide al momento).
 - **Resultado:** ☐ OK ☐ KO — notas:

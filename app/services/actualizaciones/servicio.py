@@ -32,9 +32,11 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.core.config import settings
 from app.models.enterprise import AuditLog
+from app.models.user import User
 from app.services.acceso_de_superadmin import fila_de_plataforma
 from app.core import actualizaciones_ajustes as aj
 from app.services.actualizaciones import ejecutor as eje
+from app.services.actualizaciones import firma as fir
 from app.services.actualizaciones import origen as ori
 from app.services.actualizaciones import versiones as ver
 from app.services.audit import audit_log, metadatos
@@ -280,6 +282,37 @@ def rechazar(db: Session, user, codigo: str, motivo: str) -> dict:
     return _buscar(db, codigo)
 
 
+# ── Lo que falta para poder actualizar (PENDIENTE 160) ────────────────────────
+
+def firmantes_validos(ajustes: dict) -> int:
+    """Firmantes Ed25519 que admitiría la verificación del ejecutor (sin ellos, se rechaza todo paquete)."""
+    ruta = Path(str(ajustes.get("ACTUALIZACIONES_FIRMANTES") or aj.DEFECTOS["ACTUALIZACIONES_FIRMANTES"]))
+    ruta = ruta if ruta.is_absolute() else RAIZ / ruta
+    try:
+        return len(fir.leer_firmantes(ruta.read_text(encoding="utf-8")))
+    except OSError:
+        return 0
+
+
+def superadmins_activos(db: Session) -> int:
+    with fila_de_plataforma(db):
+        return db.query(User).filter(User.is_superadmin.is_(True), User.is_active.is_(True)).count()
+
+
+def avisos(db: Session, ajustes: dict) -> list[dict]:
+    """Lo que impediría completar una actualización, para que la pantalla lo diga antes de proponer nada."""
+    lista = []
+    if firmantes_validos(ajustes) == 0:
+        lista.append({"clave": "sin_firmantes"})
+    if superadmins_activos(db) < 2:
+        lista.append({"clave": "sin_segundo_aprobador"})
+    if str(ajustes.get("ACTUALIZACIONES_EJECUTOR") or "anfitrion") == "anfitrion":
+        latido = eje.leer_latido(trabajo())
+        if not eje.ejecutor_activo(trabajo()):
+            lista.append({"clave": "sin_ejecutor", "ultimo": latido.get("fecha")})
+    return lista
+
+
 # ── Lo que ve la pantalla (sin identificadores) ───────────────────────────────
 
 def publica(sol: dict) -> dict:
@@ -301,6 +334,9 @@ def estado(db: Session, user, *, forzar: bool = False) -> dict:
     return {
         "instalada": inst["version"], "historial": list(reversed(inst.get("historial") or [])),
         "plan": plan, "publicadas": publicadas, "consultado_el": consulta.get("fecha"), "error_origen": consulta.get("error"),
+        # PENDIENTE 160: lista vacía sin error ≠ «al día»: no hay con qué comparar.
+        "sin_publicadas": consulta.get("lista") == [] and not consulta.get("error"),
+        "avisos": avisos(db, ajustes),
         "solicitudes": [publica(s) for s in solicitudes(db)],
         "ejecutor": str(ajustes.get("ACTUALIZACIONES_EJECUTOR") or "anfitrion"),
         "modo": str(ajustes.get("ACTUALIZACIONES_MODO") or "docker"),

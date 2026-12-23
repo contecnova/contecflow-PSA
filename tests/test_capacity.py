@@ -1,10 +1,16 @@
 """Tests del planificador de capacidad."""
-from tests.conftest import auth
-from datetime import date, timedelta
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from app.models.financial import CapacityPlan
+from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 def next_monday():
-    today = date.today()
+    today = timeutil.today()
     return str(today + timedelta(days=(7 - today.weekday())))
 
 def test_capacity_board_empty(client, admin_token, db):
@@ -28,7 +34,7 @@ def test_move_capacity_plan(client, pm_token, db):
         "week_start": next_monday(),
         "planned_hours": 20,
     }, headers=auth(pm_token)).json()["data"]
-    new_week = str(date.today() + timedelta(days=14))
+    new_week = str(timeutil.today() + timedelta(days=14))
     res = client.patch(f"/api/v1/capacity/plans/{plan['id']}", json={"week_start": new_week}, headers=auth(pm_token))
     assert res.status_code == 200
 
@@ -51,7 +57,7 @@ def test_delete_capacity_plan(client, pm_token, db):
     assert row.is_active is False
 
 def test_capacity_board_with_range(client, admin_token, db):
-    today = str(date.today())
-    future = str(date.today() + timedelta(weeks=4))
+    today = str(timeutil.today())
+    future = str(timeutil.today() + timedelta(weeks=4))
     res = client.get("/api/v1/capacity/board", params={"week_from": today, "week_to": future}, headers=auth(admin_token))
     assert res.status_code == 200

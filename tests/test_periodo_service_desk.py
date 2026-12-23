@@ -8,10 +8,13 @@ miran hacia delante.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
+
+from app.core import timeutil
 from app.models.service_desk import Ticket
 from tests.conftest import auth
+
 
 UTC = timezone.utc
 
@@ -206,7 +209,7 @@ def _activo_que_vence(client, db, token, en_dias: int):
     assert r.status_code == 200, r.text
     aid = r.json()["data"]["id"]
     db.query(ALMAsset).filter(ALMAsset.id == aid).update(
-        {"warranty_expiry": date.today() + timedelta(days=en_dias)})
+        {"warranty_expiry": timeutil.today() + timedelta(days=en_dias)})
     db.commit()
     return aid
 
@@ -220,8 +223,8 @@ def test_alm_vencimientos_miran_hacia_delante(client, admin_token, db):
     ids = {f["asset_id"] for f in r.json()["items"]}
     assert cerca in ids and lejos not in ids
 
-    desde = (date.today() + timedelta(days=150)).isoformat()
-    hasta = (date.today() + timedelta(days=250)).isoformat()
+    desde = (timeutil.today() + timedelta(days=150)).isoformat()
+    hasta = (timeutil.today() + timedelta(days=250)).isoformat()
     r = client.get("/api/v1/alm/assets/expiring", params={"desde": desde, "hasta": hasta}, headers=auth(admin_token))
     assert r.status_code == 200, r.text
     ids = {f["asset_id"] for f in r.json()["items"]}

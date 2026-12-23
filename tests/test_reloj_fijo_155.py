@@ -4,9 +4,13 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-#: Ficheros de tests que leen el reloj real (`date.today()`, `datetime.now()`, `datetime.utcnow()`) a 22-12-2026.
+#: Ficheros de tests que leen el reloj real (`date.today()`, `datetime.now()`, `datetime.utcnow()`).
+#: 22-12-2026: 90. 23-12-2026 (PENDIENTE 158): 1. El resto usa `reloj_fijo` (pytestmark por fichero) y `timeutil`.
+#: Queda `test_bi_metrics_equivalencia.py`: compara contra una copia congelada del código viejo
+#: (tests/_fixtures/metrics_pre_refactor.py) que llama a `datetime.now(timezone.utc)` directamente, fuera de timeutil,
+#: y su fixture de módulo no puede pedir `reloj_fijo`; con reloj fijo en uno y real en el otro no cuadraría.
 #: Solo puede bajar: un test nuevo que dependa del día usa la fixture `reloj_fijo` (tests/conftest.py).
-CUOTA_RELOJ_REAL = 90
+CUOTA_RELOJ_REAL = 1
 _RELOJ_REAL = re.compile(r"\bdate\.today\(\)|\bdatetime\.(now|utcnow)\(\)")
 #: El README es la entrada (qué es, arranque, índice); la guía de implantación y el manual funcional, en docs/.
 MAX_LINEAS_README = 300

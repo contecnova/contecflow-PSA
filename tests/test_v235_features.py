@@ -5,10 +5,15 @@ Tests for v23.5 features:
   2. Jira periodic sync Celery task (unit-level smoke test)
   3. Resource scheduler drag-to-assign backend: booking creation via API
 """
+from datetime import timedelta
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
-from datetime import date, timedelta
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── 1. Jira periodic sync Celery task (unit tests with mocked DB) ─────────────
@@ -94,9 +99,10 @@ def test_jira_periodic_sync_handles_http_errors(db, monkeypatch):
     """
     from contextlib import contextmanager
 
+    import httpx
+
     from app.services import jira_service
     from app.worker import jira_periodic_sync
-    import httpx
 
     # Auditoria 2026-11 (#14): la configuracion que se sincroniza es la de cada
     # organizacion, y la peticion sale por `jira_service.llamar_a_jira_crudo`.
@@ -145,7 +151,7 @@ def test_jira_periodic_sync_updates_only_tasks_of_its_organization(db, monkeypat
     monkeypatch.setattr("app.db.session.worker_db_session", sesion_de_pruebas)
     respuesta = {"issues": [{"key": "ABC-42", "fields": {
         "summary": "Test Jira Issue", "status": {"name": "In Progress"},
-        "priority": {"name": "High"}, "duedate": str(date.today() + timedelta(days=7)),
+        "priority": {"name": "High"}, "duedate": str(timeutil.today() + timedelta(days=7)),
     }}]}
     with patch("app.services.jira_service.llamar_a_jira_crudo", return_value=respuesta):
         result = jira_periodic_sync()
@@ -172,8 +178,8 @@ def test_create_booking_via_api(client, admin_token, db):
     booking_payload = {
         "user_id": "admin-test-id",
         "project_id": proj_id,
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(weeks=4)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(weeks=4)),
         "hours_per_day": 8,
         "booking_type": "soft",
     }

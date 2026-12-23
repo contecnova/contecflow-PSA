@@ -1960,7 +1960,6 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "usuario_ultima_empresa": "No puedes quitar al usuario de su última empresa",
     "usuario_ya_en_empresa": "El usuario ya está asignado a esta empresa",
     "usuario_ya_existe": "El usuario ya existe",
-    "vacaciones_insuficientes": "Pides {pedidos} días de vacaciones y te quedan {quedan} en {anio}",
     "vacante_sin_pais": "Una vacante necesita el país (para sus cargas sociales)",
     "valor_clave_ya_existe": "Ya existe un valor con esa clave",
     "valor_ganado_financiero": "El valor ganado es información financiera",

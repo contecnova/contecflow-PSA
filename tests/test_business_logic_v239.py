@@ -13,10 +13,15 @@ Business logic tests for v23.9.0 features:
   9. Slack Block Kit preview
 """
 import json
+from datetime import timedelta
+
 import pytest
-from datetime import date, timedelta
+
+from app.core import timeutil
 
 from ._i18n_langs import fichero_de, idiomas_ofrecidos
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -41,7 +46,7 @@ def organization(db, seed_multitenant):
 
 @pytest.fixture()
 def project(db, organization):
-    from app.models.project import Project, ProjectType, ProjectStatus
+    from app.models.project import Project, ProjectStatus, ProjectType
 
     p = Project(
         organization_id=organization.id,
@@ -107,7 +112,8 @@ class TestECBRateServiceUnit:
 
     def test_upsert_pair_and_get_rate(self, db):
         from app.core import timeutil
-        # El «hoy» de la app (UTC fuera de petición); con date.today() fallaba de 0 a 1 h.
+
+        # El «hoy» de la app (UTC fuera de petición); con el reloj del servidor fallaba de 0 a 1 h.
         from app.services.currency_rates_service import tipo_de_cambio
         from app.services.exchange_rate_service import _upsert_pair
         _upsert_pair(db, "EUR", "USD", 1.08, timeutil.today())
@@ -126,7 +132,7 @@ class TestECBRateServiceUnit:
     def test_get_rate_historical(self, db):
         from app.services.currency_rates_service import tipo_de_cambio
         from app.services.exchange_rate_service import _upsert_pair
-        yesterday = date.today() - timedelta(days=1)
+        yesterday = timeutil.today() - timedelta(days=1)
         _upsert_pair(db, "EUR", "JPY", 162.5, yesterday)
         db.flush()
         assert tipo_de_cambio(db, "EUR", "JPY", yesterday) == pytest.approx(162.5, rel=1e-3)
@@ -483,7 +489,7 @@ class TestAICopilotContextual:
 
     def test_gantt_suggestions_detects_overdue(self, client, admin_headers, project, db):
         """An overdue task should generate a 'high' severity suggestion."""
-        from app.models.task import Task, TaskStatus, TaskPriority
+        from app.models.task import Task, TaskPriority, TaskStatus
         overdue_task = Task(
             code="TASK-OVERDUE-1",
             organization_id=project.organization_id,
@@ -491,7 +497,7 @@ class TestAICopilotContextual:
             title="Overdue Analysis Task",
             status=TaskStatus.in_progress,
             priority=TaskPriority.high,
-            due_date=date.today() - timedelta(days=10),
+            due_date=timeutil.today() - timedelta(days=10),
         )
         db.add(overdue_task)
         db.commit()
@@ -520,7 +526,7 @@ class TestAICopilotContextual:
         db.add(Imputation(
             organization_id=project.organization_id,
             user_id=test_user.id, project_id=project.id,
-            date=date.today() - timedelta(days=2), hours=13.5,
+            date=timeutil.today() - timedelta(days=2), hours=13.5,
         ))
         db.commit()
         resp = client.get(

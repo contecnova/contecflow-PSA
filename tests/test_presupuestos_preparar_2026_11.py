@@ -9,13 +9,15 @@ from datetime import date
 
 import pytest
 
-from app.models.mfa import Budget
+from app.core import timeutil
 from app.models.settings import Area, Department
 from app.models.user import User
 from app.models.user_cost import CountryEmployerCost, UserCostProfile
 from app.services import settings_service
 from tests.conftest import auth
 from tests.test_presupuestos_2026_11 import URL, _crear, _linea, proyecto  # noqa: F401  (fixture)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture
@@ -134,7 +136,7 @@ def test_escenarios_con_supuestos_distintos_y_comparacion(client, admin_token, p
 def test_campana_con_fecha_limite_avisa_a_los_responsables(client, db, admin_token, proyecto):
     from app.models.enterprise import Notification
     from app.services.presupuestos_preparar import recordar_campana
-    hoy = date.today()
+    hoy = timeutil.today()
     r = client.post("/api/v1/budget-campaigns", headers=auth(admin_token),
                     json={"nombre": "Ejercicio", "year": hoy.year, "fecha_limite": hoy.isoformat()})
     assert r.status_code == 200, r.text

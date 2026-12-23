@@ -1,14 +1,20 @@
 """Tests de Entregables — ciclo de vida completo: crear, entregar, aceptar, rechazar."""
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from app.models.resources import Deliverable
 from tests.conftest import auth
-from datetime import date, timedelta
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _create_project(client, token, code="DEL-01"):
     r = client.post("/api/v1/projects", json={
         "name": "Proyecto Entregables Test", "code": code,
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(days=180)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(days=180)),
     }, headers=auth(token))
     assert r.status_code in (200, 201)
     return r.json()["data"]["id"]
@@ -29,7 +35,7 @@ def test_create_deliverable(client, pm_token, db):
         "name": "Informe Técnico v1.0",
         "description": "Documento de especificaciones técnicas",
         "format": "PDF",
-        "planned_date": str(date.today() + timedelta(days=30)),
+        "planned_date": str(timeutil.today() + timedelta(days=30)),
         "acceptance_criteria": "Aprobado por director técnico",
     }, headers=auth(pm_token))
     assert res.status_code in (200, 201)

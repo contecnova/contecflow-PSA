@@ -1,6 +1,11 @@
 """Tests de timesheets — registro de horas, aprobación."""
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
-from datetime import date
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 def make_project(client, token):
     r = client.post("/api/v1/projects", json={"name":"P","code":"IMP","status":"active","billing_type":"time_material"}, headers=auth(token))
@@ -16,7 +21,7 @@ def test_create_imputation(client, dev_token, pm_token, db):
     pid = make_project(client, pm_token)
     res = client.post("/api/v1/imputations", json={
         "project_id": pid,
-        "date": str(date.today()),
+        "date": str(timeutil.today()),
         "hours": 4.5,
         "description": "Desarrollo feature X",
         "is_billable": True,
@@ -28,14 +33,14 @@ def test_create_imputation(client, dev_token, pm_token, db):
 
 def test_list_imputations(client, dev_token, pm_token, db):
     pid = make_project(client, pm_token)
-    client.post("/api/v1/imputations", json={"project_id":pid,"date":str(date.today()),"hours":2,"description":"a","is_billable":True}, headers=auth(dev_token))
+    client.post("/api/v1/imputations", json={"project_id":pid,"date":str(timeutil.today()),"hours":2,"description":"a","is_billable":True}, headers=auth(dev_token))
     res = client.get("/api/v1/imputations", headers=auth(dev_token))
     assert res.status_code == 200
 
 def test_imputation_negative_hours_rejected(client, dev_token, pm_token, db):
     pid = make_project(client, pm_token)
     res = client.post("/api/v1/imputations", json={
-        "project_id": pid, "date": str(date.today()),
+        "project_id": pid, "date": str(timeutil.today()),
         "hours": -1, "description": "Negativo", "is_billable": True,
     }, headers=auth(dev_token))
     assert res.status_code in (400, 422)
@@ -43,7 +48,7 @@ def test_imputation_negative_hours_rejected(client, dev_token, pm_token, db):
 def test_imputation_too_many_hours(client, dev_token, pm_token, db):
     pid = make_project(client, pm_token)
     res = client.post("/api/v1/imputations", json={
-        "project_id": pid, "date": str(date.today()),
+        "project_id": pid, "date": str(timeutil.today()),
         "hours": 25, "description": "Muchas horas", "is_billable": True,
     }, headers=auth(dev_token))
     assert res.status_code in (400, 422)

@@ -88,6 +88,7 @@ Revenue contracts can be opened and corrected. When you deliver what you promise
 | {{profitability.sin_detalle_por_persona}} | Nobody has logged hours on the project |
 | {{pagina_findash.margen_real_incompleto}} | Costs are missing for some people: management completes them |
 | Hours you have just logged are missing from the actuals | Open the screen again in a minute |
+| Next to the filters it says “Calculated on … (… ago)” | The figures come from a summary that is rebuilt every few minutes: later changes are not in it yet. Open the screen again later |
 | You cannot change an approved budget | Create a new version |
 | {{revenue_page.sin_mes_terminado}} | Wait for the month to end or choose another fiscal year |
 | {{pres.sin_areas}} | Management has to create the areas first |

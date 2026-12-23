@@ -63,6 +63,9 @@ export type { NombreDeCatalogo, ValorDeCatalogo, ValorDeCatalogoIn } from './cat
 export { proveedoresApi } from './proveedores'
 export type * from './tipos-proveedores'
 export { presupuestosApi } from './presupuestos'
+// PENDIENTE 159: la hora del cálculo de los resúmenes precalculados (cabecera `X-Calculado-En`).
+export { calculadoEn, conCalculo, CABECERA_CALCULADO_EN } from './calculadoEn'
+export type { ConCalculo } from './calculadoEn'
 export { politicasApi } from './politicas'
 export type { ParametrosDeSimulacion } from './politicas'
 // Pantallas que llamaban a `api.*` sueltas (auditoría 04 M15, 23-11-2026)

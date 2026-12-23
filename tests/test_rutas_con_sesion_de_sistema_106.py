@@ -15,16 +15,22 @@ import hashlib
 import hmac
 import importlib.util
 import re
-from datetime import date
 from pathlib import Path
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
 from tests.test_auditorias_f2 import _plantilla_publicada, _preparar
 from tests.test_auditorias_f5 import _auditor, _auditoria, _enlace, _org
-from tests.test_certificaciones import _otra_empresa, _programa, _usuario
-from tests.test_certificaciones import contenido  # noqa: F401 - fixture del contenido de certificaciones
+from tests.test_certificaciones import (
+    _otra_empresa,
+    _programa,
+    _usuario,
+    contenido,  # noqa: F401 - fixture del contenido de certificaciones
+)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 RAIZ = Path(__file__).resolve().parents[1]
 API = RAIZ / "app" / "api"
@@ -154,7 +160,7 @@ def test_acceso_del_auditor_de_certificaciones_con_auditor_de_otra_empresa_es_40
     p = _programa(db, admin)
     a = externos.guardar_auditor(db, admin, {"nombre": "Auditor Cruce", "email": "cruce-106@cert.test",
                                              "independencia_declarada": True,
-                                             "nda_firmado_el": date.today().isoformat()})
+                                             "nda_firmado_el": timeutil.today().isoformat()})
     x = externos.conceder(db, admin, {"auditor_id": a["id"], "programa_id": p.id, "dias": 3})
     db.commit()
     assert client.get(f"/api/v1/certificaciones/auditor/{x['token']}").status_code == 200
@@ -233,6 +239,7 @@ def _proyecto_de_a(client, admin_token, code="P106A") -> str:
 
 def _enlaces(db, client_user_id):
     import sqlalchemy as sa
+
     from app.models.client_portal import client_user_projects as cup
     return db.execute(sa.select(cup.c.project_id, cup.c.organization_id)
                       .where(cup.c.client_user_id == client_user_id)).all()

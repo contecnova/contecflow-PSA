@@ -38,6 +38,10 @@ if __name__ == "__main__":
     # La siembra no encola: con el Redis caído cada `encolar` esperaba los reintentos.
     from app.core.segundo_plano import ejecutar_sin_cola
     ejecutar_sin_cola()
+    # PENDIENTE 160: los flujos del BPM, a la reconciliación (la API los sincroniza al arrancar y la historia
+    # los completa): en línea se esperaban a sí mismos con el cerrojo de la cadena de auditoría.
+    from app.db.flujos_en_bpm import diferir_a_la_reconciliacion
+    diferir_a_la_reconciliacion()
     # ── La consola de Windows no habla UTF-8, y el sembrado sí ───────────────
     #
     # Auditoría 2026-09. `python -m app.db.seed` reventaba en Windows con
@@ -60,6 +64,13 @@ if __name__ == "__main__":
     for _flujo in (sys.stdout, sys.stderr):
         if hasattr(_flujo, "reconfigure"):
             _flujo.reconfigure(encoding="utf-8", errors="replace")
+
+    # 23-12-2026 (PENDIENTE 160): la siembra es un trabajo por lotes, no una petición: tiempos de PostgreSQL de
+    # «tareas» (PENDIENTE 100). Con los de la API (30 s por sentencia, 5 min de inactividad en una transacción),
+    # `setup start demo` en un Docker nuevo moría en la historia (ficheros de documentos: 204 s en una transacción;
+    # «terminating connection due to idle-in-transaction timeout»). Lo destapó la prueba aislada de actualizaciones.
+    from app.db import tiempos_limite
+    tiempos_limite.fijar_perfil(tiempos_limite.TAREAS)
 
     seed()
     seed_service_desk()

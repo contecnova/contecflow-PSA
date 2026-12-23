@@ -18,15 +18,17 @@ from __future__ import annotations
 
 import io
 import json
-from datetime import date, timedelta
-
-from app.core import timeutil
+from datetime import timedelta
 
 import pytest
 
+from app.core import timeutil
 from app.services.cmdb_software import configuracion as cfg
-from app.services.cmdb_software import formatos, identificadores as ids, licencias, versiones
+from app.services.cmdb_software import formatos, licencias, versiones
+from app.services.cmdb_software import identificadores as ids
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 B = "/api/v1/cmdb/software"
 
@@ -176,8 +178,8 @@ ORG = "1"
 
 @pytest.fixture
 def ci_web(db):
-    from app.models.service_desk.cmdb import ConfigurationItem
     from app.models.service_desk._enums import CIType
+    from app.models.service_desk.cmdb import ConfigurationItem
     ci = ConfigurationItem(organization_id=ORG, code="CI-SW-1", name="web-01", ci_type=CIType.server,
                            hostname="web-01.local", ip_address="10.0.0.5", criticality="high")
     db.add(ci)
@@ -294,7 +296,7 @@ def test_de_punta_a_punta(client, db, admin_token, pm_token, ci_web, monkeypatch
     assert r.json()["data"]["finding"]["status"] == "in_progress" and r.json()["data"]["finding"]["change_id"]
 
     # Excepción: quien la pide no la aprueba; la aprueba otro admin; caduca y reabre
-    caduca = (date.today() + timedelta(days=30)).isoformat()
+    caduca = (timeutil.today() + timedelta(days=30)).isoformat()
     e = _crear(client, admin_token, f"/findings/{lodash['id']}/exceptions",
                {"reason": "Mitigado por WAF y sin entrada de usuario", "expires_at": caduca})
     propia = client.post(f"{B}/exceptions/{e['id']}/approve", json={}, headers=auth(admin_token))
@@ -381,8 +383,8 @@ def _hallazgos(db, producto, version, n, severidad="high", desde=0):
 
 def test_ticket_automatico_uno_por_version_y_reutiliza_el_abierto(db):
     """16-12-2026: uno por hallazgo abrió 20 853 tickets en una noche."""
-    from app.models.enterprise import AuditLog
     from app.models.cmdb_software import SoftwareProduct, VulnerabilityFinding
+    from app.models.enterprise import AuditLog
     from app.models.service_desk.tickets import Ticket
     from app.services.cmdb_software import ajustes, gestion
     ajustes.guardar(db, ORG, {"auto_ticket_min_severity": "high"})

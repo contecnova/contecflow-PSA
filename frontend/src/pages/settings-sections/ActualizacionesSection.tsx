@@ -145,11 +145,17 @@ export default function ActualizacionesSection() {
       {d.plan?.fuera_de_n1 && (
         <Aviso tono="peligro">{t('actualizaciones.aviso_obligatoria', { ultima: d.plan.ultima ?? '—', recomendada: d.plan.recomendada ?? '—' })}</Aviso>
       )}
-      {d.plan && !d.plan.fuera_de_n1 && (
+      {d.sin_publicadas && <Aviso tono="aviso">{t('actualizaciones.aviso_sin_publicadas')}</Aviso>}
+      {d.plan && !d.plan.fuera_de_n1 && !d.sin_publicadas && (
         <Aviso tono={d.plan.hay_nueva ? 'info' : 'exito'}>
           {d.plan.hay_nueva ? t('actualizaciones.aviso_nueva', { ultima: d.plan.ultima ?? '—' }) : t('actualizaciones.aviso_al_dia')}
         </Aviso>
       )}
+      {(d.avisos ?? []).map(a => (
+        <Aviso key={a.clave} tono="aviso" titulo={t(`actualizaciones.falta_${a.clave}`)}>
+          {t(`actualizaciones.falta_${a.clave}_d`, { ultimo: a.ultimo ? fmtDateTime(a.ultimo) : '—' })}
+        </Aviso>
+      ))}
 
       <Section title={t('actualizaciones.instalada', { version: d.instalada })}
         subtitle={t('actualizaciones.consultado', { fecha: d.consultado_el ? fmtDateTime(d.consultado_el) : '—',

@@ -10,7 +10,10 @@ from io import BytesIO
 import pytest
 from openpyxl import Workbook, load_workbook
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 _BASE = {"imputaciones": "/api/v1/imputations/import", "gastos": "/api/v1/expenses/import"}
@@ -89,9 +92,10 @@ def test_las_rutas_csv_antiguas_ya_no_existen(client, admin_token):
 
 def test_imputaciones_vista_previa_con_las_reglas_del_alta(client, seed_multitenant, dev_token, db):
     """Sin guardar: horas, proyecto que no existe, tarea de otra empresa, fecha futura y proyecto sin pertenencia."""
-    from datetime import date, timedelta
+    from datetime import timedelta
+
     from app.models.imputation import Imputation
-    futura = (date.today() + timedelta(days=30)).isoformat()
+    futura = (timeutil.today() + timedelta(days=30)).isoformat()
     fichero = _xlsx(_IMP, [_hoy(db), "PRJ-TA", "TSK-TA001", 0, "x"],
                     [_hoy(db), "NO-EXISTE", None, 2, "x"],
                     [_hoy(db), "PRJ-TA", "TSK-TB001", 2, "x"],

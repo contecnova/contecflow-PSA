@@ -8,15 +8,28 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.models.alm import ALMLicense, ALMLicenseAssignment, ALMSoftwareInstall, ALMAsset, LicenseType
-from app.models.alm_uso import ALMUsoConexion, ALMUsoEvidencia, ALMUsoRecuperacion, ALMSoftwareNoControlado
+from app.core import timeutil
+from app.models.alm import (
+    ALMAsset,
+    ALMLicense,
+    ALMLicenseAssignment,
+    ALMSoftwareInstall,
+    LicenseType,
+)
+from app.models.alm_uso import (
+    ALMSoftwareNoControlado,
+    ALMUsoConexion,
+    ALMUsoEvidencia,
+    ALMUsoRecuperacion,
+)
 from app.models.user import User
 from app.services.alm_uso.proveedores.base import ContextoDeLectura, ErrorDeConector
 from tests.conftest import auth
+
 
 ORG = "1"
 AHORA = datetime.now(timezone.utc)
@@ -285,7 +298,7 @@ def _asignar(db, lic, user_id=None, asset_id=None, dias=120):
     a = ALMLicenseAssignment(id=str(uuid.uuid4()), organization_id=ORG, resource_type="license", license_id=lic.id,
                              holder_type="user" if user_id else "asset", holder_user_id=user_id, holder_asset_id=asset_id,
                              status="active", mode="assignment", quantity=1,
-                             valid_from=date.today() - timedelta(days=dias), source="manual")
+                             valid_from=timeutil.today() - timedelta(days=dias), source="manual")
     db.add(a)
     db.flush()
     return a
@@ -373,7 +386,11 @@ def test_las_credenciales_son_solo_de_la_empresa_nunca_las_globales(db):
 
 def test_inventario_crea_activo_instalacion_y_retira_lo_que_desaparece(db):
     from app.services.alm_uso.conciliacion import conciliar
-    from app.services.alm_uso.proveedores.base import AppInstalada, Dispositivo, ResultadoDeLectura
+    from app.services.alm_uso.proveedores.base import (
+        AppInstalada,
+        Dispositivo,
+        ResultadoDeLectura,
+    )
     lic = _licencia(db, nombre="Microsoft Visio", sku=None, metric="device")
     c = _conexion(db, "jamf")
     d = Dispositivo(externo_id="7", nombre="MAC-1", serie="C02X", modelo="MacBook Pro", usuario="dev@contecflow.com",
@@ -414,7 +431,7 @@ def test_las_ausencias_aprobadas_no_cuentan_como_dias_sin_uso(db):
     lic = _licencia(db)
     a = _asignar(db, lic, user_id="dev-test-id")
     _evidencia(db, lic, "dev-test-id", 70)
-    hoy = date.today()
+    hoy = timeutil.today()
     db.add(Absence(organization_id=ORG, user_id="dev-test-id", type="sick", status=AbsenceStatus.approved,
                    start_date=hoy - timedelta(days=60), end_date=hoy - timedelta(days=21), working_days=30))
     db.commit()
@@ -424,12 +441,12 @@ def test_las_ausencias_aprobadas_no_cuentan_como_dias_sin_uso(db):
 
 
 def test_instalado_sin_medida_de_uso_es_sin_datos_no_sin_uso(db):
-    from app.services.alm_uso.estado import evaluar
     from app.services.alm_uso._comun import umbrales
+    from app.services.alm_uso.estado import evaluar
     e = ALMUsoEvidencia(organization_id=ORG, fuente="jamf", titular_tipo="dispositivo", titular_externo="sn",
                         producto="visio", fiabilidad="alta", leido_at=AHORA, vista_en_ultima_lectura=True,
                         detalle=json.dumps({"solo_presencia": True}), created_at=AHORA - timedelta(days=300))
-    r = evaluar([e], umbrales(db, ORG), date.today())
+    r = evaluar([e], umbrales(db, ORG), timeutil.today())
     assert (r["estado"], r["motivo"]) == ("sin_datos", "instalada_sin_medida_de_uso")
 
 
@@ -488,7 +505,7 @@ def test_recuperacion_no_reclama_a_quien_esta_ausente_ni_a_una_asignacion_recien
     lic = _licencia(db)
     _asignar(db, lic, user_id="dev-test-id")
     _evidencia(db, lic, "dev-test-id", 90)
-    hoy = date.today()
+    hoy = timeutil.today()
     db.add(Absence(organization_id=ORG, user_id="dev-test-id", type="vacation", status=AbsenceStatus.approved,
                    start_date=hoy - timedelta(days=2), end_date=hoy + timedelta(days=5), working_days=6))
     nueva = _asignar(db, lic, user_id="pm-test-id", dias=5)    # periodo de gracia
@@ -577,7 +594,7 @@ def test_gastos_de_software_fuera_de_alm_son_candidatos(db):
     for i, (desc, uid) in enumerate((("Licencia Figma anual", "dev-test-id"), ("Suscripción Figma", "pm-test-id"),
                                      ("Renovación Adobe Acrobat", "dev-test-id"))):
         db.add(Expense(organization_id=ORG, code=f"EXP-9{i}", user_id=uid, category=ExpenseCategory.software,
-                       description=desc, amount=100, currency="EUR", expense_date=date.today(),
+                       description=desc, amount=100, currency="EUR", expense_date=timeutil.today(),
                        status=ExpenseStatus.approved))
     db.commit()
     no_controlado.detectar_gastos(db, ORG)

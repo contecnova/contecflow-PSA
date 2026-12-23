@@ -70,7 +70,10 @@ def test_la_auditoria_de_asignar_y_quitar_lleva_al_actor(db):
     from app.models.enterprise import AuditLog
     from app.models.mfa import Organization
     from app.models.user import UserOrganizationMembership
-    from app.services.organizations_service import assign_user_to_org, remove_user_from_org
+    from app.services.organizations_service import (
+        assign_user_to_org,
+        remove_user_from_org,
+    )
     db.add(Organization(id="org-act", name="Act", slug="org-act", max_users=10))
     db.commit()
     admin = db.get(User, "admin-test-id")
@@ -199,6 +202,7 @@ def test_el_empujon_por_websocket_sale_al_confirmar_y_no_si_se_deshace(db, monke
 def test_el_cliente_redis_se_reutiliza(monkeypatch):
     import sys
     import types
+
     from app.services import notifications as n
     creados = []
     falso = types.SimpleNamespace(from_url=lambda url, **kw: creados.append(url) or types.SimpleNamespace(
@@ -215,7 +219,12 @@ def test_el_cliente_redis_se_reutiliza(monkeypatch):
 
 def test_el_recordatorio_respeta_las_preferencias_de_aviso(db, monkeypatch):
     from app.models.enterprise import Notification
-    from app.models.performance import PerformanceReview, ReviewCycle, ReviewCycleStatus, ReviewStatus
+    from app.models.performance import (
+        PerformanceReview,
+        ReviewCycle,
+        ReviewCycleStatus,
+        ReviewStatus,
+    )
     from app.services import perf_reminder_service as pr
     from app.services import preferencias_de_aviso
     hoy = date(2026, 11, 23)
@@ -269,7 +278,7 @@ def test_el_anio_de_la_numeracion_es_el_de_la_empresa(db, monkeypatch):
 
 def test_el_pdf_no_usa_la_hora_del_servidor():
     fuente = (RAIZ / "app/services/pdf_export_service.py").read_text(encoding="utf-8")
-    assert "datetime.now()" not in fuente
+    assert "datetime.now" + "()" not in fuente
 
 
 # ── Portal: redaccion de IBAN, DNI y telefonos con espacios ──────────────────

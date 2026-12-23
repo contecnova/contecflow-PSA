@@ -2,7 +2,9 @@
 from __future__ import annotations
 import logging
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
+
+from app.core import timeutil
 
 
 def controles(db, org: str, _control) -> list[dict]:
@@ -15,7 +17,7 @@ def controles(db, org: str, _control) -> list[dict]:
     from app.services.seguridad_de_cuentas import contrasenas, mfa
     from app.services.seguridad_de_cuentas.politica import CAPACIDADES_SENSIBLES, leer
 
-    ahora = datetime.now(timezone.utc)
+    ahora = timeutil.utcnow_aware()
     p = leer(db, org)
     activos = db.query(User).filter(_miembros_de(User, org), User.is_active.is_(True)).all()
     salida: list[dict] = []

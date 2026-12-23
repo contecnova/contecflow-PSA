@@ -17,10 +17,13 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.core.periodo import SIN_HORA, resolver_periodo
+from app.core import timeutil
+from app.core.periodo import resolver_periodo
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus, ProjectType
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 UTC = timezone.utc
 
@@ -130,7 +133,7 @@ def test_demanda_del_pipeline_respeta_el_horizonte(client, admin_token, db):
     from app.models.activity import ResourceDemandForecast
     from app.models.pipeline import Opportunity, OpportunityStage
 
-    hoy = date.today()
+    hoy = timeutil.today()
     for code, inicio in (("OPP-CERCA", hoy + timedelta(days=20)), ("OPP-LEJOS", hoy + timedelta(days=400)),
                          ("OPP-SINFECHA", None)):
         o = Opportunity(code=code, name=code, client_name="C", stage=OpportunityStage.proposal, probability=50,

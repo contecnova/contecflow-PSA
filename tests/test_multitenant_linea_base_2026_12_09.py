@@ -13,16 +13,19 @@ import uuid
 
 import pytest
 
+from app.core import timeutil
 from app.db import contexto_de_tenant as ctx
 from tests.conftest import TestSession
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 SUPERADMIN = "superadmin-test-id"
 
 
 def _superadmin(db):
     """El superadmin de pruebas, sin ninguna elección de empresa abierta."""
-    from tests.conftest import HASH_DE_PRUEBA
     from app.models.user import User, UserRole, UserStatus
+    from tests.conftest import HASH_DE_PRUEBA
     if db.get(User, SUPERADMIN) is None:
         db.add(User(id=SUPERADMIN, username="superadmin_test", email="superadmin@contecflow.com",
                     full_name="Superadmin Test", role=UserRole.admin, status=UserStatus.active, is_active=True,
@@ -116,6 +119,7 @@ def test_un_superadmin_fuera_de_http_con_eleccion_vigente_queda_en_esa_empresa(s
 
 def test_el_agente_en_segundo_plano_usa_la_regla_del_superadmin():
     import inspect
+
     from app.services import vinculos_de_bot
     from app.services.ai_chat import agente_en_segundo_plano
     for modulo in (agente_en_segundo_plano, vinculos_de_bot):
@@ -170,6 +174,7 @@ def test_el_login_del_portal_no_devuelve_proyectos_de_otra_empresa(db, seed_mult
 
 def _ticket_predicho(idx: str, org: str):
     from datetime import datetime, timezone
+
     from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
     ahora = datetime.now(tz=timezone.utc)
     return Ticket(id=f"t57-{idx}", number=f"T57-{idx}", ticket_type=TicketType.incident, title="t",
@@ -182,9 +187,9 @@ def _ticket_predicho(idx: str, org: str):
 def test_el_ciclo_predictivo_del_superadmin_evalua_cada_empresa_en_su_empresa(db, seed_multitenant, monkeypatch):
     """Antes: `modo_plataforma` (libre) y la evaluación de «1» contaba los tickets de otra empresa
     de las personas con ficha en ella (aquí, el admin de org-a con un ticket en org-b)."""
+    from app.db.session import sin_filtro_de_tenant
     from app.services import predictive_retraining_service as svc
     from app.services.service_desk import predictive_analytics_service as pas
-    from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         db.add_all([_ticket_predicho("a", "org-a-test"), _ticket_predicho("b", "org-b-test")])
         db.commit()
@@ -244,7 +249,8 @@ def test_el_programador_de_mensajes_serializa_y_avisa_dentro_de_la_empresa(clien
     """Antes: la conversación, `_serialize_message` (autor, cita, reacciones) y los avisos se leían
     en la sesión libre del programador, acotados solo por las claves del mensaje."""
     import asyncio
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+
     from app.db import session as modulo_sesion
     from app.db.session import sin_filtro_de_tenant
     from app.models.collaboration import CollaborationMessage
@@ -253,11 +259,11 @@ def test_el_programador_de_mensajes_serializa_y_avisa_dentro_de_la_empresa(clien
     client.get("/api/v1/collaboration/workspace", headers=h)
     canales = client.get("/api/v1/collaboration/channels", headers=h).json()
     cid = (canales.get("items") if isinstance(canales, dict) else canales)[0]["conversation_id"]
-    futuro = (datetime.utcnow() + timedelta(hours=1)).isoformat()
+    futuro = (timeutil.utcnow() + timedelta(hours=1)).isoformat()
     mid = client.post("/api/v1/collaboration/messages", headers=h,
                       json={"conversation_id": cid, "body": "programado", "scheduled_for": futuro}).json()["data"]["id"]
     with sin_filtro_de_tenant(db):
-        db.get(CollaborationMessage, mid).scheduled_for = datetime.utcnow() - timedelta(minutes=1)
+        db.get(CollaborationMessage, mid).scheduled_for = timeutil.utcnow() - timedelta(minutes=1)
         db.commit()
     vistos = []
     original = messages._serialize_message

@@ -10,9 +10,14 @@ Tests for the 8 new market-leader features (v24):
   7. Vendor Scorecard
   8. What-If Simulation
 """
+from datetime import timedelta
+
 import pytest
-from datetime import date, timedelta
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -21,8 +26,8 @@ def _create_project(client, token, suffix="v24"):
     r = client.post("/api/v1/projects", json={
         "name": f"Test Project {suffix}",
         "project_type": "development",
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(days=90)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(days=90)),
     }, headers=auth(token))
     assert r.status_code in (200, 201), r.text
     return r.json()["data"]["id"]
@@ -34,7 +39,7 @@ def _create_task(client, token, project_id, title="Task A", estimated_hours=8, d
         "title": title,
         "priority": "medium",
         "estimated_hours": estimated_hours,
-        "due_date": str(date.today() + timedelta(days=due_offset)),
+        "due_date": str(timeutil.today() + timedelta(days=due_offset)),
     }, headers=auth(token))
     assert r.status_code in (200, 201), r.text
     return r.json()["data"]["id"]
@@ -174,7 +179,7 @@ def test_health_overdue_tasks_lower_score(client, admin_token, pm_token, db):
         task_ids.append(r.json()["data"]["id"])
 
     # Set due dates to the past via the bulk-dates endpoint
-    past_date = str(date.today() - timedelta(days=10))
+    past_date = str(timeutil.today() - timedelta(days=10))
     bulk_r = client.post("/api/v1/tasks/bulk-dates", json={
         "updates": [{"id": tid, "due_date": past_date} for tid in task_ids]
     }, headers=auth(pm_token))
@@ -204,7 +209,7 @@ def test_recurring_create_weekly(client, admin_token, pm_token, db):
         "project_id": pid,
         "title": "Weekly standup report",
         "freq": "weekly",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
         "priority": "low",
     }, headers=auth(admin_token))
     assert r.status_code in (200, 201)
@@ -217,7 +222,7 @@ def test_recurring_create_daily(client, admin_token, pm_token, db):
         "project_id": pid,
         "title": "Daily backup check",
         "freq": "daily",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
     }, headers=auth(admin_token))
     assert r.status_code in (200, 201)
 
@@ -228,7 +233,7 @@ def test_recurring_invalid_freq(client, admin_token, pm_token, db):
         "project_id": pid,
         "title": "Hourly",
         "freq": "hourly",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
     }, headers=auth(admin_token))
     assert r.status_code == 400
 
@@ -236,7 +241,7 @@ def test_recurring_invalid_freq(client, admin_token, pm_token, db):
 def test_recurring_editar_valida_como_el_alta(client, admin_token, pm_token, db):
     """PENDIENTE 90: editar con una frecuencia o una fecha mal escrita es 400 (antes, 500 o una regla rota)."""
     pid = _create_project(client, pm_token, "rec9")
-    base = {"project_id": pid, "title": "Informe", "freq": "weekly", "start_date": str(date.today())}
+    base = {"project_id": pid, "title": "Informe", "freq": "weekly", "start_date": str(timeutil.today())}
     rid = client.post("/api/v1/activity/recurring-tasks", json=base, headers=auth(admin_token)).json()["data"]["id"]
     ruta = f"/api/v1/activity/recurring-tasks/{rid}"
     assert client.patch(ruta, json={**base, "freq": "hourly"}, headers=auth(admin_token)).status_code == 400
@@ -252,8 +257,8 @@ def test_recurring_create_monthly_with_end(client, admin_token, pm_token, db):
         "project_id": pid,
         "title": "Monthly review",
         "freq": "monthly",
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(days=365)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(days=365)),
     }, headers=auth(admin_token))
     assert r.status_code in (200, 201)
 
@@ -262,7 +267,7 @@ def test_recurring_filter_by_project(client, admin_token, pm_token, db):
     pid = _create_project(client, pm_token, "rec5")
     client.post("/api/v1/activity/recurring-tasks", json={
         "project_id": pid, "title": "Task A", "freq": "weekly",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
     }, headers=auth(admin_token))
     r = client.get(f"/api/v1/activity/recurring-tasks?project_id={pid}", headers=auth(admin_token))
     assert r.status_code == 200
@@ -273,12 +278,12 @@ def test_recurring_update(client, admin_token, pm_token, db):
     pid = _create_project(client, pm_token, "rec6")
     cr = client.post("/api/v1/activity/recurring-tasks", json={
         "project_id": pid, "title": "Old title", "freq": "weekly",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
     }, headers=auth(admin_token))
     rt_id = cr.json()["data"]["id"]
     r = client.patch(f"/api/v1/activity/recurring-tasks/{rt_id}", json={
         "project_id": pid, "title": "New title", "freq": "daily",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
     }, headers=auth(admin_token))
     assert r.status_code == 200
 
@@ -287,7 +292,7 @@ def test_recurring_delete(client, admin_token, pm_token, db):
     pid = _create_project(client, pm_token, "rec7")
     cr = client.post("/api/v1/activity/recurring-tasks", json={
         "project_id": pid, "title": "Temp", "freq": "weekly",
-        "start_date": str(date.today()),
+        "start_date": str(timeutil.today()),
     }, headers=auth(admin_token))
     rt_id = cr.json()["data"]["id"]
     r = client.delete(f"/api/v1/activity/recurring-tasks/{rt_id}", headers=auth(admin_token))
@@ -298,7 +303,7 @@ def test_recurring_delete(client, admin_token, pm_token, db):
 
 def test_recurring_materialize_dry_run(client, admin_token, pm_token, db):
     pid = _create_project(client, pm_token, "rec8")
-    yesterday = str(date.today() - timedelta(days=1))
+    yesterday = str(timeutil.today() - timedelta(days=1))
     client.post("/api/v1/activity/recurring-tasks", json={
         "project_id": pid, "title": "Mat Task", "freq": "daily",
         "start_date": yesterday,
@@ -312,7 +317,7 @@ def test_recurring_materialize_dry_run(client, admin_token, pm_token, db):
 
 def test_recurring_materialize_real(client, admin_token, pm_token, db):
     pid = _create_project(client, pm_token, "rec9")
-    yesterday = str(date.today() - timedelta(days=1))
+    yesterday = str(timeutil.today() - timedelta(days=1))
     client.post("/api/v1/activity/recurring-tasks", json={
         "project_id": pid, "title": "Real Mat Task", "freq": "daily",
         "start_date": yesterday,
@@ -330,7 +335,7 @@ def test_recurring_pantalla_opciones_lista_y_auditoria(client, admin_token, pm_t
     r = client.get("/api/v1/activity/recurring-tasks/options", headers=auth(admin_token))
     assert r.status_code == 200 and r.json()["data"]["freqs"] == [f.value for f in RecurringFreqType]
     pid = _create_project(client, pm_token, "rec10")
-    base = {"project_id": pid, "title": "Copia semanal", "freq": "weekly", "start_date": str(date.today() + timedelta(days=2))}
+    base = {"project_id": pid, "title": "Copia semanal", "freq": "weekly", "start_date": str(timeutil.today() + timedelta(days=2))}
     assert client.post("/api/v1/activity/recurring-tasks", json={**base, "project_id": "no-existe"},
                        headers=auth(admin_token)).status_code == 404
     rid = client.post("/api/v1/activity/recurring-tasks", json=base, headers=auth(admin_token)).json()["data"]["id"]
@@ -416,8 +421,8 @@ def test_demand_add_line(client, admin_token, pm_token, db):
         "opportunity_id": opp_id,
         "role_or_skill": "Backend Developer",
         "hours_required": 320,
-        "start_date": str(date.today() + timedelta(days=30)),
-        "end_date": str(date.today() + timedelta(days=120)),
+        "start_date": str(timeutil.today() + timedelta(days=30)),
+        "end_date": str(timeutil.today() + timedelta(days=120)),
     }, headers=auth(admin_token))
     assert r.status_code in (200, 201)
     assert "id" in r.json()["data"]

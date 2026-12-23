@@ -2,7 +2,8 @@
 cuentas inactivas, avisos de caducidad de contraseña y dispositivos de confianza caducados."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
+from app.core import timeutil
 from app.db.session import _miembros_de
 from app.models.seguridad_de_cuentas import TrustedDevice
 from app.models.user import User
@@ -17,7 +18,7 @@ def _aware(d):
 
 def por_empresa(db, org: str) -> dict:
 
-    ahora = datetime.now(timezone.utc)
+    ahora = timeutil.utcnow_aware()
     resumen = {"deactivated": 0, "expiry_warnings": 0, "devices_expired": 0}
     for d in db.query(TrustedDevice).filter(TrustedDevice.organization_id == org, TrustedDevice.revoked_at.is_(None),
                                             TrustedDevice.expires_at <= ahora).all():

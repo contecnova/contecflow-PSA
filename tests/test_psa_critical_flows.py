@@ -1,8 +1,11 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
-from tests.conftest import auth
+
+from app.core import timeutil
 from app.models.financial import Timesheet, TimesheetStatus
 from app.models.project import Project, ProjectStatus
+from tests.conftest import auth
+
 
 
 def _create_project(client, token, code):
@@ -22,7 +25,7 @@ def _create_project(client, token, code):
 
 
 def _next_monday():
-    today = date.today()
+    today = timeutil.today()
     return today - timedelta(days=today.weekday()) + timedelta(days=7)
 
 
@@ -57,7 +60,7 @@ def _approve_week_timesheet(client, pm_token, dev_token, db, project_code):
     assert add_member.status_code in (200, 201)
 
     task_id = _create_task(client, pm_token, project_id, f"Task {project_code}")
-    work_day = date.today()
+    work_day = timeutil.today()
     create_imp = client.post(
         "/api/v1/imputations",
         json={
@@ -117,7 +120,7 @@ def test_timesheet_approval_to_invoice_preview_flow(client, pm_token, dev_token,
     assert task.status_code in (200, 201), task.text
     task_id = task.json()["data"]["id"]
 
-    work_day = date.today()
+    work_day = timeutil.today()
     create_imp = client.post(
         "/api/v1/imputations",
         json={
@@ -181,7 +184,7 @@ def test_timesheet_send_back_and_resubmit_flow(client, pm_token, dev_token, db):
     )
     assert task.status_code in (200, 201), task.text
 
-    work_day = date.today()
+    work_day = timeutil.today()
     create_imp = client.post(
         "/api/v1/imputations",
         json={
@@ -225,8 +228,8 @@ def test_sprint_close_generates_velocity_metrics_flow(client, pm_token, db):
         f"/api/v1/sprints/{project_id}/sprints",
         json={
             "name": "Sprint Cierre",
-            "start_date": str(date.today() - timedelta(days=10)),
-            "end_date": str(date.today() + timedelta(days=4)),
+            "start_date": str(timeutil.today() - timedelta(days=10)),
+            "end_date": str(timeutil.today() + timedelta(days=4)),
         },
         headers=auth(pm_token),
     )
@@ -279,7 +282,7 @@ def test_sprint_close_generates_velocity_metrics_flow(client, pm_token, db):
 
 
 def test_capacity_plan_blocked_by_approved_absence_flow(client, pm_token, hr_token, db):
-    monday = date.today() - timedelta(days=date.today().weekday())
+    monday = timeutil.today() - timedelta(days=timeutil.today().weekday())
 
     absence = client.post(
         "/api/v1/absences/my",
@@ -393,7 +396,7 @@ def test_delete_imputation_updates_draft_timesheet_totals_immediately(client, pm
 
     task_one = _create_task(client, pm_token, project_id, "Trabajo 1")
     task_two = _create_task(client, pm_token, project_id, "Trabajo 2")
-    work_day = date.today()
+    work_day = timeutil.today()
 
     first = client.post(
         "/api/v1/imputations",

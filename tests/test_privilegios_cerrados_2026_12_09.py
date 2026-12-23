@@ -9,12 +9,15 @@ from __future__ import annotations
 import importlib.util
 import json
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 RAIZ = Path(__file__).resolve().parents[1]
 API = "/api/v1"
@@ -79,7 +82,7 @@ def test_historico_360_solo_para_quien_puede_ver_a_la_persona(client, db, admin_
 def _proyecto_y_entregable(client, token):
     r = client.post(f"{API}/projects", json={
         "name": "Proyecto SoD", "code": "SOD-" + uuid.uuid4().hex[:4].upper(),
-        "start_date": str(date.today()), "end_date": str(date.today() + timedelta(days=60)),
+        "start_date": str(timeutil.today()), "end_date": str(timeutil.today() + timedelta(days=60)),
     }, headers=auth(token))
     assert r.status_code in (200, 201), r.text
     pid = r.json()["data"]["id"]
@@ -124,7 +127,7 @@ def test_factura_de_alm_quien_la_registra_no_acepta_la_discrepancia(db):
     from app.models.alm import ALMFacturaProveedor
     from app.services import alm_conciliacion
     pm, admin = _usuario(db, "pm_test"), _usuario(db, "admin")
-    f = ALMFacturaProveedor(organization_id=pm.organization_id, number="F-1", issue_date=date.today(), amount=10,
+    f = ALMFacturaProveedor(organization_id=pm.organization_id, number="F-1", issue_date=timeutil.today(), amount=10,
                             status="discrepancy", created_by=pm.id)
     db.add(f)
     db.commit()
@@ -191,8 +194,9 @@ def test_migracion_285_sube_y_baja_en_sqlite_y_es_igual_que_los_modelos():
     import sqlalchemy as sa
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
-    from app.db.base import Base
+
     import app.models  # noqa: F401
+    from app.db.base import Base
     ruta = RAIZ / "alembic/versions/285_quien_entrega_y_quien_cambia_la_linea_base.py"
     assert "app.services" not in ruta.read_text(encoding="utf-8")
     spec = importlib.util.spec_from_file_location("m285", ruta)

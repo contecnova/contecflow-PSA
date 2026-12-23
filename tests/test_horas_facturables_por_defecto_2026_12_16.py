@@ -2,14 +2,16 @@
 
 Un proyecto con cliente externo nace facturable por cualquier vía, y sus horas también si la persona no dice nada.
 """
-from datetime import date
 
 import pytest
 
+from app.core import timeutil
 from app.models.clients import Client
 from app.models.project import Project
 from app.models.user import User
 from app.services.imputation_service.alta import crear_imputacion_validada
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture
@@ -48,7 +50,7 @@ def test_un_proyecto_nace_facturable_si_tiene_cliente_externo(db, admin, kind, d
 ])
 def test_las_horas_siguen_al_proyecto_salvo_que_se_diga_otra_cosa(db, admin, del_proyecto, dicho, esperado):
     p = _proyecto(db, admin.organization_id, "FACT-2", is_billable=del_proyecto)
-    i = crear_imputacion_validada(admin, db, project_id=p.id, fecha=date.today(), horas=1, is_billable=dicho)
+    i = crear_imputacion_validada(admin, db, project_id=p.id, fecha=timeutil.today(), horas=1, is_billable=dicho)
     assert i.is_billable is esperado
 
 

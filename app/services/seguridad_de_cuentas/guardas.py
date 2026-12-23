@@ -12,9 +12,10 @@ No aplica al superadmin (vía de recuperación) ni a «entrar como».
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from typing import Optional
 
+from app.core import timeutil
 from app.core.codigos_de_error import error_http
 from app.services.seguridad_de_cuentas import acceso, contrasenas, mfa, sesiones
 from app.services.seguridad_de_cuentas.auditoria import Origen
@@ -42,13 +43,13 @@ def _contrasena_bloquea(user, p) -> bool:
         return True
     if p.PASSWORD_EXPIRY_DAYS:
         base = _aware(getattr(user, "password_changed_at", None)) or _aware(getattr(user, "created_at", None))
-        return bool(base and base + timedelta(days=p.PASSWORD_EXPIRY_DAYS) <= datetime.now(timezone.utc))
+        return bool(base and base + timedelta(days=p.PASSWORD_EXPIRY_DAYS) <= timeutil.utcnow_aware())
     return False
 
 
 def _mfa_bloquea(db, user, org, p) -> bool:
     inicio = _aware(getattr(user, "mfa_grace_started_at", None))
-    if inicio is None or inicio + timedelta(days=p.MFA_GRACE_DAYS) > datetime.now(timezone.utc):
+    if inicio is None or inicio + timedelta(days=p.MFA_GRACE_DAYS) > timeutil.utcnow_aware():
         return False
     return bool(mfa.motivo_de_exigencia(db, user, org, p)) and not mfa.factores(db, user, p)["alguno"]
 

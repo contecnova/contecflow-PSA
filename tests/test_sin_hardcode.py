@@ -221,10 +221,14 @@ def test_estados_por_constante():
 
 
 def test_grupos_de_estados_coherentes_con_los_enums():
-    from app.models.service_desk import TicketStatus, TicketPriority
+    from app.models.service_desk import TicketPriority, TicketStatus
     from app.models.service_desk._enums import (
-        ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_CERRADOS, ESTADOS_DE_TICKET_EN_CURSO,
-        ESTADOS_DE_TICKET_EN_ESPERA, PRIORIDADES_DE_TICKET)
+        ESTADOS_DE_TICKET_ABIERTOS,
+        ESTADOS_DE_TICKET_CERRADOS,
+        ESTADOS_DE_TICKET_EN_CURSO,
+        ESTADOS_DE_TICKET_EN_ESPERA,
+        PRIORIDADES_DE_TICKET,
+    )
     from app.models.task import ESTADOS_DE_TAREA_TERMINADOS, TaskStatus
     assert set(ESTADOS_DE_TICKET_ABIERTOS) | set(ESTADOS_DE_TICKET_CERRADOS) == {s.value for s in TicketStatus}
     assert not set(ESTADOS_DE_TICKET_ABIERTOS) & set(ESTADOS_DE_TICKET_CERRADOS)
@@ -344,7 +348,7 @@ _RECEPTOR_DE_DATETIME = re.compile(r"(^|\.)(datetime|_?dt|dt_mod|_datetime)$")
 
 
 def test_sin_datetime_now_sin_zona():
-    """`datetime.now()` sin zona es la hora del servidor: `timeutil.today()`/`now_local()`/`utcnow_aware()`."""
+    """`datetime.now` sin zona (llamada sin argumentos) es la hora del servidor: `timeutil.today()`/`now_local()`/`utcnow_aware()`."""
     malos = []
     for rel, src in _ficheros():
         for n in ast.walk(ast.parse(src)):
@@ -352,7 +356,7 @@ def test_sin_datetime_now_sin_zona():
                     and not n.args and not n.keywords
                     and _RECEPTOR_DE_DATETIME.search(ast.get_source_segment(src, n.func.value) or "")):
                 malos.append(f"{rel}:{n.lineno}")
-    assert not malos, "datetime.now() sin zona; usa app/core/timeutil:\n" + "\n".join(malos)
+    assert not malos, "`datetime.now` sin zona; usa app/core/timeutil:\n" + "\n".join(malos)
 
 
 #: Cuota de `timedelta(<unidad>=<número>)` con literal en `app/services` y `app/api` (PENDIENTE 122, 22-12-2026).

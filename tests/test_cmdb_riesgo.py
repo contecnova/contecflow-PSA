@@ -16,15 +16,16 @@ Lo que se mide (sin red: las APIs de terceros se simulan con sus formatos públi
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone
-
-from app.core import timeutil
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.core import timeutil
 from app.services.cmdb_software.riesgo import ajustes as aj
 from app.services.cmdb_software.riesgo import calculo, terceros
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 B = "/api/v1/cmdb/software"
 R = f"{B}/risk"
@@ -245,12 +246,12 @@ def test_controles_e_intentos(client, db, admin_token, pm_token, entorno):
     h = hallazgos[0]
     antes = h["priority_score"]
     malo = client.post(f"{R}/controls", json={"finding_ids": [h["id"]], "control_type": "waf", "description": "WAF",
-                                              "expires_at": (date.today() - timedelta(days=1)).isoformat()},
+                                              "expires_at": (timeutil.today() - timedelta(days=1)).isoformat()},
                        headers=auth(pm_token))
     assert malo.status_code == 422 and malo.json()["code"] in ("swr_control_caducidad", "swr_control_descripcion")
     r = client.post(f"{R}/controls", json={"finding_ids": [h["id"]], "control_type": "waf",
                                            "description": "Regla WAF que bloquea el resolver",
-                                           "expires_at": (date.today() + timedelta(days=30)).isoformat()},
+                                           "expires_at": (timeutil.today() + timedelta(days=30)).isoformat()},
                     headers=auth(pm_token))
     assert r.status_code == 201, r.text
     control = r.json()["items"][0] if "items" in r.json() else r.json()["data"][0]
@@ -367,6 +368,7 @@ def test_vistas_informes_avisos_y_retencion(client, db, admin_token, pm_token, e
     assert len(client.get(f"{R}/reports", headers=auth(pm_token)).json()["items"]) == 1
     try:
         import reportlab  # noqa: F401
+
         from app.models.billing_reports import ScheduledReport
         from app.services.report_pdf_service import build_report_pdf
         for tipo in ("cyber_risk", "vuln_management"):
@@ -387,7 +389,7 @@ def test_vistas_informes_avisos_y_retencion(client, db, admin_token, pm_token, e
     # Retención: el trabajo diario poda lo anterior a history_days
     from app.models.cmdb_riesgo import RiskSnapshot
     from app.services.cmdb_software.riesgo.trabajos import podar_historico
-    db.add(RiskSnapshot(organization_id=ORG, scope_type="org", scope_id="", day=date.today() - timedelta(days=900),
+    db.add(RiskSnapshot(organization_id=ORG, scope_type="org", scope_id="", day=timeutil.today() - timedelta(days=900),
                         score=50))
     db.commit()
     assert podar_historico(db, ORG, 730) == 1

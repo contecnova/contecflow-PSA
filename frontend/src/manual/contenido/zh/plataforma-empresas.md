@@ -99,5 +99,9 @@ resumen: 登记公司、进入公司提供支持、暂停、注销，以及更�
 | {{pagina_orgs.no_se_puede_quitar_ultimo_usuario}} | 请先添加另一个人 |
 | {{actualizaciones.hay_activa}} | 请先处理上一个申请，再提出新的 |
 | {{actualizaciones.error_origen}} | 确认服务器已联网并重新查询 |
+| {{actualizaciones.aviso_sin_publicadas}} | 尚未发布任何版本：没有可安装的内容 |
+| {{actualizaciones.falta_sin_firmantes}} | 由服务器管理员添加版本发布者的密钥 |
+| {{actualizaciones.falta_sin_segundo_aprobador}} | 由服务器管理员用 `setup superadmin nombrar` 指定另一位 |
+| {{actualizaciones.falta_sin_ejecutor}} | 由服务器管理员用 `setup actualizar servicio instalar` 启动 |
 | 无法批准更新 | 更新是您提出的：必须由另一个人批准 |
 | 更新失败且无法回退 | 请通知负责服务器的人：需要手动恢复备份 |

@@ -2,7 +2,7 @@
 
 El caso que fallaba: un empleado en México (UTC-6) imputa a las 23:30 del día 28.
 El servidor corre en UTC, donde ya son las 05:30 del día 29, así que
-`date.today()` devolvía el 29. Su día 28 quedaba vacío y el 29 con horas que no
+`date.today` devolvía el 29. Su día 28 quedaba vacío y el 29 con horas que no
 trabajó ese día.
 
 `Imputation.date` es un `Date` puro —un día de calendario, sin instante—, así que
@@ -109,7 +109,7 @@ def test_el_modelo_client_tiene_columna_timezone():
 # ── El bug concreto ───────────────────────────────────────────────────────────
 
 def test_el_dia_depende_de_la_zona():
-    """Demuestra el desfase que producía `date.today()`.
+    """Demuestra el desfase que producía `date.today`.
 
     A las 05:30 UTC del día 29 todavía es el día 28 en México. El empleado que
     imputó a sus 23:30 del 28 debe ver el 28.

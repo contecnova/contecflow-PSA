@@ -15,14 +15,16 @@ from __future__ import annotations
 
 import importlib.util
 import re
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
 from tests.test_auditorias_f2 import _plantilla_publicada, _preparar
 from tests.test_certificaciones import _otra_empresa
+
 
 REPO = Path(__file__).resolve().parents[1]
 BASE = "/api/v1/auditorias"
@@ -38,7 +40,7 @@ def _org(db, user_id="admin-test-id"):
 def _auditor(db, *, conflictos=None, email="auditora@example.com"):
     from app.models.certificaciones import CertAuditor
     a = CertAuditor(organization_id=_org(db), nombre="Auditora Externa", email=email, activo=True,
-                    independencia_declarada=True, nda_firmado_el=date.today() - timedelta(days=1),
+                    independencia_declarada=True, nda_firmado_el=timeutil.today() - timedelta(days=1),
                     conflictos_interes=conflictos)
     db.add(a)
     db.commit()
@@ -326,8 +328,8 @@ def test_migracion_236_encadenada_autonoma_y_una_cabeza():
     hijas = [p.name for p in (REPO / "alembic" / "versions").glob("*.py")
              if re.search(r'^down_revision\s*=\s*"235_analitica_tipo_de_personal"', p.read_text(encoding="utf-8"), re.M)]
     assert hijas == ["236_auditorias_f5.py"]
-    from app.db.base import Base
     import app.models  # noqa: F401
+    from app.db.base import Base
     for tabla, cols in m.nombres_de_columnas().items():
         assert cols <= set(Base.metadata.tables[tabla].c.keys()), tabla
     assert "auditoria_id" in Base.metadata.tables["supplier_risk_assessments"].c

@@ -11,7 +11,7 @@ import type { AxiosResponse } from 'axios'
 import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
 import { RefreshCw } from 'lucide-react'
-import { Button, Buscador, Spinner, KpiCard, Pulsable, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect, SelectorDeContexto } from '../components/ui'
+import { Button, Buscador, CalculadoEn, Spinner, KpiCard, Pulsable, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect, SelectorDeContexto } from '../components/ui'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import EvidenciaDeControl from '../components/auditoria/EvidenciaDeControl'
@@ -248,6 +248,8 @@ export function EvidenciasTab() {
       </div>
 
       <section>
+        {/* PENDIENTE 159: cuándo se midió el informe (nada si es de ahora mismo). */}
+        <CalculadoEn fecha={estado?.calculado_en} />
         {cargandoEstado || !estado ? <Spinner /> : (
           <TablaSimple claseTabla="u-table-sm">
             <thead><tr className="grc-fila-cabecera-tabla">

@@ -1,24 +1,25 @@
 """
 Comprehensive tests for Time Tracking enhancements (Timer, Lockout, Alerts).
 """
+from datetime import datetime, timedelta
+
 import pytest
 from sqlalchemy.orm import Session
-from datetime import datetime, date, timedelta
 
-from app.models.imputation import ImputationAlert
-from app.models.imputation import Imputation
-from app.models.user import User
-from app.models.user import UserRole
-from app.models.project import Project
-from app.models.project import ProjectType, ProjectStatus, ProjectMember
-from app.models.task import Task
+from app.core import timeutil
 from app.models.enterprise import Notification
+from app.models.imputation import Imputation, ImputationAlert
+from app.models.project import Project, ProjectMember, ProjectStatus, ProjectType
+from app.models.task import Task
+from app.models.user import User, UserRole
+
 
 
 @pytest.fixture
 def reloj(monkeypatch):
     """Reloj falso del cronómetro (PENDIENTE 55): se avanza a mano en vez de dormir el test."""
     from datetime import timezone
+
     from app.services.imputation_service import cronometro
 
     class _Reloj(datetime):
@@ -221,7 +222,7 @@ def test_stop_timer_allows_switching_task_on_duplicate(db: Session, timer_client
         user_id=user.id,
         project_id=project.id,
         task_id=task_primary.id,
-        date=date.today(),
+        date=timeutil.today(),
         hours=1.0,
         description="Duplicada previa",
         is_billable=True,
@@ -281,7 +282,7 @@ def test_stop_timer_force_duplicate_notifies_manager(db: Session, timer_client):
         user_id=user.id,
         project_id=project.id,
         task_id=task.id,
-        date=date.today(),
+        date=timeutil.today(),
         hours=1.0,
         description="Imputación existente",
         is_billable=True,
@@ -306,7 +307,7 @@ def test_stop_timer_force_duplicate_notifies_manager(db: Session, timer_client):
     duplicates = db.query(Imputation).filter(
         Imputation.user_id == user.id,
         Imputation.task_id == task.id,
-        Imputation.date == date.today(),
+        Imputation.date == timeutil.today(),
     ).all()
     assert len(duplicates) == 2
     assert sum(imp.hours for imp in duplicates) >= 1.25
@@ -380,7 +381,7 @@ def test_manager_approval_of_forced_duplicate_keeps_sum(client, db: Session, dev
         user_id=user.id,
         project_id=project.id,
         task_id=task.id,
-        date=date.today(),
+        date=timeutil.today(),
         hours=1.0,
         description="Imputación original",
         is_billable=True,
@@ -409,7 +410,7 @@ def test_manager_approval_of_forced_duplicate_keeps_sum(client, db: Session, dev
     duplicates = db.query(Imputation).filter(
         Imputation.user_id == user.id,
         Imputation.task_id == task.id,
-        Imputation.date == date.today(),
+        Imputation.date == timeutil.today(),
     ).all()
     assert len(duplicates) == 2
     assert sum(imp.hours for imp in duplicates) >= 1.25
@@ -459,7 +460,7 @@ def test_dismiss_alert(db: Session, timer_client):
 
     alert = ImputationAlert(
         user_id=user.id,
-        alert_date=date.today(),
+        alert_date=timeutil.today(),
         alert_type="missing_hours",
     )
     db.add(alert)
@@ -515,7 +516,7 @@ def test_weekly_capacity_validation(db: Session, timer_client):
     # Hay dos topes: 24 h por día y la capacidad semanal. Para llegar al segundo
     # sin tocar el primero, la semana se llena directamente en base con 24 h en
     # cuatro días distintos de hoy (96 h) y se imputa en hoy.
-    today = date.today()
+    today = timeutil.today()
     lunes = today - timedelta(days=today.weekday())
     dias = [lunes + timedelta(days=i) for i in range(7) if lunes + timedelta(days=i) != today][:4]
     for dia in dias:

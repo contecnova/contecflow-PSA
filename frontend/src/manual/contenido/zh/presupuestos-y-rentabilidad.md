@@ -88,6 +88,7 @@ resumen: 规划您要花多少钱，与实际对比，并弄清哪些项目在�
 | {{profitability.sin_detalle_por_persona}} | 没有人在该项目上登记工时 |
 | {{pagina_findash.margen_real_incompleto}} | 缺少某些人员的成本：由管理层补全 |
 | 刚登记的工时没有出现在实际数中 | 一分钟后重新打开该页面 |
+| 筛选条件旁显示“计算于 …（…前）” | 这些数字来自每隔几分钟重新计算的摘要：之后的更改尚未包含在内。稍后重新打开该页面 |
 | 无法修改已批准的预算 | 请创建新版本 |
 | {{revenue_page.sin_mes_terminado}} | 请等该月结束，或选择其他会计年度 |
 | {{pres.sin_areas}} | 管理层需要先创建区域 |

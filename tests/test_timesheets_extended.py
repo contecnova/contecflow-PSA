@@ -1,10 +1,16 @@
 """Tests for Timesheets — submission, review, team views."""
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
-from datetime import date, timedelta
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def next_monday():
-    today = date.today()
+    today = timeutil.today()
     return today - timedelta(days=today.weekday())
 
 
@@ -24,7 +30,7 @@ def make_project(client, token):
 def add_imputation(client, token, project_id, hours=6):
     client.post("/api/v1/imputations", json={
         "project_id": project_id,
-        "date": str(date.today()),
+        "date": str(timeutil.today()),
         "hours": hours,
         "description": "Work",
         "is_billable": True,

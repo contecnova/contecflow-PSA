@@ -13,6 +13,9 @@ import csv
 import io
 from datetime import date, timedelta
 
+import pytest
+
+from app.core import timeutil
 from app.models.imputation import Imputation
 from app.models.project import Project
 from app.models.sprints import Sprint, SprintStatus, SprintTask
@@ -20,6 +23,8 @@ from app.models.task import Task, TaskPriority, TaskStatus
 from app.services.portfolio_service import get_evm_quick
 from app.services.project_service import calculate_evm, calculate_evm_portfolio
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _proyecto(client, token, code, **extra):
@@ -30,7 +35,7 @@ def _proyecto(client, token, code, **extra):
 
 
 def test_EL_HALLAZGO_lista_cartera_y_ficha_dan_el_mismo_evm(client, admin_token, db):
-    hoy = date.today()
+    hoy = timeutil.today()
     pid = _proyecto(client, admin_token, "EVM1", budget_amount=10000,
                     start_date=str(hoy - timedelta(days=30)), end_date_planned=str(hoy + timedelta(days=30)))
     db.add_all([
@@ -59,7 +64,7 @@ def test_EL_HALLAZGO_el_tcpi_alto_es_malo(db):
 
 def test_EL_HALLAZGO_el_burnup_no_cuenta_las_tareas_quitadas(client, admin_token, db):
     pid = _proyecto(client, admin_token, "SPQ1")
-    hoy = date.today()
+    hoy = timeutil.today()
     s = Sprint(project_id=pid, number=1, name="S", status=SprintStatus.planning,
                start_date=hoy - timedelta(days=2), end_date=hoy + timedelta(days=5))
     db.add(s)

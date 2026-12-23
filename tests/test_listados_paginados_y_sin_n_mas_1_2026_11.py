@@ -25,11 +25,14 @@ import datetime as dt
 import uuid
 
 import pytest
-from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, JSON, Numeric
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, Integer, Numeric
 from sqlalchemy import event as sa_event
 from sqlalchemy import inspect as sa_inspect
 
+from app.core import timeutil
 from tests.conftest import auth, engine
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Semillas ─────────────────────────────────────────────────────────────────
@@ -40,7 +43,7 @@ def _nuevo(db, modelo, **campos):
     # gasto... son claves VARCHAR validadas contra su catálogo en `before_flush`
     # (antes eran enums y aquí salía el primer miembro). Un texto al azar ya no
     # vale: se usa la primera clave del sistema de ese catálogo.
-    from app.services.settings_service.catalogos_de_clave import CATALOGOS, _VIGILADOS
+    from app.services.settings_service.catalogos_de_clave import _VIGILADOS, CATALOGOS
     claves_de_catalogo = {atr: CATALOGOS[cat][1][0][0] for _m, nombre, atr, cat in _VIGILADOS
                           if nombre == modelo.__name__}
     for col in sa_inspect(modelo).columns:
@@ -66,7 +69,7 @@ def _nuevo(db, modelo, **campos):
         elif isinstance(t, DateTime):
             campos[col.key] = dt.datetime.now(dt.timezone.utc)
         elif isinstance(t, Date):
-            campos[col.key] = dt.date.today()
+            campos[col.key] = timeutil.today()
         elif isinstance(t, JSON):
             campos[col.key] = {}
         else:
@@ -94,7 +97,7 @@ def _imputacion(db, ctx):
     from app.models.task import Task
     p = _proyecto(db)
     t = _nuevo(db, Task, title="T", project_id=p.id, assignee_id="dev-test-id", reporter_id="pm-test-id")
-    _nuevo(db, Imputation, user_id="dev-test-id", project_id=p.id, task_id=t.id, date=dt.date.today(), hours=1.0)
+    _nuevo(db, Imputation, user_id="dev-test-id", project_id=p.id, task_id=t.id, date=timeutil.today(), hours=1.0)
 
 
 def _ticket(db, ctx):
@@ -105,7 +108,9 @@ def _ticket(db, ctx):
 
 
 def _proveedor(db, ctx=None):
-    from app.models.enterprise import Subcontractor  # D-19: el fabricante es un tercero de la ficha única
+    from app.models.enterprise import (
+        Subcontractor,  # D-19: el fabricante es un tercero de la ficha única
+    )
     sufijo = uuid.uuid4().hex[:6]
     return _nuevo(db, Subcontractor, name=f"V-{sufijo}", code=f"SUB-V{sufijo}", roles=["fabricante"])
 
@@ -136,7 +141,7 @@ def _factura(db, ctx):
     from app.models.billing_reports import Invoice
     cliente = ctx.setdefault("cliente", _cliente(db))
     p = _proyecto(db, cliente)
-    _nuevo(db, Invoice, project_id=p.id, number=f"N-{uuid.uuid4().hex[:6]}", issue_date=dt.date.today())
+    _nuevo(db, Invoice, project_id=p.id, number=f"N-{uuid.uuid4().hex[:6]}", issue_date=timeutil.today())
 
 
 def _cliente_suelto(db, ctx):
@@ -238,7 +243,7 @@ def test_los_totales_de_gastos_del_equipo_no_dependen_de_la_pagina(client, admin
     from app.models.expenses import Expense
     for importe in (10.0, 20.0, 30.0):
         _nuevo(db, Expense, user_id="admin-test-id", project_id=_proyecto(db).id, amount=importe,
-               is_billable=importe > 10, expense_date=dt.date.today())
+               is_billable=importe > 10, expense_date=timeutil.today())
     db.commit()
     r = client.get("/api/v1/expenses/team", params={"page": 1, "page_size": 1}, headers=auth(admin_token))
     datos = r.json()["data"]

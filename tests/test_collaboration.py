@@ -5,7 +5,13 @@ Cubre flujos críticos: workspace, mensajes, reacciones, pins, saved,
 search + operadores, slash commands, llamadas, adjuntos AV/DLP, audit chain,
 retention + legal hold, eDiscovery, OAuth providers, push, email digest.
 """
-from datetime import datetime, timedelta
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _auth_headers(token):
@@ -152,6 +158,7 @@ def test_attachment_filename_sanitized_in_storage_key(client, admin_token, db):
 
 def test_tus_filename_sanitized_in_storage_key(client, admin_token, db):
     import base64
+
     from app.models.user import User
     from app.services.collaboration.adjuntos import de_conversaciones
 
@@ -230,7 +237,7 @@ def test_retention_run(client, admin_token, db):
     mid = client.post("/api/v1/collaboration/messages", json={"conversation_id": cid, "body": "old"}, headers=h).json()["data"]["id"]
     from app.models.collaboration import CollaborationMessage
     m = db.query(CollaborationMessage).filter(CollaborationMessage.id == mid).first()
-    m.sent_at = datetime.utcnow() - timedelta(days=400)
+    m.sent_at = timeutil.utcnow() - timedelta(days=400)
     db.commit()
     client.post("/api/v1/collaboration/retention", json={"name": "12m", "retention_months": 12}, headers=h)
     res = client.post("/api/v1/collaboration/retention/run", headers=h).json()["data"]
@@ -245,7 +252,7 @@ def test_legal_hold_protects(client, admin_token, db):
     from app.models.collaboration import CollaborationMessage
     from app.models.user import User
     m = db.query(CollaborationMessage).filter(CollaborationMessage.id == mid).first()
-    m.sent_at = datetime.utcnow() - timedelta(days=400)
+    m.sent_at = timeutil.utcnow() - timedelta(days=400)
     user_id = db.query(User).filter(User.username == "admin").first().id
     db.commit()
     client.post("/api/v1/collaboration/legal-holds", json={"case_reference": "C1", "custodian_user_ids": [user_id]}, headers=h)
@@ -316,13 +323,12 @@ def test_link_message_to_task(client, admin_token, db):
     client.get("/api/v1/collaboration/workspace", headers=h)
     cid = _conv_id(client, h)
     msg_id = client.post("/api/v1/collaboration/messages", json={"conversation_id": cid, "body": "anchor me"}, headers=h).json()["data"]["id"]
-    from datetime import date
-    from app.models.project import Project, ProjectType, ProjectStatus
+    from app.models.project import Project, ProjectStatus, ProjectType
     from app.models.task import Task
     p = Project(
         id="test-p", code="TESTP", name="Test", organization_id=1,
         project_type=ProjectType.development, status=ProjectStatus.active,
-        start_date=date.today(), created_by="admin-test-id",
+        start_date=timeutil.today(), created_by="admin-test-id",
     )
     db.add(p); db.commit()
     t = Task(id="task-1", code="T-1", title="x", project_id=p.id, status="todo", priority="medium", created_by="admin-test-id")
@@ -365,12 +371,13 @@ def test_calendar_events_no_providers(client, admin_token):
 
 def test_scheduled_message_does_not_notify_immediately(client, admin_token, db):
     """Mensaje programado al futuro: no fan-out de notificaciones inmediato."""
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+
     from app.models.collaboration import CollaborationNotification
     h = _auth_headers(admin_token)
     client.get("/api/v1/collaboration/workspace", headers=h)
     cid = _conv_id(client, h)
-    future = (datetime.utcnow() + timedelta(hours=1)).isoformat()
+    future = (timeutil.utcnow() + timedelta(hours=1)).isoformat()
     r = client.post(
         "/api/v1/collaboration/messages",
         json={"conversation_id": cid, "body": "futuro", "scheduled_for": future},
@@ -384,17 +391,16 @@ def test_scheduled_message_does_not_notify_immediately(client, admin_token, db):
 
 def test_project_auto_channel(client, admin_token, db):
     """Crear un proyecto debe disparar la creación de un team+canal collaboration."""
-    from datetime import date
-    from app.models.project import Project, ProjectType, ProjectStatus
     from app.models.collaboration import CollaborationChannel, CollaborationTeam
-    from app.services.collaboration._project_sync import on_project_created
+    from app.models.project import Project, ProjectStatus, ProjectType
     from app.models.user import User
+    from app.services.collaboration._project_sync import on_project_created
 
     creator = db.query(User).filter(User.username == "admin").first()
     proj = Project(
         id="auto-p", code="AUTO", name="AutoProj", organization_id=1,
         project_type=ProjectType.development, status=ProjectStatus.active,
-        start_date=date.today(), created_by=creator.id,
+        start_date=timeutil.today(), created_by=creator.id,
     )
     db.add(proj); db.commit()
     on_project_created(db, proj, creator)
@@ -415,7 +421,11 @@ def test_search_query_advanced_operators():
 
 
 def test_permission_cache_invalidation():
-    from app.services.collaboration._permissions import _cache_get, _cache_set, invalidate_membership
+    from app.services.collaboration._permissions import (
+        _cache_get,
+        _cache_set,
+        invalidate_membership,
+    )
     _cache_set("team:T1:user-X", True)
     assert _cache_get("team:T1:user-X") is True
     invalidate_membership("user-X")
@@ -481,6 +491,7 @@ def test_enlace_firmado_vale_en_cualquier_worker_y_caduca(db, monkeypatch):
     """09-12-2026 (PENDIENTE 48): el token era un handle en un diccionario en memoria; con `--workers 4` la descarga
     daba 404 si la atendía otro worker. Ahora es autocontenido: lo valida cualquier proceso, sin estado compartido."""
     import time
+
     from app.services.collaboration import _storage
     url = _storage.storage.signed_url("org/conv/foto.png", ttl_seconds=60)
     token = url.rsplit("/", 1)[1]
@@ -497,7 +508,8 @@ def test_enlace_firmado_vale_en_cualquier_worker_y_caduca(db, monkeypatch):
 
 def test_push_subscription_purge(db):
     """Las push-subs is_active=False creadas hace > 30 días se eliminan."""
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+
     from app.models.collaboration import CollaborationPushSubscription
     from app.models.user import User
     from app.services.collaboration._push import purge_stale_subscriptions
@@ -512,17 +524,17 @@ def test_push_subscription_purge(db):
     db.add(CollaborationPushSubscription(
         organization_id=org, user_id=me.id,
         endpoint="https://stale.example/x", p256dh_key="p", auth_key="a",
-        is_active=False, created_at=datetime.utcnow() - timedelta(days=40),
+        is_active=False, created_at=timeutil.utcnow() - timedelta(days=40),
     ))
     db.add(CollaborationPushSubscription(
         organization_id=org, user_id=me.id,
         endpoint="https://recent-deactivated.example/x", p256dh_key="p", auth_key="a",
-        is_active=False, created_at=datetime.utcnow() - timedelta(days=2),
+        is_active=False, created_at=timeutil.utcnow() - timedelta(days=2),
     ))
     db.add(CollaborationPushSubscription(
         organization_id=org, user_id=me.id,
         endpoint="https://active.example/x", p256dh_key="p", auth_key="a",
-        is_active=True, created_at=datetime.utcnow() - timedelta(days=40),
+        is_active=True, created_at=timeutil.utcnow() - timedelta(days=40),
     ))
     db.commit()
 
@@ -540,6 +552,7 @@ def test_audit_chain_es_la_comun():
     """D-15 (migración 243): el registro del chat ya no tiene cadena ni cerrojos propios; escribe en la
     auditoría común encadenada (cerrojo por empresa en `app/db/cadena_auditoria.py`)."""
     import inspect
+
     from app.services.collaboration import _audit
     fuente = inspect.getsource(_audit)
     assert "audit_log(" in fuente and "Semaphore" not in fuente and "_lock_for" not in fuente
@@ -548,8 +561,8 @@ def test_audit_chain_es_la_comun():
 def test_per_conversation_mute_silences_notifications(client, admin_token, pm_token, db):
     """Bug fix: una rule scope=conversation con notify_messages=none silencia
     notificaciones para esa conversación. Las menciones (everyone) rompen el silencio."""
-    from app.models.user import User
     from app.models.collaboration import CollaborationNotification
+    from app.models.user import User
     h_admin = _auth_headers(admin_token)
     h_pm = _auth_headers(pm_token)
     client.get("/api/v1/collaboration/workspace", headers=h_admin)

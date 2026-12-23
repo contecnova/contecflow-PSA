@@ -22,10 +22,12 @@ from pathlib import Path
 
 import pytest
 
+import app.services.proveedores.asignabilidad  # noqa: F401  (registra el before_flush de Task)
+from app.core import timeutil
 from app.models.project import Project, ProjectStatus, ProjectType
 from tests.conftest import auth
 
-import app.services.proveedores.asignabilidad  # noqa: F401  (registra el before_flush de Task)
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 ADMIN, PM = "admin-test-id", "pm-test-id"
 P1 = "p-prov-1"
@@ -180,7 +182,7 @@ def test_ciclo_del_paquete_rechazo_y_aceptacion_con_uat(client, pm_token, proyec
     db.commit()
     wp = _datos(client.post(f"{B}/{sub['id']}/work-packages", headers=auth(pm_token), json={
         "project_id": P1, "title": "Fase 2", "scope_type": "project", "uat_session_id": "uat-pv-1",
-        "planned_end": str(date.today() + timedelta(days=10))}))
+        "planned_end": str(timeutil.today() + timedelta(days=10))}))
     w = wp["id"]
     assert client.post(f"{B}/work-packages/{w}/accept", headers=auth(pm_token)).status_code == 409
     _datos(client.post(f"{B}/work-packages/{w}/start", headers=auth(pm_token)))
@@ -195,7 +197,7 @@ def test_ciclo_del_paquete_rechazo_y_aceptacion_con_uat(client, pm_token, proyec
     uat.status = UATStatus.passed
     db.commit()
     ok = _datos(client.post(f"{B}/work-packages/{w}/accept", headers=auth(pm_token)))
-    assert ok["status"] == "accepted" and ok["accepted_at"] == str(date.today())
+    assert ok["status"] == "accepted" and ok["accepted_at"] == str(timeutil.today())
 
 
 # ── Calculo de cobro (puro) ──────────────────────────────────────────────────
@@ -297,7 +299,7 @@ def test_cierre_conciliacion_y_segregacion(client, pm_token, admin_token, db):
     bloqueado = client.post(f"{B}/contracts/{c['id']}/activate", headers=auth(pm_token))
     assert bloqueado.status_code == 409 and bloqueado.json()["code"] == "proveedor_requisitos_grc_pendientes"
     _datos(client.post(f"{B}/{sub['id']}/documents", headers=auth(pm_token),
-                       json={"doc_type": "nda", "expires_at": str(date.today() + timedelta(days=365))}))
+                       json={"doc_type": "nda", "expires_at": str(timeutil.today() + timedelta(days=365))}))
     _datos(client.post(f"{B}/contracts/{c['id']}/activate", headers=auth(pm_token)))
     st = _datos(client.post(f"{B}/contracts/{c['id']}/statements", headers=auth(pm_token),
                             json={"period_start": "2026-01-01", "period_end": "2026-01-31"}))

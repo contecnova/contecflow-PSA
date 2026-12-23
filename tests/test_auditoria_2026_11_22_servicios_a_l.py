@@ -5,9 +5,13 @@ Solo lo imprescindible de cada crítico (C1, C2, C3, C5) y del ABAC roto (A1).
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── C1 · la auto-aprobación no se decide con el contexto del cliente ─────────
@@ -29,7 +33,7 @@ def _flujo_gastos_con_auto_aprobacion(db):
 def _gasto(db, importe):
     from app.models.expenses import Expense, ExpenseStatus
     e = Expense(code="EXP-T1", user_id="dev-test-id", organization_id="1", category="travel",
-                description="Hotel", amount=importe, currency="EUR", expense_date=date.today(),
+                description="Hotel", amount=importe, currency="EUR", expense_date=timeutil.today(),
                 status=ExpenseStatus.submitted)
     db.add(e)
     db.commit()

@@ -12,17 +12,26 @@ lo que se prueba aquí es la integración, no el PDF ni la firma.
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
+from app.core import timeutil
 from app.models.alm import ALMAsignacion, ALMAsset, ALMLicense, LicenseType
 from app.models.alm_integracion import (
-    ALMBaja, ALMDevolucion, ALMItemDeCatalogo, ALMKit, ALMKitElemento, ALMPeticion, ALMPropuestaDeKit,
+    ALMBaja,
+    ALMDevolucion,
+    ALMItemDeCatalogo,
+    ALMKit,
+    ALMKitElemento,
+    ALMPeticion,
+    ALMPropuestaDeKit,
 )
 from app.models.service_desk import ServiceCategory, ServiceItem, Ticket
 from app.models.user import User, UserStatus
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 ORG = "1"
 
@@ -101,7 +110,7 @@ def test_baja_manual_libera_licencias_y_abre_devolucion_con_ticket(db, monkeypat
     assert db.query(ALMAsignacion).filter(ALMAsignacion.license_id == lic.id,
                                           ALMAsignacion.status == "active").count() == 0
     dev = db.query(ALMDevolucion).filter(ALMDevolucion.asset_id == activo.id).one()
-    assert dev.estado == "pendiente" and dev.fecha_limite == date.today() + timedelta(days=7)
+    assert dev.estado == "pendiente" and dev.fecha_limite == timeutil.today() + timedelta(days=7)
     ticket = db.get(Ticket, dev.ticket_id)
     assert (ticket.linked_resource_type, ticket.linked_resource_id) == ("asset", activo.id)
     baja = db.query(ALMBaja).filter(ALMBaja.user_id == "dev-test-id").one()
@@ -119,10 +128,10 @@ def test_regla_de_n_dias_aplaza_la_liberacion_hasta_la_pasada_diaria(db, monkeyp
     baja = bajas.al_dar_de_baja(db, user, "manual")
     db.commit()
     assert baja.licencias_liberadas_en is None
-    assert baja.licencias_liberar_en == date.today() + timedelta(days=30)
+    assert baja.licencias_liberar_en == timeutil.today() + timedelta(days=30)
     assert db.query(ALMAsignacion).filter(ALMAsignacion.license_id == lic.id, ALMAsignacion.status == "active").count() == 1
 
-    baja.licencias_liberar_en = date.today() - timedelta(days=1)
+    baja.licencias_liberar_en = timeutil.today() - timedelta(days=1)
     db.commit()
     r = bajas.pasada_diaria(db, ORG)
     assert r["licencias_liberadas"] == 1
@@ -187,7 +196,7 @@ def test_fin_de_contrato_de_subcontratado_abre_la_baja(db, monkeypatch):
     db.add(s)
     db.flush()
     db.add(SubcontractorWorker(id=str(uuid.uuid4()), organization_id=ORG, subcontractor_id=s.id, user_id="sub-test-id",
-                               name="Sub", available_until=date.today() - timedelta(days=1)))
+                               name="Sub", available_until=timeutil.today() - timedelta(days=1)))
     db.commit()
     r = bajas.pasada_diaria(db, ORG)
     assert r["fines_de_contrato"] == 1
@@ -198,11 +207,11 @@ def test_fin_de_contrato_de_subcontratado_abre_la_baja(db, monkeypatch):
 def test_baja_programada_se_ejecuta_el_dia_y_se_puede_anular_antes(db):
     from app.services.alm_integracion import bajas
     admin = _usuario(db, "admin-test-id")
-    b = bajas.programar_baja(db, "dev-test-id", date.today().isoformat(), admin)
+    b = bajas.programar_baja(db, "dev-test-id", timeutil.today().isoformat(), admin)
     assert b["estado"] == "programada"
     bajas.pasada_diaria(db, ORG)
     assert _usuario(db).is_active is False
-    b2 = bajas.programar_baja(db, "hr-test-id", (date.today() + timedelta(days=10)).isoformat(), admin)
+    b2 = bajas.programar_baja(db, "hr-test-id", (timeutil.today() + timedelta(days=10)).isoformat(), admin)
     assert bajas.anular_baja(db, b2["id"], admin)["estado"] == "anulada"
 
 
@@ -298,7 +307,7 @@ def test_mis_equipos_solo_lo_propio_y_acciones(client, dev_token, sub_token, db,
     _ajustes(monkeypatch, ALM_BREAKDOWN_GROUP_ID="", ALM_RETURN_GROUP_ID="", ALM_RETURN_DUE_DAYS=0)
     lic = _licencia(db)
     mio = _asignar(db, "dev-test-id", asset_id=_activo(db, "Mío").id, mode="loan",
-                   valid_to=date.today() + timedelta(days=3))
+                   valid_to=timeutil.today() + timedelta(days=3))
     _asignar(db, "dev-test-id", license_id=lic.id)
     ajeno = _asignar(db, "sub-test-id", asset_id=_activo(db, "Ajeno").id)
     db.commit()
@@ -471,6 +480,6 @@ def test_migracion_172_encadenada_y_con_downgrade():
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     assert m.revision == "172_alm_altas_bajas_y_autoservicio" and m.down_revision == "171_alm_uso_real"
-    from app.db.base import Base
     import app.models  # noqa: F401  (registra los modelos)
+    from app.db.base import Base
     assert set(m.TABLAS) <= set(Base.metadata.tables)

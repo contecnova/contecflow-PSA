@@ -11,9 +11,14 @@ Cubre casos que los tests básicos omiten:
   - Gastos: aprobación por manager, rechazo
   - Invoices: generación desde milestone
 """
-from datetime import date, timedelta
+from datetime import timedelta
+
 import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -27,8 +32,8 @@ def _make_project(client, token, code="FIN01", billing_type="time_material",
         "billing_type": billing_type,
         "budget_amount": budget_amount,
         "billing_rate": billing_rate,
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(days=90)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(days=90)),
     }, headers=auth(token))
     assert r.status_code in (200, 201), f"Project creation failed: {r.text}"
     pid = r.json()["data"]["id"]
@@ -45,7 +50,7 @@ def _make_project(client, token, code="FIN01", billing_type="time_material",
 def _log_hours(client, token, project_id, hours, imputation_date=None, description="Work"):
     return client.post("/api/v1/imputations", headers=auth(token), json={
         "project_id": project_id,
-        "date": str(imputation_date or date.today()),
+        "date": str(imputation_date or timeutil.today()),
         "hours": hours,
         "description": description,
     })
@@ -94,17 +99,17 @@ class TestImputationDailyLimit:
 
     def test_daily_limit_enforced(self, client, admin_token, dev_token, db):
         pid = _make_project(client, admin_token, "FC04")
-        str(date.today())
+        str(timeutil.today())
         # 20 horas — OK
-        r1 = _log_hours(client, dev_token, pid, 20.0, imputation_date=date.today())
+        r1 = _log_hours(client, dev_token, pid, 20.0, imputation_date=timeutil.today())
         assert r1.status_code in (200, 201)
         # 5 horas más → total 25 → debe fallar
-        r2 = _log_hours(client, dev_token, pid, 5.0, imputation_date=date.today())
+        r2 = _log_hours(client, dev_token, pid, 5.0, imputation_date=timeutil.today())
         assert r2.status_code == 400, f"Expected 400 but got {r2.status_code}: {r2.text}"
 
     def test_daily_limit_different_days_allowed(self, client, admin_token, dev_token, db):
         pid = _make_project(client, admin_token, "FC05")
-        today = date.today()
+        today = timeutil.today()
         yesterday = today - timedelta(days=1)
         r1 = _log_hours(client, dev_token, pid, 8.0, imputation_date=today)
         assert r1.status_code in (200, 201)
@@ -141,7 +146,7 @@ class TestImputationRoleVisibility:
     def test_admin_can_see_all_imputations(self, client, admin_token, dev_token, db):
         pid = _make_project(client, admin_token, "FC09")
         # dev tiene hourly_rate=50 y puede imputar; crear 2 imputaciones en días distintos
-        today = date.today()
+        today = timeutil.today()
         yesterday = today - timedelta(days=1)
         r1 = _log_hours(client, dev_token, pid, 2.0, imputation_date=today)
         assert r1.status_code in (200, 201), f"Imputation 1 failed: {r1.text}"
@@ -256,8 +261,8 @@ class TestContracts:
             "client_name": "Cliente Test SA",
             "contract_type": "fixed_price",
             "total_amount": 75000,
-            "start_date": str(date.today()),
-            "end_date": str(date.today() + timedelta(days=365)),
+            "start_date": str(timeutil.today()),
+            "end_date": str(timeutil.today() + timedelta(days=365)),
         })
 
     def test_create_contract(self, client, admin_token, db):
@@ -341,7 +346,7 @@ class TestExpenseApproval:
             "description": "Gasto test aprobación",
             "amount": amount,
             "category": "travel",
-            "expense_date": str(date.today()),
+            "expense_date": str(timeutil.today()),
             "currency": "EUR",
         })
         assert r.status_code in (200, 201), f"Expense creation failed: {r.text}"
@@ -396,7 +401,7 @@ class TestExpenseApproval:
     def test_expense_amount_must_be_positive(self, client, dev_token, db):
         """PENDIENTE 94: un importe negativo o cero se rechaza (422, campo `amount`, tipo `mayor_que`);
         cero solo vale con kilómetros (el importe lo calcula el servidor)."""
-        base = {"description": "Gasto", "category": "other", "expense_date": str(date.today())}
+        base = {"description": "Gasto", "category": "other", "expense_date": str(timeutil.today())}
         for importe in (-50.0, 0):
             r = client.post("/api/v1/expenses", headers=auth(dev_token), json={**base, "amount": importe})
             assert r.status_code == 422, f"amount={importe}: {r.status_code} {r.text}"

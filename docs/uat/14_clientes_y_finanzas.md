@@ -33,8 +33,9 @@
 | Paneles al instante y cifras al día | UAT-CLI-148 |
 | Facturas rectificativas | UAT-CLI-149 a 152 |
 | Facturas recurrentes (/invoices?tab=recurrentes) | UAT-CLI-153 a 155 |
+| Cuándo se calcularon las cifras (/budgets, /profitability) | UAT-CLI-158 |
 
-Total de casos: 150.
+Total de casos: 151.
 
 ## Resumen financiero (/finance-dashboard)
 
@@ -1832,4 +1833,18 @@ Total de casos: 150.
   - Paso 3: «Faltan columnas obligatorias: Nombre…».
   - Paso 4: no ve la lista ni el botón (y la API responde 403 a la plantilla, la vista previa y la confirmación).
   - Paso 5: no ve el botón y la API responde 403: importar clientes exige lo mismo que darlos de alta a mano (dirección o PM, capacidad «Dirigir clientes»; PENDIENTE 99).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-158 · Cuándo se calcularon las cifras de presupuestos y rentabilidad
+- **Ruta:** `/budgets` (pestañas «Presupuestos» y «Cuadro de control»), `/profitability` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** resúmenes precalculados en marcha (`RESUMENES_PRECALCULADOS_ACTIVO=true`, Redis arriba) y la tarea ya pasó una vez. PENDIENTE 159.
+- **Pasos:**
+  1. Abrir Presupuestos y mirar la barra de filtros (ejercicio y ámbito); pasar el ratón por la hora.
+  2. Abrir «Cuadro de control» y mirar la fila del semáforo.
+  3. Abrir Rentabilidad y mirar la barra de filtros.
+  4. Repetir en inglés y chino.
+  5. Con `RESUMENES_PRECALCULADOS_ACTIVO=false`, volver a abrir las tres.
+- **Esperado:**
+  - A la derecha, discreto: «Calculado el 23/12/2026 10:42 (hace 5 minutos)» con la fecha y la hora en el formato del idioma y el tiempo relativo («hace 5 minutos», «5 minutes ago», «5分钟前»). Al pasar el ratón: «Estas cifras salen de un resumen que se recalcula cada cierto tiempo…».
+  - Paso 5: no sale nada (las cifras se calculan al momento). Nunca un texto técnico ni una fecha vacía.
 - **Resultado:** ☐ OK ☐ KO — notas:

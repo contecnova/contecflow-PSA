@@ -12,6 +12,7 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
 | Ajustes de la instalación | UAT-PLA-051 a 056 |
 | Métricas y observabilidad | UAT-PLA-057 a 068 |
 | Sin empresa elegida | UAT-PLA-069, UAT-PLA-072 |
+| Actualizaciones: puesta en marcha (PENDIENTE 160) | UAT-PLA-073 a 076 |
 
 ## Empresas (alta, edición, estado)
 
@@ -708,4 +709,55 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
   - Paso 1: no hay 409 de `/settings/general`, `/ws/ticket` ni `/collaboration/notifications` (antes 3 en cada entrada); sí una sola consulta a `/plataforma/acceso-empresa`.
   - Paso 2: la pantalla pide los datos y su 409 `empresa_requerida` abre el selector de empresa, como siempre.
   - Paso 3: tras recargar, los avisos en vivo y el chat se conectan y se leen los ajustes de inactividad de esa empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Actualizaciones: puesta en marcha (PENDIENTE 160)
+
+### UAT-PLA-073 · Sin versiones publicadas no dice «al día»
+- **Ruta:** `/settings/actualizaciones` · **Rol:** superadmin · **Tipo:** negativo
+- **Precondición:** el origen responde sin ninguna versión (repositorio sin publicaciones o carpeta vacía).
+- **Pasos:**
+  1. Abrir «Actualizaciones» y pulsar «Consultar ahora».
+- **Esperado:**
+  - Aviso amarillo «No hay versiones publicadas: no se puede comprobar.»; no sale el verde «La instalación está al día».
+  - La tabla de versiones publicadas está vacía con su mensaje.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PLA-074 · Avisos de lo que falta para actualizar
+- **Ruta:** `/settings/actualizaciones` · **Rol:** superadmin · **Tipo:** negativo
+- **Precondición:** un solo superadministrador, `versiones/firmantes_permitidos` solo con comentarios y sin ejecutor en marcha.
+- **Pasos:**
+  1. Abrir «Actualizaciones».
+  2. Añadir un firmante, nombrar otro superadministrador (UAT-PLA-075) e instalar el ejecutor (UAT-PLA-076); recargar.
+- **Esperado:**
+  - Paso 1: tres avisos con qué hacer: «Falta quien firme las versiones», «Falta un segundo superadministrador» y «Nadie aplicaría lo aprobado» (con la hora del último aviso del ejecutor o «—»). Lo mismo en inglés y chino al cambiar el idioma.
+  - Paso 2: ningún aviso.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PLA-075 · Nombrar y retirar un superadministrador desde el servidor
+- **Ruta:** consola del servidor (`./setup.sh superadmin …` o `setup.bat superadmin …`) · **Rol:** quien administra el servidor · **Tipo:** seguridad
+- **Precondición:** una persona con usuario activo (p. ej. `ana.torres` de la demo).
+- **Pasos:**
+  1. `superadmin listar`.
+  2. `superadmin nombrar <su correo>`.
+  3. `superadmin retirar <su correo>`; después intentar retirar al único que queda.
+  4. `superadmin nombrar nadie@ejemplo.com`.
+- **Esperado:**
+  - Paso 1: lista con nombre y correo; con uno solo, el aviso de que nadie podría aprobar una actualización.
+  - Paso 2: «… es superadministrador (2 activos)»; en Auditoría de la plataforma, `SUPERADMIN_NOMBRADO` con «Consola del servidor (usuario@equipo)».
+  - Paso 3: el primero se retira (`SUPERADMIN_RETIRADO`); el último no: «es el último superadministrador activo».
+  - Paso 4: «no hay ningún usuario con el correo …: dalo de alta primero».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PLA-076 · Ejecutor de actualizaciones como servicio
+- **Ruta:** consola del servidor (`setup actualizar servicio instalar|estado|quitar`) · **Rol:** quien administra el servidor · **Tipo:** funcional
+- **Precondición:** instalación Docker en marcha.
+- **Pasos:**
+  1. `actualizar servicio instalar`, esperar un minuto y abrir «Actualizaciones».
+  2. `actualizar estado`.
+  3. `actualizar servicio quitar` y esperar 4 minutos.
+- **Esperado:**
+  - Paso 1: «Servicio instalado y en marcha»; en la pantalla desaparece «Nadie aplicaría lo aprobado».
+  - Paso 2: «Vigilante: en marcha (último latido …)».
+  - Paso 3: tras unos minutos vuelve el aviso «Nadie aplicaría lo aprobado».
 - **Resultado:** ☐ OK ☐ KO — notas:

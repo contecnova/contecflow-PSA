@@ -7,11 +7,15 @@ Verifica que ``_project_internal_cost`` aplique la cascada correcta:
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from unittest.mock import MagicMock
 
+import pytest
 
+from app.core import timeutil
 from app.services.ai_modules import _project_internal_cost
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _mock_imp(user_id, hours, imp_date=None, cost_amount=None, project_id="p"):
@@ -19,7 +23,7 @@ def _mock_imp(user_id, hours, imp_date=None, cost_amount=None, project_id="p"):
     m.project_id = project_id
     m.user_id = user_id
     m.hours = hours
-    m.date = imp_date or date.today()
+    m.date = imp_date or timeutil.today()
     m.cost_amount = cost_amount
     return m
 
@@ -28,7 +32,7 @@ def _mock_profile(user_id, cost_per_hour, valid_from=None, valid_to=None):
     m = MagicMock()
     m.user_id = user_id
     m.cost_per_hour = cost_per_hour
-    m.valid_from = valid_from or date.today() - timedelta(days=365)
+    m.valid_from = valid_from or timeutil.today() - timedelta(days=365)
     m.valid_to = valid_to
     return m
 
@@ -109,12 +113,12 @@ def test_mixed_method_when_some_users_have_profile_and_some_dont():
 
 def test_profile_validity_window_respected():
     # Imputación de hace 2 años — solo aplica un profile cuya valid_from sea anterior
-    old_date = date.today() - timedelta(days=730)
+    old_date = timeutil.today() - timedelta(days=730)
     imps = [_mock_imp("u1", hours=10, imp_date=old_date)]
     profiles = [
         # Profile actual válido desde hace 100 días — NO debe aplicar a old_date
         _mock_profile("u1", cost_per_hour=80.0,
-                      valid_from=date.today() - timedelta(days=100),
+                      valid_from=timeutil.today() - timedelta(days=100),
                       valid_to=None),
     ]
     result = _project_internal_cost(_patch_db(imps, profiles), "p")

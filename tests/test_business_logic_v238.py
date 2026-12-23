@@ -10,9 +10,14 @@ Business logic tests for v23.8.0 features:
   7. CRDT collaborative docs: snapshot save/load/history
   8. SCIM 2.0: Bulk create users, enhanced filter (userName eq)
 """
+from datetime import timedelta
+
 import pytest
-from datetime import date, timedelta
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -48,7 +53,7 @@ class TestMultiCurrency:
         assert result.get("ok") is True or "rate" in result
 
     def test_upsert_exchange_rate_updates_existing(self, client, admin_token, db):
-        today = str(date.today())
+        today = str(timeutil.today())
         _upsert_rate(client, admin_token, rate=1.10, eff=today)
         result = _upsert_rate(client, admin_token, rate=1.15, eff=today)
         assert result.get("ok") is True or "rate" in result
@@ -184,7 +189,7 @@ class TestPipelineV238:
 
     def test_pipeline_forecast_uses_probability_weighting(self, client, admin_token, pm_token, db):
         # Create opp with expected close date in the next month
-        close_date = str(date.today().replace(day=1) + timedelta(days=32))
+        close_date = str(timeutil.today().replace(day=1) + timedelta(days=32))
         close_date = close_date[:8] + "15"  # 15th of next month
         r = client.post("/api/v1/pipeline", json={
             "name": "FC Test Opp",
@@ -295,8 +300,8 @@ class TestBIV238:
         r = client.post("/api/v1/analytics/adhoc", json={
             "metric": "hours_logged",
             "dimensions": ["month"],
-            "date_from": str(date.today() - timedelta(days=90)),
-            "date_to": str(date.today()),
+            "date_from": str(timeutil.today() - timedelta(days=90)),
+            "date_to": str(timeutil.today()),
         }, headers=auth(admin_token))
         assert r.status_code == 200
         data = r.json()["data"]
@@ -324,7 +329,7 @@ class TestBIV238:
     def test_drilldown_endpoint(self, client, admin_token, db):
         r = client.get("/api/v1/analytics/drilldown",
                        params={"metric": "hours_logged", "dimension": "month",
-                               "value": str(date.today())[:7]},
+                               "value": str(timeutil.today())[:7]},
                        headers=auth(admin_token))
         assert r.status_code == 200
         data = r.json()["data"]
@@ -349,8 +354,8 @@ class TestStripeV238:
     def _make_invoice(self, client, token):
         r = client.post("/api/v1/invoices", json={
             "client_name": "Stripe Test Co",
-            "issue_date": str(date.today()),
-            "due_date": str(date.today() + timedelta(days=30)),
+            "issue_date": str(timeutil.today()),
+            "due_date": str(timeutil.today() + timedelta(days=30)),
             "tax_rate": 21.0,
             "lines": [{"description": "Service", "quantity": 1, "unit": "unit",
                         "unit_price": 500.0, "amount": 500.0, "discount_pct": 0}],

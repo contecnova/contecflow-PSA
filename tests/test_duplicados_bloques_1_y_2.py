@@ -12,7 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 RAIZ = Path(__file__).resolve().parents[1]
 APP = RAIZ / "app"
@@ -61,6 +64,7 @@ def _proyecto_d06(db):
 def _xlsx_de_imputacion(proyecto: str, fecha: str, horas) -> bytes:
     """PENDIENTE 99: la importación es desde Excel; cabeceras por su clave (el motor también acepta los títulos)."""
     from io import BytesIO
+
     from openpyxl import Workbook
     libro = Workbook()
     libro.active.append(["fecha", "proyecto", "horas", "descripcion"])
@@ -76,9 +80,8 @@ def _errores_de_la_fila(r) -> set[str]:
 
 def test_d06_el_importador_rechaza_la_fila_por_las_reglas_del_alta(client, admin_token, db):
     """Una fila con más de 24 h no entra: la vista previa aplica el tope del alta y confirmar no guarda nada."""
-    from datetime import date
     proyecto = _proyecto_d06(db)
-    contenido = _xlsx_de_imputacion(proyecto.code, date.today().isoformat(), 30)
+    contenido = _xlsx_de_imputacion(proyecto.code, timeutil.today().isoformat(), 30)
     xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     r = client.post("/api/v1/imputations/import/preview", files={"file": ("imp.xlsx", contenido, xlsx)},
                     headers=auth(admin_token))
@@ -90,9 +93,9 @@ def test_d06_el_importador_rechaza_la_fila_por_las_reglas_del_alta(client, admin
 
 
 def test_d06_el_importador_rechaza_fecha_futura_de_quien_no_es_admin(client, dev_token, db):
-    from datetime import date, timedelta
+    from datetime import timedelta
     proyecto = _proyecto_d06(db)
-    futura = (date.today() + timedelta(days=30)).isoformat()
+    futura = (timeutil.today() + timedelta(days=30)).isoformat()
     r = client.post("/api/v1/imputations/import/preview",
                     files={"file": ("imp.xlsx", _xlsx_de_imputacion(proyecto.code, futura, 2),
                                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
@@ -104,8 +107,8 @@ def test_d06_el_importador_rechaza_fecha_futura_de_quien_no_es_admin(client, dev
 # ═══ D-21: coste anual de ALM con conversión de moneda ═══════════════════════
 
 def test_d21_el_importe_de_la_aprobacion_se_convierte_a_la_moneda_de_la_empresa(monkeypatch):
-    from app.services import alm_costes
     import app.services.currency_rates_service as divisas
+    from app.services import alm_costes
     monkeypatch.setattr(alm_costes._pe, "moneda_de_empresa", lambda *a, **k: "EUR")
     monkeypatch.setattr(divisas, "tipo_o_aviso", lambda db, de, a, fecha: 0.5 if (de, a) == ("USD", "EUR") else 1.0)
     lic = SimpleNamespace(annual_cost=1000.0, contract=SimpleNamespace(currency="USD"), contract_id="c1",

@@ -15,7 +15,10 @@ from pathlib import Path
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 REPO = Path(__file__).resolve().parents[1]
 BASE = "/api/v1/pir"
@@ -33,8 +36,9 @@ def _usuario(db, uid):
 
 
 def _cambio(db, tipo="normal", estado="in_progress", org="1", **extra):
-    from app.models.service_desk import ITSMChangeRequest
     import uuid
+
+    from app.models.service_desk import ITSMChangeRequest
     ch = ITSMChangeRequest(number=f"CHG-{uuid.uuid4().hex[:6]}", title="Cambio de prueba", description="d",
                            change_type=tipo, status=estado, organization_id=org, owner_id="pm-test-id",
                            requester_id="pm-test-id", **extra)
@@ -44,8 +48,9 @@ def _cambio(db, tipo="normal", estado="in_progress", org="1", **extra):
 
 
 def _proyecto(db, org="1", tipo="development"):
-    from app.models.project import Project
     import uuid
+
+    from app.models.project import Project
     p = Project(code=f"PRJ-{uuid.uuid4().hex[:5]}", name="Proyecto PIR", project_type=tipo, organization_id=org,
                 pm_id="pm-test-id")
     db.add(p)
@@ -92,7 +97,7 @@ def test_cambio_normal_implantado_programa_pir_obligatoria_hoy_mas_n(db):
     db.commit()
     [pir] = _pirs(db, change_id=ch.id)
     assert pir.obligatorio and pir.motivo == "implantacion" and pir.estado == "programado"
-    assert pir.fecha_prevista == date.today() + timedelta(days=10)
+    assert pir.fecha_prevista == timeutil.today() + timedelta(days=10)
     assert pir.responsable_id == "pm-test-id", "el dueño del cambio"
     from app.services.pir import servicio
     criterios, preguntas = servicio.cuestionario(db, pir)   # F7: del motor común
@@ -130,8 +135,8 @@ def test_momento_cierre_solo_programa_al_cerrar(db):
 
 def test_la_plantilla_del_tipo_manda_sobre_la_configuracion(db):
     from app.models.pir import PirPlantilla
-    from app.services.pir.programacion import al_cambiar_estado_de_cambio
     from app.services.pir.plantillas import definir_cuestionario
+    from app.services.pir.programacion import al_cambiar_estado_de_cambio
     plantilla = PirPlantilla(organization_id="1", nombre="Estándar", ambito="change", tipo="standard", obligatorio=True,
                              dias=3, activo=True)
     db.add(plantilla)
@@ -144,7 +149,7 @@ def test_la_plantilla_del_tipo_manda_sobre_la_configuracion(db):
     al_cambiar_estado_de_cambio(db, ch, "implemented")
     db.commit()
     [pir] = _pirs(db, change_id=ch.id)
-    assert pir.obligatorio and pir.fecha_prevista == date.today() + timedelta(days=3)
+    assert pir.obligatorio and pir.fecha_prevista == timeutil.today() + timedelta(days=3)
     from app.services.pir import servicio
     assert [c["clave"] for c in servicio.cuestionario(db, pir)[0]] == ["ok"]
 
@@ -397,7 +402,7 @@ def test_cab_cerrado_con_pir_pendiente_no_cuenta_como_cerrado_del_todo(db):
 def test_trabajo_de_fondo_avisa_una_vez_de_las_vencidas(db):
     from app.services.pir import programacion, servicio
     admin = _usuario(db, "admin-test-id")
-    pir = servicio.crear(db, admin, "change", _cambio(db).id, fecha_prevista=date.today() - timedelta(days=1))
+    pir = servicio.crear(db, admin, "change", _cambio(db).id, fecha_prevista=timeutil.today() - timedelta(days=1))
     db.commit()
     assert programacion.revisar_vencidas(db, "1")["pir_vencidas_avisadas"] == 1
     db.commit()

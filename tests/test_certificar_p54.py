@@ -13,10 +13,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.models.enterprise import AuditLog
 from app.models.user import User
 from tests.conftest import auth
+
 
 
 @pytest.fixture(autouse=True)
@@ -138,9 +140,9 @@ def kms_doble():
 
 
 def test_cifrado_alta_rotacion_secretos_ficheros_e_informe(client, db, admin_token, kms_doble, monkeypatch, tmp_path):
+    from app.core.encryption import decrypt_value
     from app.db import cadena_auditoria
     from app.services.cifrado import cifrar_secreto, sobres
-    from app.core.encryption import decrypt_value
     admin = _usuario(db, "admin")
     org = admin.organization_id
     r = client.post("/api/v1/cifrado/claves", headers=auth(admin_token),
@@ -203,8 +205,8 @@ def test_kms_local_con_clave_de_env(db, monkeypatch):
 
 def _proyecto_y_ticket(db, org: str, codigo: str = "PRJ-CLS-1"):
     from app.models.project import Project, ProjectStatus, ProjectType
-    from app.models.service_desk.tickets import Ticket
     from app.models.service_desk._enums import TicketPriority, TicketStatus, TicketType
+    from app.models.service_desk.tickets import Ticket
     p = Project(organization_id=org, code=codigo, name="Prototipo X", status=ProjectStatus.active,
                 project_type=ProjectType.consulting)
     db.add(p)
@@ -269,8 +271,7 @@ def test_clasificacion_impide_ia_externa_en_tickets(client, db, admin_token, dev
 # ── 4. Cierre de periodos común ───────────────────────────────────────────────
 
 def _mes_pasado():
-    from datetime import date
-    hoy = date.today()
+    hoy = timeutil.today()
     return (hoy.year, hoy.month - 1) if hoy.month > 1 else (hoy.year - 1, 12)
 
 
@@ -282,6 +283,7 @@ def _gasto(db, user, dia):
 
 def test_cierre_bloquea_escrituras_y_reabre_con_sod(client, db, admin_token, hr_token):
     from datetime import date
+
     from app.models.billing_reports import Invoice, InvoiceStatus
     anio, mes = _mes_pasado()
     dia = date(anio, mes, 15)
@@ -311,7 +313,7 @@ def test_cierre_bloquea_escrituras_y_reabre_con_sod(client, db, admin_token, hr_
     db.rollback()
     # Cobrar una factura de un periodo cerrado sí se puede; cambiar su importe no.
     f = db.query(Invoice).filter(Invoice.number == "INV-CIERRE-1").first()
-    f.status, f.paid_date = InvoiceStatus.paid, date.today()
+    f.status, f.paid_date = InvoiceStatus.paid, timeutil.today()
     db.commit()
     f.total = 1000
     with pytest.raises(ErrorDeDominio):

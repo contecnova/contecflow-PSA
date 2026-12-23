@@ -10,9 +10,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core import timeutil
 from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.user import User
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _proyecto(db, code="IA1", **extra):
@@ -122,6 +125,7 @@ def test_EL_HALLAZGO_sin_proveedor_es_un_aviso_y_no_una_respuesta(db, monkeypatc
 
 def test_EL_HALLAZGO_el_modelo_semantico_cae_a_TFIDF_sin_red(monkeypatch):
     import sys
+
     from app.services import semantic_classifier as sc
     falso = SimpleNamespace(SentenceTransformer=lambda name: (_ for _ in ()).throw(OSError("sin red")))
     monkeypatch.setitem(sys.modules, "sentence_transformers", falso)
@@ -158,7 +162,7 @@ def test_EL_HALLAZGO_los_ingresos_cuentan_lo_facturado_sin_tarifa(db):
     from app.models.billing_reports import Invoice
     from app.services.bi_intelligence_service import _month_series
     p = _proyecto(db)
-    hoy = date.today()
+    hoy = timeutil.today()
     db.add(Invoice(number="INV-IA-1", project_id=p.id, organization_id="1", client_name="C",
                    issue_date=hoy, status="sent", subtotal=1000, total=1210))
     db.add(Invoice(number="INV-IA-2", project_id=p.id, organization_id="1", client_name="C",
@@ -171,8 +175,8 @@ def test_EL_HALLAZGO_los_ingresos_cuentan_lo_facturado_sin_tarifa(db):
 def test_EL_HALLAZGO_el_valor_ganado_se_pondera_por_el_avance(db):
     from app.models.task import Task
     from app.services.ml_features import extract_project_features
-    p = _proyecto(db, budget_amount=10000, start_date=date.today() - timedelta(days=10),
-                  end_date_planned=date.today() + timedelta(days=10))
+    p = _proyecto(db, budget_amount=10000, start_date=timeutil.today() - timedelta(days=10),
+                  end_date_planned=timeutil.today() + timedelta(days=10))
     # Recien empezado: todo en curso, nada terminado. Antes EV = 0 -> SPI 0 («critico»).
     db.add_all([Task(code=f"TSK-E{i}", project_id=p.id, title=f"T{i}", organization_id="1",
                      status="in_progress") for i in range(4)])
@@ -186,6 +190,7 @@ def test_EL_HALLAZGO_el_valor_ganado_se_pondera_por_el_avance(db):
 
 def test_EL_HALLAZGO_APScheduler_programa_todo_lo_de_celery_beat(monkeypatch):
     from apscheduler.schedulers.background import BackgroundScheduler
+
     import app.main as m
     vistos = []
 
@@ -343,6 +348,7 @@ def test_EL_HALLAZGO_cada_anomalia_dice_de_que_mes_es(client, pm_token, monkeypa
 
 def test_EL_HALLAZGO_la_ejecucion_en_streaming_queda_en_el_historial(db, monkeypatch):
     import contextlib
+
     from app.api.v1.endpoints.ai_chat import _guardando_ejecucion
     # Una segunda conexion a SQLite esperaria al cerrojo de la de la prueba.
     monkeypatch.setattr("app.db.session.SessionLocal", lambda: contextlib.nullcontext(db))
@@ -359,7 +365,7 @@ def test_EL_HALLAZGO_la_ejecucion_en_streaming_queda_en_el_historial(db, monkeyp
 def _imputar(db, proyecto, usuario, horas, dias_atras=3):
     from app.models.imputation import Imputation
     db.add(Imputation(user_id=usuario, project_id=proyecto.id, organization_id="1",
-                      date=date.today() - timedelta(days=dias_atras), hours=horas))
+                      date=timeutil.today() - timedelta(days=dias_atras), hours=horas))
 
 
 def test_EL_HALLAZGO_la_carga_del_equipo_se_mide_y_no_es_un_85_fijo(db):
@@ -379,7 +385,7 @@ def test_EL_HALLAZGO_el_riesgo_de_presupuesto_usa_el_coste_real(db):
     from app.services.cab_service import compute_risk_score
     p = _proyecto(db, code="BGT", budget_amount=1000)
     db.add(Imputation(user_id="dev-test-id", project_id=p.id, organization_id="1",
-                      date=date.today(), hours=10, cost_amount=1200))
+                      date=timeutil.today(), hours=10, cost_amount=1200))
     db.commit()
     # 10 h × 80 €/h = 800 € (80 %, sin riesgo); el coste real es 1.200 € (120 %).
     assert compute_risk_score(db, p)["budget_risk"] == pytest.approx(40)
@@ -414,6 +420,7 @@ def test_EL_HALLAZGO_sin_datos_no_cuenta_como_riesgo_bajo(db, monkeypatch):
 
 def test_EL_HALLAZGO_el_tiempo_de_espera_de_la_IA_es_un_ajuste(db, monkeypatch):
     import contextlib
+
     from app.services import settings_service
     from app.services.ai_provider_service import espera_de_ia
     monkeypatch.setattr("app.db.session.SessionLocal", lambda: contextlib.nullcontext(db))
@@ -431,9 +438,9 @@ def test_EL_HALLAZGO_el_tiempo_de_espera_de_la_IA_es_un_ajuste(db, monkeypatch):
 
 
 def test_EL_HALLAZGO_los_pesos_del_riesgo_se_cambian_desde_admin(db):
+    from app.core import timeutil
     from app.services import settings_service
     from app.services.cab_service import compute_risk_score
-    from app.core import timeutil
     hoy = timeutil.today()   # el «hoy» del cálculo: con la fecha local fallaba entre las 0:00 y la 1:00
     p = _proyecto(db, code="PES", start_date=hoy - timedelta(days=50), end_date_planned=hoy + timedelta(days=50))
     from app.models.task import Task

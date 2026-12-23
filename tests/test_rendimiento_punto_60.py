@@ -23,7 +23,8 @@ from tests.test_rendimiento_punto_41 import contar
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from datos_de_volumen import Relleno  # noqa: E402
 
-HOY = dt.date.today()
+HOY = dt.date(2026, 6, 15)  # el día que fija `reloj_fijo`
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 ORG = "1"
 
 
@@ -171,9 +172,9 @@ def test_la_exportacion_recortada_son_las_ultimas_filas_de_una_pasada(db):
 
 def test_las_estadisticas_de_auditoria_cuentan_en_sql_y_solo_la_empresa(client, admin_token, db):
     """Caso 10: los recuentos agregados coinciden con contar las filas de la empresa, y no entran las de otra."""
-    from tests.conftest import organizaciones
     from app.models.enterprise import AuditLog
     from app.services.audit import audit_log
+    from tests.conftest import organizaciones
     sembrar(db, 2, "a")
     organizaciones(db, "p60-otra")
     for k in range(5):

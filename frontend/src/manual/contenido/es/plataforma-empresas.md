@@ -99,5 +99,9 @@ El resultado sale en {{actualizaciones.historial}}.
 | {{pagina_orgs.no_se_puede_quitar_ultimo_usuario}} | Añade antes a otra persona |
 | {{actualizaciones.hay_activa}} | Decide la anterior antes de proponer otra |
 | {{actualizaciones.error_origen}} | Comprueba que el servidor tiene conexión y vuelve a consultar |
+| {{actualizaciones.aviso_sin_publicadas}} | Aún no hay ninguna versión publicada: no hay nada que instalar |
+| {{actualizaciones.falta_sin_firmantes}} | Quien lleva el servidor añade la clave de quien publica las versiones |
+| {{actualizaciones.falta_sin_segundo_aprobador}} | Quien lleva el servidor nombra a otra persona con `setup superadmin nombrar` |
+| {{actualizaciones.falta_sin_ejecutor}} | Quien lleva el servidor lo pone en marcha con `setup actualizar servicio instalar` |
 | No puedes aprobar la actualización | La propusiste tú: tiene que aprobarla otra persona |
 | La actualización ha fallado y no ha podido volver atrás | Avisa a quien lleva el servidor: hay que restaurar la copia a mano |

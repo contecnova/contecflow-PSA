@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
+
+from app.core import timeutil
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
 from tests.conftest import auth
+
 
 UTC = timezone.utc
 
@@ -31,7 +34,7 @@ def _datos(db):
                 organization_id="1", is_billable=True, billing_rate=100.0, currency="EUR")
     db.add(p)
     db.commit()
-    hoy = date.today()
+    hoy = timeutil.today()
     for dias, horas in ((5, 2.0), (200, 10.0)):
         db.add(Imputation(user_id="dev-test-id", project_id=p.id, organization_id="1",
                           date=hoy - timedelta(days=dias), hours=horas, is_billable=True, cost_amount=horas * 40))
@@ -40,7 +43,7 @@ def _datos(db):
 
 
 def _rango_30_dias() -> dict:
-    hoy = date.today()
+    hoy = timeutil.today()
     return {"desde": str(hoy - timedelta(days=30)), "hasta": str(hoy + timedelta(days=1)), "tz": "UTC"}
 
 
@@ -56,7 +59,7 @@ def test_rentabilidad_sin_periodo_es_el_historico_y_con_desde_hasta_filtra(clien
 
 def test_rentabilidad_acepta_days_y_el_alias_date_from_date_to(client, pm_token, db):
     p = _datos(db)
-    hoy = date.today()
+    hoy = timeutil.today()
     for params in ({"days": 30}, {"date_from": str(hoy - timedelta(days=30)), "date_to": str(hoy)}):
         filas = client.get("/api/v1/profitability/projects", headers=auth(pm_token), params=params).json()
         filas = filas.get("data", filas) if isinstance(filas, dict) else filas
@@ -80,14 +83,14 @@ def test_cuadro_de_mando_rentabilidad_filtra_por_periodo(client, admin_token, db
 
     assert _coste() == 480
     assert _coste(_rango_30_dias()) == 80
-    assert _coste({"date_from": str(date.today() - timedelta(days=30)), "date_to": str(date.today())}) == 80
+    assert _coste({"date_from": str(timeutil.today() - timedelta(days=30)), "date_to": str(timeutil.today())}) == 80
     r = client.get("/api/v1/dashboard/profitability", headers=auth(admin_token), params={"granularidad": "hour"})
     assert _codigo(r) == "periodo.hora_no_admitida"
 
 
 def test_productividad_del_equipo_sin_periodo_es_el_mes_en_curso(client, pm_token):
     d = client.get("/api/v1/dashboard/productivity/team", headers=auth(pm_token)).json()["data"]
-    assert str(d["period_start"]).startswith(date.today().replace(day=1).isoformat())
+    assert str(d["period_start"]).startswith(timeutil.today().replace(day=1).isoformat())
     assert d["periodo"] is None
     d = client.get("/api/v1/dashboard/productivity/team", headers=auth(pm_token),
                    params={"desde": "2026-01-01", "hasta": "2026-02-01", "tz": "UTC"}).json()["data"]

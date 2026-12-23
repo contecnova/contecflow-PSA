@@ -51,4 +51,5 @@ ignore = [
 "scripts/docker_stack.py" = ["S104", "S606", "S607", "S608"]
 "scripts/e2e.py" = ["S607"]       # lanza `npx`/`npm` del PATH
 "scripts/release.py" = ["S607"]   # lanza `git` del PATH
+"scripts/prueba_actualizaciones_docker.py" = ["S607"]  # lanza `docker` y `git` del PATH (prueba aislada)
 "scripts/datos_de_volumen.py" = ["S108", "S607", "S608"]

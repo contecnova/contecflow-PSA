@@ -1,6 +1,12 @@
 """Tests para Phase A: recordatorios automáticos y KPIs operativos."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _setup(db):
@@ -16,12 +22,12 @@ _CYCLE_COUNTER = {"n": 0}
 
 
 def _make_active_cycle_with_reviews(client, admin_token, db, *, end_in_days=3, n_reviews=4):
-    from app.models.user import User
-    from app.models.performance import PerformanceReview, ReviewStatus
     from app.core.security import get_password_hash
+    from app.models.performance import PerformanceReview, ReviewStatus
+    from app.models.user import User
     _CYCLE_COUNTER["n"] += 1
     suffix = _CYCLE_COUNTER["n"]
-    end_date = (date.today() + timedelta(days=end_in_days)).isoformat()
+    end_date = (timeutil.today() + timedelta(days=end_in_days)).isoformat()
     cid = client.post("/api/v1/performance/cycles",
                       headers=auth(admin_token),
                       json={"name": f"C-end{end_in_days}-{suffix}",

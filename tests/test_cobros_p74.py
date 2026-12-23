@@ -7,14 +7,19 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 B = "/api/v1/invoices"
 
 
 def _factura(db, estado="sent", total=1210.0, vence_en=30, numero="FV-T-0001"):
     from app.models.billing_reports import Invoice, InvoiceStatus
-    hoy = date.today()
+    hoy = timeutil.today()
     inv = Invoice(organization_id="1", number=numero, client_name="Cliente de prueba", subtotal=1000, tax_rate=21,
                   tax_amount=210, total=total, currency="EUR", issue_date=hoy - timedelta(days=40),
                   due_date=hoy + timedelta(days=vence_en), status=InvoiceStatus(estado))
@@ -42,7 +47,7 @@ def test_parcial_cobrada_y_quitar(client, db, admin_token):
     d = _cobrar(client, admin_token, inv.id, 710).json()["data"]
     assert (d["saldo"], d["estado_cobro"], d["cobrable"]) == (0.0, "cobrada", False)
     db.refresh(inv)
-    assert inv.status.value == "paid" and inv.paid_date == date.today()
+    assert inv.status.value == "paid" and inv.paid_date == timeutil.today()
     # Conciliado no se quita; desconciliado sí, y la factura vuelve a «enviada».
     c1 = d["cobros"][1]["id"]
     assert client.post(f"{B}/{inv.id}/cobros/{c1}/conciliar", headers=auth(admin_token),
@@ -62,9 +67,9 @@ def test_reglas_de_alta(client, db, admin_token):
     assert r.status_code == 409 and r.json()["code"] == "cobro_factura_no_cobrable"
     inv = _factura(db, numero="FV-T-0003")
     assert _cobrar(client, admin_token, inv.id, 0).status_code == 422
-    r = _cobrar(client, admin_token, inv.id, 10, fecha=str(date.today() + timedelta(days=1)))
+    r = _cobrar(client, admin_token, inv.id, 10, fecha=str(timeutil.today() + timedelta(days=1)))
     assert r.json()["code"] == "cobro_fecha_no_valida"
-    r = _cobrar(client, admin_token, inv.id, 10, fecha=str(date.today() - timedelta(days=60)))
+    r = _cobrar(client, admin_token, inv.id, 10, fecha=str(timeutil.today() - timedelta(days=60)))
     assert r.json()["code"] == "cobro_fecha_no_valida"
     assert _cobrar(client, admin_token, inv.id, 10, medio="bitcoin").json()["code"] == "cobro_medio_no_valido"
 
@@ -108,7 +113,7 @@ def test_pagos_a_proveedor_con_segregacion(client, db, admin_token):
     sub = Subcontractor(organization_id="1", code="PRV-T1", name="Proveedor de prueba", is_active=True)
     db.add(sub)
     db.flush()
-    hoy = date.today()
+    hoy = timeutil.today()
     mia = SubcontractorInvoice(organization_id="1", subcontractor_id=sub.id, invoice_number="P-1", issue_date=hoy,
                                amount=100, total=121, status="approved", created_by=admin.id)
     ajena = SubcontractorInvoice(organization_id="1", subcontractor_id=sub.id, invoice_number="P-2", issue_date=hoy,

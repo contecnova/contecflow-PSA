@@ -6,13 +6,17 @@
 """
 from datetime import date, timedelta
 
+import pytest
 from sqlalchemy import event
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _lunes() -> date:
-    hoy = date.today()
+    hoy = timeutil.today()
     return hoy - timedelta(days=hoy.weekday())
 
 
@@ -22,7 +26,7 @@ def _imputar(client, pm_token, dev_token, horas: float) -> None:
     pid = r.json()["data"]["id"]
     client.post(f"/api/v1/projects/{pid}/members", json={"user_id": "dev-test-id", "role": "developer"},
                 headers=auth(pm_token))
-    r = client.post("/api/v1/imputations", json={"project_id": pid, "date": str(date.today()), "hours": horas,
+    r = client.post("/api/v1/imputations", json={"project_id": pid, "date": str(timeutil.today()), "hours": horas,
                                                   "description": "Trabajo", "is_billable": True},
                     headers=auth(dev_token))
     assert r.status_code in (200, 201), r.text
@@ -53,7 +57,10 @@ def test_mis_partes_no_escribe_si_nada_cambia(client, dev_token, pm_token, db):
 
 
 def test_en_lote_da_lo_mismo_que_semana_a_semana(client, dev_token, pm_token, db):
-    from app.services.psa_flows import sync_timesheet_from_imputations_flow, sync_timesheets_of_weeks
+    from app.services.psa_flows import (
+        sync_timesheet_from_imputations_flow,
+        sync_timesheets_of_weeks,
+    )
     _imputar(client, pm_token, dev_token, 4)
     semanas = [_lunes() - timedelta(weeks=w) for w in range(3)]
     en_lote = [(t.week_start, t.total_hours, t.billable_hours, t.total_cost, t.status)
@@ -88,7 +95,7 @@ def test_ambito_de_lectura_solo_ahorra_consultas(db):
     from app.core.memo_de_lectura import ambito, declarar_ambito, leyendo
     from app.models.settings import Holiday
     from app.services.ausencias import turnos
-    hoy = date.today()
+    hoy = timeutil.today()
     for i in (1, 20, 40):
         db.add(Holiday(organization_id="1", name=f"F{i}", date=hoy + timedelta(days=i)))
     db.flush()
@@ -116,9 +123,10 @@ def test_la_bandeja_de_ausencias_no_crece_en_consultas_con_las_filas(client, adm
     """PENDIENTE 79: la bandeja de ausencias lee en lote (ámbito de lectura): con 2 o con 6 peticiones de personas
     distintas, las mismas consultas."""
     import uuid
+
     from app.models.resources import Absence, AbsenceStatus
     from tests.conftest import usuario_de_prueba
-    inicio = date.today() + timedelta(days=30)
+    inicio = timeutil.today() + timedelta(days=30)
 
     def pedir(n: int) -> None:
         for i in range(n):

@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -200,7 +201,15 @@ def pasar_pytest(tests: list[str]) -> str:
     if not fallados and not sin_resultado:
         return f"pytest: {cifras}"
     repetir = sorted(fallados) + sin_resultado
-    rc2, out2 = sh([PY, "-m", "pytest", "-q", "--tb=short", "-rfE", "-p", "no:cacheprovider"] + repetir, timeout=1800)
+    # Con cientos de fallos la lista no cabe en la línea de órdenes de Windows (WinError 206): va en un fichero
+    # de argumentos de pytest (`@fichero`, pytest ≥ 8.2).
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+        f.write("\n".join(repetir))
+    try:
+        rc2, out2 = sh([PY, "-m", "pytest", "-q", "--tb=short", "-rfE", "-p", "no:cacheprovider", f"@{f.name}"],
+                       timeout=1800)
+    finally:
+        os.unlink(f.name)
     if rc2 == 0:
         return f"pytest: {cifras} → los {len(repetir)} fallados pasan solos (inestables por carga)"
     print(out2[-4000:])

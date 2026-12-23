@@ -37,6 +37,17 @@ _CLAVE = "flujos_en_bpm_pendientes"
 
 #: Las pruebas lo encienden para probar el enganche de punta a punta.
 SINCRONIZAR_EN_PRUEBAS = False
+#: 23-12-2026 (PENDIENTE 160): procesos por lotes (la siembra) que dejan los flujos a la reconciliación. En la siembra
+#: `encolar` corre en línea (`ejecutar_sin_cola`) en OTRA conexión mientras la transacción de la siembra sigue abierta
+#: con el cerrojo de la cadena de auditoría de la empresa: se esperaba a sí misma hasta el límite de la sentencia
+#: (15 min con los tiempos de tareas). La siembra completa los flujos ella misma (`completar_flujos_en_bpm`).
+_DIFERIR = False
+
+
+def diferir_a_la_reconciliacion() -> None:
+    """Este proceso no sincroniza los flujos al confirmar: lo hace la reconciliación (o la propia siembra)."""
+    global _DIFERIR
+    _DIFERIR = True
 
 _VIGILADOS: dict | None = None
 
@@ -81,7 +92,7 @@ def _tras_confirmar(session) -> None:
     pendientes = session.info.pop(_CLAVE, None)
     if not pendientes:
         return
-    if en_pruebas() and not SINCRONIZAR_EN_PRUEBAS:
+    if (en_pruebas() and not SINCRONIZAR_EN_PRUEBAS) or _DIFERIR:
         return
     # import tardío: los tests sustituyen `encolar`
     from app.core.segundo_plano import encolar

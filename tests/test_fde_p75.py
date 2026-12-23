@@ -15,7 +15,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 B = "/api/v1/fde"
 
@@ -102,7 +107,7 @@ def test_valor_e_indicadores(client, db, dev_token, pm_token):
     h = auth(dev_token)
     r = client.post(f"{B}/valor", headers=h, json={
         "client_id": c.id, "proyecto": p.code, "indicador": "Horas de conciliación al mes", "unidad": "h",
-        "valor_partida": 120, "objetivo": 40, "fecha_comprometida": str(date.today() + timedelta(days=90)),
+        "valor_partida": 120, "objetivo": 40, "fecha_comprometida": str(timeutil.today() + timedelta(days=90)),
         "responsable_contacto_id": contacto.id, "ahorro_anual": "18000.00"})
     assert r.status_code == 200, r.text
     codigo = r.json()["data"]["codigo"]
@@ -174,7 +179,7 @@ def test_estancias_solape_y_gastos(client, db, dev_token, pm_token):
     dev = _usuario(db, "dev_test")
     _asignar(client, pm_token, dev.id, c.id)
     h = auth(dev_token)
-    hoy = date.today()
+    hoy = timeutil.today()
     r = client.post(f"{B}/estancias", headers=h, json={"client_id": c.id, "desde": str(hoy),
                                                        "hasta": str(hoy + timedelta(days=4)), "ubicacion": "Bilbao"})
     assert r.status_code == 200, r.text

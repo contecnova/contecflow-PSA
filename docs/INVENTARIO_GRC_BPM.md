@@ -491,6 +491,15 @@ Detalle: [DESPLIEGUE.md «I»](DESPLIEGUE.md) y [BPM.md §16](BPM.md).
 - **BPM:** proceso nuevo `platform_update` (8 pasos, es/en/zh) en el módulo `plataforma`.
 - **13-12-2026 (integridad y disponibilidad):** la actualización para la aplicación antes de la copia previa y la
   restauración en Docker se hace sobre una base nueva: la vuelta atrás no pierde datos ni deja restos de la migración.
+- **23-12-2026 (PENDIENTE 160):** **privilegios**: superadministradores solo desde la consola del servidor
+  (`scripts/superadmin.py`; sin ruta nueva), con `SUPERADMIN_NOMBRADO`/`SUPERADMIN_RETIRADO` en la cadena de la
+  plataforma (usuario y equipo del servidor) y sin poder retirar al último. **Disponibilidad**: carpeta compartida
+  dueño/grupo (antes el ejecutor no podía escribir), salud en Docker con la web publicada (antes toda actualización
+  volvía atrás), servicio `vigilar` con latido. **Integridad**: firmante real en `versiones/firmantes_permitidos`
+  (clave ed25519 `~/.ssh/contecflow_versiones` del equipo de publicación; la privada nunca va a git) y publicación sin
+  revisión independiente solo como riesgo aceptado y anotado (manifiesto, etiqueta y notas). **SoD**: la pantalla
+  avisa si hay un solo superadministrador. RGPD y retención: sin cambios. BPM `platform_update`: paso 0 «puesta en
+  marcha» en BPM.md §16.
 ## 7.6 Almacenamiento S3 por empresa (PENDIENTE 52, 09-12-2026; migración 284)
 
 Detalle: [ALMACENAMIENTO.md](ALMACENAMIENTO.md).
@@ -2063,6 +2072,25 @@ docs/RENDIMIENTO.md). Lo que toca a GRC:
 - **BPM:** sin procesos nuevos ni cambiados; los códigos de problema del motor siguen vigilados (`test_bpm_i18n_codigos`
   lee también `bpmn_motor/`).
 - **Vigilante:** `tests/test_ficheros_y_imports_156.py` (tope de líneas y cuota de imports tardíos sin motivo).
+
+## 7.72 Pruebas con reloj fijo, hora del cálculo en pantalla y código de error sin uso (PENDIENTE 158, 159 y 161, 23-12-2026; sin migración)
+
+- **158 (fiabilidad de la evidencia):** 79 ficheros de pruebas pasan a fecha fija (`reloj_fijo` y `timeutil`); 10
+  más leen `timeutil` sin fecha fija hasta el PENDIENTE 162 (su código aún mezcla relojes) y 1 queda con motivo
+  (`test_bi_metrics_equivalencia.py`, código antiguo congelado). Esas
+  pruebas que sirven de evidencia de controles ya no cambian de resultado según el día. **Control de acceso:**
+  `seguridad_de_cuentas` (gracia del MFA, caducidad de la contraseña, horario de acceso, diario, alertas y controles
+  del informe de cumplimiento) mide ahora con el mismo reloj con el que anota (`timeutil`); antes mezclaba
+  `timeutil` y el reloj del sistema. Mismo comportamiento en producción (los dos dan la misma hora); deja de haber dos
+  fuentes de «ahora» en un control de seguridad.
+- **159 (transparencia del dato):** presupuestos, seguimiento de presupuesto, rentabilidad y evidencias de
+  cumplimiento enseñan «Calculado el … (hace …)» con la hora de `X-Calculado-En`/`calculado_en` (§7.69): quien decide con
+  cifras precalculadas sabe de cuándo son. Solo lectura de una cabecera que ya existía.
+- **161:** se quita el código de error `vacaciones_insuficientes` (sin uso; el real es `saldo_insuficiente`).
+- **Auditoría, privilegios, RGPD y retención:** sin cambios (ninguna ruta, permiso, dato ni registro nuevo).
+- **BPM:** sin procesos nuevos ni cambiados. **UAT:** UAT-CLI-158 y UAT-CFG-307. **Manual:** «Presupuestos y
+  rentabilidad» (es/en/zh). **Vigilantes:** `tests/test_reloj_fijo_155.py` (cuota) y
+  `frontend/src/__tests__/CalculadoEn.test.tsx`.
 
 ## 8. Descartado (no es proceso de negocio)
 

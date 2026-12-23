@@ -99,5 +99,9 @@ The result appears under {{actualizaciones.historial}}.
 | {{pagina_orgs.no_se_puede_quitar_ultimo_usuario}} | Add another person first |
 | {{actualizaciones.hay_activa}} | Decide the earlier one before proposing another |
 | {{actualizaciones.error_origen}} | Check that the server has a connection and check again |
+| {{actualizaciones.aviso_sin_publicadas}} | No version has been published yet: there is nothing to install |
+| {{actualizaciones.falta_sin_firmantes}} | Whoever runs the server adds the key of whoever publishes versions |
+| {{actualizaciones.falta_sin_segundo_aprobador}} | Whoever runs the server appoints another person with `setup superadmin nombrar` |
+| {{actualizaciones.falta_sin_ejecutor}} | Whoever runs the server starts it with `setup actualizar servicio instalar` |
 | You can't approve the update | You proposed it: another person has to approve it |
 | The update failed and couldn't roll back | Tell whoever runs the server: the copy has to be restored by hand |

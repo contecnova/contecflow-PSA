@@ -1,8 +1,65 @@
 # Registro de cambios
 
-Cambios que afectan a quien implanta, configura o usa contecflow, de lo más reciente a lo más antiguo. La versión que informa la API (`VERSION`, `/health`) es la `23.9.3`; desde el 24-11-2026 las versiones a producción se publican como etiquetas firmadas `vX.Y.Z` con revisión independiente y SBOM ([docs/seguridad/ciclo_de_desarrollo_seguro.md](docs/seguridad/ciclo_de_desarrollo_seguro.md)); hasta la primera, los cambios se agrupan por la migración de base de datos que los acompaña (la cabeza indica en qué punto está una instalación: `alembic current`).
+Cambios que afectan a quien implanta, configura o usa contecflow, de lo más reciente a lo más antiguo. La versión que informa la API (`VERSION`, `/health`) es la `23.10.0` (la primera publicada como versión, 23-12-2026); desde el 24-11-2026 las versiones a producción se publican como etiquetas firmadas `vX.Y.Z` con revisión independiente y SBOM ([docs/seguridad/ciclo_de_desarrollo_seguro.md](docs/seguridad/ciclo_de_desarrollo_seguro.md)); hasta la primera, los cambios se agrupan por la migración de base de datos que los acompaña (la cabeza indica en qué punto está una instalación: `alembic current`).
 
 Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMPLANTACION.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
+## 23-12-2026 — Actualizaciones de punta a punta y tres flecos (PENDIENTE 158, 159, 160 y 161; sin migración)
+
+- **Actualizaciones desde Configuración (160).** No se podía actualizar ninguna instalación real:
+  - **«Al día» sin versiones publicadas.** Si el origen responde con una lista vacía, la pantalla ya no dice «La
+    instalación está al día». Ahora dice «No hay versiones publicadas: no se puede comprobar» (es/en/zh).
+  - **Avisos de lo que falta.** La pantalla avisa de lo que impediría completar una actualización y dice qué hacer:
+    - sin firmantes;
+    - un solo superadministrador (quien propone no aprueba);
+    - nadie que aplique lo aprobado. El ejecutor `vigilar` deja un latido, `backups/actualizaciones/vigilante.json`.
+  - **Salud en Docker.** El ejecutor usaba `BACKEND_URL`, que el `.env` que crea setup no trae, así que **toda
+    actualización habría acabado vuelta atrás**. Ahora usa la web publicada: `PUBLIC_URL` o `WEB_PORT`, y por defecto
+    `http://127.0.0.1:8080/health`.
+  - **Carpeta compartida en Linux.** El arranque dejaba `backups/actualizaciones` solo del uid 10001, y el ejecutor
+    del anfitrión no podía escribir (`PermissionError`). Ahora el dueño es quien instala y el grupo, la app; el grupo
+    puede escribir y las carpetas llevan setgid. Si aun así no puede, `setup actualizar` lo explica sin traza.
+  - **Órdenes nuevas:**
+    - `setup actualizar servicio instalar|quitar|estado` instala `vigilar` como servicio: systemd, launchd o, en
+      Windows, una tarea al iniciar sesión.
+    - `setup superadmin listar|nombrar|retirar` gestiona superadministradores desde la consola del servidor. Queda
+      auditado en la cadena de la plataforma y no deja retirar al último.
+    - `setup release subir vX` publica en GitHub Releases con `gh`.
+    - `release publicar --sin-revision "motivo"` publica sin revisión independiente, como riesgo aceptado. Vale en
+      cualquier entorno; el motivo queda en el manifiesto, en la etiqueta y en las notas que ve la pantalla.
+  - **Firmante real.** `versiones/firmantes_permitidos` tiene la clave ed25519 de publicación del equipo. La privada
+    está en `~/.ssh/contecflow_versiones` y no va a git.
+  - **Prueba de punta a punta en Docker aislado:** `python scripts/prueba_actualizaciones_docker.py`.
+  - **`setup start` con un `.env` a medias.** Si el `.env` ya existía pero sin los secretos obligatorios
+    (`SECRET_KEY`, `CLIENT_PORTAL_SECRET`, `SUPERADMIN_*`, `DEFAULT_USER_PASSWORD`), `migrate` caía con «Field
+    required». Ahora setup completa los que falten y nunca cambia los que hay. Lo destapó la prueba aislada.
+  - **`setup start demo` en un Docker nuevo** dejaba la demo a medias desde el PENDIENTE 100: la siembra corría con
+    los límites de PostgreSQL de la API (5 min de inactividad en una transacción) y la historia (ficheros, 204 s) moría
+    con «idle-in-transaction timeout». La siembra usa ahora los tiempos de «tareas».
+    Además, la sincronización de los flujos del BPM, que en la siembra corre en línea en otra conexión, esperaba el
+    cerrojo de la cadena de auditoría que tenía la propia siembra hasta el límite de la sentencia. En la siembra
+    ahora se deja a la reconciliación: la API los sincroniza al arrancar y la historia los completa.
+- **Hora de cálculo de los resúmenes (159).** Presupuestos, Rentabilidad y GRC › Marcos y evidencias enseñan
+  «Calculado el … (hace …)», tomado de la cabecera `X-Calculado-En` (componente del kit `CalculadoEn`).
+- **Tests con el reloj real (158).** 79 de 90 pasan a fecha fija (`reloj_fijo`). Otros 10 leen `timeutil` pero sin
+  fecha fija: el código de su camino aún mezcla la hora del sistema o la de la base (PENDIENTE 162). Queda 1 con
+  motivo: `test_bi_metrics_equivalencia.py`.
+- **Seguridad de cuentas con un solo reloj (158).** La gracia del MFA se abría con el reloj de la aplicación
+  (`timeutil`) y se comprobaba con el del sistema; lo mismo la caducidad de la contraseña, el horario de acceso, el
+  diario, las alertas y los controles de cumplimiento. Ahora todo `seguridad_de_cuentas` usa `timeutil`: la gracia
+  y la caducidad se miden contra la misma hora con la que se anotaron (lo destapó el reloj fijo: 522 tests con 403
+  `mfa_configuracion_obligatoria`).
+- **Prueba de lo tocado.** `scripts/probar_lo_tocado.py` ya no se cae al repetir cientos de fallos en Windows
+  (WinError 206): la lista va en un fichero de argumentos de pytest.
+- **Código sin uso (161).** Se retira `vacaciones_insuficientes`; el saldo de ausencias usa `saldo_insuficiente`.
+- **Versión 23.10.0.** La de fábrica (`VERSION_DE_FABRICA`, `/health`) pasa de 23.9.3 a 23.10.0: es la primera que se
+  publica como versión firmada (etiqueta `v23.10.0`).
+- **Avisos al actualizar:**
+  - **Linux con Docker:** tras `./setup.sh start`, `backups/actualizaciones` pasa a ser de quien instala y del grupo
+    10001. Si el ejecutor corre con otro usuario, arranca con ese usuario o con `sudo`.
+  - **Servicios propios:** quien tuviera `ACTUALIZACIONES_URL_SALUD` vacío y `BACKEND_URL` apuntando a la API en Docker
+    pasa a comprobar la web publicada.
+  - **`presupuestosApi.resumen` y `presupuestosApi.cuadro`** (frontend) devuelven `{datos, calculadoEn}`.
 
 ## 23-12-2026 — Capacidad medida en Linux (PENDIENTE 127, sin migración)
 

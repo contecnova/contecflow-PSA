@@ -10,12 +10,14 @@ No comprueba que las columnas existan —para eso ya está
 `test_atributos_de_modelo_existen.py`— sino que **los tres caminos que fallaban
 vuelven a funcionar de punta a punta**, que es lo que de verdad se arregló.
 """
-from datetime import date
 
 import pytest
 
+from app.core import timeutil
 from app.models.imputation import Imputation
 from app.models.service_desk import MajorIncident, Ticket
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── 1. El SMS entrante: el teléfono es la identidad de quien abre el ticket ──
@@ -63,7 +65,7 @@ def test_una_imputacion_guarda_su_tipo_de_trabajo(db):
     """`work_type` existe: la importación CSV fallaba fila por fila sin ella."""
     _proyecto_px(db)
     i = Imputation(user_id="dev-test-id", project_id="p-x",
-                   date=date.today(), hours=8.0, work_type="development")
+                   date=timeutil.today(), hours=8.0, work_type="development")
     db.add(i)
     db.commit()
     db.refresh(i)
@@ -80,7 +82,7 @@ def test_sin_tipo_de_trabajo_la_fila_se_queda_sin_el(db):
     """
     _proyecto_px(db)
     i = Imputation(user_id="dev-test-id", project_id="p-x",
-                   date=date.today(), hours=4.0)
+                   date=timeutil.today(), hours=4.0)
     db.add(i)
     db.commit()
     assert i.work_type is None

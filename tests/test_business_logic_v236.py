@@ -10,9 +10,14 @@ Business logic tests added in v23.6.0 covering:
   7. Configurable log level endpoint security
   8. Resource Scheduler booking create/move/delete (BookingUpdate typed schema)
 """
+from datetime import timedelta
+
 import pytest
-from datetime import date, timedelta
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -41,7 +46,7 @@ def _invoice(client, token, lines=None, tax_rate=21.0):
                   "unit_price": 100.0, "amount": 1000.0, "discount_pct": 0}]
     r = client.post("/api/v1/invoices", json={
         "client_name": "Acme S.L.",
-        "issue_date": str(date.today()), "due_date": str(date.today() + timedelta(days=30)),
+        "issue_date": str(timeutil.today()), "due_date": str(timeutil.today() + timedelta(days=30)),
         "tax_rate": tax_rate, "lines": lines,
     }, headers=auth(token))
     assert r.status_code in (200, 201), r.text
@@ -318,7 +323,7 @@ class TestExpenseWorkflow:
     def _create_expense(self, client, token, amount=500.0):
         r = client.post("/api/v1/expenses", json={
             "amount": amount, "currency": "EUR",
-            "expense_date": str(date.today()),
+            "expense_date": str(timeutil.today()),
             "category": "travel", "description": "Business trip",
         }, headers=auth(token))
         assert r.status_code in (200, 201), r.text
@@ -492,8 +497,8 @@ class TestResourceSchedulerBookings:
         users = users_r.json() if isinstance(users_r.json(), list) else users_r.json().get("items", [])
         assert users, "No users found for booking test"
         user_id = users[0]["id"]
-        start = str(date.today())
-        end   = str(date.today() + timedelta(days=13))
+        start = str(timeutil.today())
+        end   = str(timeutil.today() + timedelta(days=13))
         r = client.post("/api/v1/bookings", json={
             "user_id": user_id, "booking_type": "soft",
             "start_date": start, "end_date": end, "hours_per_day": 8,
@@ -509,8 +514,8 @@ class TestResourceSchedulerBookings:
     def test_patch_booking_moves_dates(self, client, pm_token, db):
         """Core bug fix: PATCH with date strings should not fail with type error."""
         b = self._make_booking(client, pm_token, pm_token)
-        new_start = str(date.today() + timedelta(weeks=2))
-        new_end   = str(date.today() + timedelta(weeks=4))
+        new_start = str(timeutil.today() + timedelta(weeks=2))
+        new_end   = str(timeutil.today() + timedelta(weeks=4))
         r = client.patch(f"/api/v1/bookings/{b['id']}",
                          json={"start_date": new_start, "end_date": new_end},
                          headers=auth(pm_token))
@@ -533,8 +538,8 @@ class TestResourceSchedulerBookings:
         """end_date before start_date must be rejected."""
         b = self._make_booking(client, pm_token, pm_token)
         r = client.patch(f"/api/v1/bookings/{b['id']}",
-                         json={"start_date": str(date.today() + timedelta(days=14)),
-                               "end_date":   str(date.today())},
+                         json={"start_date": str(timeutil.today() + timedelta(days=14)),
+                               "end_date":   str(timeutil.today())},
                          headers=auth(pm_token))
         assert r.status_code == 400
 

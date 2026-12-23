@@ -9,7 +9,7 @@ donde corregir un error y uno donde olvidarlo.
 Es la función que decide si un SLA se ha incumplido, así que sus resultados
 acaban en las métricas que se le enseñan al cliente.
 
-Se prueba con dobles y **reloj congelado**: la función llama a `datetime.now()`,
+Se prueba con dobles y **reloj congelado**: la función lee la hora con `datetime.now`,
 así que sin congelarlo dos ejecuciones dan marcas distintas. Al capturar la línea
 base sin congelar salieron 14 de 23 casos «distintos», y todas las diferencias
 eran el reloj — un falso positivo que habría escondido uno real.

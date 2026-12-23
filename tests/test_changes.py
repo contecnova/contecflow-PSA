@@ -1,14 +1,20 @@
 """Tests de Cambios (Change Requests) — flujo completo de solicitudes de cambio."""
-from tests.conftest import auth
-from datetime import date, timedelta
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from app.models.resources import ChangeRequest
+from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _create_project(client, token, code="CHG-01"):
     r = client.post("/api/v1/projects", json={
         "name": "Proyecto Cambios Test", "code": code,
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(days=180)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(days=180)),
     }, headers=auth(token))
     assert r.status_code in (200, 201)
     return r.json()["data"]["id"]

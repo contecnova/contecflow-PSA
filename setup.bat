@@ -95,6 +95,7 @@ if /I "%CMD%"=="check"         set "DS_ORDEN=comprobar"
 if /I "%CMD%"=="docker-clean"  set "DS_ORDEN=limpiar"
 if defined DS_ORDEN goto :docker_orden
 if /I "%CMD%"=="actualizar"    goto :docker_actualizar
+if /I "%CMD%"=="superadmin"    goto :superadmin
 if /I "%CMD%"=="backup"        goto :docker_backup
 if /I "%CMD%"=="restore"       goto :docker_restore
 if /I "%CMD%"=="prueba-recuperacion" goto :docker_dr
@@ -134,6 +135,8 @@ echo   setup.bat stop               -^> para todos los contenedores ^(conserva d
 echo   setup.bat status             -^> estado de los contenedores y URLs
 echo   setup.bat update             -^> git pull, copia previa, imagenes nuevas, migraciones y salud
 echo   setup.bat actualizar [aplicar^|vigilar^|estado] -^> aplica la version aprobada en Configuracion -^> Actualizaciones
+echo   setup.bat actualizar servicio instalar^|quitar^|estado -^> "vigilar" como servicio ^(tarea al iniciar sesion^)
+echo   setup.bat superadmin listar^|nombrar ^<correo^>^|retirar ^<correo^> -^> superadministradores de plataforma
 echo   setup.bat check              -^> solo controles: Docker, WSL2, Compose, memoria, disco y puertos
 echo   setup.bat backup             -^> copia de la base y los ficheros en backups
 echo   setup.bat restore ^<carpeta^>  -^> verifica la copia, para la app y la restaura ^(pide confirmacion^)
@@ -282,7 +285,26 @@ set "ARG=%~2"
 if "%ARG%"=="" set "ARG=aplicar"
 call :docker_stack_python
 if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\actualizar.py" %ARG%
+REM PENDIENTE 160: "actualizar servicio instalar|quitar|estado" pasa tambien el tercer argumento.
+"!DS_PY!" "%SCRIPT_DIR%\scripts\actualizar.py" %ARG% %3
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
+
+REM Superadministradores desde la consola del servidor (PENDIENTE 160): scripts\superadmin.py, auditado.
+REM Con el stack Docker en marcha se ejecuta dentro de la API; si no, con el venv local.
+:superadmin
+cd /d "%SCRIPT_DIR%"
+docker ps --format "{{.Names}}" 2>nul | findstr /X /C:"contecflow-api" >nul
+if not errorlevel 1 (
+    docker exec -i contecflow-api python scripts/superadmin.py %2 %3
+) else (
+    if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
+        echo [ERROR] Ni el stack Docker en marcha ni el entorno virtual: setup.bat start o setup.bat dev install
+        endlocal
+        exit /b 1
+    )
+    .venv\Scripts\python scripts\superadmin.py %2 %3
+)
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 

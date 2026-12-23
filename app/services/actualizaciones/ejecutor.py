@@ -159,6 +159,50 @@ def ordenes_pendientes(trabajo: Path) -> list[dict]:
     return pendientes
 
 
+# ── Latido del vigilante (PENDIENTE 160) ──────────────────────────────────────
+
+LATIDO = "vigilante.json"
+
+
+def escribir_latido(trabajo: Path, cada: int) -> None:
+    """Lo deja `scripts/actualizar.py vigilar` en cada vuelta: así la pantalla sabe si alguien aplicaría lo aprobado."""
+    trabajo.mkdir(parents=True, exist_ok=True)
+    temporal = trabajo / (LATIDO + ".tmp")
+    temporal.write_text(json.dumps({"fecha": ahora(), "cada": int(cada), "pid": os.getpid()}), encoding="utf-8")
+    os.replace(temporal, trabajo / LATIDO)
+
+
+def leer_latido(trabajo: Path) -> dict:
+    try:
+        return json.loads((trabajo / LATIDO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # motivo: sin latido = vigilante parado
+        return {}
+
+
+def vigilante_vivo(latido: Mapping, margen: int = 3) -> bool:
+    """Vivo si el último latido no tiene más de `margen` vueltas (más un minuto, por el tiempo de aplicar)."""
+    from datetime import datetime  # import tardío: como `ahora`
+    from app.core.timeutil import utcnow_aware
+    try:
+        ultimo = datetime.fromisoformat(str(latido["fecha"]))
+        cada = int(latido.get("cada") or 0)
+    except (KeyError, ValueError, TypeError):
+        return False
+    return (utcnow_aware() - ultimo).total_seconds() <= margen * max(cada, 10) + 60
+
+
+def ejecutor_activo(trabajo: Path) -> bool:
+    """Hay quien aplique lo aprobado: latido reciente o una actualización en marcha ahora mismo (mientras aplica,
+    el vigilante no late; sin esto la pantalla avisaba en falso durante una actualización larga)."""
+    if vigilante_vivo(leer_latido(trabajo)):
+        return True
+    bloqueo = trabajo / "ejecutor.lock"
+    try:
+        return time.time() - bloqueo.stat().st_mtime < Bloqueo.CADUCA_S
+    except OSError:
+        return False
+
+
 class Diario:
     def __init__(self, trabajo: Path, solicitud_id: str):
         self.carpeta = carpeta_de_solicitud(trabajo, solicitud_id)
@@ -408,8 +452,25 @@ def reiniciar(ajustes: Mapping, raiz: Path, trabajo: Path) -> str:
     return "servicios parados y arrancados en segundo plano (registro en reinicio.log)"
 
 
+PUERTO_WEB_DE_FABRICA = "127.0.0.1:8080"  # el de docker-compose.yml (`WEB_PORT`)
+
+
 def url_de_salud(ajustes: Mapping) -> str:
-    return str(ajustes.get("ACTUALIZACIONES_URL_SALUD") or f"{str(ajustes.get('BACKEND_URL') or '').rstrip('/')}/health")
+    """`ACTUALIZACIONES_URL_SALUD`; si no, en Docker la web publicada (`PUBLIC_URL` o `WEB_PORT`, que es donde
+    escucha nginx con `/health`); si no, `BACKEND_URL`.
+
+    23-12-2026 (PENDIENTE 160): en Docker se usaba `BACKEND_URL`, que el `.env` que crea setup no trae: la salud
+    pedía «/health» sin servidor, fallaba siempre y TODA actualización acababa vuelta atrás."""
+    if ajustes.get("ACTUALIZACIONES_URL_SALUD"):
+        return str(ajustes["ACTUALIZACIONES_URL_SALUD"])
+    if ajustes.get("ACTUALIZACIONES_MODO", "docker") == "docker" or not ajustes.get("BACKEND_URL"):
+        publica = str(ajustes.get("PUBLIC_URL") or "")
+        if not publica:
+            puerto = str(ajustes.get("WEB_PORT") or PUERTO_WEB_DE_FABRICA)
+            anfitrion, _, numero = puerto.rpartition(":")
+            publica = f"http://{anfitrion if anfitrion not in ('', '0.0.0.0') else '127.0.0.1'}:{numero or puerto}"  # noqa: S104 - se sustituye, no se escucha
+        return f"{publica.rstrip('/')}/health"
+    return f"{str(ajustes.get('BACKEND_URL')).rstrip('/')}/health"
 
 
 def comprobar_salud(ajustes: Mapping) -> str:

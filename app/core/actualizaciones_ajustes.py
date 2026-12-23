@@ -12,7 +12,7 @@ from typing import Mapping
 # Versión de fábrica de este código: la que informa la API (`VERSION` de `app/core/config.py`, que la toma de aquí)
 # y la que toma el ejecutor del anfitrión cuando el `.env` no fija `VERSION` (antes daba 0.0.0 y la orden aprobada
 # no casaba con la versión instalada que veía la aplicación).
-VERSION_DE_FABRICA = "23.9.3"
+VERSION_DE_FABRICA = "23.10.0"
 
 DEFECTOS: dict[str, object] = {
     # Origen de las versiones publicadas: API de GitHub Releases del repositorio o carpeta con versiones/<v>/.
@@ -45,6 +45,11 @@ DEFECTOS: dict[str, object] = {
 }
 
 
+#: Ajustes de la instalación que también usa el ejecutor. `PUBLIC_URL` y `WEB_PORT` (23-12-2026, PENDIENTE 160): la
+#: salud en Docker, donde el `.env` que crea setup no trae `BACKEND_URL` (ver `ejecutor.url_de_salud`).
+EXTRA = ("SECRET_KEY", "BACKEND_URL", "VERSION", "PUBLIC_URL", "WEB_PORT")
+
+
 def _leer_env(ruta: Path) -> dict[str, str]:
     valores: dict[str, str] = {}
     try:
@@ -66,7 +71,7 @@ def combinar(entorno: Mapping[str, str], raiz: Path) -> dict[str, object]:
     `BACKEND_URL` y `VERSION`."""
     env = _leer_env(Path(raiz) / ".env")
     salida: dict[str, object] = {}
-    for clave in [*DEFECTOS, "SECRET_KEY", "BACKEND_URL", "VERSION"]:
+    for clave in [*DEFECTOS, *EXTRA]:
         bruto = entorno.get(clave) or env.get(clave)
         defecto = VERSION_DE_FABRICA if clave == "VERSION" else DEFECTOS.get(clave, "")
         if bruto is None or bruto == "":
@@ -83,7 +88,7 @@ def combinar(entorno: Mapping[str, str], raiz: Path) -> dict[str, object]:
 def de_settings(settings) -> dict[str, object]:
     """Los mismos ajustes leídos de la configuración de la aplicación."""
     return {clave: getattr(settings, clave, DEFECTOS.get(clave, ""))
-            for clave in [*DEFECTOS, "SECRET_KEY", "BACKEND_URL", "VERSION"]}
+            for clave in [*DEFECTOS, *EXTRA]}
 
 
 def entero(ajustes: Mapping, clave: str) -> int:

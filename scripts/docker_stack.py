@@ -213,12 +213,36 @@ def asegurar_carpeta_de_actualizaciones() -> None:
     09-12-2026 (PENDIENTE 53): sin ella, la API (appuser, uid 10001) no podía escribir en `ACTUALIZACIONES_DIR` y el
     aviso de versión daba 500. Se crea si falta y se deja del usuario de la app con el mismo método que el volumen de
     `uploads` (un contenedor efímero), así funciona sin sudo en Linux; en Docker Desktop no hace falta.
+
+    23-12-2026 (PENDIENTE 160): dejarla solo del uid 10001 rompía al ejecutor, que corre en el anfitrión con el
+    usuario de quien instala (PermissionError al crear `ejecutor.lock`), y se repetía en cada arranque, también en el
+    reinicio de la propia actualización. Ahora es COMPARTIDA: dueño, quien instala (`SUDO_UID` si va con sudo);
+    grupo, el de la app (10001); grupo con escritura y setgid en las carpetas, para que lo que cree cualquiera de
+    los dos siga siendo del grupo y lo pueda escribir el otro.
     """
     carpeta = RAIZ / "backups" / "actualizaciones"
     carpeta.mkdir(parents=True, exist_ok=True)
     if os.name == "posix":
         subprocess.run(["docker", "run", "--rm", "-v", f"{carpeta}:/datos", "alpine", "sh", "-c",
-                        "find /datos ! -user 10001 -exec chown 10001:10001 {} +"], capture_output=True, check=False)
+                        orden_de_permisos_compartidos("/datos", *dueno_del_anfitrion())],
+                       capture_output=True, check=False)
+
+
+UID_DE_LA_APP = 10001
+
+
+def dueno_del_anfitrion() -> tuple[int, int]:
+    """(uid, gid) de quien instala: el de `sudo` si se lanzó con sudo, si no el del proceso."""
+    uid = int(os.environ.get("SUDO_UID") or os.getuid())  # type: ignore[attr-defined]  # solo POSIX
+    gid = int(os.environ.get("SUDO_GID") or os.getgid())  # type: ignore[attr-defined]
+    return uid, gid
+
+
+def orden_de_permisos_compartidos(ruta: str, uid: int, _gid: int = 0) -> str:
+    """Orden `sh` (en un contenedor efímero) que deja `ruta` del anfitrión y del grupo de la app, con escritura de
+    grupo y setgid en las carpetas. Idempotente."""
+    return (f"chown -R {int(uid)}:{UID_DE_LA_APP} {ruta} && chmod -R g+rwX {ruta} && "
+            f"find {ruta} -type d -exec chmod g+s {{}} +")
 
 
 # ── .env ──────────────────────────────────────────────────────────────────────
@@ -282,12 +306,22 @@ def asegurar_env() -> Env:
     env = Env(ENV)
     if nuevo:
         info("No hay .env: se crea uno mínimo con secretos aleatorios.")
-        for clave, valor in (("SECRET_KEY", secrets.token_hex(32)), ("CLIENT_PORTAL_SECRET", secrets.token_hex(32)),
-                             ("ENVIRONMENT", "development"), ("SUPERADMIN_EMAIL", "admin@company.com"),
-                             ("SUPERADMIN_PASSWORD", _contrasena()), ("DEFAULT_USER_PASSWORD", _contrasena()),
-                             # Motor analítico (D8): clave de firma de recibos, una por despliegue.
-                             ("ANALITICA_CLAVE_FIRMA", base64.b64encode(os.urandom(32)).decode())):
-            env.poner(clave, valor)
+        env.poner("ENVIRONMENT", "development")
+    # 23-12-2026 (PENDIENTE 160): también con un .env que ya existe pero no los trae (preparado a mano o por un
+    # instalador con solo unos ajustes): antes no se completaban y `migrate` caía con «SECRET_KEY Field required».
+    # Solo los que FALTAN; nunca se cambia uno que ya está. ENVIRONMENT no: sin él la app se trata como producción.
+    faltaban = []
+    for clave, valor in (("SECRET_KEY", lambda: secrets.token_hex(32)),
+                         ("CLIENT_PORTAL_SECRET", lambda: secrets.token_hex(32)),
+                         ("SUPERADMIN_EMAIL", lambda: "admin@company.com"),
+                         ("SUPERADMIN_PASSWORD", _contrasena), ("DEFAULT_USER_PASSWORD", _contrasena),
+                         # Motor analítico (D8): clave de firma de recibos, una por despliegue.
+                         ("ANALITICA_CLAVE_FIRMA", lambda: base64.b64encode(os.urandom(32)).decode())):
+        if not env.leer(clave):
+            env.poner(clave, valor())
+            faltaban.append(clave)
+    if faltaban and not nuevo:
+        info("Completado en .env lo que faltaba: " + ", ".join(faltaban))
 
     # PENDIENTE 21 (06-12-2026): llavero propio de la cadena de auditoría (con la clave de hasta ahora detrás).
     import llavero_de_auditoria

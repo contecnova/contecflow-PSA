@@ -21,12 +21,15 @@ volver sin que nadie se entere.
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
-from app.services import adhoc_analytics_service
+from app.core import timeutil
 from app.core.errores import ErrorDeDominio
+from app.services import adhoc_analytics_service
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture()
@@ -53,7 +56,7 @@ def imputaciones(db):
         proyectos.append(pr)
     db.commit()
 
-    hoy = date.today()
+    hoy = timeutil.today()
     # HOY y no el día 15 del mes en curso. El fixture usaba `hoy.replace(day=15)`
     # y eso hacía que `test_el_filtro_de_fechas_se_aplica_con_cadenas_iso` sólo
     # pasara del 15 en adelante: ese test acota `[día 1, hoy]`, y antes del 15 las
@@ -153,7 +156,7 @@ def test_el_filtro_de_fechas_se_aplica_con_cadenas_iso(db, imputaciones):
     inicio = imputaciones["este_mes"].replace(day=1).isoformat()
     res = adhoc_analytics_service.run_adhoc_query(
         metric="hours_logged", dimensions=[], filters={},
-        date_from=inicio, date_to=date.today().isoformat(), limit=100, db=db,
+        date_from=inicio, date_to=timeutil.today().isoformat(), limit=100, db=db,
     )
     assert res["results"][0]["total_hours"] == 30.0, (
         "el filtro de fechas por cadena ISO no acotó al mes en curso"

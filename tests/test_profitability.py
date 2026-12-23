@@ -1,10 +1,14 @@
 """Tests de rentabilidad — EAC/ETC/CPI y métricas EVM."""
-from datetime import date
 
+import pytest
+
+from app.core import timeutil
 from app.models.bookings import ExchangeRate
 from app.models.imputation import Imputation
 from app.models.user import User
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 def make_project(client, token):
     r = client.post("/api/v1/projects", json={
@@ -51,14 +55,14 @@ def test_profitability_converts_internal_cost_to_project_currency(client, pm_tok
         from_currency="USD",
         to_currency="EUR",
         rate=0.9,
-        effective_date=date.today(),
+        effective_date=timeutil.today(),
         source="manual",
     ))
     db.add(Imputation(
         user_id=dev.id,
         task_id=None,
         project_id=pid,
-        date=date.today(),
+        date=timeutil.today(),
         hours=1.0,
         is_billable=True,
         hourly_rate_snapshot=100.0,
@@ -76,13 +80,13 @@ def test_drilldowns_exclude_soft_deleted_imputations(client, pm_token, db):
     """get_imputations_by_person/by_day must ignore soft-deleted rows so the
     drill-downs reconcile with the (already-filtered) project totals."""
     from app.services.profitability_service import (
-        get_imputations_by_person,
         get_imputations_by_day,
+        get_imputations_by_person,
     )
 
     pid = make_project(client, pm_token)
     dev = db.query(User).filter(User.id == "dev-test-id").first()
-    common = dict(user_id=dev.id, task_id=None, project_id=pid, date=date.today(),
+    common = dict(user_id=dev.id, task_id=None, project_id=pid, date=timeutil.today(),
                   is_billable=True, hourly_rate_snapshot=50.0)
     db.add(Imputation(hours=4.0, cost_amount=200.0, is_active=True, **common))
     db.add(Imputation(hours=8.0, cost_amount=400.0, is_active=False, **common))  # soft-deleted

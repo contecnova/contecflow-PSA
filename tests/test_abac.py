@@ -1,15 +1,20 @@
 """
 ABAC (Attribute-Based Access Control) tests.
 """
-import pytest
 from datetime import datetime, timedelta
-from sqlalchemy.orm import Session
+
+import pytest
 from fastapi.testclient import TestClient
-from app.models.user import User
-from app.models.mfa import Organization
-from app.services.abac import ABACService, ABACEngine
+from sqlalchemy.orm import Session
+
+from app.core import timeutil
 from app.core.security import create_access_token
 from app.main import app
+from app.models.mfa import Organization
+from app.models.user import User
+from app.services.abac import ABACEngine, ABACService
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 client = TestClient(app)
@@ -56,7 +61,7 @@ class TestABACEngine:
         futura = SimpleNamespace(**{**vars(p), "starts_at": ahora + timedelta(days=1)})
         assert ABACEngine.is_policy_applicable(futura, "u", [], "setting") is False
         caducada = SimpleNamespace(**{**vars(p), "expires_at": ahora - timedelta(hours=1)})
-        assert ABACEngine.is_policy_applicable(caducada, "u", [], "setting", datetime.utcnow()) is False
+        assert ABACEngine.is_policy_applicable(caducada, "u", [], "setting", timeutil.utcnow()) is False
 
     def test_evaluate_equals(self):
         """Test equals operator."""
@@ -115,7 +120,7 @@ class TestABACEngine:
         """Test policy applicability checks."""
         from app.models.abac import ABACPolicy
 
-        now = datetime.utcnow()
+        now = timeutil.utcnow()
         policy = ABACPolicy(
             id="p1",
             org_id="org1",
@@ -187,7 +192,7 @@ class TestABACService:
             attribute_key="temp_access",
             attribute_value="proj-temp",
             assigned_by=test_manager_user.id,
-            expires_at=datetime.utcnow() - timedelta(hours=1),
+            expires_at=timeutil.utcnow() - timedelta(hours=1),
         )
 
         # Should not be in active attributes

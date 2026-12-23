@@ -1014,10 +1014,13 @@ se borra y se crea, así no queda nada de lo que creó la migración nueva; `pg_
 `versiones/<v>/` (con `NOTAS.md` opcional) a una carpeta y poner su ruta en `ACTUALIZACIONES_ORIGEN`. Solo claves
 `ssh-ed25519`; el ancla de confianza es siempre el fichero de firmantes **local**, nunca el del paquete.
 
-**En Docker, carpeta compartida (09-12-2026).** La API y el ejecutor del anfitrión trabajan sobre la misma carpeta:
-`docker-compose.yml` monta `./backups/actualizaciones` en `/app/backups/actualizaciones` (solo en la API) y el arranque
-(`scripts/docker_stack.py`, `asegurar_carpeta_de_actualizaciones`) la crea y, en Linux, la deja del usuario de la app
-(uid 10001) sin sudo. Antes no se montaba: la imagen la tenía de solo lectura y `GET …/actualizaciones/aviso`, que se
+**En Docker, carpeta compartida (09-12-2026; 23-12-2026, PENDIENTE 160).** La API y el ejecutor del anfitrión
+trabajan sobre la misma carpeta: `docker-compose.yml` monta `./backups/actualizaciones` en `/app/backups/actualizaciones`
+(solo en la API) y el arranque (`scripts/docker_stack.py`, `asegurar_carpeta_de_actualizaciones`) la crea y, en Linux,
+la deja **compartida** sin sudo: dueño, quien instala (`SUDO_UID` si va con sudo); grupo, el de la app (10001); escritura
+de grupo y setgid en las carpetas. Hasta el 160 se dejaba solo del uid 10001 y el ejecutor del anfitrión no podía ni
+crear su bloqueo (`PermissionError`), en cada arranque y también en el reinicio de la propia actualización; ahora, si
+le pasa, `setup actualizar` lo explica en vez de dar una traza. Antes no se montaba: la imagen la tenía de solo lectura y `GET …/actualizaciones/aviso`, que se
 pide en cada pantalla, daba 500 (`PermissionError`). Si la carpeta falla, el aviso ahora responde igualmente y lo
 registra en el log; la pantalla de Actualizaciones sí muestra el error.
 
@@ -1047,7 +1050,40 @@ manifiesto firmado con una clave ed25519 de prueba, base SQLite y servidor de sa
 no deja saltar a la 3, migración que falla y salud mala con vuelta atrás, firma y huella alteradas, orden sin SoD o
 de otra instalación y paquete con rutas fuera. `tests/test_actualizaciones_pendiente53.py`: API (solo superadmin,
 SoD, CAB, origen caído, cadena) y lanzadores. `tests/test_release_firmas.py`: firma del manifiesto al publicar.
-**Pendiente para el 62**: la prueba en un servidor real (Docker) con dos versiones publicadas de verdad.
+**De punta a punta en Docker (23-12-2026, PENDIENTE 160):** `python scripts/prueba_actualizaciones_docker.py`
+instala el código de la carpeta como `v90.0.0` en un Docker **aislado** (`docker:dind`, con su propio demonio: no toca
+el stack del equipo) con un usuario sin privilegios, y actualiza a `v90.0.1` por la API, como la pantalla: dos
+superadministradores, ejecutor `vigilar`, versiones firmadas con una clave de prueba. Comprueba permisos de la
+carpeta, avisos, «sin versiones», SoD, pasos, versión instalada, fichero nuevo dentro de la API y salud. Informe en
+`.prueba_actualizaciones/informe.json`; `… limpiar` lo borra todo.
+
+### I.1 Ponerlo en marcha en una instalación (23-12-2026, PENDIENTE 160)
+
+La pantalla avisa de lo que falte (en amarillo, con qué hacer), y con lista vacía dice «No hay versiones publicadas:
+no se puede comprobar» en vez de «al día».
+
+1. **Firmantes.** `versiones/firmantes_permitidos` con la clave pública de quien publica (`correo
+   namespaces="git,contecflow-version" ssh-ed25519 …`). Sin ninguno, se rechaza todo paquete (aviso «Falta quien firme
+   las versiones»). Quien publica: `git config gpg.format ssh` y `git config user.signingkey <clave>.pub`.
+2. **Dos superadministradores.** Quien propone no aprueba. Desde la consola del servidor (no hay pantalla, a
+   propósito): `./setup.sh superadmin nombrar <correo>` (también `listar` y `retirar`; no deja retirar al último).
+   Queda en la cadena de la plataforma (`SUPERADMIN_NOMBRADO`/`SUPERADMIN_RETIRADO`, con el usuario del servidor).
+   Con el stack Docker en marcha se ejecuta dentro de la API.
+3. **Ejecutor.** `./setup.sh actualizar servicio instalar` (o `setup.bat …`): `vigilar` como servicio del sistema
+   (systemd; con `sudo`, del sistema y con el usuario que instala; sin sudo, de usuario con `loginctl enable-linger`;
+   launchd en macOS; en Windows, tarea al iniciar sesión o, sin permiso, la carpeta Inicio). Deja un latido
+   (`vigilante.json`); sin latido reciente la pantalla avisa «Nadie aplicaría lo aprobado». `servicio estado` y
+   `servicio quitar`.
+4. **Publicar.** `setup release publicar vX.Y.Z` (con revisión independiente; o `--sin-revision "motivo"`, que es un
+   riesgo aceptado como `--aceptar-riesgo`: vale en cualquier entorno, queda con motivo, quién y cuándo en el
+   manifiesto y en la etiqueta, y la pantalla lo enseña en las notas de esa versión) y después
+   `setup release subir vX.Y.Z` (sube la etiqueta y crea la publicación en GitHub Releases con `MANIFIESTO.json`,
+   `.sig` y el paquete; hace falta `gh auth login` una vez).
+5. **Repositorio privado.** `ACTUALIZACIONES_TOKEN` en el `.env` (token de solo lectura de *Contents* del
+   repositorio); sin él, GitHub responde 404 y la pantalla lo muestra como error del origen.
+6. **Salud.** En Docker, si no hay `ACTUALIZACIONES_URL_SALUD`, el ejecutor pide `/health` a la web publicada
+   (`PUBLIC_URL` o `WEB_PORT`, por defecto `http://127.0.0.1:8080`). Hasta el 160 usaba `BACKEND_URL`, que el `.env`
+   que crea setup no trae: pedía «/health» sin servidor y **toda** actualización acababa vuelta atrás.
 
 
 ## J. Anfitrión Docker dedicado para los agentes de código (09-12-2026, PENDIENTE 46 y 44)

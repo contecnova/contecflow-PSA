@@ -11,11 +11,15 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
+import pytest
 import yaml
 
+from app.core import timeutil
 from tests.conftest import auth
 from tests.test_auditorias_f2 import _auditoria, _plantilla_publicada, _preparar
 from tests.test_certificaciones import _programa, contenido  # noqa: F401 (fixture)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 REPO = Path(__file__).resolve().parents[1]
 BASE = "/api/v1/auditorias"
@@ -90,7 +94,10 @@ def test_metricas_de_auditorias_en_la_semilla():
 def test_las_declarativas_compilan_sin_ids():
     from app.services.analitica.catalogo.esquema import desde_semilla
     from app.services.analitica.metricas.compilador import compilar
-    from app.services.analitica.metricas.modelo import MetricQuery, definicion_de_semilla
+    from app.services.analitica.metricas.modelo import (
+        MetricQuery,
+        definicion_de_semilla,
+    )
     esquema = desde_semilla(_semilla("entidades"))
     visibles = {e.vista: [c.nombre for c in e.columnas] for e in esquema.entidades.values()}
     for m in _semilla("metricas")["metricas"]:
@@ -148,8 +155,9 @@ def test_migracion_239_sube_y_baja_en_sqlite(tmp_path):
     import sqlalchemy as sa
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
-    from app.db.base import Base
+
     import app.models  # noqa: F401
+    from app.db.base import Base
     m = _m239()
     motor = sa.create_engine(f"sqlite:///{tmp_path / 'f6.db'}")
     Base.metadata.create_all(motor)
@@ -169,7 +177,7 @@ def test_panel_y_metricas_calculadas_dan_la_misma_cifra(client, db, admin_token)
     from app.services.metrics import METRICS_REGISTRY
     admin = _preparar(db)
     pid, _ = _plantilla_publicada(client, admin_token)
-    hoy = date.today()
+    hoy = timeutil.today()
     a = _auditoria(client, admin_token, pid, fecha_prevista=(hoy - timedelta(days=3)).isoformat())
     panel = client.get(f"{BASE}/panel", headers=auth(admin_token)).json()["data"]
     assert {"cumplimiento_plan", "nc_repetidas", "semaforo_rojo_pct", "escalados_abiertos"} <= set(panel)
@@ -192,7 +200,7 @@ def test_nc_repetidas_misma_definicion_que_la_cobertura_lpa(db):
     from app.services.auditorias import lpa
     texto = (REPO / "app" / "services" / "auditorias" / "lpa.py").read_text(encoding="utf-8")
     assert "repetidos = nok_repetidos(db, org, lista)" in texto
-    assert lpa.nc_repetidas_de(db, None, date.today(), date.today()) == 0
+    assert lpa.nc_repetidas_de(db, None, timeutil.today(), timeutil.today()) == 0
 
 
 def test_panel_usa_teselas_del_catalogo():

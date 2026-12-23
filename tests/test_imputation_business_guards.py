@@ -1,9 +1,12 @@
-from datetime import date
 
-from tests.conftest import auth
+import pytest
 
+from app.core import timeutil
 from app.models.project import ProjectMember, ProjectMemberRole
 from app.models.task import Task, TaskPriority, TaskStatus
+from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _create_project(client, token, code):
@@ -39,7 +42,7 @@ def test_imputation_rejects_user_not_assigned_when_project_has_members(client, a
         headers=auth(dev_token),
         json={
             "project_id": project_id,
-            "date": str(date.today()),
+            "date": str(timeutil.today()),
             "hours": 2.0,
         },
     )
@@ -68,7 +71,7 @@ def test_imputation_rejects_closed_task_status(client, admin_token, dev_token, d
         json={
             "project_id": project_id,
             "task_id": task.id,
-            "date": str(date.today()),
+            "date": str(timeutil.today()),
             "hours": 1.0,
         },
     )
@@ -94,7 +97,7 @@ def test_imputation_rejects_duplicate_same_user_task_date(client, admin_token, d
     payload = {
         "project_id": project_id,
         "task_id": task.id,
-        "date": str(date.today()),
+        "date": str(timeutil.today()),
         "hours": 1.5,
     }
 
@@ -124,7 +127,7 @@ def test_imputation_rejects_duplicate_no_task_same_project_date(client, admin_to
 
     payload = {
         "project_id": project_id,
-        "date": str(date.today()),
+        "date": str(timeutil.today()),
         "hours": 2.0,
     }
 
@@ -169,7 +172,7 @@ def test_el_tope_diario_gana_al_duplicado(client, admin_token, dev_token, db):
     db.add(task)
     db.commit()
 
-    base = {"project_id": project_id, "task_id": task.id, "date": str(date.today())}
+    base = {"project_id": project_id, "task_id": task.id, "date": str(timeutil.today())}
     primera = client.post("/api/v1/imputations", headers=auth(dev_token),
                           json={**base, "hours": 20.0})
     assert primera.status_code in (200, 201), primera.text
@@ -191,7 +194,7 @@ def test_el_proyecto_inexistente_gana_a_todo_lo_demas(client, dev_token, db):
     """
     res = client.post("/api/v1/imputations", headers=auth(dev_token), json={
         "project_id": "no-existe-este-proyecto",
-        "date": str(date.today()), "hours": 2.0,
+        "date": str(timeutil.today()), "hours": 2.0,
     })
     assert res.status_code == 404, res.text
     assert res.json()["detail"] == "Proyecto no encontrado"
@@ -206,7 +209,7 @@ def test_el_esquema_rechaza_mas_de_24h_en_una_sola_imputacion(client, dev_token,
     pasan de 24 h, que el esquema no puede ver porque sólo mira una.
     """
     res = client.post("/api/v1/imputations", headers=auth(dev_token), json={
-        "project_id": "cualquiera", "date": str(date.today()), "hours": 99.0,
+        "project_id": "cualquiera", "date": str(timeutil.today()), "hours": 99.0,
     })
     assert res.status_code == 422
 
@@ -229,7 +232,7 @@ def test_una_tarea_de_otro_proyecto_no_cuela(client, admin_token, dev_token, db)
 
     res = client.post("/api/v1/imputations", headers=auth(dev_token), json={
         "project_id": proyecto_b, "task_id": task_a.id,
-        "date": str(date.today()), "hours": 1.0,
+        "date": str(timeutil.today()), "hours": 1.0,
     })
     assert res.status_code == 404
     assert "no pertenece al proyecto" in res.json()["detail"]
@@ -247,6 +250,7 @@ def test_el_orquestador_aplica_las_reglas_en_el_orden_declarado():
     que nadie las reordene sin querer al tocar la función.
     """
     import inspect
+
     from app.services import imputation_service
 
     fuente = inspect.getsource(imputation_service.validate_and_create_imputation)

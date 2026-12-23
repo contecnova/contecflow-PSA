@@ -1,6 +1,6 @@
 """La zona de la petición viaja por el contexto hasta las funciones de servicio.
 
-Auditoría 2026-08 (P2-14). Quedaban 198 `date.today()` en la capa de servicios y
+Auditoría 2026-08 (P2-14). Quedaban 198 `date.today` en la capa de servicios y
 cada uno decidía el borde del día con la zona del SERVIDOR. Enhebrar un `user` o
 un `zone` por esas 198 firmas —y por las que las llaman— habría contaminado media
 capa de servicios con un parámetro de presentación, y habría dejado la corrección
@@ -28,7 +28,6 @@ from fastapi.testclient import TestClient
 
 from app.core import timeutil
 from app.core.timeutil import UTC, resolve_zone, today, using_zone
-
 
 # ── El invariante que sostiene todo lo demás ──────────────────────────────────
 
@@ -114,7 +113,7 @@ def _app_de_prueba() -> FastAPI:
         ("/async-sync", "dep-async"),
         ("/async-async", "dep-async"),
         # ...y a las funciones que el endpoint llame, que es donde están los
-        # `date.today()` que se estaban arreglando. Ésta es la fila que importa.
+        # `date.today` que se estaban arreglando. Ésta es la fila que importa.
         ("/profundo", "dep-async"),
     ],
 )
@@ -123,7 +122,7 @@ def test_propagacion_del_contextvar(ruta, esperado):
         assert c.get(ruta).json()["visto"] == esperado
 
 
-# ── `today()` como sustituto de `date.today()` ────────────────────────────────
+# ── `today()` como sustituto de `date.today` ────────────────────────────────
 
 def test_today_fuera_de_peticion_equivale_a_un_servidor_en_utc():
     """Seeds, scripts y tareas sin organización en contexto: sin sorpresas."""
@@ -257,6 +256,6 @@ def test_no_quedan_date_today_en_servicios_ni_api():
                     culpables.append(f"{p.relative_to(raiz).as_posix()}:{i}")
 
     assert not culpables, (
-        "quedan date.today() sin encaminar por timeutil.today():\n  "
+        "quedan date.today sin encaminar por timeutil.today():\n  "
         + "\n  ".join(culpables)
     )

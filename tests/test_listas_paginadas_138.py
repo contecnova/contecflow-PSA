@@ -12,7 +12,10 @@ import uuid
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 ORG = "1"
 P = "p138"
@@ -40,10 +43,9 @@ def proyectos(db):
 
 
 def _imputar(db, project_id: str, coste: float) -> None:
-    from datetime import date
     from app.models.imputation import Imputation
     db.add(Imputation(id=str(uuid.uuid4()), organization_id=ORG, user_id="admin-test-id", project_id=project_id,
-                      date=date.today(), hours=1, cost_amount=coste, is_active=True))
+                      date=timeutil.today(), hours=1, cost_amount=coste, is_active=True))
     db.commit()
 
 

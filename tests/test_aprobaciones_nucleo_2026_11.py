@@ -14,10 +14,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.core import timeutil
 from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow
 from app.models.enterprise import Notification
 from tests.conftest import auth
 from tests.test_approvals import add_step, create_workflow
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture
@@ -37,11 +40,11 @@ def _gasto(db, importe=100, usuario="pm-test-id"):
     la solicitud apunta a un gasto de verdad con el importe que se quiere probar.
     """
     import uuid
-    from datetime import date
+
     from app.models.expenses import Expense
     g = Expense(id=str(uuid.uuid4()), organization_id="1", code=f"EXP-{uuid.uuid4().hex[:6]}",
                 user_id=usuario, category="travel", description="Gasto", amount=importe,
-                currency="EUR", expense_date=date.today())
+                currency="EUR", expense_date=timeutil.today())
     db.add(g)
     db.commit()
     return g.id
@@ -191,8 +194,7 @@ def test_EL_HALLAZGO_la_aprobacion_pendiente_llega_al_canal(client, admin_token,
 # ── Fuera de la oficina ──────────────────────────────────────────────────────
 
 def _ausencia(client, token, delegado, dias=(-1, 3)):
-    from datetime import date
-    hoy = date.today()
+    hoy = timeutil.today()
     return client.put("/api/v1/approvals/out-of-office", headers=auth(token), json={
         "delegate_id": delegado, "away_from": (hoy + timedelta(days=dias[0])).isoformat(),
         "away_until": (hoy + timedelta(days=dias[1])).isoformat()})
@@ -219,9 +221,9 @@ def test_fuera_de_fechas_el_delegado_no_decide(client, admin_token, pm_token, de
 
 
 def test_delegaciones_cruzadas_no_entran_en_bucle(client, admin_token, hr_token, pm_token, db, correos):
-    from app.services.approval_engine._base import _is_authorized
     from app.models.billing_reports import ApprovalStep
     from app.models.user import User
+    from app.services.approval_engine._base import _is_authorized
     _ausencia(client, admin_token, "hr-test-id")
     _ausencia(client, hr_token, "admin-test-id")
     paso = ApprovalStep(step_order=1, name="x", approver_type="role", approver_role="pm")

@@ -29,7 +29,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | Nombre | Defecto | Significado |
 |---|---|---|
 | `PROJECT_NAME` | `'Contecflow'` | Título de la aplicación (OpenAPI, /health). |
-| `VERSION` | `'23.9.3'` | Cadena de versión que informan /health y OpenAPI. |
+| `VERSION` | `'23.10.0'` | Cadena de versión que informan /health y OpenAPI. |
 | `API_V1_STR` | `'/api/v1'` | Prefijo de montaje de la API v1 (también de las URL de documentación). |
 | `ENVIRONMENT` | `'production'` | `development`/`test`/`staging`/`production`. Alias admitidos y normalizados al arrancar (23-11-2026): `dev`, `local` y `demo` → development; `testing` → test; `stage`, `pre`, `preprod` → staging; `prod`, `prd` → production. Cualquier otro valor no arranca. Sin definir equivale a production; `setup.sh` y `setup.bat` escriben `development` cuando falta y rechazan un valor desconocido. Determina el endurecimiento de secretos, las cookies Secure, HSTS, la exposición de la documentación y la exigencia de coherencia del esquema. |
 | `LOG_LEVEL` | `'INFO'` | Nivel de log de la raíz/uvicorn. |

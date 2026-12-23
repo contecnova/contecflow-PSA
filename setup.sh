@@ -102,6 +102,8 @@ usage() {
   echo "  ./setup.sh status             → estado de los contenedores y URLs"
   echo "  ./setup.sh update             → git pull, copia previa, imágenes nuevas, migraciones y salud"
   echo "  ./setup.sh actualizar [aplicar|vigilar|estado] → aplica la versión aprobada en Configuración → Actualizaciones"
+  echo "  ./setup.sh actualizar servicio instalar|quitar|estado → «vigilar» como servicio (systemd; con sudo, del sistema)"
+  echo "  ./setup.sh superadmin listar|nombrar <correo>|retirar <correo> → superadministradores de plataforma"
   echo "  ./setup.sh check              → solo controles: Docker, WSL2, Compose, memoria, disco y puertos"
   echo "  ./setup.sh backup             → copia de la base y los ficheros en backups"
   echo "  ./setup.sh restore <carpeta>  → verifica la copia, para la app y la restaura (pide confirmación)"
@@ -839,7 +841,19 @@ case "$CMD" in
   actualizar)
     # PENDIENTE 53: aplica la orden firmada que deja la aprobación (descarga, firma, copia previa, migraciones,
     # reinicio, salud y vuelta atrás automática). Sin argumento: una pasada (aplicar).
-    docker_actualizar "${2:-aplicar}"
+    # PENDIENTE 160: «actualizar servicio instalar|quitar|estado» deja «vigilar» como servicio del sistema.
+    if [ $# -ge 2 ]; then docker_actualizar "${@:2}"; else docker_actualizar aplicar; fi
+    ;;
+  superadmin)
+    # PENDIENTE 160: superadministradores desde la consola del servidor (scripts/superadmin.py, auditado).
+    # Con el stack Docker en marcha se ejecuta dentro de la API (misma base y ajustes); si no, con el venv local.
+    cd "$SCRIPT_DIR"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx contecflow-api; then
+      docker exec -i contecflow-api python scripts/superadmin.py "${@:2}"
+    else
+      require_venv
+      "$PY_BIN" scripts/superadmin.py "${@:2}"
+    fi
     ;;
   docker-clean)
     # Solo en desarrollo o pruebas (ENVIRONMENT del .env; sin él, producción: se niega).

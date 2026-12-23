@@ -1,9 +1,12 @@
-from datetime import date
 
-from app.models.user_cost import CountryEmployerCost
-from app.models.user_cost import UserCostProfile
+import pytest
+
+from app.core import timeutil
 from app.models.user import User
+from app.models.user_cost import CountryEmployerCost, UserCostProfile
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _get_admin_user_id(db):
@@ -48,7 +51,7 @@ def test_delete_user_cost_profile_hard_and_hidden(client, admin_token, db):
         f"/api/v1/user-costs/users/{user_id}/profiles",
         headers=auth(admin_token),
         json={
-            "valid_from": date.today().isoformat(),
+            "valid_from": timeutil.today().isoformat(),
             "gross_annual_salary": 42000,
             "employer_cost_pct": 0.32,
             "extra_annual_costs": 1000,

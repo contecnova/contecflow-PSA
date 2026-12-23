@@ -23,9 +23,14 @@ Notas sobre las rutas reales:
   - Expenses /submit returns {"ok": True}, check via /my list
   - OKRs: POST /okrs  (create objective), POST /okrs/key-results  (add KR)
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -70,7 +75,7 @@ def test_expense_full_lifecycle(client, admin_token, pm_token, dev_token, db):
             "description": "Hotel cliente",
             "amount": 185.50,
             "category": "travel",
-            "expense_date": str(date.today()),
+            "expense_date": str(timeutil.today()),
             "is_billable": True,
         },
         headers=auth(dev_token),
@@ -138,7 +143,7 @@ def test_expense_rejected_can_be_recalled(client, pm_token, dev_token, db):
             "description": "Taxi reunión",
             "amount": 22.00,
             "category": "travel",
-            "expense_date": str(date.today()),
+            "expense_date": str(timeutil.today()),
         },
         headers=auth(dev_token),
     )
@@ -358,7 +363,7 @@ def test_project_delivery_and_profitability_flow(client, pm_token, dev_token, db
     task_id = _make_task(client, pm_token, project_id, "Desarrollo módulo de pagos")
 
     # Desarrollador registra horas durante 3 días
-    today = date.today()
+    today = timeutil.today()
     for i in range(3):
         work_day = today - timedelta(days=i)
         imp = client.post(
@@ -413,7 +418,7 @@ def test_project_full_crud_lifecycle(client, pm_token, admin_token, db):
     # Actualizar descripción y fechas
     update = client.patch(
         f"/api/v1/projects/{pid}",
-        json={"description": "Descripción actualizada", "start_date": str(date.today())},
+        json={"description": "Descripción actualizada", "start_date": str(timeutil.today())},
         headers=auth(pm_token),
     )
     assert update.status_code == 200, update.text
@@ -685,7 +690,7 @@ def test_deliverable_client_approval_flow(client, pm_token, db):
         json={
             "name": "Documento de requisitos v1.0",
             "description": "Especificación funcional completa del módulo de pagos",
-            "planned_date": str(date.today() + timedelta(days=14)),
+            "planned_date": str(timeutil.today() + timedelta(days=14)),
         },
         headers=auth(pm_token),
     )
@@ -761,7 +766,7 @@ def test_okr_full_progress_flow(client, admin_token, db):
 
 def test_absence_approved_blocks_capacity_planning(client, pm_token, dev_token, db):
     """Ausencia aprobada bloquea la planificación de capacidad para ese usuario y semana."""
-    monday = date.today() - timedelta(days=date.today().weekday()) + timedelta(days=7)
+    monday = timeutil.today() - timedelta(days=timeutil.today().weekday()) + timedelta(days=7)
 
     # Dev solicita vacaciones
     absence = client.post(

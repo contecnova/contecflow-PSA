@@ -13,9 +13,12 @@ Lo que se mide:
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
+
+from app.core import timeutil
 from tests.conftest import auth
+
 
 P = "/api/v1/portal/valor"
 E = "/api/v1/portal-valor"
@@ -60,7 +63,7 @@ def test_portada_e_informe_ejecutivo(client, db, pm_token):
     assert d["indicadores"]["resultados"] == 1 and d["resultados"][0]["indicador"] == "Tiempo de cierre"
 
     # El equipo prepara, corrige y publica el informe del mes anterior.
-    periodo = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    periodo = (timeutil.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     r = client.post(f"{E}/informes", headers=auth(pm_token), json={"client_id": c.id, "periodo": periodo})
     assert r.status_code == 200, r.text
     inf = r.json()["data"]
@@ -141,7 +144,7 @@ def test_facturas_cobro_prevision_y_pago_de_pruebas(client, db, pm_token, monkey
     from app.models.billing_reports import Invoice
     from app.models.financial import ProjectMilestone
     c, p = _cuenta(db, "Pagos", "PAG1")
-    hoy = date.today()
+    hoy = timeutil.today()
     db.add_all([
         Invoice(number="F-1", project_id=p.id, client_id=c.id, organization_id="1", issue_date=hoy - timedelta(60),
                 due_date=hoy - timedelta(30), status="sent", total=100, currency="EUR"),
@@ -166,7 +169,9 @@ def test_facturas_cobro_prevision_y_pago_de_pruebas(client, db, pm_token, monkey
     db.expire_all()
     f2 = db.query(Invoice).filter(Invoice.number == "F-2").one()
     assert str(getattr(f2.status, "value", f2.status)) == "paid"
-    from app.models.cobros import Cobro  # el pago apunta su cobro como la pasarela real (P74)
+    from app.models.cobros import (
+        Cobro,  # el pago apunta su cobro como la pasarela real (P74)
+    )
     cobro = db.query(Cobro).filter(Cobro.invoice_id == f2.id).one()
     assert cobro.medio == "pasarela" and cobro.referencia == pago["codigo"] and cobro.importe == f2.total
     # En producción el doble no existe: sin pago online.
@@ -227,6 +232,7 @@ def test_ficha_de_la_peticion_votada(client, db, pm_token):
 def test_asistente_propone_y_confirma_peticion(client, db, pm_token, monkeypatch):
     """PENDIENTE 91: el asistente de la cuenta va por el asistente único del portal (`/portal/asistente`)."""
     import json as _json
+
     from app.services.portal_valor import asistente
     _c, p = _cuenta(db, "Asis", "ASI1")
     # PENDIENTE 93: una sola llamada a la IA (elige herramientas, propone la petición y escribe la frase).

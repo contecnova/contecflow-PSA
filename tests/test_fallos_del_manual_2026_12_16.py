@@ -1,14 +1,17 @@
 """PENDIENTE 82 — fallos que destapó escribir el manual: llamadas del chat en las que no se podía entrar, informes
 retirados que no se podían rehacer, el Excel de gastos negado a la plantilla y la demanda que se ejecutaba dos veces."""
 import io
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
+from app.core import timeutil
 from app.models.collaboration import CollaborationMessage
 from app.models.enterprise import Notification
 from app.models.user import User
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 C = "/api/v1/collaboration"
 
@@ -54,7 +57,7 @@ def test_meet_pasa_por_la_misma_puerta(client, db, admin_token, directo):
 def test_un_informe_retirado_se_rehace_como_borrador(client, db, pm_token):
     from tests.test_portal_valor_p76 import E, _cuenta
     c, _p = _cuenta(db)
-    periodo = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    periodo = (timeutil.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     crear = lambda: client.post(f"{E}/informes", headers=auth(pm_token), json={"client_id": c.id, "periodo": periodo})  # noqa: E731
     cod = crear().json()["data"]["codigo"]
     client.post(f"{E}/informes/{cod}/publicar", headers=auth(pm_token))
@@ -82,8 +85,9 @@ def test_cada_uno_exporta_sus_gastos_y_el_responsable_los_de_todos(client, db, a
 
 
 def test_el_cierre_que_ya_ejecuta_no_deja_ejecutar_otra_vez(monkeypatch):
-    from types import SimpleNamespace
     from contextlib import nullcontext
+    from types import SimpleNamespace
+
     from app.services.demanda import ejecucion as ej
     monkeypatch.setattr(ej, "flujo_de", lambda req: {"on_close_actions": [{"action": "create_portfolio_proposal"}]})
     monkeypatch.setitem(ej.ACCIONES, "create_portfolio_proposal", lambda *a: "p1")
@@ -105,6 +109,7 @@ def test_el_resumen_sin_ia_no_cuenta_ceros_que_no_lo_son():
 def test_cada_tipo_de_aprobacion_tiene_nombre():
     """La bandeja enseñaba «portfolio_gate»: cada tipo del motor necesita su texto en los tres idiomas."""
     from pathlib import Path
+
     from app.services.approval_engine.fuentes import TIPOS
     for idioma in ("es", "en", "zh"):
         textos = Path(f"frontend/src/i18n/langs/{idioma}.mjs").read_text(encoding="utf-8")

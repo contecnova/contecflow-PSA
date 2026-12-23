@@ -1,10 +1,16 @@
 """Tests for Capacity — overview, availability, plans."""
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
-from datetime import date, timedelta
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def next_monday():
-    today = date.today()
+    today = timeutil.today()
     return today - timedelta(days=today.weekday()) + timedelta(weeks=1)
 
 

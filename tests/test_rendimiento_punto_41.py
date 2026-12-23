@@ -17,13 +17,14 @@ import time
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, JSON, Numeric
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, Integer, Numeric
 from sqlalchemy import event as sa_event
 from sqlalchemy import inspect as sa_inspect
 
 from tests.conftest import auth, engine
 
-HOY = dt.date.today()
+HOY = dt.date(2026, 6, 15)  # el día que fija `reloj_fijo`
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Semillas deterministas (mismos datos en cada pasada, para comparar respuestas) ──────────────
@@ -35,7 +36,10 @@ class _Sembrador:
         self.pref = pref
 
     def nuevo(self, modelo, **campos):
-        from app.services.settings_service.catalogos_de_clave import CATALOGOS, _VIGILADOS
+        from app.services.settings_service.catalogos_de_clave import (
+            _VIGILADOS,
+            CATALOGOS,
+        )
         claves = {atr: CATALOGOS[cat][1][0][0] for _m, nombre, atr, cat in _VIGILADOS if nombre == modelo.__name__}
         for col in sa_inspect(modelo).columns:
             if col.key in campos:
@@ -77,11 +81,11 @@ class _Sembrador:
 def sembrar(db, n: int, pref: str = "a") -> dict:
     """`n` personas, proyectos (con `n` tareas e imputaciones en 8 semanas), tickets, entradas de ingresos,
     reservas, planes de capacidad y un cliente con `n` licencias y contratos enlazados."""
-    from tests.conftest import usuario_de_prueba
     from app.models.clients import Client
     from app.models.imputation import Imputation
     from app.models.project import Project
     from app.models.task import Task
+    from tests.conftest import usuario_de_prueba
     s = _Sembrador(db, pref)
     personas = [usuario_de_prueba(db, f"p41-{pref}u{i}", 1) for i in range(n)]
     for i, u in enumerate(personas):
@@ -157,7 +161,7 @@ def _sembrar_tickets(s, n, proyectos, cliente, personas):
 
 
 def _sembrar_ingresos(s, n, proyectos):
-    from app.models.revenue import RevenueContract, RevenueEntry, EntryType
+    from app.models.revenue import EntryType, RevenueContract, RevenueEntry
     tipos = list(EntryType)
     for i, p in enumerate(proyectos):
         contrato = s.nuevo(RevenueContract, id=f"p41-{s.pref}rc-{i}", project_id=p.id,
@@ -169,8 +173,8 @@ def _sembrar_ingresos(s, n, proyectos):
 
 
 def _sembrar_reservas(s, n, proyectos, personas):
+    from app.models.bookings import BookingType, ResourceBooking
     from app.models.financial import CapacityPlan
-    from app.models.bookings import ResourceBooking, BookingType
     lunes = HOY - dt.timedelta(days=HOY.weekday())
     for i, u in enumerate(personas):
         for k in range(3):
@@ -185,8 +189,8 @@ def _sembrar_reservas(s, n, proyectos, personas):
 def _sembrar_enlaces(s, n, cliente, proyectos):
     from app.models.alm import ALMLicense
     from app.models.clients import ClientContractLink, ClientLicenseLink
-    from app.models.pipeline import Contract
     from app.models.enterprise import Subcontractor
+    from app.models.pipeline import Contract
     proveedor = s.nuevo(Subcontractor, id=f"p41-{s.pref}sub", name="Proveedor 41", code=f"SUB-P41{s.pref}", roles=["fabricante"])
     for i in range(n):
         lic = s.nuevo(ALMLicense, id=f"p41-{s.pref}lic-{i}", name=f"Licencia {i}", vendor_id=proveedor.id,
@@ -386,7 +390,6 @@ def test_el_portal_no_crece_con_los_datos(nombre, metodo, ruta, cuerpo, techo, c
 
 from tests.test_motor_analitico_f1 import motor  # noqa: E402,F401  (fixture: imputaciones, vistas y capa semántica)
 from tests.test_motor_analitico_f2 import _certificar, ajustes_f2  # noqa: E402,F401
-
 
 #: (nombre, método, ruta, cuerpo, techo). Consulta gobernada de una métrica del catálogo: 24 consultas antes (el
 #: catálogo de la empresa leído dos veces, la comprobación de siembra y la pregunta, el recibo y la métrica releídos

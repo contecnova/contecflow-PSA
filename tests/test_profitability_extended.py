@@ -1,6 +1,12 @@
 """Extended tests for Profitability — milestones CRUD, summary, by-person/week."""
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
-from datetime import date, timedelta
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def make_project(client, token, code="PRF01"):
@@ -77,7 +83,7 @@ def test_create_milestone(client, pm_token, db):
     pid = make_project(client, pm_token, "PRF06")
     res = client.post(f"/api/v1/profitability/{pid}/milestones", json={
         "name": "Phase 1 Complete",
-        "due_date": str(date.today() + timedelta(days=30)),
+        "due_date": str(timeutil.today() + timedelta(days=30)),
         "billing_amount": 10000,
         "billing_pct": 25,
         "sort_order": 1,
@@ -103,7 +109,7 @@ def test_update_milestone(client, pm_token, db):
         "billing_amount": 5000,
     }, headers=auth(pm_token)).json()["data"]
 
-    today = str(date.today())
+    today = str(timeutil.today())
     res = client.patch(f"/api/v1/profitability/{pid}/milestones/{m['id']}", json={
         "is_completed": True,
         "completed_date": today,
@@ -148,7 +154,7 @@ def test_milestone_billed_update(client, pm_token, db):
 
     res = client.patch(f"/api/v1/profitability/{pid}/milestones/{m['id']}", json={
         "is_billed": True,
-        "billed_at": str(date.today()),
+        "billed_at": str(timeutil.today()),
     }, headers=auth(pm_token))
     # Revisión 2026-11: se factura desde Facturación por hitos, que genera la factura.
     assert res.status_code == 400

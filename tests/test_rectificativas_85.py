@@ -10,7 +10,8 @@ import pytest
 from tests.conftest import auth
 
 B = "/api/v1/invoices"
-HOY = date.today()
+HOY = date(2026, 6, 15)  # el día que fija `reloj_fijo`
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture
@@ -135,6 +136,7 @@ def test_volver_a_facturar_libera_las_horas(client, db, api, admin_token, factur
 
 def test_aprobada_en_la_bandeja_tambien_compensa(db, api, factura):
     from types import SimpleNamespace
+
     from app.models.billing_reports import Invoice
     from app.services.approval_engine.fuentes import _aplicar_factura
     r = _rectificar(api, factura)
@@ -146,6 +148,7 @@ def test_aprobada_en_la_bandeja_tambien_compensa(db, api, factura):
 @pytest.mark.parametrize("idioma,titulo", [("es", "RECTIFICATIVA"), ("en", "CREDIT NOTE")])
 def test_pdf_dice_a_cual_rectifica_y_por_que(db, api, factura, monkeypatch, idioma, titulo):
     from pypdf import PdfReader
+
     from app.models.billing_reports import Invoice
     from app.services import invoice_pdf
     monkeypatch.setattr(invoice_pdf, "idioma_de_la_factura", lambda *a, **k: idioma)

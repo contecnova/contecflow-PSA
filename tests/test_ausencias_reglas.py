@@ -29,7 +29,9 @@ from tests.conftest import HASH_DE_PRUEBA, auth
 ORG = "1"
 #: 10-12-2026 (PENDIENTE 62): era `date(2026, 12, 7)`; al pasar ese lunes, cancelar daba «ausencia ya iniciada» y
 #: sembrar el cupo no contaba las previas (solo cuenta las que no han pasado). Ahora, siempre el lunes que viene.
-LUNES = date.today() + timedelta(days=7 - date.today().weekday())
+# El lunes siguiente al «hoy» que fija `reloj_fijo` (15-06-2026, lunes): 22-06-2026.
+LUNES = date(2026, 6, 22)
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture
@@ -180,8 +182,12 @@ def test_el_cupo_cuenta_las_ausencias_que_ya_existian_y_es_idempotente(ctx):
 
 
 def test_ampliar_reevalua_reserva_y_vuelve_a_aprobacion_y_si_se_rechaza_vuelve_atras(ctx):
-    from app.models.billing_reports import ApprovalRequest, ApprovalStep, ApprovalWorkflow
     from app.models.ausencias import EventoDeAusencia
+    from app.models.billing_reports import (
+        ApprovalRequest,
+        ApprovalStep,
+        ApprovalWorkflow,
+    )
     db, admin = ctx, _admin(ctx)
     a, b = _persona(db, "ana", jefe="pm-test-id"), _persona(db, "beto")
     _turnos_y_cuadrante(db, admin, [a, b], dias=5)
@@ -217,6 +223,7 @@ def test_ampliar_reevalua_reserva_y_vuelve_a_aprobacion_y_si_se_rechaza_vuelve_a
 def test_dos_peticiones_a_la_vez_por_la_ultima_plaza(tmp_path):
     """Base en fichero y dos hilos con su propia sesión: solo uno ocupa."""
     from sqlalchemy.orm import sessionmaker
+
     from app.models.ausencias import HuecoDeCupo, TipoDeAusencia
     from app.models.ausencias import ReservaDeCupo as R
     motor_ = sa.create_engine(f"sqlite:///{tmp_path / 'carrera.db'}", connect_args={"timeout": 30})
@@ -295,9 +302,9 @@ def almacen(monkeypatch):
 
 def test_parte_medico_solo_persona_rrhh_y_acceso_especial_y_todo_auditado(ctx, almacen):
     from app.core.errores import ErrorDeDominio
-    from app.services.audit import registros_de_acceso
     from app.models.enterprise import AuditLog
     from app.services import documents_service
+    from app.services.audit import registros_de_acceso
     db, admin = ctx, _admin(ctx)
     a = _persona(db, "ana", jefe="pm-test-id")
     parte = _baja_con_parte(db, admin)

@@ -114,3 +114,4 @@ e2e/resultados/
 .carga_estado.json
 .carga_dv.json
 .carga_api.log
+.prueba_actualizaciones/

@@ -8,12 +8,17 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
+from app.core import timeutil
 from app.models.bookings import ExchangeRate
 from app.models.imputation import Imputation
 from app.models.task import Task, TaskPriority, TaskStatus
 from app.models.user_cost import UserCostProfile
 from tests.conftest import auth
 from tests.test_imputation_business_guards import _create_project
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def test_EL_HALLAZGO_un_perfil_en_dolares_se_imputa_en_euros(client, admin_token, dev_token, db):
@@ -27,7 +32,7 @@ def test_EL_HALLAZGO_un_perfil_en_dolares_se_imputa_en_euros(client, admin_token
     db.add(ExchangeRate(from_currency="USD", to_currency="EUR", rate=0.9, effective_date=date(2020, 1, 1)))
     db.commit()
     r = client.post("/api/v1/imputations", headers=auth(dev_token),
-                    json={"project_id": project_id, "task_id": task.id, "date": str(date.today()), "hours": 2})
+                    json={"project_id": project_id, "task_id": task.id, "date": str(timeutil.today()), "hours": 2})
     assert r.status_code == 200, r.text
     imp = db.get(Imputation, r.json()["data"]["id"])
     # M7 (auditoría 22-11-2026): la tarifa congelada también va en la moneda de la

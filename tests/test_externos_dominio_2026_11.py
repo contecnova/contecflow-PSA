@@ -13,18 +13,28 @@ from datetime import date, timedelta
 import pytest
 
 from app.models.enterprise import (
-    Notification, Subcontractor, SubcontractorAssignment, SubcontractorInvoice, SubcontractorRate,
-    SubcontractorTimeLog, SubcontractorWorker,
+    Notification,
+    Subcontractor,
+    SubcontractorAssignment,
+    SubcontractorInvoice,
+    SubcontractorRate,
+    SubcontractorWorker,
 )
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectMember, ProjectStatus, ProjectType
 from app.models.user import User
-from app.schemas.enterprise import AssignmentCreate, WorkerCreate, WorkerSkillCreate, WorkerUpdate
+from app.schemas.enterprise import (
+    AssignmentCreate,
+    WorkerCreate,
+    WorkerSkillCreate,
+    WorkerUpdate,
+)
 from app.services.enterprise_service import subcontratas as svc
 from tests.conftest import TEST_PASSWORD, auth
 
 ADMIN, PM = "admin-test-id", "pm-test-id"
-HOY = date.today()
+HOY = date(2026, 6, 15)  # el día que fija `reloj_fijo`
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture

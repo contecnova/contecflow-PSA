@@ -7,6 +7,7 @@
  * El interceptor de `_core` ya desenvuelve `{ data, meta }` (y deja la lista en `r.data` para `{ items, meta }`).
  */
 import api from './_core'
+import { conCalculo } from './calculadoEn'
 
 export type Ambito = 'proyecto' | 'proyecto_previsto' | 'departamento' | 'area'
 export type Recurrencia = 'unica' | 'mensual' | 'trimestral' | 'anual'
@@ -105,14 +106,20 @@ export interface Comparacion {
     margen: number; por_tipo: Record<string, number>; por_mes: Record<string, number>; supuestos: Supuestos }[]
 }
 
+/** `GET /budgets/summary`: resumen del ejercicio. */
+export interface ResumenDelEjercicio {
+  year: number; presupuestos: number; aprobados: number; total_plan: number; total_real: number
+  plan_hasta_hoy: number; prevision_cierre: number; por_mes: { mes: string; plan: number; real: number }[]
+}
+
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)
 
 export const presupuestosApi = {
   /** De todos los ejercicios y sin cifras: para elegir uno o saber qué años hay. */
   nombres: () => D<Pick<Presupuesto, 'id' | 'name' | 'year' | 'ambito' | 'estado' | 'version'>[]>(api.get('/budgets/names')),
   listar: (params: Record<string, unknown>) => D<Presupuesto[]>(api.get('/budgets', { params })),
-  resumen: (year?: number) => D<{ year: number; presupuestos: number; aprobados: number; total_plan: number; total_real: number
-    plan_hasta_hoy: number; prevision_cierre: number; por_mes: { mes: string; plan: number; real: number }[] }>(api.get('/budgets/summary', { params: { year } })),
+  /** PENDIENTE 159: el resumen y cuándo se calculó (cabecera `X-Calculado-En`; null si es de ahora). */
+  resumen: (year?: number) => conCalculo<ResumenDelEjercicio>(api.get('/budgets/summary', { params: { year } })),
   ficha: (id: string) => D<FichaPresupuesto>(api.get(`/budgets/${id}`)),
   crear: (body: Record<string, unknown>) => D<FichaPresupuesto>(api.post('/budgets', body)),
   editar: (id: string, body: Record<string, unknown>) => D<FichaPresupuesto>(api.patch(`/budgets/${id}`, body)),
@@ -132,7 +139,8 @@ export const presupuestosApi = {
   campanas: () => D<Campana[]>(api.get('/budget-campaigns')),
   guardarCampana: (body: Record<string, unknown>, id?: string) =>
     D<Campana>(id ? api.patch(`/budget-campaigns/${id}`, body) : api.post('/budget-campaigns', body)),
-  cuadro: (year?: number) => D<RenglonDelCuadro[]>(api.get('/budgets/control-board', { params: { year } })),
+  /** PENDIENTE 159: el cuadro y cuándo se calculó (cabecera `X-Calculado-En`; null si es de ahora). */
+  cuadro: (year?: number) => conCalculo<RenglonDelCuadro[]>(api.get('/budgets/control-board', { params: { year } })),
   cerrarMes: (id: string, mes: string) => D<FichaPresupuesto>(api.post(`/budgets/${id}/close`, { mes })),
   reabrirMes: (id: string, mes: string) => D<FichaPresupuesto>(api.delete(`/budgets/${id}/close/${mes}`)),
   explicar: (id: string, mes: string, tipo: string, explicacion: string) =>

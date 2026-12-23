@@ -7,9 +7,7 @@ sin pasar por la capa HTTP, usando mocks o fixtures de BD en memoria.
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone
-
-from app.core import timeutil
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -17,16 +15,19 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.exc import OperationalError
 
+from app.core import timeutil
+from app.core.errores import ErrorDeDominio
 from app.services.billing_reports_service import (
     business_minutes_between,
     create_invoice,
     get_invoice_summary,
     next_invoice_number,
-    serialize_workflow,
     serialize_scheduled_report,
+    serialize_workflow,
     update_invoice_status,
 )
-from app.core.errores import ErrorDeDominio
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -100,8 +101,8 @@ def _make_invoice(status: str, total: float, due_date=None):
     inv.status = status
     inv.total = total
     inv.currency = "EUR"          # el resumen convierte a la moneda de la empresa (EUR por defecto)
-    inv.issue_date = date.today()
-    inv.due_date = due_date or date.today() + timedelta(days=30)
+    inv.issue_date = timeutil.today()
+    inv.due_date = due_date or timeutil.today() + timedelta(days=30)
     # PENDIENTE 74: lo cobrado sale de los cobros; una pagada lo tiene entero.
     inv.importe_cobrado = total if status == "paid" else 0
     return inv
@@ -147,7 +148,7 @@ class TestGetInvoiceSummary:
         assert result["total_paid"] == 0.0
 
     def test_overdue_invoice_counted(self):
-        # El «hoy» de la app (UTC fuera de petición), no el local: con date.today() fallaba de 0 a 1 h.
+        # El «hoy» de la app (UTC fuera de petición), no el local: con el reloj del servidor fallaba de 0 a 1 h.
         overdue_inv = _make_invoice("sent", 300.0, due_date=timeutil.today() - timedelta(days=1))
         db = self._db_with([overdue_inv])
         result = get_invoice_summary(db)
@@ -214,14 +215,14 @@ class TestInvoiceSerializationConflicts:
             client_address="Addr",
             client_vat="ES123",
             client_email="c@test.com",
-            issue_date=date.today(),
-            due_date=date.today() + timedelta(days=15),
+            issue_date=timeutil.today(),
+            due_date=timeutil.today() + timedelta(days=15),
             tax_rate=21,
             currency="EUR",
             notes="n",
             po_reference="PO-1",
-            period_from=date.today() - timedelta(days=7),
-            period_to=date.today(),
+            period_from=timeutil.today() - timedelta(days=7),
+            period_to=timeutil.today(),
             lines=[
                 {
                     "description": "Consulting",

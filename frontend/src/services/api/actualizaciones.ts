@@ -25,11 +25,20 @@ export interface PlanDeActualizacion {
   hay_nueva: boolean; fuera_de_n1: boolean; mayores_intermedias: number[]; pasos_hasta_la_ultima: number
 }
 
+export interface AvisoDeActualizaciones {
+  clave: 'sin_firmantes' | 'sin_segundo_aprobador' | 'sin_ejecutor'
+  ultimo?: string | null
+}
+
 export interface EstadoDeActualizaciones {
   instalada: string; historial: { desde: string; hasta: string; codigo: string; fecha: string }[]
   plan: PlanDeActualizacion | null; publicadas: VersionPublicada[]; consultado_el: string | null
   error_origen: string | null; solicitudes: SolicitudDeActualizacion[]
   ejecutor: 'anfitrion' | 'proceso'; modo: 'docker' | 'local'; origen: 'github' | 'carpeta'; exigir_cab: boolean
+  /** PENDIENTE 160: el origen respondió sin ninguna versión (no es «al día»: no hay con qué comparar). */
+  sin_publicadas?: boolean
+  /** PENDIENTE 160: lo que impediría completar una actualización. */
+  avisos?: AvisoDeActualizaciones[]
 }
 
 export interface AvisoDeActualizacion { instalada: string; hay_nueva: boolean; obligatoria: boolean; ultima: string | null; recomendada: string | null }

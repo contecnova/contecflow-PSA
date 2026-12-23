@@ -16,7 +16,10 @@ import uuid
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Utilidades ────────────────────────────────────────────────────────────────
@@ -67,9 +70,9 @@ def _sin_actas(monkeypatch):
 # ── Fase 1: asignación universal ──────────────────────────────────────────────
 
 def test_asignar_licencia_a_persona_ocupa_asiento_y_deja_historial(db, monkeypatch):
+    from app.core import timeutil
     from app.core.errores import ErrorDeDominio
     from app.services import alm_asignaciones as asig
-    from app.core import timeutil
     from app.services.alm_historial import eventos as eventos_alm
     admin, dev = _u(db), _u(db, "dev_test")
     lic = _licencia(db, total_seats=1)
@@ -190,7 +193,7 @@ def test_ciclo_de_vida_prestamo_devolucion_y_baja(db, monkeypatch):
         asig.prestar(db, actor=admin, asset_id=a.id, holder_type="user", holder_id=dev.id, valid_to=None)
     assert e.value.detail == "alm_prestamo_sin_devolucion"
     p = asig.prestar(db, actor=admin, asset_id=a.id, holder_type="user", holder_id=dev.id,
-                     valid_to=dt.date.today() + dt.timedelta(days=7))
+                     valid_to=timeutil.today() + dt.timedelta(days=7))
     db.refresh(a)
     assert a.status.value == "on_loan" and a.assigned_to_id == dev.id
     with pytest.raises(ErrorDeDominio):     # no se da de baja con titular
@@ -227,7 +230,8 @@ def test_actas_entrega_y_firma_en_la_aplicacion(db, monkeypatch):
     """El acta se emite al asignar a una persona; solo esa persona la firma."""
     from app.core.errores import ErrorDeDominio
     from app.models.alm import ALMActa
-    from app.services import alm_actas, alm_asignaciones as asig
+    from app.services import alm_actas
+    from app.services import alm_asignaciones as asig
     monkeypatch.setattr(alm_actas, "guardar_documento", lambda *a, **k: None)   # sin almacén de ficheros
     admin, dev = _u(db), _u(db, "dev_test")
     activo = _activo(db)
@@ -279,7 +283,7 @@ def test_metricas_de_activos_por_tipo_usan_el_codigo_y_filtran_borrados(db):
     from app.services.metrics.alm import metric_assets_by_type
     _activo(db, type="mobile")
     _activo(db, type="mobile", is_active=False)
-    filas, _ = metric_assets_by_type(db, dt.date.today(), dt.date.today(), 10)
+    filas, _ = metric_assets_by_type(db, timeutil.today(), timeutil.today(), 10)
     movil = next(f for f in filas if f["code"] == "mobile")
     from app.models.alm import ALMAsset
     esperados = db.query(ALMAsset).filter(ALMAsset.type == "mobile", ALMAsset.is_active.is_(True),
@@ -293,7 +297,7 @@ def test_coste_por_titular_y_dia_con_ocioso(db):
     from app.services import alm_asignaciones as asig
     from app.services.alm_costes import lineas
     admin = _u(db)
-    hoy = dt.date.today()
+    hoy = timeutil.today()
     inicio = hoy - dt.timedelta(days=9)
     lic = _licencia(db, total_seats=2, annual_cost=730.0, purchase_date=inicio - dt.timedelta(days=100))
     asig.asignar(db, actor=admin, license_id=lic.id, holder_type="user", holder_id=admin.id, valid_from=inicio)
@@ -310,7 +314,7 @@ def test_coste_de_alm_entra_en_la_rentabilidad_del_proyecto(db):
     from app.services.costes_de_proyecto import costes_externos
     admin = _u(db)
     proyecto = _proyecto(db)
-    hoy = dt.date.today()
+    hoy = timeutil.today()
     lic = _licencia(db, total_seats=1, annual_cost=365.0, purchase_date=hoy - dt.timedelta(days=50))
     asig.asignar(db, actor=admin, license_id=lic.id, holder_type="project", holder_id=proyecto.id,
                  valid_from=hoy - dt.timedelta(days=4))
@@ -323,7 +327,7 @@ def test_amortizacion_de_un_equipo_al_titular(db, monkeypatch):
     from app.services.alm_costes import lineas
     _sin_actas(monkeypatch)
     admin = _u(db)
-    hoy = dt.date.today()
+    hoy = timeutil.today()
     a = _activo(db, purchase_price=1095.0, residual_value=0, depreciation_years=1, purchase_date=hoy - dt.timedelta(days=30))
     asig.asignar(db, actor=admin, asset_id=a.id, holder_type="user", holder_id=admin.id, valid_from=hoy - dt.timedelta(days=1))
     filas = [li for li in lineas(db, hoy - dt.timedelta(days=4), hoy) if li.resource_id == a.id]
@@ -339,7 +343,7 @@ def test_renovacion_automatica_y_decision_de_cancelar(db):
     from app.models.alm import ALMContract
     from app.services import alm_renovaciones as ren
     admin = _u(db)
-    hoy = dt.date.today()
+    hoy = timeutil.today()
     auto = ALMContract(title=f"Auto-{_sufijo()}", type="subscription", status="active", auto_renew=True,
                        renewal_date=hoy, billing_cycle="annual", organization_id="1")
     db.add(auto)
@@ -362,7 +366,7 @@ def test_renovacion_automatica_y_decision_de_cancelar(db):
 def test_aviso_de_preaviso_una_sola_vez(db, monkeypatch):
     from app.models.alm import ALMContract, ALMRenewalAlert
     from app.services import alm_renovaciones as ren
-    hoy = dt.date.today()
+    hoy = timeutil.today()
     avisos = []
     monkeypatch.setattr("app.services.notifications.notify_user", lambda *a, **k: avisos.append(a))
     c = ALMContract(title=f"Aviso-{_sufijo()}", type="support", status="active", renewal_date=hoy + dt.timedelta(days=40),
@@ -375,13 +379,14 @@ def test_aviso_de_preaviso_una_sola_vez(db, monkeypatch):
 
 
 def test_aviso_de_prestamo_vencido(db, monkeypatch):
-    from app.services import alm_asignaciones as asig, alm_renovaciones as ren
+    from app.services import alm_asignaciones as asig
+    from app.services import alm_renovaciones as ren
     _sin_actas(monkeypatch)
     avisos = []
     monkeypatch.setattr("app.services.notifications.notify_user", lambda *a, **k: avisos.append(a))
     admin, dev = _u(db), _u(db, "dev_test")
     a = _activo(db)
-    hoy = dt.date.today()
+    hoy = timeutil.today()
     asig.prestar(db, actor=admin, asset_id=a.id, holder_type="user", holder_id=dev.id,
                  valid_from=hoy - dt.timedelta(days=10), valid_to=hoy - dt.timedelta(days=2))
     assert ren._avisos_de_prestamos(db, hoy) >= 1
@@ -393,7 +398,7 @@ def test_aviso_de_prestamo_vencido(db, monkeypatch):
 def _gasto(db, importe, categoria="software", estado="approved", proyecto=None):
     from app.models.expenses import Expense
     g = Expense(code=f"EXP-{_sufijo()}", user_id=_u(db).id, category=categoria, description="Licencias",
-                amount=importe, currency="EUR", expense_date=dt.date.today(), status=estado, project_id=proyecto,
+                amount=importe, currency="EUR", expense_date=timeutil.today(), status=estado, project_id=proyecto,
                 organization_id="1")
     db.add(g)
     db.flush()
@@ -440,7 +445,7 @@ def test_un_gasto_conciliado_no_cuenta_dos_veces_en_el_proyecto(db):
     c = ALMContract(title=f"C-{_sufijo()}", type="subscription", status="active", annual_value=600, organization_id="1")
     db.add(c)
     db.flush()
-    f = conc.crear(db, admin, {"number": f"F-{_sufijo()}", "contract_id": c.id, "issue_date": dt.date.today().isoformat(),
+    f = conc.crear(db, admin, {"number": f"F-{_sufijo()}", "contract_id": c.id, "issue_date": timeutil.today().isoformat(),
                                "amount": 50})
     conc.vincular_gasto(db, admin, f["id"], g.id)
     assert round(antes - costes_externos(db, proyecto.id, "EUR")["gastos"], 2) == 50.0

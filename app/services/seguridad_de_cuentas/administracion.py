@@ -10,11 +10,12 @@ empresa) y confirma. Ver docs/seguridad/politicas_de_cuenta.md.
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.models.user import User
 from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
@@ -97,7 +98,7 @@ def cambiar_politica(db: Session, org: str, actor: User, cambios_pedidos: dict, 
 
 def estado_de_usuarios(db: Session, org: str) -> dict:
     p = leer(db, org)
-    ahora = datetime.now(timezone.utc)
+    ahora = timeutil.utcnow_aware()
     with sin_filtro_de_tenant(db):
         usuarios = db.query(User).filter(_miembros_de(User, org), User.is_superadmin.isnot(True)).order_by(User.full_name).all()
         sesiones = dict(db.query(UserSession.user_id, func.count(UserSession.id)).filter(

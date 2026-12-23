@@ -10,10 +10,15 @@ Covers:
   - FX rate lookup in profitability context (same currency = 1.0)
   - Missing rate fallback behaviour
 """
-import pytest
 from datetime import date
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -21,7 +26,7 @@ from tests.conftest import auth
 def _create_rate(client, token, from_currency="EUR", to_currency="USD",
                  rate=1.08, rate_date=None):
     if rate_date is None:
-        rate_date = str(date.today())
+        rate_date = str(timeutil.today())
     return client.post(
         "/api/v1/currency/rates",
         json={
@@ -73,7 +78,7 @@ class TestExchangeRateCRUD:
 
 class TestCurrencyConversion:
     def test_convert_using_stored_rate(self, client, admin_token, db):
-        today = str(date.today())
+        today = str(timeutil.today())
         _create_rate(client, admin_token, "EUR", "USD", 1.10, rate_date=today)
         res = client.post(
             "/api/v1/currency/convert",
@@ -98,7 +103,7 @@ class TestCurrencyConversion:
                 "amount": 500.0,
                 "from_currency": "EUR",
                 "to_currency": "EUR",
-                "date": str(date.today()),
+                "date": str(timeutil.today()),
             },
             headers=auth(admin_token),
         )
@@ -184,6 +189,7 @@ class TestECBSync:
 
             # Need to reimport to get fresh mock
             import importlib
+
             import app.services.exchange_rate_service as ecb_module
             importlib.reload(ecb_module)
 
@@ -197,7 +203,7 @@ class TestECBSync:
 class TestFXRateServiceUnit:
     def test_same_currency_returns_1(self, db):
         from app.services.profitability_service import get_fx_rate
-        rate = get_fx_rate(db, "EUR", "EUR", date.today())
+        rate = get_fx_rate(db, "EUR", "EUR", timeutil.today())
         assert rate == pytest.approx(1.0)
 
     def test_missing_rate_returns_1(self, db):
@@ -207,8 +213,8 @@ class TestFXRateServiceUnit:
         assert rate == pytest.approx(1.0)
 
     def test_stored_rate_lookup(self, db):
-        from app.services.profitability_service import get_fx_rate
         from app.models.bookings import ExchangeRate
+        from app.services.profitability_service import get_fx_rate
 
         rate_date = date(2026, 3, 1)
         er = ExchangeRate(
@@ -230,8 +236,8 @@ class TestFXRateServiceUnit:
 
     def test_fx_cache_is_used(self, db):
         """Second call with same params should hit cache (no extra DB query)."""
-        from app.services.profitability_service import get_fx_rate, _fx_cache
         from app.models.bookings import ExchangeRate
+        from app.services.profitability_service import _fx_cache, get_fx_rate
 
         rate_date = date(2026, 4, 1)
         er = ExchangeRate(

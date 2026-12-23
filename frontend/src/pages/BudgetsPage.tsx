@@ -12,7 +12,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { PieChart, Plus, Target, CalendarCheck, Wallet, TrendingUp } from 'lucide-react'
 import { presupuestosApi } from '../services/api'
 import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
-import { Button, EmptyState, KpiCard, Spinner, Tabs, Pulsable, Select } from '../components/ui'
+import { Button, CalculadoEn, EmptyState, KpiCard, Spinner, Tabs, Pulsable, Select } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { useAppT } from '../i18n/AppLangContext'
@@ -50,7 +50,7 @@ export default function BudgetsPage() {
   const anios = useMemo(() => Array.from(new Set([anioActual, ...(todos.data ?? []).map(b => b.year)])).sort(), [todos.data, anioActual])
   const moneda = lista.data?.[0]?.currency
   const dinero = (n?: number) => fmtMoneda(n ?? 0, { moneda, decimales: 0 })
-  const r = resumen.data
+  const r = resumen.data?.datos
   return (
     <PageShell>
       <PageHeader icon={<PieChart />} title={t('nav.budgets')} subtitle={t('pres.subtitulo')}
@@ -79,6 +79,8 @@ export default function BudgetsPage() {
           <option value="">{t('pres.todos_los_ambitos')}</option>
           {AMBITOS.map(a => <option key={a} value={a}>{t(`pres.ambito_${a}`)}</option>)}
         </Select>
+        {/* PENDIENTE 159: cuándo se calculó el resumen (nada si es de ahora mismo). */}
+        <CalculadoEn fecha={resumen.data?.calculadoEn} />
       </div>
       {r && (
         <div className="ds-grid-stats bud-kpis">

@@ -1,0 +1,12 @@
+/* CalculadoEn (PENDIENTE 159): la hora del cálculo de un resumen, discreta, en la cabecera de su sección. Solo tokens. */
+.ui-calculado-en {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  /* En una barra de filtros (flex), a la derecha y centrada; fuera de un flex no cambia nada. */
+  margin-inline-start: auto;
+  align-self: center;
+}
+.ui-calculado-en > svg { flex: none; }

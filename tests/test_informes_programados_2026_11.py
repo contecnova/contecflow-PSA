@@ -8,16 +8,19 @@ el día.
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
 
+from app.core import timeutil
 from app.models.billing_reports import ScheduledReport
 from app.models.imputation import Imputation
 from app.services import scheduled_reports as sr
 from app.services.report_pdf_service import datos_de_la_metrica
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 LUNES_10H = datetime(2026, 11, 9, 10, 0, tzinfo=timezone.utc)   # lunes
 
@@ -37,7 +40,7 @@ def test_EL_HALLAZGO_el_pdf_lleva_los_datos_de_la_metrica(db):
     from app.models.project import Project, ProjectStatus, ProjectType
     db.add(Project(id="p-inf", code="P-INF", name="Inf", status=ProjectStatus.active,
                    project_type=ProjectType.consulting, organization_id="1"))
-    db.add(Imputation(id=str(uuid.uuid4()), user_id="pm-test-id", project_id="p-inf", date=date.today(), hours=6,
+    db.add(Imputation(id=str(uuid.uuid4()), user_id="pm-test-id", project_id="p-inf", date=timeutil.today(), hours=6,
                       organization_id="1", description="x"))
     db.commit()
     filas, resumen, _ = datos_de_la_metrica(SimpleNamespace(metric="hours_by_month", filters_json="{}"), db, "1")

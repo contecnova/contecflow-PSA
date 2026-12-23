@@ -561,8 +561,17 @@ def cmd_publicar(args) -> None:
     head = git("rev-parse", "HEAD")
     info(f"publicando {v} desde {head[:12]} (publica {yo['email']})")
 
-    revision = _verificar_revision(v, obligatorias)
-    info(f"revisión independiente correcta: {revision['revisor']['email']} ({revision['firma']}).")
+    sin_revision = (args.sin_revision or "").strip()
+    rel_revision = ruta_revision(v).relative_to(RAIZ).as_posix()
+    if sin_revision and git_rc("show", f"HEAD:{rel_revision}")[0] != 0:
+        # 23-12-2026 (PENDIENTE 160): publicar sin revisión independiente es una aceptación de riesgo explícita, igual
+        # que --aceptar-riesgo: vale en cualquier entorno, pero queda con motivo, quién y cuándo en el manifiesto y en
+        # la etiqueta, y la pantalla de Actualizaciones lo enseña en esa versión. Si hay revisión, se usa.
+        revision = {"omitida": True, "motivo": sin_revision, "por": yo, "fecha": ahora_iso(), "firma": "sin_revision"}
+        aviso(f"se publica SIN revisión independiente: {sin_revision}")
+    else:
+        revision = _verificar_revision(v, obligatorias)
+        info(f"revisión independiente correcta: {revision['revisor']['email']} ({revision['firma']}).")
 
     destino = VERSIONES / v
     if destino.exists() and any(destino.iterdir()):
@@ -627,9 +636,11 @@ def cmd_publicar(args) -> None:
     (destino / "SHA256SUMS").write_text(sumas, encoding="utf-8")
     firmar_manifiesto(ruta_m, obligatorias)
 
+    linea_revision = (f"Revisión independiente: OMITIDA ({revision['motivo']})\n" if revision.get("omitida") else
+                      f"Revisión independiente: {revision['revisor']['nombre']} <{revision['revisor']['email']}>, "
+                      f"{revision['resultado']}, commit {revision['commit_revision'][:12]} ({revision['firma']})\n")
     mensaje = (f"contecflow {v}\n\n"
-               f"Revisión independiente: {revision['revisor']['nombre']} <{revision['revisor']['email']}>, "
-               f"{revision['resultado']}, commit {revision['commit_revision'][:12]} ({revision['firma']})\n"
+               + linea_revision +
                f"Publicado por: {yo['nombre']} <{yo['email']}>\n"
                f"Manifiesto SHA-256: {huella_m}\n"
                + (f"Riesgo aceptado: {aceptacion['motivo']}\n" if aceptacion else "")
@@ -657,8 +668,60 @@ def cmd_publicar(args) -> None:
     info("  3. Sube MANIFIESTO.json y los SBOM como evidencia del control «sbom-y-versiones-firmadas» del programa "
          "«contecflow como proveedor» (Certificaciones).")
     info("  4. Despliega la etiqueta según docs/DESPLIEGUE.md («Versiones del producto»).")
-    info(f"  5. Publica la versión en GitHub Releases ({v}) con MANIFIESTO.json, MANIFIESTO.json.sig y "
-         f"contecflow-{v}.tar.gz como activos: es lo que ofrece Configuración → Actualizaciones (DESPLIEGUE «I»).")
+    info(f"  5. setup release subir {v}: la publica en GitHub Releases con MANIFIESTO.json, MANIFIESTO.json.sig y "
+         f"contecflow-{v}.tar.gz como activos (lo que ofrece Configuración → Actualizaciones, DESPLIEGUE «I»).")
+
+
+# ── subir ───────────────────────────────────────────────────────────────────
+
+ACTIVOS_DE_ACTUALIZACION = ("MANIFIESTO.json", "MANIFIESTO.json.sig")
+
+
+def notas_de(v: str) -> str:
+    """Notas de la publicación: `versiones/<v>/NOTAS.md` si existe; si no, la sección de esa versión del CHANGELOG
+    (si la hay) o una línea con la versión."""
+    propia = VERSIONES / v / "NOTAS.md"
+    texto = propia.read_text(encoding="utf-8") if propia.is_file() else f"contecflow {v}. Cambios en CHANGELOG.md."
+    try:
+        revision = json.loads((VERSIONES / v / "MANIFIESTO.json").read_text(encoding="utf-8")).get("revision_independiente") or {}
+    except (OSError, ValueError):
+        revision = {}
+    if revision.get("omitida"):
+        # Lo ve quien decide en Configuración → Actualizaciones (las notas de la versión).
+        texto = f"> **Publicada sin revisión independiente**: {revision.get('motivo')}\n\n" + texto
+    return texto
+
+
+def cmd_subir(args) -> None:
+    """23-12-2026 (PENDIENTE 160): publica en GitHub Releases lo que dejó `publicar` (con `gh`, sesión de quien
+    publica: `gh auth login`). Antes se hacía a mano y la pantalla de Actualizaciones no veía ninguna versión."""
+    v = comprobar_version(args.version)
+    destino = VERSIONES / v
+    activos = [destino / n for n in (*ACTIVOS_DE_ACTUALIZACION, f"contecflow-{v}.tar.gz")]
+    faltan = [a.name for a in activos if not a.is_file()]
+    if faltan:
+        fallo(f"faltan en {destino.relative_to(RAIZ)}: {', '.join(faltan)} (primero: setup release publicar {v})")
+    if not etiqueta_existe(v):
+        fallo(f"no existe la etiqueta {v}")
+    gh = shutil.which("gh")
+    if not gh:
+        fallo("hace falta GitHub CLI (gh): https://cli.github.com y luego gh auth login")
+    if subprocess.run([gh, "auth", "status"], capture_output=True).returncode != 0:
+        fallo("gh no tiene sesión: ejecuta gh auth login (una vez) y repite")
+    rc, _, err = git_rc("push", "origin", f"refs/tags/{v}")
+    if rc != 0:
+        fallo(f"no se pudo subir la etiqueta {v}: {err.strip()[-500:]}")
+    notas = destino / ".notas-publicacion.md"
+    notas.write_text(notas_de(v), encoding="utf-8")
+    try:
+        orden = [gh, "release", "create", v, "--verify-tag", "--title", f"contecflow {v}", "--notes-file", str(notas),
+                 *(["--prerelease"] if "-" in v else []), *(str(a) for a in activos)]
+        r = subprocess.run(orden, cwd=RAIZ, capture_output=True, text=True)
+    finally:
+        notas.unlink(missing_ok=True)
+    if r.returncode != 0:
+        fallo(f"gh release create falló: {(r.stderr or r.stdout).strip()[-800:]}")
+    info(f"{v} publicada en GitHub Releases: {r.stdout.strip()}")
 
 
 # ── verificar ───────────────────────────────────────────────────────────────
@@ -720,13 +783,18 @@ def main(argv: list[str] | None = None) -> None:
     pb.add_argument("version")
     pb.add_argument("--aceptar-riesgo", default="", help="motivo para publicar con vulnerabilidades o sin análisis")
     pb.add_argument("--exigir-firmas", action="store_true", help="firmas obligatorias también en desarrollo (en producción ya lo son)")
+    pb.add_argument("--sin-revision", default="", metavar="MOTIVO",
+                    help="publica sin revisión independiente (riesgo aceptado: queda con motivo en manifiesto y etiqueta)")
+    sb = sub.add_parser("subir", help="publica en GitHub Releases la versión ya preparada (gh)")
+    sb.add_argument("version")
     vf = sub.add_parser("verificar", help="comprueba la firma de la etiqueta y los SHA-256")
     vf.add_argument("version")
     vf.add_argument("--exigir-firmas", action="store_true")
     args = p.parse_args(argv)
     if git_rc("rev-parse", "--is-inside-work-tree")[0] != 0:
         fallo("no es un repositorio git")
-    {"estado": cmd_estado, "revisar": cmd_revisar, "publicar": cmd_publicar, "verificar": cmd_verificar}[args.accion](args)
+    {"estado": cmd_estado, "revisar": cmd_revisar, "publicar": cmd_publicar, "subir": cmd_subir,
+     "verificar": cmd_verificar}[args.accion](args)
 
 
 if __name__ == "__main__":

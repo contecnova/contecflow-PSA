@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import uuid
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import event
 
+from app.core import timeutil
 from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.task import Task, TaskStatus
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @contextmanager
@@ -27,7 +30,7 @@ def _contar(db):
 
 
 def _proyecto(db, i: int) -> Project:
-    hoy = date.today()
+    hoy = timeutil.today()
     p = Project(code=f"LSC-{i}-{uuid.uuid4().hex[:4]}", name=f"Proyecto {i}", status=ProjectStatus.active,
                 project_type=ProjectType.development, budget_amount=1000.0 * (i + 1), organization_id="1",
                 start_date=hoy - timedelta(days=50), end_date_planned=hoy + timedelta(days=50))

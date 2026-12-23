@@ -1,7 +1,11 @@
 from datetime import date, timedelta
 
-from tests.conftest import auth
-from tests.conftest import TEST_PASSWORD
+import pytest
+
+from tests.conftest import TEST_PASSWORD, auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
+HOY = date(2026, 6, 15)  # el día que fija `reloj_fijo`
 
 
 BASE_PAYLOAD = {
@@ -10,14 +14,14 @@ BASE_PAYLOAD = {
     "client_address": "Addr",
     "client_vat": "ES123",
     "client_email": "c@test.com",
-    "issue_date": str(date.today()),
-    "due_date": str(date.today() + timedelta(days=15)),
+    "issue_date": str(HOY),
+    "due_date": str(HOY + timedelta(days=15)),
     "tax_rate": 21,
     "currency": "EUR",
     "notes": "n",
     "po_reference": "PO-1",
-    "period_from": str(date.today() - timedelta(days=7)),
-    "period_to": str(date.today()),
+    "period_from": str(HOY - timedelta(days=7)),
+    "period_to": str(HOY),
     "lines": [
         {
             "description": "Consulting",

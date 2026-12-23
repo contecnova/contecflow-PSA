@@ -1,12 +1,17 @@
 """Tests for Dashboard — KPIs, project health, resource load, profitability."""
+from datetime import timedelta
+
+import pytest
 from sqlalchemy import event
-from tests.conftest import auth
-from datetime import date, timedelta
 
 from app.api.v1.endpoints.dashboard import get_profitability
+from app.core import timeutil
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.user import User
+from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def make_project(client, token, code="DASH01"):
@@ -102,7 +107,7 @@ def test_resource_load_sorted_desc(client, pm_token, db):
 
 
 def test_resource_load_with_week(client, pm_token, db):
-    today = date.today()
+    today = timeutil.today()
     week_start = today - timedelta(days=today.weekday())
     res = client.get(
         f"/api/v1/dashboard/resource-load?week_start={week_start}",
@@ -142,7 +147,7 @@ def test_profitability_requires_admin(client, pm_token, db):
 
 
 def test_profitability_with_date_filter(client, admin_token, db):
-    today = date.today()
+    today = timeutil.today()
     res = client.get(
         f"/api/v1/dashboard/profitability?date_from={today - timedelta(days=30)}&date_to={today}",
         headers=auth(admin_token),
@@ -177,8 +182,8 @@ def test_profitability_avoids_n_plus_one_queries(client, admin_token, pm_token, 
     ])
     db.flush()
     db.add_all([
-        Imputation(user_id="dev-test-id", project_id="profit-q1", date=date.today(), hours=4, cost_amount=200),
-        Imputation(user_id="dev-test-id", project_id="profit-q2", date=date.today(), hours=3, cost_amount=150),
+        Imputation(user_id="dev-test-id", project_id="profit-q1", date=timeutil.today(), hours=4, cost_amount=200),
+        Imputation(user_id="dev-test-id", project_id="profit-q2", date=timeutil.today(), hours=3, cost_amount=150),
     ])
     db.commit()
 
@@ -209,7 +214,7 @@ def test_profitability_avoids_n_plus_one_queries(client, admin_token, pm_token, 
                        project_type=ProjectType.consulting, status=ProjectStatus.active,
                        is_billable=True, billing_rate=100, pm_id="pm-test-id", created_by="admin-test-id"))
         db.flush()
-        db.add(Imputation(user_id="dev-test-id", project_id=f"profit-q{i}", date=date.today(), hours=1, cost_amount=50))
+        db.add(Imputation(user_id="dev-test-id", project_id=f"profit-q{i}", date=timeutil.today(), hours=1, cost_amount=50))
     db.commit()
     despues, data = _contar()
     assert len(data) >= 6
@@ -229,7 +234,7 @@ def test_team_productivity(client, pm_token, db):
 
 
 def test_team_productivity_with_dates(client, pm_token, db):
-    today = date.today()
+    today = timeutil.today()
     res = client.get(
         f"/api/v1/dashboard/productivity/team?date_from={today - timedelta(days=7)}&date_to={today}",
         headers=auth(pm_token),

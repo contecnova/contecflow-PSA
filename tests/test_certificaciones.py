@@ -19,14 +19,14 @@ from __future__ import annotations
 
 import importlib.util
 import textwrap
-from datetime import date, datetime, timedelta, timezone
-
-from app.core import timeutil
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
 
 REPO = Path(__file__).resolve().parents[1]
 BASE = "/api/v1/certificaciones"
@@ -361,7 +361,11 @@ def test_objetivos_y_parametros_segun_el_alcance(contenido):
 
 
 def test_generar_crea_programa_proyecto_declaracion_enlaces_y_documentos(db, contenido):
-    from app.models.certificaciones import CertAplicabilidad, CertControlTarea, CertEvidencia
+    from app.models.certificaciones import (
+        CertAplicabilidad,
+        CertControlTarea,
+        CertEvidencia,
+    )
     from app.models.documents import Document
     from app.models.task import Task
     from app.services.certificaciones import generacion
@@ -376,7 +380,9 @@ def test_generar_crea_programa_proyecto_declaracion_enlaces_y_documentos(db, con
     # iso (2 controles) + tisax AL2/AL3/prototipos (política y prototipos): 3 controles únicos.
     assert len(filas) == 3
     assert db.query(CertControlTarea).filter(CertControlTarea.aplicabilidad_id.in_([f.id for f in filas])).count() == 4
-    from app.services.documentos.enlaces import de_la_ficha   # F5 (§27.6): sin `Document.project_id`
+    from app.services.documentos.enlaces import (
+        de_la_ficha,  # F5 (§27.6): sin `Document.project_id`
+    )
     docs = db.query(Document).filter(de_la_ficha("project", r["project_id"])).all()
     assert len(docs) == 1 and docs[0].requires_approval and "ACME" in (docs[0].description or "")
     ev = db.query(CertEvidencia).filter(CertEvidencia.programa_id == pid, CertEvidencia.origen == "plantilla").one()
@@ -480,7 +486,7 @@ def test_otra_empresa_no_ve_ni_toca_el_programa(db, contenido):
 def _auditor(db, admin, **extra):
     from app.services.certificaciones import externos
     datos = {"nombre": "Ana Auditora", "email": "ana@cert.test", "independencia_declarada": True,
-             "nda_firmado_el": date.today().isoformat(), **extra}
+             "nda_firmado_el": timeutil.today().isoformat(), **extra}
     return externos.guardar_auditor(db, admin, datos)
 
 
@@ -498,8 +504,8 @@ def test_acceso_del_auditor_exige_nda_e_independencia(db, contenido):
 
 
 def test_el_auditor_ve_solo_su_programa_y_queda_registrado(client, db, contenido):
-    from app.models.enterprise import AuditLog
     from app.models.certificaciones import CertPaquete
+    from app.models.enterprise import AuditLog
     from app.services.audit import registros_de_acceso
     from app.services.certificaciones import externos
     admin = _usuario(db, "admin-test-id")
@@ -554,8 +560,8 @@ def test_rgpd_suprimir_auditor_revoca_y_seudonimiza(db, contenido):
 # ── NIS2 ─────────────────────────────────────────────────────────────────────
 
 def test_relojes_nis2_24h_72h_y_un_mes(db, contenido):
-    from app.services.certificaciones import comun, nis2
     from app.models.certificaciones import CertIncidente
+    from app.services.certificaciones import comun, nis2
     admin = _usuario(db, "admin-test-id")
     detectado = datetime.now(timezone.utc) - timedelta(hours=30)
     inc = nis2.crear(db, admin, {"titulo": "Ransomware", "detectado_en": detectado.isoformat()})
@@ -603,7 +609,7 @@ def test_certificado_calcula_el_ciclo_y_tisax_no_pasa_de_tres_anios(db, contenid
     admin = _usuario(db, "admin-test-id")
     catalogo.sembrar(db, "1")
     db.commit()
-    hoy = date.today()
+    hoy = timeutil.today()
     c = certificados.guardar(db, admin, {"numero": "ISO-1", "marco": "iso27001", "emitido_el": hoy.isoformat()})
     assert c["valido_hasta"] == hoy.replace(year=hoy.year + 3).isoformat()
     assert c["tipo_proxima"] == "seguimiento_1"
@@ -694,6 +700,7 @@ def test_bloqueo_legal_y_retencion_conocen_las_tablas_del_modulo():
 def test_asegurar_sembrado_aguanta_dos_peticiones_a_la_vez(monkeypatch):
     """24-11-2026: la segunda petición que sembraba a la vez daba 500 (único organización+clave)."""
     from sqlalchemy.exc import IntegrityError
+
     from app.services.certificaciones import catalogo
 
     estado = {"sembrado": False, "rollback": 0}

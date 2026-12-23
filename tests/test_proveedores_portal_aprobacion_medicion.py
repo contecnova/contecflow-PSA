@@ -24,8 +24,18 @@ from pathlib import Path
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
-from tests.test_proveedores_y_externalizacion import ADMIN, B, _datos, _empresa, _items, _servicio_con_tickets
+from tests.test_proveedores_y_externalizacion import (
+    ADMIN,
+    B,
+    _datos,
+    _empresa,
+    _items,
+    _servicio_con_tickets,
+)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 PORTAL = "/api/v1/supplier-portal"
 SUB_USER = "sub-test-id"
@@ -38,7 +48,7 @@ def _estado_conciliado(db, client, pm_token, factura="inv-191"):
     from app.models.enterprise import SubcontractorInvoice
     sub, c, _ = _servicio_con_tickets(db, client, pm_token, resueltos=2, incumplidos=0)
     _datos(client.post(f"{B}/{sub['id']}/documents", headers=auth(pm_token),
-                       json={"doc_type": "nda", "expires_at": str(date.today() + timedelta(days=365))}))
+                       json={"doc_type": "nda", "expires_at": str(timeutil.today() + timedelta(days=365))}))
     _datos(client.post(f"{B}/contracts/{c['id']}/activate", headers=auth(pm_token)))
     st = _datos(client.post(f"{B}/contracts/{c['id']}/statements", headers=auth(pm_token),
                             json={"period_start": "2026-01-01", "period_end": "2026-01-31"}))
@@ -145,7 +155,10 @@ def test_sin_flujo_que_encaje_aprobacion_directa_con_segregacion(client, pm_toke
 
 
 def test_contexto_de_aprobacion_en_moneda_de_la_empresa(client, pm_token, db):
-    from app.services.proveedores.facturacion import contexto_de_aprobacion, exigir_estado
+    from app.services.proveedores.facturacion import (
+        contexto_de_aprobacion,
+        exigir_estado,
+    )
     _, c, st = _estado_conciliado(db, client, pm_token, factura="inv-191-c")
     ctx = contexto_de_aprobacion(db, exigir_estado(db, st["id"]))
     assert ctx["amount"] == 1000.0 and ctx["contract_id"] == c["id"] and ctx["statement_currency"] == "EUR"
@@ -256,7 +269,7 @@ def test_proveedor_suspendido_solo_lectura_y_acceso_caducado_fuera(client, porta
     r = client.post(f"{PORTAL}/reports", headers=auth(tk), json={
         "report_type": "periodic", "service_id": portal["servicio"]["id"], "summary": "x"})
     assert r.status_code == 409 and r.json()["code"] == "proveedor_no_activo"
-    portal["worker"].access_until = date.today() - timedelta(days=1)
+    portal["worker"].access_until = timeutil.today() - timedelta(days=1)
     db.commit()
     assert client.get(f"{PORTAL}/me", headers=auth(tk)).status_code == 401
 
@@ -351,7 +364,7 @@ def test_recuento_externo_por_api_agrega_y_no_guarda_identificadores(client, pm_
                           params={"desde": "2026-01-01", "hasta": "2026-01-31"}))
     assert p["subtotal"] == 360.0                        # 120 dispositivos x 1 mes x 3
     futura = client.post(f"{B}/services/{s['id']}/metering/ingest", headers=auth(pm_token),
-                         json={"quantity": 1, "as_of": str(date.today() + timedelta(days=2))})
+                         json={"quantity": 1, "as_of": str(timeutil.today() + timedelta(days=2))})
     assert futura.status_code == 422 and futura.json()["code"] == "proveedor_medicion_fecha_futura"
 
 
@@ -436,7 +449,12 @@ def test_migracion_191_encadenada_e_idempotente():
     assert ("supplier_statements", "approval_request_id") in columnas
     # Idempotente: cada columna se crea solo si no existe (el modelo ya las declara).
     from app.models.enterprise import SubcontractorWorker
-    from app.models.proveedores import SupplierReport, SupplierService, SupplierStatement, SupplierUsageRecord
+    from app.models.proveedores import (
+        SupplierReport,
+        SupplierService,
+        SupplierStatement,
+        SupplierUsageRecord,
+    )
     modelos = {"subcontractor_workers": SubcontractorWorker, "supplier_services": SupplierService,
                "supplier_usage_records": SupplierUsageRecord, "supplier_reports": SupplierReport,
                "supplier_statements": SupplierStatement}

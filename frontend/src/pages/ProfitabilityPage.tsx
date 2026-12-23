@@ -14,9 +14,9 @@ import { useAuth } from '../context/AuthContext'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { profitabilityApi } from '../services/api'
+import { calculadoEn, profitabilityApi } from '../services/api'
 import type { HitoDeRentabilidad, RentabilidadDetallada, ResumenDeRentabilidad } from '../services/api/tipos-finanzas'
-import { Card, Button, Modal, PieDeModal, Spinner, EmptyState, Input, KpiCard, Checkbox, Select, IconButton } from '../components/ui'
+import { CalculadoEn, Card, Button, Modal, PieDeModal, Spinner, EmptyState, Input, KpiCard, Checkbox, Select, IconButton } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -323,9 +323,11 @@ export default function ProfitabilityPage() {
   // Rev. 193: proyectos de clientes externos o de unidades internas.
   const [tipoCliente, setTipoCliente] = useState<TipoDeCliente>('')
 
-  const { data, isLoading } = useQuery<ResumenDeRentabilidad>({
+  // PENDIENTE 159: con la hora del cálculo del resumen precalculado (cabecera `X-Calculado-En`).
+  const { data, isLoading } = useQuery<ResumenDeRentabilidad & { calculadoEn: string | null }>({
     queryKey: ['profitability-summary', statusFilter, tipoCliente],
-    queryFn: () => profitabilityApi.summary({ status: statusFilter, ...paramsDeTipo(tipoCliente) }).then(r => r.data),
+    queryFn: () => profitabilityApi.summary({ status: statusFilter, ...paramsDeTipo(tipoCliente) })
+      .then(r => ({ ...r.data, calculadoEn: calculadoEn(r) })),
   })
 
   const projects = data?.projects || []
@@ -347,6 +349,7 @@ export default function ProfitabilityPage() {
           <option value="closed">{t('rentabilidad_ui.cerrados')}</option>
         </Select>
         <FiltroTipoDeCliente className="prof-filtro" value={tipoCliente} onChange={setTipoCliente} />
+        <CalculadoEn fecha={data?.calculadoEn} />
       </div>
 
       {/* Portfolio KPIs */}

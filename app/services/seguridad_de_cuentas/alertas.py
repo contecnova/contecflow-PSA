@@ -7,8 +7,9 @@ tumbar un login.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Optional
+from app.core import timeutil
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -124,7 +125,7 @@ def fallos_masivos(db, org_id: Optional[str], umbral: int) -> None:
     try:
         from app.db.session import sin_filtro_de_tenant
         from app.models.security_observability import SecurityEvent
-        desde = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=settings.SEGURIDAD_ALERTAS_VENTANA_MIN)  # occurred_at es naive (UTC)
+        desde = timeutil.utcnow() - timedelta(minutes=settings.SEGURIDAD_ALERTAS_VENTANA_MIN)  # occurred_at es naive (UTC)
         with sin_filtro_de_tenant(db):
             n = db.query(SecurityEvent).filter(SecurityEvent.org_id == org_id,
                                                SecurityEvent.event_type == "login_failed",

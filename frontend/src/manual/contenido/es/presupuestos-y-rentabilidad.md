@@ -88,6 +88,7 @@ Los contratos de ingresos se abren y se corrigen. Cuando entregues lo que promet
 | {{profitability.sin_detalle_por_persona}} | Nadie ha registrado horas en el proyecto |
 | {{pagina_findash.margen_real_incompleto}} | Faltan costes de algunas personas: los completa dirección |
 | Las horas que acabas de apuntar no salen en el real | Vuelve a abrir la pantalla en un minuto |
+| Junto a los filtros pone «Calculado el … (hace …)» | Las cifras salen de un resumen que se rehace cada pocos minutos: lo que cambió después aún no está. Vuelve a abrir la pantalla más tarde |
 | No puedes cambiar un presupuesto aprobado | Crea una versión nueva |
 | {{revenue_page.sin_mes_terminado}} | Espera a que acabe el mes o elige otro ejercicio |
 | {{pres.sin_areas}} | Dirección tiene que crear las áreas antes |

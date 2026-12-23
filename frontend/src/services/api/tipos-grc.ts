@@ -144,6 +144,8 @@ export interface EstadoDeControlDelMarco {
 export interface EstadoDeControlesDelMarco {
   framework: string
   generated_at: string
+  /** PENDIENTE 147/159: cuándo se midió el informe (null: ahora mismo, sin resumen guardado). */
+  calculado_en?: string | null
   platform_security_baseline: Record<string, unknown>
   controls: EstadoDeControlDelMarco[]
 }

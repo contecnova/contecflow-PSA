@@ -3,14 +3,19 @@
 Auditoria 2026-11: `/absences` ignoraba `page_size` y devolvia las 50 primeras
 sin total; el calendario mandaba `due_date_from/to` a `/tasks`, que los ignoraba.
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
+import pytest
+
+from app.core import timeutil
 from app.models.resources import Absence, AbsenceStatus, AbsenceType
 from tests.conftest import auth
 
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
+
 
 def test_EL_HALLAZGO_las_ausencias_paginan_con_total(client, admin_token, db):
-    hoy = date.today()
+    hoy = timeutil.today()
     for i in range(60):
         db.add(Absence(user_id="dev-test-id", organization_id="1", status=AbsenceStatus.approved,
                        type=AbsenceType.vacation,

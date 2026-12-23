@@ -1,11 +1,20 @@
+
 import pytest
-from sqlalchemy.orm import Session
-from app.services.task_service import validate_task_transition, apply_status_side_effects, cascade_reschedule, bulk_update_tasks
-from app.models.task import TaskStatus, Task
-from app.models.user import User, UserRole
 from fastapi import HTTPException
-from datetime import date
+from sqlalchemy.orm import Session
+
+from app.core import timeutil
 from app.core.errores import ErrorDeDominio
+from app.models.task import Task, TaskStatus
+from app.models.user import User, UserRole
+from app.services.task_service import (
+    apply_status_side_effects,
+    bulk_update_tasks,
+    cascade_reschedule,
+    validate_task_transition,
+)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 @pytest.fixture
 def db_session(db) -> Session:
@@ -33,7 +42,7 @@ def test_apply_status_side_effects_sets_timestamps():
 
 def test_cascade_reschedule_no_task(db_session):
     with pytest.raises((HTTPException, ErrorDeDominio)):
-        cascade_reschedule("nonexistent", date.today(), db_session)
+        cascade_reschedule("nonexistent", timeutil.today(), db_session)
 
 # bulk_update_tasks edge case: forbidden for employee
 
@@ -41,7 +50,7 @@ def test_bulk_update_tasks_forbidden(db_session):
     user = db_session.query(User).filter(User.role == UserRole.employee).first()
     assert user is not None, "conftest debe sembrar un empleado"
     # El seed base no trae tareas: se crean aquí, con su proyecto.
-    from app.models.project import Project, ProjectType, ProjectStatus
+    from app.models.project import Project, ProjectStatus, ProjectType
     proyecto = Project(
         code="TSK-BULK-001",
         name="Proyecto bulk forbidden",

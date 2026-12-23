@@ -1,13 +1,19 @@
 """Tests de Sprints — creación, estados, backlog, velocidad."""
+from datetime import timedelta
+
+import pytest
+
+from app.core import timeutil
 from tests.conftest import auth
-from datetime import date, timedelta
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _create_project(client, token, code="SPR-01"):
     r = client.post("/api/v1/projects", json={
         "name": "Proyecto Sprints Test", "code": code,
-        "start_date": str(date.today()),
-        "end_date": str(date.today() + timedelta(days=365)),
+        "start_date": str(timeutil.today()),
+        "end_date": str(timeutil.today() + timedelta(days=365)),
     }, headers=auth(token))
     assert r.status_code in (200, 201), f"No se pudo crear proyecto: {r.text}"
     return r.json()["data"]["id"]
@@ -24,8 +30,8 @@ def test_list_sprints_empty(client, pm_token, db):
 
 def test_create_sprint(client, pm_token, db):
     pid = _create_project(client, pm_token)
-    start = str(date.today() + timedelta(days=1))
-    end = str(date.today() + timedelta(days=15))
+    start = str(timeutil.today() + timedelta(days=1))
+    end = str(timeutil.today() + timedelta(days=15))
     res = client.post(f"/api/v1/sprints/{pid}/sprints", json={
         "name": "Sprint 1",
         "goal": "Completar el módulo de autenticación",
@@ -52,8 +58,8 @@ def test_start_sprint(client, pm_token, db):
     pid = _create_project(client, pm_token, code="SPR-03")
     sprint = client.post(f"/api/v1/sprints/{pid}/sprints",
         json={"name": "Sprint para Iniciar",
-              "start_date": str(date.today()),
-              "end_date": str(date.today() + timedelta(days=14))},
+              "start_date": str(timeutil.today()),
+              "end_date": str(timeutil.today() + timedelta(days=14))},
         headers=auth(pm_token)).json()["data"]
     res = client.post(f"/api/v1/sprints/{pid}/sprints/{sprint['id']}/start",
         headers=auth(pm_token))

@@ -4,18 +4,33 @@ Test soft-delete pattern consistency across 4 critical resource types:
 - Deliverables
 - Imputations
 """
+
 import pytest
 from sqlalchemy.orm import Session
+
+from app.core import timeutil
+from app.core.errores import ErrorDeDominio
 from app.models.custom_fields import WorkflowState, WorkflowTransition
-from app.models.resources import Deliverable, DeliverableStatus
 from app.models.imputation import Imputation
 from app.models.project import Project
+from app.models.resources import Deliverable, DeliverableStatus
 from app.models.user import User
-from app.services.custom_fields_service import delete_workflow_state, delete_transition, get_workflow
-from app.services.deliverable_service import delete_deliverable, get_deliverable, list_project_deliverables
-from app.services.imputation_service import delete_imputation_record, get_imputation_by_id
-from datetime import date
-from app.core.errores import ErrorDeDominio
+from app.services.custom_fields_service import (
+    delete_transition,
+    delete_workflow_state,
+    get_workflow,
+)
+from app.services.deliverable_service import (
+    delete_deliverable,
+    get_deliverable,
+    list_project_deliverables,
+)
+from app.services.imputation_service import (
+    delete_imputation_record,
+    get_imputation_by_id,
+)
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture
@@ -120,6 +135,7 @@ class TestWorkflowSoftDelete:
 
         # Try to create duplicate
         from fastapi import HTTPException
+
         from app.schemas.custom_fields import WorkflowStateIn
 
         with pytest.raises((HTTPException, ErrorDeDominio)) as exc_info:
@@ -184,7 +200,7 @@ class TestImputationSoftDelete:
         imp = Imputation(
             user_id=test_user.id,
             project_id=test_project.id,
-            date=date.today(),
+            date=timeutil.today(),
             hours=8.0,
             is_active=True
         )
@@ -211,14 +227,14 @@ class TestImputationSoftDelete:
         imp1 = Imputation(
             user_id=test_user.id,
             project_id=test_project.id,
-            date=date.today(),
+            date=timeutil.today(),
             hours=8.0,
             is_active=True
         )
         imp2 = Imputation(
             user_id=test_user.id,
             project_id=test_project.id,
-            date=date.today(),
+            date=timeutil.today(),
             hours=4.0,
             is_active=False  # Soft-deleted
         )

@@ -8,11 +8,14 @@ Tests for the 5 architecture fixes:
   #20 – CMDB BFS depth + pagination
 """
 import uuid
-from datetime import date, datetime, timezone, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -52,16 +55,15 @@ def _make_approval_workflow(client, admin_token):
 def _gasto_real() -> str:
     """Auditoría 22-11-2026 (C1): la solicitud se evalúa con la entidad REAL, así
     que el gasto tiene que existir en la empresa (antes valía un uuid inventado)."""
-    from datetime import date
-    from tests.conftest import TestSession
     from app.models.expenses import Expense, ExpenseStatus
+    from tests.conftest import TestSession
     gid = str(uuid.uuid4())
     from app.db.contexto_de_tenant import fijar_contexto
     with TestSession() as s:
         # Sesiones sin empresa cerradas por defecto: la de la prueba declara la suya.
         fijar_contexto(s, "1", "prueba: gasto real")
         s.add(Expense(id=gid, code="EXP-T16", user_id="admin-test-id", organization_id="1", category="travel",
-                      description="Prueba", amount=100, currency="EUR", expense_date=date.today(),
+                      description="Prueba", amount=100, currency="EUR", expense_date=timeutil.today(),
                       status=ExpenseStatus.submitted))
         s.commit()
     return gid
@@ -92,7 +94,9 @@ class TestFinancialAuditLog:
 
     def test_financial_audit_log_written_on_request_create(self, client, db, admin_token):
         """Creating an approval request for a financial entity writes to the audit log."""
-        from app.services.approval_engine._base import entradas_financieras  # D-15: en audit_logs
+        from app.services.approval_engine._base import (
+            entradas_financieras,  # D-15: en audit_logs
+        )
 
         workflow_id = _make_approval_workflow(client, admin_token)
         request_id = _make_approval_request(client, admin_token, workflow_id, entity_type="expense")
@@ -104,8 +108,14 @@ class TestFinancialAuditLog:
 
     def test_financial_audit_log_not_written_for_non_financial(self, client, db, admin_token):
         """Approval requests for non-financial entity types do NOT write to the financial audit log."""
-        from app.models.billing_reports import ApprovalWorkflow, ApprovalStep, ApprovalRequest
-        from app.services.approval_engine._base import entradas_financieras  # D-15: en audit_logs
+        from app.models.billing_reports import (
+            ApprovalRequest,
+            ApprovalStep,
+            ApprovalWorkflow,
+        )
+        from app.services.approval_engine._base import (
+            entradas_financieras,  # D-15: en audit_logs
+        )
 
         # Create a workflow for a non-financial type (e.g. "change_request")
         wf = ApprovalWorkflow(
@@ -155,7 +165,7 @@ class TestFinancialAuditLog:
 
     def test_financial_audit_log_endpoint_rejects_non_financial(self, client, db, admin_token):
         """GET /approvals/requests/{id}/financial-audit returns 404 for non-financial entity."""
-        from app.models.billing_reports import ApprovalWorkflow, ApprovalRequest
+        from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow
 
         wf = ApprovalWorkflow(
             id=str(uuid.uuid4()),
@@ -182,7 +192,9 @@ class TestFinancialAuditLog:
 
     def test_financial_audit_log_decision_written(self, client, db, admin_token, pm_token):
         """Approving a financial request adds a second entry to the audit log."""
-        from app.services.approval_engine._base import entradas_financieras  # D-15: en audit_logs
+        from app.services.approval_engine._base import (
+            entradas_financieras,  # D-15: en audit_logs
+        )
 
         workflow_id = _make_approval_workflow(client, admin_token)
         request_id = _make_approval_request(client, admin_token, workflow_id, entity_type="expense")
@@ -210,22 +222,22 @@ class TestMultiCurrencyProfitability:
 
     def test_same_currency_no_conversion_needed(self, db):
         """When project currency == org currency, FX rate is 1.0 (no conversion)."""
-        from app.services.profitability_service import get_fx_rate, _fx_cache
+        from app.services.profitability_service import _fx_cache, get_fx_rate
         _fx_cache.clear()
 
         from app.core.config import settings
         base = settings.DEFAULT_CURRENCY
 
-        rate = get_fx_rate(db, base, base, date.today())
+        rate = get_fx_rate(db, base, base, timeutil.today())
         assert rate == 1.0
 
     def test_fx_rate_lookup_uses_most_recent_before_date(self, db):
         """FX rate lookup returns the rate with effective_date <= as_of (most recent)."""
         from app.models.bookings import ExchangeRate
-        from app.services.profitability_service import get_fx_rate, _fx_cache
+        from app.services.profitability_service import _fx_cache, get_fx_rate
         _fx_cache.clear()
 
-        today = date.today()
+        today = timeutil.today()
         old_rate = ExchangeRate(
             id=str(uuid.uuid4()),
             from_currency="USD",
@@ -252,7 +264,7 @@ class TestMultiCurrencyProfitability:
 
     def test_fx_rate_lookup_returns_1_when_no_rate_found(self, db):
         """FX rate defaults to 1.0 when no ExchangeRate row matches (safe fallback)."""
-        from app.services.profitability_service import get_fx_rate, _fx_cache
+        from app.services.profitability_service import _fx_cache, get_fx_rate
         _fx_cache.clear()
 
         rate = get_fx_rate(db, "XYZ", "EUR", date(2020, 1, 1))
@@ -269,7 +281,7 @@ class TestMultiCurrencyProfitability:
 
     def test_fx_rate_not_used_for_future_date(self, db):
         """FX rate lookup for a future date relative to rates returns fallback 1.0."""
-        from app.services.profitability_service import get_fx_rate, _fx_cache
+        from app.services.profitability_service import _fx_cache, get_fx_rate
         _fx_cache.clear()
 
         future_date = date(2099, 1, 1)
@@ -377,8 +389,8 @@ class TestPersistedSLAMetrics:
 
     def test_ticket_out_uses_stored_first_response_minutes(self, db):
         """ticket_out() returns stored first_response_minutes / 60 when available."""
-        from app.services.sla_service import ticket_out
         from app.models.service_desk import Ticket
+        from app.services.sla_service import ticket_out
 
         now = datetime.now(timezone.utc)
         t = Ticket(
@@ -430,7 +442,7 @@ class TestCMDBImpactGraph:
         return None
 
     def _create_ci(self, db, name="Server", ci_type="server"):
-        from app.models.service_desk import ConfigurationItem, CIType, CIStatus
+        from app.models.service_desk import CIStatus, CIType, ConfigurationItem
         ci = ConfigurationItem(
             id=str(uuid.uuid4()),
             code=f"CI-{name[:4].upper()}-{uuid.uuid4().hex[:4]}",

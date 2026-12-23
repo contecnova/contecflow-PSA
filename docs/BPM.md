@@ -815,6 +815,10 @@ Proceso `platform_update` (lineal, 8 pasos, es/en/zh en `frontend/src/pages/bpm/
 al módulo `plataforma` en `app/core/procesos_de_modulo.py`. Especificación en [DECISIONES.md §4](DECISIONES.md) y
 operación en [DESPLIEGUE.md «I»](DESPLIEGUE.md).
 
+0. **Puesta en marcha** (una vez por instalación; 23-12-2026, PENDIENTE 160): firmante en
+   `versiones/firmantes_permitidos`, segundo superadministrador (`setup superadmin nombrar`, auditado) y ejecutor como
+   servicio (`setup actualizar servicio instalar`). La pantalla avisa de lo que falte y, sin versiones publicadas,
+   dice que no se puede comprobar (no «al día»).
 1. **Consulta** de las versiones publicadas (auditada: `ACTUALIZACION_CONSULTA`, también si el origen falla).
 2. **Propuesta** de una versión permitida por N-1 con motivo y, si la instalación lo exige, referencia del CAB
    (`ACTUALIZACION_PROPUESTA`, código `ACT-0001`…). Una sola solicitud activa a la vez.

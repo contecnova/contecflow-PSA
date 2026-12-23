@@ -8,21 +8,30 @@ Covers:
 - SOC API endpoints (smoke tests)
 """
 import time
-import pytest
-from datetime import datetime, timedelta
-from sqlalchemy.orm import Session
-from fastapi.testclient import TestClient
+from datetime import timedelta
 
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.core import timeutil
 from app.main import app
-from app.models.user import User
 from app.models.mfa import Organization
 from app.models.security_observability import (
-    SecurityDetection, LoginAnomaly,
-    EventCategory, EventSeverity, IncidentStatus, KillChainStage,
+    EventCategory,
+    EventSeverity,
+    IncidentStatus,
+    KillChainStage,
+    LoginAnomaly,
+    SecurityDetection,
 )
+from app.models.user import User
 from app.services.security_observability import (
-    SecurityEventService, SecurityAnalyticsService,
+    SecurityAnalyticsService,
+    SecurityEventService,
 )
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 client = TestClient(app)
 
@@ -232,7 +241,7 @@ class TestIncidentManagement:
             lead_analyst_id=soc_user.id,
         )
         # Simulate some time passing (mutate detected_at to be earlier)
-        inc.detected_at = datetime.utcnow() - timedelta(hours=2)
+        inc.detected_at = timeutil.utcnow() - timedelta(hours=2)
         db.commit()
 
         resolved = svc.resolve_incident(

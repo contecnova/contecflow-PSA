@@ -9,15 +9,20 @@ Tests for gap-filling features:
   - Project templates (GET /templates)
   - AI agent new tools declared (get_capacity_plans, get_git_activity)
 """
+from datetime import timedelta
+
 import pytest
-from datetime import date, timedelta
+
+from app.core import timeutil
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _next_monday():
-    today = date.today()
+    today = timeutil.today()
     return today + timedelta(days=(7 - today.weekday()))
 
 
@@ -47,7 +52,7 @@ def _create_task(client, token, project_id, title="Task A", start_date=None, due
 
 class TestResourceLeveling:
     def test_leveling_no_plans_returns_empty(self, client, admin_token, db):
-        date.today()
+        timeutil.today()
         week_from = _next_monday()
         week_to = week_from + timedelta(weeks=3)
         res = client.get(
@@ -64,9 +69,10 @@ class TestResourceLeveling:
 
     def test_leveling_detects_overallocation(self, client, admin_token, db):
         """A user with 200h planned in one week (capacity=40) should show a conflict."""
+        import uuid
+
         from app.models.financial import CapacityPlan
         from app.models.user import User
-        import uuid
         week = _next_monday()
         # Set admin capacity to 20h to ensure we can force overallocation
         admin_user = db.query(User).filter(User.id == "admin-test-id").first()
@@ -110,7 +116,7 @@ class TestResourceLeveling:
 class TestCascadeReschedule:
     def test_cascade_reschedule_no_dependencies(self, client, pm_token, db):
         project = _create_project(client, pm_token)
-        today = date.today()
+        today = timeutil.today()
         task = _create_task(
             client, pm_token, project["id"], "Root Task",
             start_date=today, due_date=today + timedelta(days=5),
@@ -135,14 +141,14 @@ class TestCascadeReschedule:
         # Task without due_date should return 400
         res = client.post(
             f"/api/v1/tasks/{task['id']}/cascade-reschedule",
-            json={"new_end_date": str(date.today() + timedelta(days=5))},
+            json={"new_end_date": str(timeutil.today() + timedelta(days=5))},
             headers=auth(pm_token),
         )
         assert res.status_code == 400
 
     def test_cascade_reschedule_same_date_noop(self, client, pm_token, db):
         project = _create_project(client, pm_token)
-        today = date.today()
+        today = timeutil.today()
         task = _create_task(
             client, pm_token, project["id"], "Task same",
             start_date=today, due_date=today + timedelta(days=5),
@@ -172,7 +178,7 @@ class TestPipelineForecast:
         assert isinstance(data["forecast"], list)
 
     def test_forecast_with_opportunity(self, client, pm_token, db):
-        close_date = (date.today() + timedelta(days=30)).replace(day=1)
+        close_date = (timeutil.today() + timedelta(days=30)).replace(day=1)
         opp = client.post("/api/v1/pipeline", json={
             "name": "Big Deal",
             "client_name": "TestCorp",
@@ -283,7 +289,7 @@ class TestCurrencyConversion:
         assert isinstance(data, list)
 
     def test_upsert_rate_and_convert(self, client, admin_token, pm_token, db):
-        today = str(date.today())
+        today = str(timeutil.today())
         # Add EUR → USD rate
         res = client.post("/api/v1/currency/rates", json={
             "from_currency": "EUR",

@@ -9,15 +9,21 @@ from datetime import date
 
 import pytest
 
+from app.core import timeutil
 from app.core.config import settings
 from app.db.resumen_de_imputaciones import mes_actual
 from app.models.bookings import ExchangeRate
 from app.models.imputation import Imputation
 from app.models.project import Project
-from app.models.resumen_de_imputaciones import ResumenImputacionEstado, ResumenImputacionMes, ResumenImputacionTotal
+from app.models.resumen_de_imputaciones import (
+    ResumenImputacionEstado,
+    ResumenImputacionMes,
+    ResumenImputacionTotal,
+)
 from app.models.user import User
 from app.services import resumen_de_imputaciones as resumen
 from tests.test_presupuestos_2026_11 import proyecto  # noqa: F401  (fixture: p-b1 y p-b2 de la empresa "1")
+
 
 MARZO, MAYO = date(2026, 3, 2), date(2026, 5, 4)
 
@@ -37,9 +43,9 @@ def _datos(db):
     db.get(Project, "p-b1").currency = "EUR"
     marzo = _imputar(db, pm.id, "p-b1", MARZO, 10, coste=500)
     _imputar(db, pm.id, "p-b1", MAYO, 4, coste=200)
-    _imputar(db, pm.id, "p-b1", date.today(), 2, coste=100)
+    _imputar(db, pm.id, "p-b1", timeutil.today(), 2, coste=100)
     _imputar(db, dev.id, "p-b2", MARZO, 8, tarifa=30)
-    _imputar(db, dev.id, "p-b2", date.today(), 1, tarifa=30)
+    _imputar(db, dev.id, "p-b2", timeutil.today(), 1, tarifa=30)
     db.add(ExchangeRate(from_currency="USD", to_currency="EUR", rate=0.9, effective_date=date(2026, 1, 1)))
     db.add(ExchangeRate(from_currency="USD", to_currency="EUR", rate=0.8, effective_date=date(2026, 5, 1)))
     db.commit()

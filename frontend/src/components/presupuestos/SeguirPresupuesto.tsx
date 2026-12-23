@@ -16,7 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Download, ArrowRight } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { FichaPresupuesto, MetodoPrevision, PedidoDePresupuesto as Pedido, TraspasoDePresupuesto as Traspaso } from '../../services/api'
-import { Button, Spinner, Select, TablaSimple, Pulsable, EmptyState, BarraDeProgreso } from '../ui'
+import { Button, Spinner, Select, TablaSimple, Pulsable, EmptyState, BarraDeProgreso, CalculadoEn } from '../ui'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -333,7 +333,7 @@ export function CuadroDeControl({ year, onAbrir }: { year: number; onAbrir: (id:
   const dinero = (n: number, moneda: string) => fmtMoneda(n, { moneda, decimales: 0 })
   if (q.isLoading) return <Spinner />
   if (q.isError) return <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
-  const filas = q.data ?? []
+  const filas = q.data?.datos ?? []
   const cuenta = (s: keyof typeof SEMAFORO) => filas.filter(f => f.semaforo === s).length
   return (
     <div className="segupres-pila-bloques">
@@ -343,6 +343,8 @@ export function CuadroDeControl({ year, onAbrir }: { year: number; onAbrir: (id:
             <span className="segupres-punto-leyenda seguir-presupuesto-leyenda-fondo-dinamico" aria-hidden style={{ '--seguir-presupuesto-background': SEMAFORO[s] } as CSSProperties} />{t(`pres.semaforo_${s}`)}: <strong>{cuenta(s)}</strong>
           </span>
         ))}
+        {/* PENDIENTE 159: cuándo se calculó el cuadro (nada si es de ahora mismo). */}
+        <CalculadoEn fecha={q.data?.calculadoEn} />
       </div>
       {filas.length === 0 && <EmptyState compacto title={t('pres.cuadro_vacio')} />}
       {filas.map(f => (

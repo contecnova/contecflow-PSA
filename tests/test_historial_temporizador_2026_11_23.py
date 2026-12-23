@@ -4,12 +4,16 @@ Antes `/timer` pedía la primera página de imputaciones y se quedaba en el
 cliente con las del temporizador: con muchas imputaciones a mano el historial
 salía corto o vacío. Ahora `GET /imputations?only_timer=true` filtra en la base.
 """
-from datetime import date
 import uuid
 
+import pytest
+
+from app.core import timeutil
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.user import User
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _auth(token):
@@ -24,9 +28,9 @@ def test_only_timer_devuelve_solo_las_del_temporizador(client, db, dev_token):
     db.add(proyecto)
     db.flush()
     sesion = str(uuid.uuid4())
-    db.add(Imputation(user_id=dev.id, project_id=proyecto.id, date=date.today(), hours=1.5, timer_session_id=sesion))
+    db.add(Imputation(user_id=dev.id, project_id=proyecto.id, date=timeutil.today(), hours=1.5, timer_session_id=sesion))
     for _ in range(3):
-        db.add(Imputation(user_id=dev.id, project_id=proyecto.id, date=date.today(), hours=1.0))
+        db.add(Imputation(user_id=dev.id, project_id=proyecto.id, date=timeutil.today(), hours=1.0))
     db.commit()
 
     r = client.get("/api/v1/imputations", params={"only_timer": "true", "project_id": proyecto.id},

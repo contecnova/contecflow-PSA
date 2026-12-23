@@ -8,15 +8,18 @@ hr. Un ticket asignado al subcontratado y otro ajeno.
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
+from app.core import timeutil
 from app.models.project import Project, ProjectMember, ProjectStatus, ProjectType
 from app.models.service_desk import KBArticle, Ticket
 from app.models.service_desk._enums import KBStatus
 from app.models.task import Task, TaskPriority, TaskStatus
 from tests.conftest import auth
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 SUB, DEV, PM, HR, ADMIN = "sub-test-id", "dev-test-id", "pm-test-id", "hr-test-id", "admin-test-id"
 P1, P2 = "p-ext-1", "p-ext-2"
@@ -76,7 +79,7 @@ def test_comenta_en_su_tarea_y_no_en_una_ajena(client, sub_token, escenario):
 # ── Imputaciones ──────────────────────────────────────────────────────────────
 
 def test_imputa_en_su_proyecto_y_no_en_uno_ajeno(client, sub_token, escenario):
-    hoy = str(date.today())
+    hoy = str(timeutil.today())
     ok = client.post("/api/v1/imputations", headers=auth(sub_token),
                      json={"project_id": P1, "task_id": "t-e1", "date": hoy, "hours": 2})
     assert ok.status_code in (200, 201), ok.text
@@ -130,7 +133,7 @@ def test_abre_ticket_solo_de_lo_suyo(client, sub_token, escenario):
 def test_pide_su_ausencia(client, sub_token, escenario):
     h = auth(sub_token)
     assert client.get("/api/v1/absences/types", headers=h).status_code == 200
-    inicio = date.today() + timedelta(days=60)
+    inicio = timeutil.today() + timedelta(days=60)
     r = client.post("/api/v1/absences/my", headers=h,
                     json={"type": "vacation", "start_date": str(inicio), "end_date": str(inicio + timedelta(days=2))})
     assert r.status_code in (200, 201), r.text
@@ -143,7 +146,7 @@ def test_pide_su_ausencia(client, sub_token, escenario):
 
 def test_presenta_su_gasto_solo_en_su_proyecto(client, sub_token, escenario):
     h = auth(sub_token)
-    base = {"category": "travel", "description": "tren", "amount": 20, "expense_date": str(date.today()),
+    base = {"category": "travel", "description": "tren", "amount": 20, "expense_date": str(timeutil.today()),
             "is_billable": False}
     assert client.post("/api/v1/expenses", headers=h, json={**base, "project_id": P1}).status_code == 200
     assert client.post("/api/v1/expenses", headers=h, json={**base, "project_id": P2}).status_code == 404
