@@ -21,6 +21,9 @@ Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMP
   listado de proyectos, con `a_float` (sin decimales sueltos de coma flotante).
 - **Búsqueda (157):** en chino, japonés o coreano la pertinencia de fichas usa solo bigramas (las raíces de 5 letras
   no tienen sentido ahí).
+- **Imputar horas y planificador (126):** los días de la semana usaban su inicial como clave de React; en inglés se
+  repiten («T» martes y jueves) y la consola avisaba. Ahora van por posición. e2e completo y capturas del manual (es/en/zh)
+  regenerados en verde.
 - **Calidad:** descifrado y el índice de rutas partidos en funciones más pequeñas (complejidad ≤10); recuperadas 255
   explicaciones de `noqa` que una limpieza había borrado y añadido el motivo a 19 `except` silenciosos.
 - **Capas e imports (156):** subir imports a la cabecera había hecho que 56 imports de `app/core` y `app/db` cargaran

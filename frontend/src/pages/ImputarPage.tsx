@@ -92,7 +92,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
           const hasHours = entry && (entry.hours ?? 0) > 0
           const dayAnomaly = dayIso ? anomaliesByDate?.[dayIso] : null
           return (
-            <div key={d} className="imput-box">
+            <div key={i} className="imput-box">{/* por posición: en inglés las iniciales se repiten (T, T) */}
               <div className="imput-dia-semana">{d}</div>
               {/* Auditoría 2026-08 (P1-6): <button> de verdad cuando hace algo y <div> cuando no.
                   PENDIENTE 88: cada día (hasta hoy) abre sus imputaciones; la anomalía se lee en el propio día. */}

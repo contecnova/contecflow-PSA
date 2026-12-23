@@ -432,7 +432,7 @@ function Calendario({ tareas, mes, onMes }: { tareas: TaskListItem[]; mes: Date;
     <div className="ds-card plan-card">
       <NavegadorDeMes mes={mes} onCambiar={onMes} />
       <div className="plan-cal">
-        {semana.map(d => <div key={d} className="plan-cal__cab">{d}</div>)}
+        {semana.map((d, i) => <div key={i} className="plan-cal__cab">{d}</div>)}
         {celdas.map((d, i) => d < 1 || d > dias ? <div key={i} className="plan-cal__dia plan-cal__dia--fuera plan-cal__dia--vacio" /> : (
           <div key={i} className={`ds-card ds-card--inset plan-cal__dia${clave(d) === hoy ? ' plan-cal__dia--hoy' : ''}`} aria-current={clave(d) === hoy ? 'date' : undefined}>
             <span className="plan-cal__num">{d}</span>

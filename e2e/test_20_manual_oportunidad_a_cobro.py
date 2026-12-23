@@ -46,7 +46,7 @@ def test_manual_de_la_oportunidad_al_cobro(como, recorrido):
     # 3. El equipo y el estado del proyecto.
     pm.goto(f"{URL}/projects")
     pm.get_by_text(nombre, exact=True).first.click()
-    r.boton(ventana, "proyectos_ui.tab_equipo").click()
+    ventana.get_by_role("tab", name=r.t("proyectos_ui.tab_equipo"), exact=True).click()   # pestaña del kit (role="tab")
     r.boton(ventana, "proyectos_ui.anadir_miembro").click()
     r.elegir(ventana.get_by_label(r.t("proyectos_ui.persona_req")), "Luis Vega")
     r.captura(pm, "proyecto-equipo", ventana)
@@ -78,7 +78,7 @@ def test_manual_de_la_oportunidad_al_cobro(como, recorrido):
     r.elegir(r.campo(luis, "imputa_page.project_label"), nombre)
     luis.get_by_label(r.t("imputa_page.horas_a_mano")).fill("2")   # tres idiomas el mismo día: dentro de la jornada de Luis
     luis.get_by_label(r.t("imputa_page.description_label")).first.fill(TAREA[idioma])
-    expect(luis.get_by_role("checkbox", name=r.t("imputa_page.billable_label"))).to_be_checked()   # proyecto de cliente
+    expect(luis.get_by_role("switch", name=r.t("imputa_page.billable_label"))).to_be_checked()   # proyecto de cliente (interruptor del kit)
     r.captura(luis, "horas-registrar")
     r.boton(luis, "imputa_page.submit").click()
     expect(luis.get_by_text(r.t("imputa_page.today_entries")).first).to_be_visible()
