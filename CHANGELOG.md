@@ -49,6 +49,8 @@ Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMP
   diario, las alertas y los controles de cumplimiento. Ahora todo `seguridad_de_cuentas` usa `timeutil`: la gracia
   y la caducidad se miden contra la misma hora con la que se anotaron (lo destapó el reloj fijo: 522 tests con 403
   `mfa_configuracion_obligatoria`).
+- **SBOM del frontend.** `type-coverage` 2.29.7 → 2.31.3 (la anterior no admitía TypeScript 6 y `npm ls` daba el árbol
+  por no válido, así que `release publicar` no podía generar el SBOM).
 - **Prueba de lo tocado.** `scripts/probar_lo_tocado.py` ya no se cae al repetir cientos de fallos en Windows
   (WinError 206): la lista va en un fichero de argumentos de pytest.
 - **Código sin uso (161).** Se retira `vacaciones_insuficientes`; el saldo de ausencias usa `saldo_insuficiente`.
