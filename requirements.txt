@@ -100,7 +100,7 @@ et_xmlfile==2.0.0
 reportlab==4.4.10
 # Segunda auditoría 2026-11: 12.3.0 tenía 42 avisos y PIL abre subidas de usuarios.
 pillow==13.0.0
-pypdf==6.21.4
+pypdf==7.4.2
 # OCR fallback for scanned PDFs/images in document AI summary
 pytesseract==0.3.13
 pypdfium2==4.30.0
