@@ -1,0 +1,113 @@
+{
+  "formato": 1,
+  "producto": "contecflow",
+  "version": "v23.10.0",
+  "commit": "ee68ea910c9c03090d26215531fe2f67a7876744",
+  "fecha": "2026-12-23T10:55:09+00:00",
+  "publicado_por": {
+    "nombre": "contecnova",
+    "email": "oriolabentiaorg@gmail.com"
+  },
+  "alcance": [
+    "saas",
+    "instalado_en_cliente"
+  ],
+  "revision_independiente": {
+    "omitida": true,
+    "motivo": "Primera versión publicada; el producto aún no está en producción en ningún sitio (decisión del usuario 23-12-2026)",
+    "por": {
+      "nombre": "contecnova",
+      "email": "oriolabentiaorg@gmail.com"
+    },
+    "fecha": "2026-12-23T10:53:29+00:00",
+    "firma": "sin_revision"
+  },
+  "analisis": {
+    "pip_audit": {
+      "ejecutado": true,
+      "vulnerabilidades": 1,
+      "detalle": [
+        {
+          "paquete": "pypdf",
+          "version": "6.21.4",
+          "id": "CVE-2026-150312",
+          "corregida_en": [
+            "7.2.0"
+          ]
+        }
+      ],
+      "aceptadas": 1,
+      "detalle_aceptadas": [
+        {
+          "paquete": "pillow",
+          "version": "13.0.0",
+          "id": "CVE-2026-137940",
+          "corregida_en": []
+        }
+      ]
+    },
+    "npm_audit": {
+      "ejecutado": true,
+      "info": 0,
+      "low": 0,
+      "moderate": 1,
+      "high": 0,
+      "critical": 0,
+      "total": 1
+    },
+    "sast_ruff": {
+      "ejecutado": false,
+      "error": "ruff no instalado (informativo)"
+    }
+  },
+  "riesgo_aceptado": {
+    "motivo": "pillow 13.0.0 sin versión corregida y pypdf 6.21.4 (se corrige en la 7, versión mayor): PENDIENTE 163; sin instalaciones en producción",
+    "por": {
+      "nombre": "contecnova",
+      "email": "oriolabentiaorg@gmail.com"
+    },
+    "problemas": [
+      "pip-audit: 1 vulnerabilidades"
+    ],
+    "fecha": "2026-12-23T10:54:20+00:00"
+  },
+  "etiqueta_firmada": true,
+  "firmas_obligatorias": false,
+  "entorno": "development",
+  "herramientas": {
+    "sbom_backend": "cyclonedx-py (cyclonedx-bom)",
+    "sbom_frontend": "@cyclonedx/cyclonedx-npm@1.19.3",
+    "dependencias": [
+      "pip-audit",
+      "npm audit"
+    ],
+    "sast": "ruff --select S (informativo)"
+  },
+  "artefactos": [
+    {
+      "nombre": "auditoria-npm.json",
+      "sha256": "15fd8b6fc7514a2624bff54842edd20f32059af18983b67ee0c282db1baa1426",
+      "bytes": 1244
+    },
+    {
+      "nombre": "auditoria-pip.json",
+      "sha256": "fe79ecea2d024ff3216a2c29f7efb31ca41b2fcc0eee0b37c1c84e40fff12985",
+      "bytes": 13846
+    },
+    {
+      "nombre": "contecflow-v23.10.0.tar.gz",
+      "sha256": "86fb56890672777675d2a3152fa3085b4e00f4c580c2eaaf84f6fc79182f6e08",
+      "bytes": 26192047
+    },
+    {
+      "nombre": "sbom-backend.cdx.json",
+      "sha256": "56a99e0403e069dca0c00f21e5c93079e37dceac76ddd1e259dd955e16486164",
+      "bytes": 921344
+    },
+    {
+      "nombre": "sbom-frontend.cdx.json",
+      "sha256": "d91559e488c0aabf9574bd60d9f5f496425fc441ed33db06e48370cde2b3fcdc",
+      "bytes": 947294
+    }
+  ]
+}
