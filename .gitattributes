@@ -30,3 +30,6 @@ npm-ls.json        -diff linguist-generated=true
 *.zip   binary
 *.tar.gz binary
 *.gz    binary
+
+# Evidencias de cada versión: bytes exactos (la firma de MANIFIESTO.json es sobre los bytes)
+versiones/v*/** -text
