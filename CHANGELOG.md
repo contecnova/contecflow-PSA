@@ -4,6 +4,18 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMPLANTACION.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 23-12-2026 — Capacidad medida en Linux (PENDIENTE 127, sin migración)
+
+- **Qué:** la capacidad medida con varios workers en Linux está en [docs/RENDIMIENTO.md §12](docs/RENDIMIENTO.md).
+  El límite es la CPU de Python en la API, no la base. Gunicorn con preload reduce la memoria de 2,75 a 1,11 GB con 4
+  workers.
+- **Arreglos en las herramientas:**
+  - `scripts/prueba_de_carga.py` manda el `Origin` permitido en las escrituras. Antes la defensa CSRF las rechazaba
+    con 403 y la prueba contaba un ~10 % de errores que no eran de la aplicación.
+  - `scripts/datos_de_volumen.py` inserta la auditoría en el orden de cada cadena. Con fechas repetidas, el
+    disparador de cabezas de la 386 rechazaba la siembra.
+- **Sin cambios** de app, datos, privilegios ni procesos. Avisos al actualizar: ninguno.
+
 ## 22-12-2026 — Arreglos de la prueba final (PENDIENTE 112, 128, 139, 148, 156, 157; sin migración nueva)
 
 - **Auditoría al confirmar (128):** una fila de `audit_logs` añadida y todavía sin volcar cuando se confirmaba la

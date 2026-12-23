@@ -305,7 +305,7 @@ auditoría—, niveles de concurrencia y umbrales). Sale con código 1 si algún
   10 → 9,0 pet/s p95 1.685 ms; 30 → 7,9 pet/s p95 4.957 ms; 60 → 6,3 pet/s p95 19.094 ms y 3 errores 500 por pool
   agotado. Unos 10 pet/s por worker: el cuello es la CPU de Python, no la base. Con los umbrales actuales
   (p95 ≤ 1.500 ms) **no cumple** a partir de 30 a la vez con un worker; la cifra para dimensionar es la de Linux con
-  varios workers (PENDIENTE 127) y la mejora vendrá del 119 (memoria por worker), 120 (coste fijo por petición) y 128
+  varios workers (PENDIENTE 127, medida en la sección 12) y la mejora vendrá del 119 (memoria por worker), 120 (coste fijo por petición) y 128
   (candado de la cadena de auditoría).
 
 ## 10. Coste fijo por petición: índice de rutas y middlewares ASGI puros (PENDIENTE 120, 22-12-2026)
@@ -361,6 +361,78 @@ la comparación de respuestas antes y después. Lo esperado (de las piezas: una 
 `/dashboard/profitability` (0,9 s) no está incluido.
 
 Prueba: `tests/test_resumenes_precalculados_147.py`.
+
+## 12. Capacidad medida en Linux (PENDIENTE 127, 23-12-2026)
+
+**Cómo se midió.** Es reproducible con `scripts/prueba_de_carga.py`: primero `preparar` (datos de 3 empresas: 105.000 filas de
+auditoría, 52.500 imputaciones, 3.500 tareas) y después `contra`. La API se ejecuta en Linux, en un contenedor propio
+creado desde la imagen `contecflow-api:local` con el código actual, y usa la base y el Redis de la prueba. Todo corre
+en la VM de Docker Desktop de un portátil con Windows 11 (12 vCPU y 15,5 GB compartidos por API, PostgreSQL, Redis y
+generador).
+
+La mezcla es la de `carga.json`: 10 rutas GET y un 10 % de comentarios. Todas las peticiones entran con **una sola
+persona de una sola empresa**, que es el peor caso para la cadena de auditoría. Cada nivel dura 40 s.
+
+**Rendimiento.** Pet/s y p95 en ms por número de peticiones a la vez:
+
+| Servidor | 1 | 10 | 30 | 60 |
+|---|---|---|---|---|
+| Windows, uvicorn, 4 workers (\*) | 10,1 · 273 | 33,6 · 829 | 38,3 · 1.627 | 20,0 · 2.774 (20 errores por tiempo) |
+| Linux, gunicorn con preload, 4 workers | 10,8 · 243 | 25,0 · 1.101 | 22,7 · 3.216 | 19,8 · 8.054 (2 % de 503) |
+| Linux, gunicorn con preload, 8 workers | 15,6 · 175 | 27,9 · 1.184 | 25,9 · 4.582 | 28,4 · 7.773 |
+| Ídem, generador dentro de la red de Docker | 13,9 · 239 | 15,7 · 1.753 | 26,8 · 3.252 | 28,0 · 5.982 (12,6 % de 503) |
+
+(\*) Esa pasada se hizo antes de corregir la herramienta. Sin cabecera `Origin`, la defensa CSRF rechazaba los
+comentarios con un 403 en 4 ms, ~10 % de las peticiones, y eso abarataba la mezcla. No es comparable con las demás.
+Ya está corregido: `prueba_de_carga._cabeceras` manda el `Origin` permitido.
+
+**Memoria del proceso de la API** (PSS = la parte de memoria que le toca a cada proceso):
+
+| Servidor | Total del contenedor en reposo | Por worker en reposo |
+|---|---|---|
+| uvicorn `--workers 4` (spawn) | 2,75 GB | PSS 717–720 MB |
+| gunicorn con `preload_app` (fork, PENDIENTE 119) | 1,11 GB | PSS 216–244 MB (RSS 728 MB compartidos) |
+
+Con 8 workers y preload, el contenedor ocupa 1,54 GB en reposo. Tras la carga, la memoria compartida se va
+copiando: el RSS por worker sube a 780–990 MB.
+
+**Arranque.** Importar `app.main` tarda:
+
+- 20 s en Linux con el código dentro de la imagen;
+- 58 s en Windows;
+- 80 s en Linux con el código montado desde OneDrive, por la E/S de Docker Desktop. Para medir, el código va en la
+  imagen.
+
+**Dónde está el límite** (`docker stats`, `top` y `pg_stat_activity` durante la carga):
+
+- **Es la CPU de Python en la API, no la base.** Con 4 workers, la API va al ~420 % de CPU (cada worker con un núcleo
+  lleno) y PostgreSQL al ~1,3 núcleos. Las conexiones de la base pasan el tiempo en `ClientRead`, esperando a la
+  aplicación.
+- **El coste por petición:** las listas de 50 filas (`/imputations`, `/tasks`, `/documents`, `/projects`) cuestan
+  180–275 ms con una sola petición a la vez. Son el siguiente objetivo de optimización.
+- **8 workers no doblan a 4** (28 frente a 25 pet/s). Las conexiones keep-alive del generador, 30 persistentes, se
+  reparten mal entre workers: en `top` unos iban al 100 % y otros a 0 %. Un balanceador delante (nginx con
+  `least_conn` y conexiones al upstream) y muchas personas distintas reparten mejor que esta prueba.
+- **El control de admisión** (PENDIENTE 101) funciona: a 60 a la vez rechaza con 503 ordenado. No hay 500 ni
+  agotamiento del pool.
+
+**Para dimensionar** (estimación a partir de lo medido, no una garantía):
+
+- Un worker con su núcleo da unos **6–7 pet/s** de esta mezcla.
+- Una persona activa hace, de media, una petición cada 10–20 s.
+- Por tanto, cada núcleo dedicado a la API atiende del orden de **60–130 personas activas a la vez**, con
+  p95 < 1,5 s mientras la concurrencia real no pase de ~10 por worker.
+- Configuración: gunicorn con preload (`API_SERVIDOR=gunicorn`), tantos workers como núcleos, y réplicas detrás de un
+  balanceador cuando un nodo no baste.
+- La base tiene margen: ~1,3 núcleos para ~25 pet/s.
+
+**Sin medir aquí:**
+
+- pgbouncer (PENDIENTE 118);
+- varias réplicas detrás de un balanceador;
+- un servidor Linux real, sin VM y con la base en otra máquina.
+
+Se repite con `contra https://<instalación>` en el entorno de destino antes de comprometer cifras con un cliente.
 
 ## Pendiente medido (fuera de la plataforma)
 

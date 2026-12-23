@@ -132,6 +132,16 @@ async def _un_nivel(base: str, cookies: dict, cabeceras: dict, n: int, segundos:
             "por_ruta": {k: {"n": len(v), **percentiles(v)} for k, v in sorted(por_ruta.items())}}
 
 
+def _cabeceras(cookies: dict) -> dict:
+    """Lo que manda el navegador en una escritura: el token CSRF y su `Origin` (23-12-2026: sin `Origin` la defensa
+    CSRF rechazaba cada comentario con 403 y la prueba contaba ~10 % de errores que no eran de la aplicación)."""
+    origen = os.environ.get("CARGA_ORIGEN")
+    if not origen:
+        from app.core.config import settings
+        origen = (settings.ALLOWED_ORIGINS or [""])[0]
+    return {"X-CSRF-Token": cookies.get("csrf_token", ""), "Origin": origen}
+
+
 def _tareas_de(cliente, cfg: dict) -> list[str]:
     r = cliente.get(cfg["escritura"]["ruta_tareas"])
     if r.status_code != 200:
@@ -244,7 +254,7 @@ def medir(cfg: dict, niveles: list[int], segundos: int, workers: int, salida: Pa
                 c.get(r["ruta"])
             tareas = _tareas_de(c, cfg)
             cookies = dict(c.cookies)
-        resultados, incumplidos = ejecutar(base, cookies, {"X-CSRF-Token": cookies.get("csrf_token", "")}, cfg,
+        resultados, incumplidos = ejecutar(base, cookies, _cabeceras(cookies), cfg,
                                            niveles, segundos, True, tareas)
     finally:
         _parar(proc)
@@ -261,7 +271,7 @@ def contra(cfg: dict, base: str, niveles: list[int], segundos: int, escribir: bo
         dv._entrar(c, {"usuario": usuario, "empresa": os.environ.get("CARGA_EMPRESA")}, clave)
         tareas = _tareas_de(c, cfg) if escribir else []
         cookies = dict(c.cookies)
-    resultados, incumplidos = ejecutar(base, cookies, {"X-CSRF-Token": cookies.get("csrf_token", "")}, cfg,
+    resultados, incumplidos = ejecutar(base, cookies, _cabeceras(cookies), cfg,
                                        niveles, segundos, escribir, tareas)
     return _informe(resultados, incumplidos, {"modo": "contra", "escritura": escribir}, salida)
 

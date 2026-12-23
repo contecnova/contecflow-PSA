@@ -286,7 +286,9 @@ def sembrar(args) -> int:
             for t, n in cuenta.items():
                 total[t] = total.get(t, 0) + n
         from app.models.enterprise import AuditLog
-        auditoria.sort(key=lambda f: (f["created_at"], f["id"]))
+        # A igual fecha, por `seq` dentro de cada empresa (antes por id aleatorio): el disparador de cabezas de la 386
+        # niega un `seq` que no sea mayor que la cabeza de su cadena (23-12-2026).
+        auditoria.sort(key=lambda f: (f["created_at"], f["organization_id"], f["seq"]))
         for i in range(0, len(auditoria), LOTE):
             db.execute(AuditLog.__table__.insert(), auditoria[i:i + LOTE])
         db.commit()
