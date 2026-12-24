@@ -791,6 +791,17 @@ cita.
 (`fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`): con una conexión mala la
 construcción de la imagen web cortaba con `ETIMEDOUT` a los ~450 s. En una red buena no cambia nada.
 
+**La construcción se corta al descargar paquetes de Python (24-12-2026, PENDIENTE 164).** Con `Read timed out` o
+`ReadTimeoutError … files.pythonhosted.org`, vuelve a lanzar la misma orden: lo ya descargado está en la caché de pip. Si se
+repite, da más margen en el `.env`: `PIP_ESPERA_S` (segundos sin recibir datos, 120) y `PIP_REINTENTOS` (10). La base no se
+toca hasta que las imágenes están construidas, también en `setup demo`; si la construcción falla, la aplicación anterior
+vuelve a arrancar.
+
+**Falta el `.env` y ya hay datos (24-12-2026, PENDIENTE 164).** `setup` se para en vez de crear uno nuevo: con otras claves,
+lo cifrado en la base no se puede leer. Recupera el `.env` de tu copia o, si los contenedores siguen creados, sus valores
+con `docker inspect contecflow-api`. Guarda siempre una copia del `.env` aparte de la copia de la base. Para seguir con
+claves nuevas a propósito: `CONTECFLOW_ENV_NUEVO=1`.
+
 **Límite de descargas de Docker Hub (09-12-2026, PENDIENTE 48).** En una red compartida, Docker Hub puede responder
 `429 Too Many Requests` a las descargas anónimas (`pgvector/pgvector`, `redis`, `python`…). Antes el setup solo decía «La
 base de datos no arranca» con un log vacío (el contenedor ni se había creado); ahora enseña el error real de compose y la

@@ -66,10 +66,9 @@ def test_cambio_de_glibc_con_version_guardada_reindexa_y_refresca(monkeypatch):
 def test_el_arranque_prepara_la_base_antes_de_levantar_todo():
     import inspect
     fuente = inspect.getsource(d.arrancar)
-    # 01-12-2026: primero se construyen las imágenes y luego `up -d`. 02-12-2026: de una en una
-    # (`for servicio in ("migrate", "web")` + `"build"`); el test seguía buscando `"build", "migrate", "web"`.
-    assert (fuente.index("preparar_base(env)") < fuente.index('for servicio in ("migrate", "web")')
-            < fuente.index('"build"') < fuente.index('"up", "-d")'))
+    # 01-12-2026: primero se construyen las imágenes y luego `up -d`. PENDIENTE 164: la demo rehace la base entre medias.
+    assert (fuente.index("preparar_base(env)") < fuente.index("construir_imagenes(")
+            < fuente.index("rehacer_base_desde_cero(env)") < fuente.index('"up", "-d")'))
 
 
 def test_si_compose_up_falla_ensena_el_error_real_y_la_salida_del_429(monkeypatch, capsys):

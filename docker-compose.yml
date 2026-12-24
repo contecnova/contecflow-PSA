@@ -67,6 +67,8 @@ x-app: &app
       CON_OFIMATICA: ${CON_OFIMATICA:-1}
       CON_OCR: ${CON_OCR:-1}
       CON_EXTRAS_DOCUMENTOS: ${CON_EXTRAS_DOCUMENTOS:-1}
+      PIP_ESPERA_S: ${PIP_ESPERA_S:-120}
+      PIP_REINTENTOS: ${PIP_REINTENTOS:-10}
   env_file: [.env]
   environment: &app-env
     # Estas ganan sobre el .env: dentro de la red de compose los servicios se

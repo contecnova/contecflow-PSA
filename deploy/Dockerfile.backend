@@ -25,7 +25,6 @@ COPY --from=cliente_docker /usr/local/bin/docker /usr/local/bin/docker
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
@@ -58,16 +57,23 @@ RUN set -e; paquetes=""; \
 # PENDIENTE 9 (04-12-2026): desde el lockfile con hashes (todas las dependencias, también las indirectas, fijadas y
 # verificadas; `scripts/bloquear_dependencias.py`). Un paquete distinto del bloqueado no se instala.
 COPY requirements.lock ./
+# PENDIENTE 164: margen para una red lenta (pip se rendía a los 15 s sin datos). La caché de pip es del constructor
+# (`--mount=type=cache`): no queda en la imagen, y un reintento no vuelve a bajar los paquetes ya completos.
+ARG PIP_ESPERA_S=120
+ARG PIP_REINTENTOS=10
+ENV PIP_DEFAULT_TIMEOUT=${PIP_ESPERA_S} \
+    PIP_RETRIES=${PIP_REINTENTOS}
 # CAs del equipo (secreto de build, puede venir vacío): se suman a las de pip, nunca las sustituyen.
 # 10-12-2026 (PENDIENTE 62): `set -e`. Con `pip install ...; rm -f ...` un pip fallido (sin red) acababa con el
 # código del `rm` (0) y salía una imagen SIN dependencias («cannot import name 'command' from 'alembic'»).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    --mount=type=cache,id=contecflow-pip,target=/root/.cache/pip \
     set -e; \
     if [ -s /run/secrets/ca_equipo ]; then \
       cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
       export PIP_CERT=/tmp/ca.pem; \
     fi; \
-    pip install --no-cache-dir --require-hashes -r requirements.lock; rm -f /tmp/ca.pem
+    pip install --require-hashes -r requirements.lock; rm -f /tmp/ca.pem
 # Gestor documental F5: extras de Python OPCIONALES (transcripción local con faster-whisper; docling salió el
 # 01-12-2026: no cabe con los pines, docs/DOCUMENTOS.md §27.5.1). CON_EXTRAS_DOCUMENTOS=1 los instala (pesados: modelos y torch); sin ellos, el binario
 # `whisper`, un servidor de transcripción local o la transcripción queda pendiente con estado visible.
@@ -75,13 +81,14 @@ ARG CON_EXTRAS_DOCUMENTOS=1
 COPY requirements-documentos.lock ./
 # Mismo secreto `ca_equipo` y `PIP_CERT` que el `pip install` de arriba (proxy corporativo, DESPLIEGUE §G).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    --mount=type=cache,id=contecflow-pip,target=/root/.cache/pip \
     set -e; \
     if [ "$CON_EXTRAS_DOCUMENTOS" = "1" ]; then \
       if [ -s /run/secrets/ca_equipo ]; then \
         cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
         export PIP_CERT=/tmp/ca.pem; \
       fi; \
-      pip install --no-cache-dir --require-hashes -r requirements-documentos.lock; rm -f /tmp/ca.pem; \
+      pip install --require-hashes -r requirements-documentos.lock; rm -f /tmp/ca.pem; \
     fi
 # 02-12-2026: las mismas CAs también EN EJECUCIÓN. Detrás de un proxy que inspecciona TLS, la app (httpx,
 # requests) fallaba con CERTIFICATE_VERIFY_FAILED al llamar a la IA y a otros servicios. Paquete = las de
@@ -101,7 +108,7 @@ COPY . .
 
 # Ejecuta como usuario no-root.
 # /app/uploads existe en la imagen y es de appuser: un volumen vacío montado ahí hereda ese dueño (02-12-2026).
-RUN useradd --create-home --uid 10001 appuser && mkdir -p /app/uploads && chown -R appuser:appuser /app
+RUN useradd --create-home --uid 10001 appuser && mkdir -p /app/uploads /app/backups && chown -R appuser:appuser /app
 # Almacén analítico por empresa (docker-compose: volumen contecflow_analitica_data; docs/DESPLIEGUE.md §E).
 RUN mkdir -p /var/contecflow/analitica && chown -R appuser:appuser /var/contecflow
 USER appuser

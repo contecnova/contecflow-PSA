@@ -52,11 +52,13 @@ import base64
 import json
 import os
 import platform
+import re
 import secrets
 import shutil
 import subprocess
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -64,6 +66,9 @@ ENV = RAIZ / ".env"
 PERFILES = ["--profile", "app", "--profile", "observability"]
 TODOS_LOS_PERFILES = PERFILES + ["--profile", "s3", "--profile", "host-metrics"]
 VOLUMENES_PERSISTENTES = ("contecflow_postgres_data", "contecflow_s3_data", "contecflow_uploads_data")
+#: Los que escriben en la base (se paran para copiar, rehacer o sembrar) y todos los de la aplicación.
+SERVICIOS_QUE_ESCRIBEN = ("api", "worker", "worker-pesadas", "beat")
+SERVICIOS_DE_LA_APP = (*SERVICIOS_QUE_ESCRIBEN, "web")
 _MARCADORES = ("CHANGE_ME", "REPLACE_ME", "TODO", "PLACEHOLDER", "YOUR_")
 
 
@@ -99,6 +104,57 @@ def compose(*args, capturar=False, comprobar=False):
     if comprobar and r.returncode != 0:
         raise SystemExit(r.returncode)
     return r
+
+
+#: PENDIENTE 164: por qué falla una construcción (en este orden) y qué decir.
+FALLOS_DE_CONSTRUCCION = (
+    ("certificados", re.compile(r"SELF_SIGNED_CERT|CERTIFICATE_VERIFY_FAILED|unable to get local issuer", re.I)),
+    ("red", re.compile(r"Read timed out|ReadTimeoutError|Connection ?reset|ConnectionResetError|IncompleteRead|ETIMEDOUT"
+                       r"|ECONNRESET|TLS handshake timeout|i/o timeout|Temporary failure in name resolution", re.I)),
+)
+MENSAJES_DE_CONSTRUCCION = {
+    "certificados": "La red usa un proxy con su propia CA y este equipo no la tiene instalada. docs/DESPLIEGUE.md §G, "
+                    "Docker detrás de un proxy.",
+    "red": "La descarga de paquetes se cortó (red lenta o inestable). Vuelve a lanzar el setup: los paquetes de Python ya "
+           "descargados quedan en caché. Más margen: PIP_ESPERA_S y PIP_REINTENTOS en el .env (docs/DESPLIEGUE.md §G).",
+    "otro": "Revisa el mensaje de arriba.",
+}
+
+
+def causa_del_fallo(salida: str) -> str:
+    """`certificados`, `red` u `otro`, según la salida de la construcción."""
+    return next((causa for causa, patron in FALLOS_DE_CONSTRUCCION if patron.search(salida or "")), "otro")
+
+
+def _construir(*args) -> tuple:
+    """`compose build` enseñando la salida según sale: (código, últimas líneas)."""
+    cola: deque = deque(maxlen=400)
+    with subprocess.Popen(_compose_base() + [*PERFILES, "build", *args], cwd=RAIZ, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace") as p:
+        for linea in p.stdout:
+            print(linea, end="", flush=True)
+            cola.append(linea)
+    return p.returncode, "".join(cola)
+
+
+def construir_imagenes(actualizar_bases: bool = False) -> str:
+    """Construye las dos imágenes de una en una. Devuelve "" si salen bien o la causa del fallo."""
+    for servicio in ("migrate", "web"):
+        codigo, salida = _construir(*(["--pull"] if actualizar_bases else []), servicio)
+        if codigo != 0:
+            # Un corte puntual del constructor (BuildKit «rpc error ... EOF») no debe tumbar el arranque:
+            # un reintento, ya con la caché de lo construido (02-12-2026).
+            aviso(f"La construcción de {servicio} ha fallado; se reintenta una vez...")
+            codigo, salida = _construir(servicio)
+        if codigo != 0:
+            return causa_del_fallo(salida)
+    return ""
+
+
+def _servicios_en_marcha() -> list:
+    r = compose(*PERFILES, "ps", "--status", "running", "--services", capturar=True)
+    vivos = (r.stdout or "").split() if r.returncode == 0 else []
+    return [s for s in SERVICIOS_DE_LA_APP if s in vivos]
 
 
 def _ultimas_lineas(texto: str, n: int = 8) -> str:
@@ -301,10 +357,32 @@ def _puerto(valor: str, defecto: str) -> tuple:
     return host, puerto
 
 
+def _volumen_con_datos(nombre: str) -> bool:
+    if not _volumen_existe(nombre):
+        return False
+    r = subprocess.run(["docker", "run", "--rm", "-v", f"{nombre}:/datos:ro", "alpine", "ls", "-A", "/datos"],
+                       capture_output=True, text=True)
+    return r.returncode != 0 or bool((r.stdout or "").strip())   # si no se puede mirar, se supone que hay datos
+
+
+def _exigir_env_si_hay_datos() -> None:
+    """PENDIENTE 164: sin .env pero con una base de antes, un .env nuevo trae otras claves: la base rechaza la
+    contraseña y lo cifrado no se puede leer. Se para y se explica, salvo que se pida a propósito."""
+    if os.environ.get("CONTECFLOW_ENV_NUEVO") == "1" or not _volumen_con_datos("contecflow_postgres_data"):
+        return
+    fallo("No hay .env, pero ya existe una base de datos de Contecflow (volumen contecflow_postgres_data). Un .env nuevo "
+          "llevaría otras claves y lo cifrado con las antiguas no se podría leer.")
+    fallo("Recupera el .env de esa instalación (tu copia o, si siguen creados, los contenedores: "
+          "`docker inspect contecflow-api`) y repite.")
+    fallo("Si no te importa perder lo cifrado, repite con la variable de entorno CONTECFLOW_ENV_NUEVO=1.")
+    raise SystemExit(1)
+
+
 def asegurar_env() -> Env:
     nuevo = not ENV.exists()
     env = Env(ENV)
     if nuevo:
+        _exigir_env_si_hay_datos()
         info("No hay .env: se crea uno mínimo con secretos aleatorios.")
         env.poner("ENVIRONMENT", "development")
     # 23-12-2026 (PENDIENTE 160): también con un .env que ya existe pero no los trae (preparado a mano o por un
@@ -458,8 +536,9 @@ def _sembrar(modo: str) -> None:
     # 15-12-2026: con el worker y el beat en marcha, sus tareas (p. ej. los plazos OLA de los tickets) escribían en
     # la base a la vez que la siembra y se bloqueaban mutuamente con la cadena de auditoría (deadlock en
     # historia.p65_ml). Se paran mientras se siembra y se arrancan SIEMPRE al terminar, también si falla.
-    info("Parando worker y beat mientras se siembra...")
-    compose(*PERFILES, "stop", "worker", "beat", capturar=True)
+    trabajadores = [s for s in SERVICIOS_QUE_ESCRIBEN if s != "api"]
+    info("Parando los workers y beat mientras se siembra...")
+    compose(*PERFILES, "stop", *trabajadores, capturar=True)
     try:
         if modo == "demo":
             info("Cargando datos demo en la base del contenedor...")
@@ -468,7 +547,7 @@ def _sembrar(modo: str) -> None:
             info("Dejando la base con solo el administrador...")
             r = compose("exec", "-T", "api", "python", "scripts/reset_to_admin_only.py")
     finally:
-        compose(*PERFILES, "start", "worker", "beat", capturar=True)
+        compose(*PERFILES, "start", *trabajadores, capturar=True)
     if r.returncode != 0:
         fallo(f"El sembrado ({modo}) ha fallado: revisa el mensaje de arriba.")
         raise SystemExit(1)
@@ -600,6 +679,31 @@ def preparar_base(env: "Env") -> None:
         ok("pg_stat_statements activo (consultas lentas y paneles de rendimiento)")
     else:
         aviso("pg_stat_statements no se pudo activar (sin consultas lentas en Grafana): " + e.stderr.strip()[:200])
+
+
+def _entra_en_la_base() -> bool:
+    """¿Vale por la red la contraseña del .env? (dentro del contenedor, en local, entra cualquiera)."""
+    return subprocess.run(
+        ["docker", "exec", "contecflow-postgres", "sh", "-c",
+         'PGPASSWORD="$POSTGRES_PASSWORD" psql -h "$(hostname -i | cut -d" " -f1)" -U "$POSTGRES_USER" -d postgres '
+         '-tAc "select 1"'], capture_output=True, text=True).returncode == 0
+
+
+def alinear_contrasena_de_la_base(env: "Env") -> None:
+    """PENDIENTE 164: el volumen conserva la contraseña con la que se creó y el compose no la cambia. Con otra en el
+    .env, `migrate` fallaba («password authentication failed»), en modo demo con la base ya vaciada. Manda la del .env."""
+    if _entra_en_la_base():
+        return
+    usuario, clave = env.leer("POSTGRES_USER"), env.leer("POSTGRES_PASSWORD")
+    aviso("La base no acepta la contraseña del .env (se creó con otra): se le pone la del .env...")
+    sql = 'ALTER ROLE "{}" PASSWORD \'{}\';'.format(usuario.replace('"', '""'), clave.replace("'", "''"))
+    # Por la entrada estándar: en los argumentos, la contraseña se vería en la lista de procesos.
+    subprocess.run(["docker", "exec", "-i", "contecflow-postgres", "psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", usuario,
+                    "-d", "postgres"], input=sql, capture_output=True, text=True)
+    if not _entra_en_la_base():
+        fallo("No se ha podido alinear la contraseña de PostgreSQL con la del .env. No se ha borrado nada.")
+        raise SystemExit(1)
+    ok("Contraseña de la base alineada con el .env")
 
 
 CERTIFICADOS_DEL_EQUIPO = RAIZ / "deploy" / "ca" / "equipo.pem"
@@ -856,7 +960,7 @@ def rehacer_base_desde_cero(env: "Env") -> None:
             raise SystemExit(1)
         ok(f"Copia guardada: {ruta}")
     if _estado_contenedor("contecflow-api")[0] != "ausente":
-        compose(*PERFILES, "stop", "api", "worker", "beat", "web", capturar=True)
+        compose(*PERFILES, "stop", *SERVICIOS_DE_LA_APP, capturar=True)
     info("Modo demo: base de datos nueva desde cero...")
     for sql in (f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{base}' AND pid <> pg_backend_pid()",
                 f'DROP DATABASE IF EXISTS "{base}"',
@@ -880,7 +984,7 @@ def actualizar() -> None:
         # 13-12-2026: se para lo que escribe antes de copiar; si no, lo guardado entre la copia y la migración
         # no estaría en la copia. `arrancar` lo vuelve a levantar.
         if _estado_contenedor("contecflow-api")[0] != "ausente":
-            compose(*PERFILES, "stop", "api", "worker", "beat", capturar=True)
+            compose(*PERFILES, "stop", *SERVICIOS_QUE_ESCRIBEN, capturar=True)
         info("Copia de seguridad antes de actualizar...")
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import copia_docker
@@ -888,7 +992,7 @@ def actualizar() -> None:
             copia_docker.hacer_copia("-antes-de-actualizar")
         except copia_docker.ErrorDeCopia as e:
             fallo(f"No se ha podido hacer la copia previa ({e}); no se actualiza sin copia.")
-            compose(*PERFILES, "start", "api", "worker", "beat", capturar=True)
+            compose(*PERFILES, "start", *SERVICIOS_QUE_ESCRIBEN, capturar=True)
             raise SystemExit(1)
     info("Descargando las versiones nuevas de las imágenes de terceros...")
     if compose(*PERFILES, "pull", "--ignore-buildable", "--quiet", capturar=True).returncode != 0:
@@ -916,8 +1020,7 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
     asegurar_volumenes_persistentes()
     asegurar_carpeta_de_actualizaciones()
     preparar_base(env)
-    if modo == "demo":
-        rehacer_base_desde_cero(env)
+    alinear_contrasena_de_la_base(env)
 
     n = exportar_certificados_del_equipo()
     info(f"Certificados de confianza del equipo para construir las imágenes: {n}")
@@ -927,24 +1030,21 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
     # 02-12-2026: con el stack en marcha, api (~3 GB) y worker (~1,6 GB) dejaban sin memoria al constructor
     # (Docker Desktop con 7,6 GB) y BuildKit moría con «rpc error ... EOF». Se paran antes (el `up` de abajo
     # los recrea igualmente) y las dos imágenes se construyen de una en una, no a la vez.
-    if _estado_contenedor("contecflow-api")[0] != "ausente":
-        info("Parando api, worker, beat y web para construir con memoria suficiente (se recrean ahora)...")
-        compose(*PERFILES, "stop", "api", "worker", "beat", "web", capturar=True)
-    r = None
-    for servicio in ("migrate", "web"):
-        r = compose(*PERFILES, "build", *(["--pull"] if reconstruir else []), servicio)
-        if r.returncode != 0:
-            # Un corte puntual del constructor (BuildKit «rpc error ... EOF») no debe tumbar el arranque:
-            # un reintento, ya con la caché de lo construido (02-12-2026).
-            aviso(f"La construcción de {servicio} ha fallado; se reintenta una vez...")
-            r = compose(*PERFILES, "build", servicio)
-        if r.returncode != 0:
-            break
-    if r.returncode != 0:
-        fallo("No se han podido construir las imágenes; revisa el mensaje de arriba.")
-        fallo("Si dice SELF_SIGNED_CERT_IN_CHAIN o CERTIFICATE_VERIFY_FAILED: la red usa un proxy con su "
-              "propia CA y este equipo no la tiene instalada. docs/DESPLIEGUE.md §Docker detrás de un proxy.")
+    en_marcha = _servicios_en_marcha()
+    if en_marcha:
+        info("Parando api, workers, beat y web para construir con memoria suficiente (se recrean ahora)...")
+        compose(*PERFILES, "stop", *en_marcha, capturar=True)
+    causa = construir_imagenes(actualizar_bases=reconstruir)
+    if causa:
+        fallo("No se han podido construir las imágenes. " + MENSAJES_DE_CONSTRUCCION[causa])
+        if en_marcha:
+            compose(*PERFILES, "start", *en_marcha, capturar=True)
+            info("La base no se ha tocado y la aplicación anterior vuelve a estar en marcha.")
         raise SystemExit(1)
+    # PENDIENTE 164: la base se rehace con las imágenes ya construidas. Antes se vaciaba primero, y un corte de red al
+    # construir dejaba la instalación con la base vacía y sin migrar.
+    if modo == "demo":
+        rehacer_base_desde_cero(env)
 
     info("Levantando todo (infraestructura + app + observabilidad)...")
     r = compose(*PERFILES, "up", "-d")

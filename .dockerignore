@@ -24,6 +24,14 @@
 *.p12
 *.pfx
 secrets/
+# PENDIENTE 164: sin `**/` un patrón solo vale en la raíz; estos, en cualquier carpeta.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
 
 # ── Historial y metadatos de git ──────────────────────────────────────────────
 .git
@@ -41,6 +49,15 @@ secrets/
 uploads/
 pdf_storage/
 backup_pre_fix_*.db
+# PENDIENTE 164 (RGPD): las copias de seguridad (volcado de la base y ficheros de clientes) entraban en la imagen.
+backups/
+**/*.dump
+**/*.sql
+**/*.sql.gz
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+versiones/**/*.tar.gz
 
 # ── Entornos virtuales y dependencias locales ─────────────────────────────────
 .venv/
