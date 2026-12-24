@@ -12,6 +12,10 @@ import { useAppT } from '../../i18n/AppLangContext'
 import type { useListaDeProyectos } from '../../hooks/useListas'
 import { desdeCasilla, onKeyboardActivate, type Task, useNombreDeEstado } from './compartido'
 
+/** Alto de fila: dos líneas de título, el código y sus márgenes (PENDIENTE 166; con 52 px se montaban unas sobre otras). */
+const ALTO_DE_FILA = 80
+const ALTO_DE_LISTA = 600
+
 type PropsOrden = Parameters<typeof SortableTH>[0]
 
 interface ListaDeTareasProps {
@@ -89,8 +93,8 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
         </div>
         <VirtualList
           items={ordenadas}
-          rowHeight={52}
-          height={Math.min(tareas.length * 52, 600)}
+          rowHeight={ALTO_DE_FILA}
+          height={Math.min(tareas.length * ALTO_DE_FILA, ALTO_DE_LISTA)}
           onFinal={onFinal}
           renderRow={(t: Task) => (
             <div
@@ -102,7 +106,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
             >
               <Checkbox aria-label={t.title} checked={seleccion.has(t.id)} onChange={() => onAlternar(t.id)} className="tsk-check" />
               <div>
-                <div className="u-base-600">{t.title}</div>
+                <div className="u-base-600 ui-dos-lineas" title={t.title}>{t.title}</div>
                 <div className="u-text2-mono-xs">{t.code}</div>
               </div>
               <span className="u-text2-sm">

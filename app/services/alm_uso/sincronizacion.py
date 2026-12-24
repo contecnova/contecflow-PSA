@@ -54,11 +54,11 @@ def ejecutar(db: Session, sincronizacion_id: str, http=None) -> dict:
     org = exigir_org(s.organization_id)
     c = db.query(ALMUsoConexion).filter(ALMUsoConexion.id == s.conexion_id,
                                         ALMUsoConexion.organization_id == org).one()
-    p = proveedor(c.proveedor)
     errores: list = []
     avisos: list = []
     contador: dict = {}
     try:
+        p = _proveedor_de(c)
         ctx = contexto_de_lectura(db, org, p, c, http=http)
         faltan = [k for k in p.obligatorias if not (ctx.credenciales.get(k) or "").strip()] if p.credencial else []
         if faltan:
@@ -98,6 +98,15 @@ def ejecutar(db: Session, sincronizacion_id: str, http=None) -> dict:
         registrar_picos(db, org)
     db.commit()
     return cx.sincronizacion_dict(s)
+
+
+def _proveedor_de(c: ALMUsoConexion):
+    """PENDIENTE 165: una conexión con una fuente que ya no existe se cierra con su error; antes la excepción dejaba la
+    lectura «en curso» y cortaba las demás conexiones de la empresa."""
+    try:
+        return proveedor(c.proveedor)
+    except ErrorDeDominio as e:
+        raise ErrorDeConector("UNKNOWN_PROVIDER", texto("alm_uso.error.fuente_desconocida", fuente=c.proveedor)) from e
 
 
 class _FaltanCredenciales(ErrorDeConector):

@@ -593,3 +593,11 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
 }
+
+/* PENDIENTE 166: filas de `VirtualList` (alto fijo). La fila llena su hueco y nunca pinta encima de la siguiente. */
+.ui-fila-virtual { overflow: hidden; }
+.ui-fila-virtual > * { height: 100%; box-sizing: border-box; }
+.ui-dos-lineas {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}

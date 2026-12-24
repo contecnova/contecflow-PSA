@@ -6,6 +6,9 @@ import { FixedSizeList, type ListOnItemsRenderedProps } from 'react-window'
  *
  * PENDIENTE 154 (22-12-2026): con `onFinal`, avisa cuando la persona llega a las últimas `umbralFinal` filas, para
  * pedir la página siguiente al servidor (`useListaPaginada`): la lista no carga ni pinta lo que no se ve.
+ *
+ * PENDIENTE 166 (24-12-2026): todas las filas miden `rowHeight`. La fila ocupa ese alto y no se sale: los textos largos
+ * los acorta quien pinta la fila (`ui-dos-lineas`), con el texto completo en `title`.
  */
 export interface VirtualListProps<T> {
   items?: T[]
@@ -34,7 +37,7 @@ export default function VirtualList<T>({
   umbralFinal,
 }: VirtualListProps<T>) {
   const Row = ({ index, style }: RowProps) => (
-    <div style={style}>
+    <div style={style} className="ui-fila-virtual">
       {renderRow(items[index], index)}
     </div>
   )

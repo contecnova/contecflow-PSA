@@ -1426,5 +1426,9 @@ _eventos_del_indice.registrar()
 from app.db import flujos_en_bpm as _flujos_en_bpm  # noqa: E402
 # PENDIENTE 139: el oyente de los contadores en vivo se registra al cargarse (se importa por su efecto).
 from app.services import contadores_en_vivo as _contadores_en_vivo  # noqa: E402,F401
+# PENDIENTE 165: `contadores_en_vivo` usa estos dos módulos dentro de un `after_flush`, y al cargarse registran otro
+# `after_flush`: el primer guardado de cada proceso fallaba con «deque mutated during iteration».
+from app.services import approval_engine as _approval_engine  # noqa: E402,F401
+from app.services import notifications as _notifications  # noqa: E402,F401
 
 _flujos_en_bpm.precargar(__name__)

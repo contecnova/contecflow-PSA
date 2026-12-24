@@ -194,6 +194,8 @@ Una lista que puede pasar de unos cientos de filas NO se pide entera ni se orden
   columna que el servidor no ordena (calculada por página) lleva `CabeceraSinOrden`, no un orden falso de lo cargado.
 - **Tabla**: `VirtualList` (react-window) con `onFinal={lista.cargarMas}`: solo pinta lo visible y pide la página
   siguiente al acercarse al final.
+  El alto de fila es fijo: `rowHeight` tiene que dar para el contenido, y los textos largos llevan `ui-dos-lineas` y
+  `title` (PENDIENTE 166).
 - **Tarjetas, Gantt o pie de la tabla**: `<CargarMas cargadas total hayMas cargando onCargar />` dice «Se muestran N de
   M» y trae la siguiente sola al llegar al pie (o con su botón «Cargar más»).
 - **Cifras de cabecera**: de un endpoint de resumen agregado en SQL (`/projects/summary`, `/tasks/summary`), nunca de

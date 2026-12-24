@@ -33,7 +33,7 @@ import { GanttWithDeps } from './proyectos/GanttConDependencias'
 import './ProjectsPage.css'
 
 /** Alto de una fila de la lista (nombre y código en dos líneas) y alto máximo de la lista virtualizada. */
-const ALTO_DE_FILA = 58
+const ALTO_DE_FILA = 80   // dos líneas de nombre, el código y sus márgenes (PENDIENTE 166)
 const ALTO_DE_LISTA = 600
 
 // Troceada el 23-11-2026 (sin cambio de comportamiento): tipos y constantes en
@@ -230,7 +230,7 @@ export default function ProjectsPage() {
             >
               {visCols.includes('name') && (
                 <Pulsable className="prj-boton-enlace" onClick={() => setSelected(p)}>
-                  <div className="u-base-600">{p.name}</div>
+                  <div className="u-base-600 ui-dos-lineas" title={p.name}>{p.name}</div>
                   <div className="u-text2-mono-xs">{p.code}</div>
                 </Pulsable>
               )}

@@ -669,7 +669,10 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
 
 export default function Layout({ children }: { children?: React.ReactNode }) {
   const appName = useAppName()
-  const logotipo = useLogotipo()   // PENDIENTE 96: el subido en Ajustes › Marca (misma consulta que el nombre)
+  const logotipoSubido = useLogotipo()   // PENDIENTE 96: el subido en Ajustes › Marca (misma consulta que el nombre)
+  // PENDIENTE 166: si el fichero no está en el almacén, el icono del producto en vez de una imagen rota.
+  const [logotipoRoto, setLogotipoRoto] = useState<string | null>(null)
+  const logotipo = logotipoSubido === logotipoRoto ? undefined : logotipoSubido
   const { user, logout, puede, canOpen = () => true } = useAuth()
   const navigate = useNavigate()
   const { prefs, save } = useUserPreferences()
@@ -900,7 +903,8 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         <div className={`layo-cabecera-menu ${collapsed ? 'layout-cabecera-estrecha' : 'layout-cabecera-ancha'}`}>
           {logotipo ? (
             <div className="layo-logotipo layout-logotipo-propio">
-              <img src={logotipo} alt={appName} className="layout-logotipo-img" decoding="async" />
+              <img src={logotipo} alt={appName} className="layout-logotipo-img" decoding="async"
+                onError={() => setLogotipoRoto(logotipo)} />
             </div>
           ) : (
           <div className="layo-logotipo">

@@ -4,6 +4,44 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMPLANTACION.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 24-12-2026 — Listas de tareas y proyectos legibles y logotipo roto (PENDIENTE 166; sin migración)
+
+- **Tareas y proyectos, vista «Lista».** Los títulos largos se montaban sobre la fila siguiente. Ahora ocupan dos líneas
+  como máximo y se leen enteros al pasar el ratón.
+- **Logotipo.** Si el fichero del logotipo no está en el almacén, la cabecera enseña el icono del producto y no una
+  imagen rota. La demo ya no crea logotipos inventados.
+
+## 24-12-2026 — Instalar con Docker en una red lenta y sin perder datos (PENDIENTE 164; sin migración)
+
+- **Copias de seguridad fuera de la imagen.** La carpeta `backups/` del equipo entraba en la imagen de la API, con las
+  copias de la base. Ya no entra, y tampoco ningún `.env`, clave privada ni volcado de base.
+- **Red lenta.** Las descargas de Python esperan más y reintentan (`PIP_ESPERA_S`, 120 s; `PIP_REINTENTOS`, 10), y lo ya
+  descargado queda en caché para el siguiente intento.
+- **La demo ya no deja la base vacía si falla la construcción.** Primero se construyen las imágenes y después se rehace
+  la base. Si la construcción falla, vuelve a arrancar lo que estaba en marcha.
+- **Mensaje según la causa.** Un corte de red ya no se explica como un problema de certificados.
+- **Contraseña de PostgreSQL.** Si la base se creó con otra, se le pone la del `.env` antes de migrar.
+- **Sin `.env` pero con datos.** `setup` ya no crea un `.env` nuevo encima de una base existente, porque lo cifrado
+  dejaría de poder leerse. Se para y explica cómo recuperarlo.
+
+**Avisos al actualizar:**
+
+- Reconstruye las imágenes (`setup start`). Después borra las antiguas y la caché de construcción, que pueden contener
+  copias de la base: `docker image prune` y `docker builder prune` (afectan a todo el Docker del equipo, no solo a contecflow).
+- Si alguna de esas imágenes se subió a un registro o se pasó a alguien, trata esos datos como expuestos.
+- Para empezar con un `.env` nuevo sobre una base existente, a propósito: `CONTECFLOW_ENV_NUEVO=1`.
+
+## 24-12-2026 — Errores del worker al instalar la demo (PENDIENTE 165; sin migración)
+
+- **Webhooks y mensajes de canal.** En PostgreSQL, el contador de cuota no se podía guardar porque su clave no cabía en
+  la columna, y el webhook no se enviaba. Ahora la clave siempre cabe. Los contadores que ya funcionaban no cambian.
+- **Vigilancia de SLA.** `sla_breach_scan` podía fallar en la primera pasada tras arrancar el worker
+  (`deque mutated during iteration`). Corregido.
+- **Predicción de sobrecostes.** Con muy pocos casos de una de las dos clases no se puede medir la precisión del modelo:
+  ahora queda vacía, no `NaN`.
+- **Uso de software.** Una conexión con una fuente desconocida queda en error (`UNKNOWN_PROVIDER`) y no impide leer las
+  demás. La demo ya no crea fuentes inventadas.
+
 ## 23-12-2026 — Actualizaciones de punta a punta y tres flecos (PENDIENTE 158, 159, 160 y 161; sin migración)
 
 - **Actualizaciones desde Configuración (160).** No se podía actualizar ninguna instalación real:

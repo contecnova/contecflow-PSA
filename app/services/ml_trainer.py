@@ -17,6 +17,7 @@ import hashlib
 import hmac as _hmac
 import json
 import logging
+import math
 import uuid
 from typing import Optional
 
@@ -126,6 +127,11 @@ def precargar_en_segundo_plano() -> None:
 
 # ── Training ───────────────────────────────────────────────────────────────────
 
+def _precision_valida(valor) -> Optional[float]:
+    """La precisión, o None si no se pudo medir (también los NaN guardados antes del PENDIENTE 165)."""
+    return float(valor) if valor is not None and math.isfinite(valor) else None
+
+
 def train_model(db: Session, organization_id: str) -> dict:
     """
     Train a new overrun prediction model for the given organization.
@@ -177,14 +183,15 @@ def train_model(db: Session, organization_id: str) -> dict:
         )),
     ])
 
-    # ROC-AUC via stratified k-fold (k=min(3,n//2))
-    cv = min(3, max(2, n // 2))
-    try:
-        scores = cross_val_score(clf, X_arr, y_arr, cv=cv, scoring="roc_auc")
-        accuracy = float(scores.mean())
-    except Exception:
-        logger.warning("Fallo calculando ROC-AUC en cross-validation ML; accuracy=None", exc_info=True)
-        accuracy = None
+    # ROC-AUC con validación cruzada estratificada: cada partición necesita casos de las dos clases. PENDIENTE 165: con
+    # un solo caso de una de ellas no se puede medir (salía NaN y se guardaba como precisión): queda sin precisión.
+    cv = min(3, min(y.count(clase) for clase in set(y)))
+    accuracy = None
+    if cv >= 2:
+        try:
+            accuracy = _precision_valida(cross_val_score(clf, X_arr, y_arr, cv=cv, scoring="roc_auc").mean())
+        except Exception:
+            logger.warning("Fallo calculando ROC-AUC en cross-validation ML; accuracy=None", exc_info=True)
 
     clf.fit(X_arr, y_arr)
     model_bytes = _serialize_model(clf)
@@ -222,7 +229,7 @@ def train_model(db: Session, organization_id: str) -> dict:
         "model_id": ml_model.id,
         "version": new_version,
         "samples": n,
-        "accuracy_roc_auc": round(accuracy, 4) if accuracy else None,
+        "accuracy_roc_auc": round(accuracy, 4) if accuracy is not None else None,
     }
 
 
@@ -364,7 +371,7 @@ def _prediccion_de_proyecto(db: Session, project, data: dict, carga: float, mode
                 "score ML según señales heurísticas de coste vs. plazo)."
             ),
             "model_version": ml_record.version,
-            "model_accuracy": ml_record.accuracy,
+            "model_accuracy": _precision_valida(ml_record.accuracy),
         }
         used_heuristic = False
         ml_model_id = ml_record.id
@@ -526,7 +533,7 @@ def list_models(db: Session, organization_id: str) -> list:
             "id":           m.id,
             "version":      m.version,
             "samples_used": m.samples_used,
-            "accuracy":     m.accuracy,
+            "accuracy":     _precision_valida(m.accuracy),
             "is_active":    m.is_active,
             "trained_at":   str(m.trained_at)[:19] if m.trained_at else None,
             "features":     json.loads(m.feature_names) if m.feature_names else FEATURE_COLUMNS,

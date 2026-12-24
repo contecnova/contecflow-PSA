@@ -204,9 +204,10 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
   color: var(--text-2);
 }
 .tsk-list-row {
-  padding: var(--space-4) var(--space-5); border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 19%, transparent);
+  padding: var(--space-2) var(--space-5); border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 19%, transparent);
   cursor: pointer; transition: background 0.1s; background: transparent;
 }
+.tsk-list-row:focus-visible { outline-offset: -2px; }
 .tsk-list-row:hover { background: var(--surface-3); }
 .tsk-list-row--selected, .tsk-list-row--selected:hover { background: var(--accent-muted); }
 .tsk-mono-sm { font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--text-2); }

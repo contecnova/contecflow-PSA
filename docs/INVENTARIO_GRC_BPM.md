@@ -2095,6 +2095,20 @@ docs/RENDIMIENTO.md). Lo que toca a GRC:
   rentabilidad» (es/en/zh). **Vigilantes:** `tests/test_reloj_fijo_155.py` (cuota) y
   `frontend/src/__tests__/CalculadoEn.test.tsx`.
 
+## 7.73 Copias fuera de la imagen y errores del worker (PENDIENTE 164 y 165, 24-12-2026; sin migración)
+
+- **RGPD (art. 32) y confidencialidad.** La imagen de la API contenía las copias de la base que hubiera en `backups/`
+  (comprobado en una instalación de demostración: 112 MB, con `base.dump`). `.dockerignore` excluye copias, `.env`, claves
+  privadas y volcados. Las imágenes anteriores se borran a mano en cada equipo (CHANGELOG, «Avisos al actualizar»). Si
+  alguna con datos reales salió del equipo, se valora como posible brecha. Control: `tests/test_construccion_docker_164.py`.
+- **Disponibilidad e integridad.** `setup demo` no vacía la base hasta tener las imágenes construidas, y `setup` no crea
+  claves nuevas sobre una base con datos cifrados.
+- **Vigilancia de SLA (`sla_monitoring`).** `sla_breach_scan` ya no falla en su primera pasada tras arrancar el worker.
+- **Webhooks (`integration_connection`).** Ya no se pierden envíos porque la clave de la cuota no cupiera en la columna.
+  Control: `tests/test_errores_de_arranque_165.py`.
+- **Listas y logotipo (PENDIENTE 166).** Solo presentación: sin cambios en permisos, datos ni auditoría.
+- **BPM.** Sin procesos nuevos ni cambios en los existentes.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

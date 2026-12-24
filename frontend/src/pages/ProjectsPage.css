@@ -442,7 +442,7 @@
 .prj-rejilla-fila-proyecto {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-2) var(--space-5);
   border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 19%, transparent);
   align-items: center;
   transition: background 0.15s;

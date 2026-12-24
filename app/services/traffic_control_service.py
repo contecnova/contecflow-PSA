@@ -7,6 +7,7 @@ per-tenant/per-scope rate limits without schema migrations.
 from __future__ import annotations
 import logging
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Optional
@@ -22,8 +23,16 @@ def _bucket_now(window_seconds: int) -> int:
 
 
 def _key(scope: str, tenant_id: Optional[str], subject: str) -> str:
+    """Clave del contador. Con dos UUID no cabe en `app_settings.key` (PENDIENTE 165: PostgreSQL la rechazaba y el
+    webhook no se encolaba): si se pasa del ancho de la columna, empresa y sujeto van en una huella estable."""
     tenant = tenant_id or "global"
-    return f"traffic.ctrl.{scope}.{tenant}.{subject}"
+    clave = f"traffic.ctrl.{scope}.{tenant}.{subject}"
+    largo = AppSetting.key.type.length
+    if len(clave) <= largo:
+        return clave
+    huella = hashlib.sha256(clave.encode("utf-8")).hexdigest()
+    prefijo = f"traffic.ctrl.{scope}"[:largo - len(huella) - 1]
+    return f"{prefijo}.{huella}"
 
 
 def consume_quota(

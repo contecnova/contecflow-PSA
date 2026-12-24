@@ -105,7 +105,7 @@ APAGADAS = frozenset({
     "retention_policies", "scheduled_reports", "sd_autonomous_playbooks", "sd_change_blackouts", "sd_jira_configs",
     "sd_routing_rules", "sd_escalation_rules", "sd_sla_policies", "slack_configs", "sso_configs", "sw_config",
     "sem_config", "tenant_policy_packs", "webhooks", "webhooks_entrantes", "legal_holds", "collaboration_legal_holds",
-    "portal_conversation_policies",
+    "portal_conversation_policies", "alm_uso_conexiones",
 })
 BANDERAS_DE_ENCENDIDO = re.compile(r"^(is_)?(active|activa|activo|enabled|default)$|_enabled$|^auto_|^notify_"
                                    r"|^requires_|^sync_|^usar_para")
@@ -170,9 +170,31 @@ def _ajuste_votos_de_comite(gen, fila: dict) -> None:
         fila.update(comite="itil")
 
 
+def _ajuste_fuente_de_uso(campo: str):
+    """PENDIENTE 165: la fuente de uso de software es una del registro (antes, el nombre de una empresa inventada, y la
+    sincronización del worker fallaba). Una lectura lleva la fuente de su conexión y está terminada."""
+    def ajuste(gen, fila: dict) -> None:
+        # import tardío: los conectores solo hacen falta al sembrar estas tablas
+        from app.services.alm_uso.proveedores import proveedores
+        fila[campo] = gen.ctx.elegir([p.clave for p in proveedores()])
+        if fila.get("conexion_id") and campo == "proveedor":
+            conexiones = Base.metadata.tables["alm_uso_conexiones"]
+            fila[campo] = gen.db.execute(select(conexiones.c.proveedor).where(
+                conexiones.c.id == fila["conexion_id"])).scalar() or fila[campo]
+            fila["estado"] = "ok"
+    return ajuste
+
+
 #: Ajustes por tabla tras generar la fila (restricciones CHECK entre columnas que no se deducen).
 AJUSTES: dict = {
     "votos_de_comite": _ajuste_votos_de_comite,
+    # PENDIENTE 166: sin imágenes inventadas; la aplicación y el portal enseñaban un logotipo roto.
+    "org_brandings": lambda g, f: f.update(logo_clave=None, logo_url=None, favicon_url=None),
+    "alm_uso_conexiones": _ajuste_fuente_de_uso("proveedor"),
+    "alm_uso_sincronizaciones": _ajuste_fuente_de_uso("proveedor"),
+    "alm_uso_evidencias": _ajuste_fuente_de_uso("fuente"),
+    "alm_uso_mapeos": _ajuste_fuente_de_uso("fuente"),
+    "alm_uso_derechos": _ajuste_fuente_de_uso("fuente"),
     "pam_elevaciones": _ajuste_pam,
     "periodos_cerrados": _ajuste_periodo_cerrado,
     "oauth_tokens": lambda g, f: f.update(revoked=True),
