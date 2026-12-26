@@ -4,11 +4,13 @@ cost_vs_budget, margin_by_project, margin_evolution, revenue_by_client.
 
 CRITICAL: margin_by_project debe usar GROUP BY + JOIN para evitar N+1.
 """
-from datetime import date
+from collections import defaultdict
+from datetime import date, timedelta
 from typing import Optional
-from sqlalchemy import case, func
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.db.resumen_de_imputaciones import mes_de, mes_siguiente
 from app.models.imputation import Imputation
 from app.models.project import Project
 from app.models.user import User
@@ -21,6 +23,11 @@ from app.services.rotulos import etiqueta_de_mes
 def _month_label(d) -> str:
     """El mes en el idioma de la petición (01-12-2026: antes abreviaturas castellanas fijas)."""
     return etiqueta_de_mes(d)
+
+
+def _proyectos(db: Session, ids: Optional[list[str]]) -> list:
+    q = db.query(Project)
+    return (q.filter(Project.id.in_(ids)) if ids is not None else q).all()
 
 
 @register_metric("cost_by_project")
@@ -272,46 +279,22 @@ def metric_margin_evolution(
     project_ids: Optional[list[str]] = None,
     **kwargs
 ) -> tuple[list[dict], dict]:
-    """Evolución mensual del margen (revenue - cost) / revenue."""
-    revenue_expr = case(
-        (
-            Project.is_billable.is_(True),
-            Imputation.hours * func.coalesce(Project.billing_rate, 0.0),
-        ),
-        else_=0.0,
-    )
-
-    monthly_q = db.query(
-        func.date_trunc('month', Imputation.date).label('month_start'),
-        func.sum(revenue_expr).label('revenue'),
-        func.sum(Imputation.cost_amount).label('cost')
-    ).join(
-        Project,
-        Project.id == Imputation.project_id
-    ).filter(Imputation.date.between(d_from, d_to))
-
-    if project_ids is not None:
-        monthly_q = monthly_q.filter(Imputation.project_id.in_(project_ids))
-
-    monthly_q = monthly_q.group_by(
-        func.date_trunc('month', Imputation.date)
-    ).order_by(
-        func.date_trunc('month', Imputation.date)
-    )
-
+    """Evolución mensual del margen, con el cálculo único (`margen_de_proyectos`; PENDIENTE 173: era horas × tarifa)."""
+    from app.services.margen_de_proyectos import CAMPOS, cerrar, cifras_por_tramo
+    proyectos = _proyectos(db, project_ids)
+    meses, dia = [], d_from
+    while dia <= d_to:
+        siguiente = mes_siguiente(dia)
+        meses.append((mes_de(dia), dia, min(d_to, siguiente - timedelta(days=1))))
+        dia = siguiente
+    datos, _, _ = cifras_por_tramo(db, proyectos, d_from, d_to, clave=mes_de, tramos=meses, por_meses=True)
     rows = []
-    for r in monthly_q.all():
-        rev = r.revenue or 0
-        cost = r.cost or 0
-        margin = round((rev - cost) / rev * 100, 1) if rev > 0 else 0
-        rows.append({
-            "label": _month_label(r.month_start),
-            "revenue": round(rev, 0),
-            "cost": round(cost, 0),
-            "margin": margin,
-            "value": margin
-        })
-
+    for mes, _, _ in meses:
+        c = cerrar({k: sum(datos[p.id][mes][k] for p in proyectos) for k in CAMPOS})
+        if not (c["revenue"] or c["total_cost"]):
+            continue
+        rows.append({"label": _month_label(mes), "revenue": round(c["revenue"], 0), "cost": round(c["total_cost"], 0),
+                     "margin": c["margin_pct"] or 0, "value": c["margin_pct"] or 0})
     return rows, {}
 
 
@@ -326,34 +309,13 @@ def metric_revenue_by_client(
     project_ids: Optional[list[str]] = None,
     **kwargs
 ) -> tuple[list[dict], dict]:
-    """Ingresos facturados por cliente."""
-    revenue_expr = Imputation.hours * func.coalesce(Project.billing_rate, 0.0)
-
-    q = db.query(
-        Project.client_id,
-        func.sum(revenue_expr).label("revenue")
-    ).join(
-        Imputation,
-        Imputation.project_id == Project.id
-    ).filter(
-        Imputation.date.between(d_from, d_to),
-        Project.is_billable.is_(True),
-        Project.billing_rate.isnot(None)
-    ).group_by(Project.client_id)
-
-    if project_ids is not None:
-        q = q.filter(Project.id.in_(project_ids))
-
-    # Get client names
-    client_q = db.query(Client.id, Client.name)
-    client_names = {c.id: c.name for c in client_q.all()}
-
-    rows = []
-    for r in q.order_by(func.sum(revenue_expr).desc()).limit(top_n).all():
-        if r.client_id:
-            rows.append({
-                "label": client_names.get(r.client_id, f"Cliente {r.client_id}"),
-                "value": round(r.revenue or 0, 0)
-            })
-
-    return rows, {}
+    """Ingresos por cliente, con el cálculo único (`margen_de_proyectos`; PENDIENTE 173: era horas × tarifa)."""
+    from app.services.margen_de_proyectos import margen_en_bloque
+    proyectos = [p for p in _proyectos(db, project_ids) if p.client_id]
+    cifras = margen_en_bloque(db, proyectos, d_from, d_to)
+    por_cliente: dict = defaultdict(float)
+    for p in proyectos:
+        por_cliente[p.client_id] += cifras[p.id]["revenue"]
+    nombres = dict(db.query(Client.id, Client.name).filter(Client.id.in_(list(por_cliente))).all())
+    filas = sorted(((c, v) for c, v in por_cliente.items() if v > 0), key=lambda f: f[1], reverse=True)[:top_n]
+    return [{"label": nombres.get(c, "—"), "value": round(v, 0)} for c, v in filas], {}

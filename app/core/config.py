@@ -658,6 +658,8 @@ class Settings(
     INVOICE_ISSUER_TAX_ID: str = Field(default="", env="INVOICE_ISSUER_TAX_ID")
     INVOICE_ISSUER_ADDRESS: str = Field(default="", env="INVOICE_ISSUER_ADDRESS")
     INVOICE_ISSUER_IBAN: str = Field(default="", env="INVOICE_ISSUER_IBAN")
+    # PENDIENTE 171 (25-12-2026): vencimiento de las facturas de cuota que se crean solas; por empresa, como el IVA.
+    INVOICE_PAYMENT_TERMS_DAYS: int = Field(default=30, ge=0, le=365, env="INVOICE_PAYMENT_TERMS_DAYS")
     # 18-11-2026: sector de la empresa para las narrativas de IA del BI
     # (vacío = no se presupone ninguno; antes, «consultoría IT» fijo).
     COMPANY_SECTOR: str = Field(default="", env="COMPANY_SECTOR")

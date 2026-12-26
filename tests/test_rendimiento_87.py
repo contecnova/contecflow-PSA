@@ -150,6 +150,8 @@ def presupuestos(db):
     comun = {"year": 2026, "currency": "EUR", "version": 1, "estado": "aprobado", "organization_id": "1"}
     db.add(Budget(name="Proyecto", ambito="proyecto", project_id="p-87", periodo_desde=date(2026, 3, 15),
                   periodo_hasta=date(2026, 6, 30), **comun))
+    db.add(Budget(name="En dólares", ambito="proyecto", project_id="p-87", periodo_desde=date(2026, 3, 1),
+                  periodo_hasta=date(2026, 6, 30), **{**comun, "currency": "USD"}))
     db.add(Budget(name="Departamento", ambito="departamento", department="Consultoría",
                   periodo_desde=date(2026, 1, 1), periodo_hasta=date(2026, 12, 31), **comun))
     db.commit()
@@ -166,9 +168,11 @@ def _reales(db, monkeypatch, con_resumen: bool) -> dict:
 def test_el_real_de_los_presupuestos_sale_igual_del_resumen_que_en_vivo(presupuestos, monkeypatch):
     db = presupuestos
     vivo = _reales(db, monkeypatch, False)
-    # Desde el 15: 2 h × 40 € + 200 USD × 0,5. El departamento, también las 5 h del día 10.
-    assert vivo["Proyecto"]["2026-03"]["personal"] == pytest.approx(180)
-    assert vivo["Departamento"]["2026-03"]["personal"] == pytest.approx(280)
+    # Desde el 15: 2 h × 40 € + 200 € (ya en euros, aunque dev cobre en USD). El departamento, también los 100 del día 10.
+    assert vivo["Proyecto"]["2026-03"]["personal"] == pytest.approx(280)
+    assert vivo["Departamento"]["2026-03"]["personal"] == pytest.approx(380)
+    # Con el tipo de cada día: 100 € / 0,9 + 280 € / 0,5.
+    assert vivo["En dólares"]["2026-03"]["personal"] == pytest.approx(100 / 0.9 + 560, abs=0.1)
     assert vivo["Proyecto"]["2026-03"]["ia"] == pytest.approx(5)
     monkeypatch.setattr(settings, "RESUMEN_IMPUTACIONES_ACTIVO", True)
     resumen.actualizar_empresa(db, "1")

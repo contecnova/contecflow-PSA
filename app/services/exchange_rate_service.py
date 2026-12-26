@@ -34,7 +34,6 @@ from app.core.resumen_de_error import resumen_de_error
 import uuid
 from app.core.reintentos_http import con_reintentos
 from app.db.estadisticas import analizar_tablas
-from app.db.resumen_de_imputaciones import invalidar_conversion
 from app.db.rls import tenant_de
 from app.db.session import sin_filtro_de_tenant
 from app.services.settings_service import outbound_http_timeout
@@ -323,11 +322,6 @@ def cargar_historico_bce(db: Session, desde: Optional[str] = None) -> dict:
         filas = _filas_nuevas(dias, _ya_cargados(db, primero or min(d for d, _ in dias)))
         for i in range(0, len(filas), LOTE_HISTORICO):
             db.execute(ExchangeRate.__table__.insert(), filas[i:i + LOTE_HISTORICO])
-        if filas:
-            # PENDIENTE 79: la inserción en bloque no pasa por el guardado del ORM; los meses cerrados del resumen de
-            # imputaciones que conviertan con estas monedas se marcan para reconvertir (mientras, se calculan en vivo).
-            invalidar_conversion(db.connection(), desde=min(f["effective_date"] for f in filas),
-                                 monedas={m for f in filas for m in (f["from_currency"], f["to_currency"])})
         db.commit()
     logger.info("Histórico del BCE: %d filas nuevas en %d días", len(filas), len(dias))
     analizar_tablas(["exchange_rates"], len(filas))

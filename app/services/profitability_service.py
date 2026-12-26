@@ -16,11 +16,13 @@ from app.models.financial import ProjectMilestone
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus
 from app.models.user import User
+from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.umbrales import tono_de
 from app.models.advanced_config import RateTable
 from app.services.currency_rates_service import TiposQueFaltan, tipos_de_la_empresa
 from app.services.evm_service import evm_de_proyecto
+from app.services.ingreso_por_contrato import ingreso_al_cierre
 from app.services.rate_card_service import tarifa_de_facturacion
 
 # ── FX helper ──────────────────────────────────────────────────────────────────
@@ -89,23 +91,6 @@ def get_fx_rate(
 from app.services.evm_service import progresos_por_tareas
 
 
-def coste_de_imputacion_en_moneda(db: Session, coste, moneda_usuario: Optional[str], moneda_proyecto: str,
-                                  moneda_org: str, fecha, cache: dict) -> float:
-    """Coste de una imputacion en la moneda de la organizacion: por la moneda de
-    la persona y, si es la de la organizacion, por la del proyecto (respaldo
-    cuando no se conoce la de la persona). La usan la cuenta de resultados y la
-    evolucion del margen (`app/services/evolucion_del_margen.py`)."""
-    raw_cost = float(coste or 0.0)
-    if not raw_cost:
-        return 0.0
-    user_currency = moneda_usuario or moneda_org
-    if user_currency != moneda_org:
-        return raw_cost * get_fx_rate(db, user_currency, moneda_org, fecha, _cache=cache)
-    if moneda_proyecto != moneda_org:
-        return raw_cost * get_fx_rate(db, moneda_proyecto, moneda_org, fecha, _cache=cache)
-    return raw_cost
-
-
 def _hay_tarifas(db: Session, project: Project) -> bool:
     return db.query(RateTable.id).filter(RateTable.is_active.is_(True),
                                          RateTable.organization_id == project.organization_id).first() is not None
@@ -113,7 +98,9 @@ def _hay_tarifas(db: Session, project: Project) -> bool:
 
 def partidas_de_ingreso(db: Session, project: Project, imputaciones: list, hitos: list,
                         hay_tarifas: Optional[bool] = None, tarifa=None) -> list[tuple]:
-    """El ingreso de un proyecto repartido por fecha: ``[(fecha, importe)]``.
+    """El ingreso por horas de un proyecto repartido por fecha: ``[(fecha, importe)]``.
+
+    Los de precio cerrado y cuota no pasan por aquí: ``ingreso_por_contrato`` (PENDIENTE 173).
 
     Misma regla y mismo orden, decididos con las imputaciones y los hitos que se
     pasan (los del periodo): con tablas de tarifas, cada hora facturable a su
@@ -269,7 +256,10 @@ def _calc_project_profitability(project: Project, db: Session, cifras: dict, pre
 
     margin_at_completion = 0
     if billing_revenue > 0 and evm.eac > 0:
-        margin_at_completion = round((billing_revenue - evm.eac) / billing_revenue * 100, 1)
+        # PENDIENTE 173: a precio cerrado, contra el contrato entero y no contra lo ganado hasta hoy.
+        al_cierre = ingreso_al_cierre(
+            project, billing_revenue, get_fx_rate(db, project_currency, org_currency, timeutil.today()))
+        margin_at_completion = round((al_cierre - evm.eac) / al_cierre * 100, 1)
 
     return {
         "project_id": project.id,

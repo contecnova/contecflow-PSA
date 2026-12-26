@@ -350,10 +350,19 @@ def obtener_factura(db: Session, invoice_id: str) -> dict:
             else [rectificativas.resumen(r) for r in rectificativas.de_la_factura(db, inv)]}
 
 
+def _exigir_sin_aprobacion_pendiente(db: Session, inv) -> None:
+    """PENDIENTE 169 (25-12-2026): se aprobaba un importe y se emitía otro, cambiado mientras esperaba."""
+    # import tardío: core/db no cargan servicios y sin ciclo de carga (156)
+    from app.services.approval_engine import fuentes
+    if fuentes.estado(db, "invoice", inv.id) == "pending":
+        raise error(409, "factura_en_aprobacion_no_editable")
+
+
 def editar_factura(db: Session, current_user: User, invoice_id: str, datos: dict) -> dict:
     """Cabecera y/o líneas de un borrador; los totales se recalculan."""
     inv = _factura(db, invoice_id, bloquear=True)
     _exigir_borrador(inv)
+    _exigir_sin_aprobacion_pendiente(db, inv)
     from app.services import rectificativas_service as rectificativas
     rectificativa = rectificativas.es_rectificativa(inv)
     if rectificativa:   # el impuesto y la moneda son los de la original, y no vence
@@ -413,6 +422,19 @@ def liberar_lo_facturado(db: Session, inv) -> None:
         synchronize_session=False)
 
 
+def liberar_lineas(db: Session, inv, lineas: list) -> None:
+    """Como `liberar_lo_facturado`, solo con las horas y los hitos de esas líneas de la factura."""
+    horas, hitos = (sorted({i for l in lineas if l.source_type == tipo for i in json.loads(l.source_ids or "[]")})
+                    for tipo in ("timesheet", "milestone"))
+    if horas:
+        db.query(Imputation).filter(Imputation.invoiced_invoice_id == inv.id, Imputation.id.in_(horas)).update(
+            {"is_invoiced": False, "invoiced_invoice_id": None}, synchronize_session=False)
+    if hitos:
+        db.query(ProjectMilestone).filter(ProjectMilestone.invoice_id == inv.id, ProjectMilestone.id.in_(hitos)).update(
+            {"invoice_id": None, "is_billed": False, "billed_at": None, "billing_status": "approved"},
+            synchronize_session=False)
+
+
 def borrar_factura(db: Session, current_user: User, invoice_id: str) -> None:
     inv = _factura(db, invoice_id, bloquear=True)
     _exigir_borrador(inv)
@@ -437,7 +459,8 @@ def _aprobacion_antes_de_enviar(inv, current_user: User, db: Session) -> None:
                                         "department": getattr(current_user, "department", None)}):
         return
     estado = fuentes.estado(db, "invoice", inv.id)
-    if estado == "approved":
+    # PENDIENTE 169: la aprobación vale para el importe que se aprobó; si ha cambiado, se pide otra.
+    if estado == "approved" and fuentes.factura_como_se_pidio(db, inv):
         return
     if estado == "pending":
         raise error(409, "factura_pendiente_aprobacion")

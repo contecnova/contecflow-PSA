@@ -120,11 +120,18 @@ def test_pagos_a_proveedor_con_segregacion(client, db, admin_token):
                                  amount=100, total=121, status="approved", created_by=otro.id)
     recibida = SubcontractorInvoice(organization_id="1", subcontractor_id=sub.id, invoice_number="P-3", issue_date=hoy,
                                     amount=100, total=121, status="received", created_by=otro.id)
-    db.add_all([mia, ajena, recibida])
+    aprobada_por_mi = SubcontractorInvoice(organization_id="1", subcontractor_id=sub.id, invoice_number="P-4",
+                                           issue_date=hoy, amount=100, total=121, status="approved", created_by=otro.id,
+                                           approved_by=admin.id)
+    db.add_all([mia, ajena, recibida, aprobada_por_mi])
     db.commit()
     base = f"/api/v1/enterprise/subcontractors/{sub.id}/invoices"
     r = client.post(f"{base}/{mia.id}/pagos", headers=auth(admin_token), json={"importe": 50})
     assert r.status_code == 403 and r.json()["code"] == "factura_subcontrata_misma_persona"
+    # PENDIENTE 175: quien la aprobó tampoco la paga, ni con un pago ni marcándola como pagada.
+    for r in (client.post(f"{base}/{aprobada_por_mi.id}/pagos", headers=auth(admin_token), json={"importe": 50}),
+              client.patch(f"{base}/{aprobada_por_mi.id}", headers=auth(admin_token), json={"status": "paid"})):
+        assert r.status_code == 403 and r.json()["code"] == "factura_subcontrata_aprobador_no_paga"
     r = client.post(f"{base}/{recibida.id}/pagos", headers=auth(admin_token), json={"importe": 50})
     assert r.status_code == 409 and r.json()["code"] == "pago_factura_no_pagable"
     d = client.post(f"{base}/{ajena.id}/pagos", headers=auth(admin_token), json={"importe": 21}).json()["data"]

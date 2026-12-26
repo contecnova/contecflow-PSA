@@ -973,7 +973,7 @@ Detalle: [FACTURACION_COBROS.md](FACTURACION_COBROS.md) y [BPM.md §26](BPM.md).
 - **RGPD y retención:** sin datos personales nuevos (solo quién registra o concilia); se conservan con su factura
   (borrado en cascada, conservación fiscal y bloqueo legal de las facturas).
 - **Privilegios:** `facturacion.gestionar` (cobros) y `empresa.gestionar` (pagos); segregación de funciones en el pago
-  (`factura_subcontrata_misma_persona`); 6 escrituras nuevas contadas en `RUTAS_ESPERADAS`.
+  (`factura_subcontrata_misma_persona`, y desde el 25-12-2026 `factura_subcontrata_aprobador_no_paga`); 6 escrituras nuevas contadas en `RUTAS_ESPERADAS`.
 - **Demo (sin proceso nuevo):** `historia/p40_finanzas.py` (cobros y pagos de 10 años) y `historia/p986_cobros.py`;
   `historia/p985_ficheros.py` da fichero real a todo documento sembrado, justificantes a gastos y ausencias y enlaza
   tickets con la KB (ver `historia/LEEME.md`).

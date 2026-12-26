@@ -7,7 +7,9 @@ cerrados salen del resumen mensual (`resumen_de_imputaciones`) y solo se suman e
 
 - desde la frontera del resumen (el mes en curso), y todo si la empresa no lo tiene;
 - los meses que un presupuesto empieza a medias, por día;
-- quien no cobra en la moneda del presupuesto, por día: cuenta el tipo de cambio de cada fecha.
+- un presupuesto en otra moneda que la empresa, por día: cuenta el tipo de cambio de cada fecha.
+
+El coste está en la moneda de la empresa, cobre en la que cobre la persona (PENDIENTE 172, 25-12-2026).
 """
 from __future__ import annotations
 
@@ -16,13 +18,14 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Iterable, NamedTuple, Optional
 
-from sqlalchemy import Float, and_, case, extract, false, func, not_, null, or_
+from sqlalchemy import Float, and_, case, extract, false, func, not_, null, or_, true
 from sqlalchemy.orm import Session
 
 from app.db.resumen_de_imputaciones import coste_bruto_sql, mes_siguiente, sin_tarifa_sql
 from app.models.imputation import Imputation
 from app.models.resumen_de_imputaciones import ResumenImputacionMes
 from app.models.user import User
+from app.services.settings_service.por_empresa import moneda_de_empresa
 
 
 class Horas(NamedTuple):
@@ -66,35 +69,31 @@ def _dia(valor) -> Optional[date]:
 
 def por_persona_y_mes(db: Session, columna: str, ambito: Ambito, divisa: str, desde: date, hasta: date,
                       org: Optional[str]) -> list[Horas]:
-    """Las sumas de [`desde`, `hasta`) por `columna` (`project_id` o `user_id`), persona y mes, en la moneda de la persona."""
+    """Las sumas de [`desde`, `hasta`) por `columna` (`project_id` o `user_id`), persona y mes, en la moneda de la empresa."""
     if not ambito.ids:
         return []
     cierre = frontera(db, org)
-    lectura = _Lectura(db, columna, ambito, divisa, desde, hasta)
-    return lectura.en_vivo(cierre) + (lectura.del_resumen(cierre) if cierre > desde else [])
+    lectura = _Lectura(db, columna, ambito, moneda_de_empresa(db, org), divisa, desde, hasta)
+    return lectura.en_vivo(cierre) + (lectura.del_resumen(cierre) if cierre > desde and not lectura.por_dia else [])
 
 
 class _Lectura:
-    def __init__(self, db: Session, columna: str, ambito: Ambito, divisa: str, desde: date, hasta: date):
+    def __init__(self, db: Session, columna: str, ambito: Ambito, moneda: str, divisa: str, desde: date,
+                 hasta: date):
         self.db, self.columna, self.ids, self.desde, self.hasta = db, columna, sorted(ambito.ids), desde, hasta
         self.partidos = [(mes, sorted(ids)) for mes, ids in sorted(ambito.partidos.items())]
-        self.personas = {u.id: u for u in db.query(User.id, User.currency, User.hourly_rate)}
-        self.en_otra_moneda = sorted(u.id for u in self.personas.values() if (u.currency or divisa).upper() != divisa)
-
-    def _de_otra_moneda(self, persona):
-        return persona.in_(self.en_otra_moneda) if self.en_otra_moneda else false()
+        self.tarifas = dict(db.query(User.id, User.hourly_rate).all())
+        self.moneda, self.por_dia = moneda, moneda.upper() != divisa.upper()
 
     def _horas(self, ambito: str, uid: str, dia: Optional[date], mes: str, horas, coste, sin_tarifa) -> Horas:
         """La suma, con lo que no llevaba tarifa valorado a la de la persona."""
-        persona = self.personas.get(uid)
-        tarifa = float(persona.hourly_rate or 0) if persona else 0.0
-        return Horas(ambito, uid, persona.currency if persona else None, dia, mes, float(horas or 0),
-                     float(coste or 0) + float(sin_tarifa or 0) * tarifa)
+        return Horas(ambito, uid, self.moneda, dia, mes, float(horas or 0),
+                     float(coste or 0) + float(sin_tarifa or 0) * float(self.tarifas.get(uid) or 0))
 
     def en_vivo(self, cierre: date) -> list[Horas]:
         I = Imputation
         de = getattr(I, self.columna)
-        por_dia = or_(self._de_otra_moneda(I.user_id), *(
+        por_dia = true() if self.por_dia else or_(false(), *(
             and_(I.date >= mes, I.date < mes_siguiente(mes), de.in_(ids)) for mes, ids in self.partidos))
         grupo = (de, I.user_id, case((por_dia, I.date), else_=null()), extract("year", I.date), extract("month", I.date))
         # `Float`: con el tipo de la columna (`Money`) cada suma parcial llegaría redondeada al céntimo.
@@ -111,7 +110,7 @@ class _Lectura:
         filas = self.db.query(de, R.user_id, R.mes, func.sum(R.horas), func.sum(R.coste, type_=Float),
                               func.sum(R.horas_sin_tarifa)).filter(
             de.in_(self.ids), R.imputaciones > 0, R.mes >= self.desde.replace(day=1), R.mes < min(cierre, self.hasta),
-            not_(or_(self._de_otra_moneda(R.user_id), *(and_(R.mes == mes, de.in_(ids)) for mes, ids in self.partidos))),
+            not_(or_(false(), *(and_(R.mes == mes, de.in_(ids)) for mes, ids in self.partidos))),
         ).group_by(de, R.user_id, R.mes)
         return [self._horas(a, uid, None, f"{mes.year}-{mes.month:02d}", *sumas) for a, uid, mes, *sumas in filas]
 

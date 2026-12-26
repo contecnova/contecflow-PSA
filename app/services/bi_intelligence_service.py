@@ -21,7 +21,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.imputation import Imputation
-from app.models.project import Project
+from app.models.project import FACTURACION_PRECIO_CERRADO, FACTURACION_RETAINER, Project
 from app.models.settings import AppSetting
 from app.core import timeutil
 
@@ -30,6 +30,8 @@ from app.services.scheduled_reports import execute_report_now, resumen_de_progra
 from app.models.billing_reports import Invoice
 from app.services.analitica.explicar.anomalias import puntuaciones_z
 from app.services.analitica.explicar.proyeccion import proyectar_serie, tendencia
+from app.services.ingreso_por_contrato import va_por_contrato
+from app.services.margen_de_proyectos import cifras_por_tramo
 from app.services.riesgo_de_proyecto import vigentes
 from datetime import date as _date, timedelta as _td
 
@@ -84,9 +86,9 @@ def _month_key(d: date) -> str:
 
 
 def _facturado_sin_tarifa(db: Session, organization_id: Optional[str], desde: date) -> list:
-    """(fecha de emision, base imponible) de las facturas de proyectos sin tarifa por hora."""
+    """(fecha de emision, base imponible, proyecto) de las facturas de proyectos sin tarifa por hora."""
     q = (
-        db.query(Invoice.issue_date, Invoice.subtotal)
+        db.query(Invoice.issue_date, Invoice.subtotal, Invoice.project_id)
         .outerjoin(Project, Project.id == Invoice.project_id)
         .filter(Invoice.issue_date >= desde,
                 Invoice.status.notin_(["draft", "cancelled"]),
@@ -94,7 +96,17 @@ def _facturado_sin_tarifa(db: Session, organization_id: Optional[str], desde: da
     )
     if organization_id:
         q = q.filter(Invoice.organization_id == organization_id)
-    return [(d, imp) for d, imp in q.all() if d]
+    return [f for f in q.all() if f[0]]
+
+
+def _ingreso_por_contrato(db: Session, organization_id: Optional[str], desde: date, hasta: date) -> dict:
+    """``{proyecto: {mes: ingreso}}`` de los proyectos a precio cerrado y con cuota (los demás no están)."""
+    q = db.query(Project).filter(Project.billing_type.in_([FACTURACION_PRECIO_CERRADO, FACTURACION_RETAINER]))
+    if organization_id:
+        q = q.filter(Project.organization_id == organization_id)
+    proyectos = [p for p in q.all() if va_por_contrato(p)]
+    datos, _, _ = cifras_por_tramo(db, proyectos, desde, hasta, clave=_month_key, tramos=[], por_meses=True)
+    return {p.id: {mes: c["revenue"] for mes, c in datos[p.id].items()} for p in proyectos}
 
 
 def _month_series(db: Session, organization_id: Optional[str], months_history: int = 12) -> list[dict[str, Any]]:
@@ -109,25 +121,27 @@ def _month_series(db: Session, organization_id: Optional[str], months_history: i
             func.sum(Imputation.cost_amount),
             Imputation.is_billable,
             Project.billing_rate,
+            Imputation.project_id,
         )
         .join(Project, Project.id == Imputation.project_id)
         .filter(Imputation.date >= start)
-        .group_by(Imputation.date, Imputation.is_billable, Project.billing_rate)     # PENDIENTE 89: suma la base
+        .group_by(Imputation.date, Imputation.is_billable, Project.billing_rate, Imputation.project_id)     # PENDIENTE 89: suma la base
     )
     if organization_id:
         q = q.filter(Project.organization_id == organization_id)
 
-    rows = q.all()
+    # PENDIENTE 173: el ingreso de los de precio cerrado y cuota sale de su contrato, no de horas × tarifa.
+    por_contrato = _ingreso_por_contrato(db, organization_id, start, today)
     buckets: dict[str, dict[str, float]] = defaultdict(lambda: {"revenue": 0.0, "cost": 0.0, "hours": 0.0})
 
-    for d, hours, cost_amount, is_billable, billing_rate in rows:
+    for d, hours, cost_amount, is_billable, billing_rate, pid in q.all():
         if not d:
             continue
         key = _month_key(d)
         hrs = float(hours or 0)
         cost = float(cost_amount or 0)
         rate = float(billing_rate or 0)
-        rev = hrs * rate if is_billable else 0.0
+        rev = hrs * rate if is_billable and pid not in por_contrato else 0.0
         buckets[key]["hours"] += hrs
         buckets[key]["cost"] += cost
         buckets[key]["revenue"] += rev
@@ -136,8 +150,12 @@ def _month_series(db: Session, organization_id: Optional[str], months_history: i
     # (precio cerrado, o tarifa sin rellenar) era 0 siempre: la prevision de
     # ingresos, las anomalias y el margen del BI daban 0 con 26.499 € facturados.
     # Los proyectos sin tarifa por hora cuentan lo facturado, por mes de emision.
-    for d, importe in _facturado_sin_tarifa(db, organization_id, start):
-        buckets[_month_key(d)]["revenue"] += float(importe or 0)
+    for d, importe, pid in _facturado_sin_tarifa(db, organization_id, start):
+        if pid not in por_contrato:
+            buckets[_month_key(d)]["revenue"] += float(importe or 0)
+    for meses in por_contrato.values():
+        for mes, importe in meses.items():
+            buckets[mes]["revenue"] += importe
 
     # Fill last N months in chronological order
     out: list[dict[str, Any]] = []

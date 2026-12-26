@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 
 from app.db.buscar_texto import termina_en
 from app.db.seed_parts.historia._contexto import hoy_menos_anios
-from app.db.seed_parts.historia._util_b import M, Recuento, festivos_nacionales, ipc, js, utc
+from app.db.seed_parts.historia._util_b import CAMBIO_DE_SALARIOS, M, Recuento, festivos_nacionales, ipc, js, utc
 import uuid
 from app.db.seed_parts.core import get_password_hash
 from app.models.mfa import Organization
@@ -442,7 +442,7 @@ def _costes_y_tarifas(db, ctx, r: Recuento, personas: list[dict]) -> None:
             merito *= 1 + rng.uniform(0, 0.025)
             pct = p["sede"]["pct"]
             moneda = PAISES[p["sede"]["pais"]][1]
-            cambio = {"EUR": 1.0, "MXN": 20.5, "GBP": 0.86}[moneda]
+            cambio = CAMBIO_DE_SALARIOS[moneda]
             salario = round(_salario(ctx, grado, anio) * merito * rng.uniform(0.95, 1.06) * cambio
                             * (p["capacidad"] / 40), -1)
             extra = round(rng.uniform(600, 2400) * cambio, -1)

@@ -148,15 +148,24 @@ class Persona:
         return self.alta <= d and (self.baja is None or d <= self.baja)
 
 
+#: Unidades de cada moneda por euro con las que se siembran los salarios de cada país.
+CAMBIO_DE_SALARIOS = {"EUR": 1.0, "MXN": 20.5, "GBP": 0.86}
+
+
+def en_euros(coste, moneda: str) -> float:
+    """El coste por hora de un perfil en la moneda de la empresa demo, como lo guarda una imputación (PENDIENTE 172)."""
+    return round(float(coste or 0) / CAMBIO_DE_SALARIOS[moneda], 2)
+
+
 def plantilla(db, ctx) -> list[Persona]:
     """Las personas de la empresa demo con su periodo de empleo (alta = `hire_date`; baja = fin del
     último perfil de coste si la persona está inactiva)."""
     fin = dict(db.execute(select(UserCostProfile.user_id, func.max(UserCostProfile.valid_to))
                           .where(UserCostProfile.organization_id == ctx.org_id)
                           .group_by(UserCostProfile.user_id)).all())
-    coste = dict(db.execute(select(UserCostProfile.user_id, UserCostProfile.cost_per_hour)
-                            .where(UserCostProfile.organization_id == ctx.org_id,
-                                   UserCostProfile.valid_to.is_(None))).all())
+    coste = {f.user_id: en_euros(f.cost_per_hour, f.currency) for f in db.execute(
+        select(UserCostProfile.user_id, UserCostProfile.cost_per_hour, UserCostProfile.currency)
+        .where(UserCostProfile.organization_id == ctx.org_id, UserCostProfile.valid_to.is_(None)))}
     filas = db.execute(select(User.id, User.full_name, User.role, User.department, User.manager_id, User.grade,
                               User.hire_date, User.is_active, User.hourly_rate, User.weekly_capacity_hours,
                               User.is_superadmin, User.username)

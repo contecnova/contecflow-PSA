@@ -366,7 +366,8 @@ def test_sin_datetime_now_sin_zona():
 #: `app/core/config_groups/plazos_de_negocio_config.py`; la cuota solo baja: si se quita uno, bájala.
 #: 23-12-2026: 193. La salud del FDE (`fde/salud._cuentas_vigentes`) busca las asignaciones con un día de margen a cada
 #: lado del día UTC y luego decide con el día de cada empresa: calendario (husos), no un plazo de negocio.
-CUOTA_TIMEDELTA_LITERAL = 193
+# 25-12-2026 (PENDIENTE 173): +1, el último día de un mes en `metrics/costs.py` (calendario, no plazo de negocio).
+CUOTA_TIMEDELTA_LITERAL = 194
 
 
 def _timedelta_con_literal():

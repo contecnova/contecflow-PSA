@@ -23,6 +23,16 @@ resumen: 规划您要花多少钱，与实际对比，并弄清哪些项目在�
 
 ![项目的盈利能力](captura:presupuestos-y-rentabilidad-margen)
 
+收入取决于项目的收费方式：
+
+| 收费方式 | 计入的收入 |
+|---|---|
+| 按工时 | 可计费工时乘以费率 |
+| 固定价格 | 合同金额按任务进度计算；项目已完成时计入全部金额 |
+| 每月固定费用 | 每个月的费用，无论是否已开票 |
+
+> [!consejo] 对于固定价格项目，请及时更新任务：如果进度滞后，项目看起来会像在亏损。
+
 要找出利润最低的客户，请在 {{rentabilidad_ui.evo_desglose}} 中选择 {{rentabilidad_ui.evo_por_cliente}}。
 
 每个项目的名称都是指向其详情的链接。在[{{nav.finance_dashboard}}](app:/finance-dashboard)中，条形图会带您前往客户或商机。

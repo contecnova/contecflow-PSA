@@ -46,7 +46,8 @@ def test_profitability_requires_auth(client, db):
     assert res.status_code in (401, 403)
 
 
-def test_profitability_converts_internal_cost_to_project_currency(client, pm_token, db):
+def test_el_coste_ya_esta_en_la_moneda_de_la_empresa_y_no_se_convierte_otra_vez(client, pm_token, db):
+    """PENDIENTE 172: `cost_amount` se guarda convertido; con la persona en USD se le aplicaba el tipo otra vez (90)."""
     pid = make_project(client, pm_token)
 
     dev = db.query(User).filter(User.id == "dev-test-id").first()
@@ -73,7 +74,7 @@ def test_profitability_converts_internal_cost_to_project_currency(client, pm_tok
     res = client.get(f"/api/v1/profitability/{pid}", headers=auth(pm_token))
     assert res.status_code == 200
     data = res.json()["data"]
-    assert data["internal_cost"] == 90.0
+    assert data["internal_cost"] == 100.0
 
 
 def test_drilldowns_exclude_soft_deleted_imputations(client, pm_token, db):

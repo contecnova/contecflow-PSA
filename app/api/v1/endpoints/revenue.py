@@ -239,10 +239,11 @@ def run_monthly(
 
 @router.get("/dashboard", summary="Dashboard ASC 606 — reconocido y diferido por mes")
 def asc606_dashboard(
-    year: Optional[int] = None,
-    months: int = 12,
+    year: Optional[int] = Query(None, ge=1900, le=9999),
+    # PENDIENTE 167 (25-12-2026): con tope. Sin él, una petición con un número enorme agotaba la memoria de la API.
+    months: int = Query(12, ge=1, le=12),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("finanzas.ver")),
 ):
     y = year or timeutil.today().year
     return APIResponse.ok(data=svc.get_asc606_dashboard(db, y, months))

@@ -33,8 +33,9 @@ Un solo cálculo, `app/services/presupuestos_real.py`: `RealEnLote(db, presupues
 la lista, el resumen, el cuadro de control y las alertas, un lote por empresa y ejercicio (`por_lotes`). Las cifras no
 cambian.
 
-- Las horas y su coste llegan sumados por proyecto o persona y mes; por día, solo si la persona cobra en otra moneda (cuenta
-  el tipo de ese día).
+- Las horas y su coste llegan sumados por proyecto o persona y mes; por día, solo si el presupuesto está en otra moneda que
+  la empresa (cuenta el tipo de ese día). El coste está ya en la moneda de la empresa, cobre en la que cobre la persona
+  (PENDIENTE 172, 25-12-2026).
 - Un presupuesto que empieza a mitad de mes cuenta desde su día: también las horas con las que se reparte el uso de IA sin
   proyecto.
 - Los selectores (ejercicio, «copiar de», plantilla) usan `GET /budgets/names`: última versión de cada uno, sin cifras.
@@ -42,7 +43,7 @@ cambian.
   presupuestos, gastos, facturas, licencias, contratos o tipos de cambio; las horas y el uso de IA, en un minuto. Si nada
   cambia, lo guardado vale hasta una hora (PENDIENTE 87).
 - Los meses cerrados de las horas salen del resumen mensual de imputaciones; el mes en curso, los meses que el presupuesto
-  empieza a medias y quien cobra en otra moneda se suman en vivo (`imputaciones_de_presupuestos.py`).
+  empieza a medias y los presupuestos en otra moneda se suman en vivo (`imputaciones_de_presupuestos.py`).
 
 ### Editar (PENDIENTE 88, 17-12-2026)
 

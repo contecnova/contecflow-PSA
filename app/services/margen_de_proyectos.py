@@ -15,14 +15,15 @@ Y el EVM (``evm_service.coste_real``) tenía su propio AC (sin ``is_active`` ni
 moneda). Ahora todos salen de aquí. Reglas (las de rentabilidad):
 
 - **Coste de personal**: cada imputación activa, ``cost_amount`` (o, sin él,
-  horas × ``hourly_rate_snapshot``), convertida a la moneda de la empresa con
-  el tipo de su fecha (por la moneda de la persona y, si es la de la empresa,
-  por la del proyecto: ``coste_de_imputacion_en_moneda``).
+  horas × ``hourly_rate_snapshot``). Ya se guarda en la moneda de la empresa con
+  el tipo de su fecha (``cost_service.cost_amount``): no se convierte más.
 - **Gastos y subcontrata**: ``costes_de_proyecto.partidas_externas``.
 - **Licencias y equipos**: ``alm_costes.lineas`` del periodo, convertidas al
   último día del tramo.
-- **Ingreso**: ``profitability_service.partidas_de_ingreso`` (tablas de tarifas
-  → ``billing_rate`` → hitos facturados en ``billed_at``).
+- **Ingreso**: a precio cerrado, contrato × avance; con cuota, la de cada mes
+  (``ingreso_por_contrato``). Los demás, ``profitability_service.partidas_de_ingreso`` (tablas de tarifas
+  → ``billing_rate`` → hitos facturados en ``billed_at``), que está en la moneda
+  del proyecto, convertido a la de la empresa con el tipo de su fecha.
 - **Margen** = ingreso − coste; ``margin_pct`` None sin ingreso.
 
 Consultas: un número FIJO por llamada, sea uno o quinientos proyectos
@@ -100,37 +101,40 @@ def _hitos_facturados(db: Session, ids: list, desde: Optional[date], hasta: Opti
     return hitos
 
 
-def _sumar_imputaciones(db: Session, filas: list, personas: dict, por_id: dict, moneda: dict,
-                        clave: Callable, datos: dict, activos: dict, fx: dict) -> dict:
+def _sumar_imputaciones(filas: list, personas: dict, clave: Callable, datos: dict, activos: dict) -> dict:
     """Horas y coste de personal por tramo; devuelve ``{pid: [_Imp]}`` para el ingreso."""
-    from app.services.profitability_service import coste_de_imputacion_en_moneda
-
     imps_de: dict = defaultdict(list)
-    moneda_del_proyecto = {pid: getattr(pr, "currency", None) or moneda[pid] for pid, pr in por_id.items()}
-    for pid, uid, facturable, fecha, horas, coste, convertido in filas:
+    for pid, uid, facturable, fecha, horas, coste in filas:
         imp = _Imp(pid, fecha, horas, facturable, coste, personas.get(uid))
         k = clave(fecha)
         d = datos[pid][k]
         d["hours"] += imp.hours
         if imp.is_billable:
             d["billable_hours"] += imp.hours
-        d["internal_cost"] += imp.cost if convertido else coste_de_imputacion_en_moneda(
-            db, imp.cost, imp.user.currency if imp.user else None, moneda_del_proyecto[pid], moneda[pid], fecha, fx)
+        d["internal_cost"] += imp.cost
         activos[k].add(pid)
         imps_de[pid].append(imp)
     return imps_de
 
 
-def _sumar_ingresos(db: Session, tarifas, por_id: dict, imps_de: dict, hitos: dict, clave: Callable,
-                    dentro: Callable, datos: dict) -> None:
-    """Ingreso por tarifas / ``billing_rate`` / hitos facturados, repartido por tramo."""
-    from app.services.profitability_service import partidas_de_ingreso
+def _sumar_ingresos(db: Session, tarifas, por_id: dict, imps_de: dict, hitos: dict, moneda: dict, clave: Callable,
+                    dentro: Callable, datos: dict, fx: dict) -> None:
+    """Ingreso por tarifas / ``billing_rate`` / hitos facturados, repartido por tramo y en la moneda de la empresa."""
+    from app.services.ingreso_por_contrato import IngresosPorContrato
+    from app.services.profitability_service import get_fx_rate, partidas_de_ingreso
+    contratos = IngresosPorContrato(db, list(por_id.values()))
 
     for pid, pr in por_id.items():
-        for fecha, importe in partidas_de_ingreso(db, pr, imps_de.get(pid, []), hitos.get(pid, []),
-                                                  tarifas.hay_tarifas(pr.organization_id), tarifas.tarifa):
-            if dentro(fecha):
-                datos[pid][clave(fecha)]["revenue"] += float(importe or 0)
+        del_proyecto = getattr(pr, "currency", None) or moneda[pid]
+        imps, facturados = imps_de.get(pid, []), hitos.get(pid, [])
+        partidas = contratos.partidas(pr, imps, facturados)
+        if partidas is None:
+            partidas = partidas_de_ingreso(db, pr, imps, facturados, tarifas.hay_tarifas(pr.organization_id),
+                                           tarifas.tarifa)
+        for fecha, importe in partidas:
+            if dentro(fecha) and importe:
+                datos[pid][clave(fecha)]["revenue"] += float(importe) * get_fx_rate(
+                    db, del_proyecto, moneda[pid], fecha, _cache=fx)
 
 
 def _sumar_externos(db: Session, ids: list, moneda: dict, desde: Optional[date], hasta: Optional[date],
@@ -209,8 +213,8 @@ def cifras_por_tramo(
                                   por_meses=not un_tramo)
         hitos = _hitos_facturados(db, ids, desde, hasta)
         fx: dict = {}
-        imps_de = _sumar_imputaciones(db, filas, personas, por_id, moneda, clave, datos, activos, fx)
-        _sumar_ingresos(db, tarifas, por_id, imps_de, hitos, clave, dentro, datos)
+        imps_de = _sumar_imputaciones(filas, personas, clave, datos, activos)
+        _sumar_ingresos(db, tarifas, por_id, imps_de, hitos, moneda, clave, dentro, datos, fx)
         _sumar_externos(db, ids, moneda, desde, hasta, clave, dentro, datos)
         _sumar_alm(db, tramos, ids, por_id, moneda, datos, fx)
     return datos, activos, moneda
@@ -242,119 +246,30 @@ def _coste_bruto_sql():
     return func.coalesce(Imputation.cost_amount, Imputation.hours * Imputation.hourly_rate_snapshot, 0)
 
 
-def _coste_de_personal(db: Session, por_id: dict, moneda: dict, desde: Optional[date], hasta: Optional[date],
-                       fx: dict, org_resumen: Optional[str] = None) -> tuple[dict, dict]:
+def _coste_de_personal(db: Session, ids: list, desde: Optional[date], hasta: Optional[date],
+                       org_resumen: Optional[str] = None) -> tuple[dict, dict]:
     """``({pid: coste de personal}, {pid: personas distintas})`` en la moneda de la empresa, sumado en la base.
 
-    PENDIENTE 78 (13-12-2026): la regla es la de `_sumar_imputaciones` (`coste_de_imputacion_en_moneda`), pero sin
-    traer cada imputación a Python (≈125 000 en el panel con la demo de 10 años). La base suma por proyecto y
-    persona; solo lo que hay que convertir (persona o proyecto en otra moneda) se vuelve a pedir por día, porque el
-    tipo de cambio es el de la fecha de cada imputación.
-
-    PENDIENTE 79 (13-12-2026, pieza 2): con `org_resumen` (toda la historia de una empresa), lo anterior a su
-    frontera sale del acumulado del resumen mensual (`resumen_de_imputaciones`) y lo de después se suma por día en
-    la misma consulta; una pareja cuyo acumulado no está convertido con sus monedas de hoy se calcula entera en
-    vivo (una consulta más, solo entonces). El trabajo se reparte en `_CostePersonal`.
-    """
-    calculo = _CostePersonal(db, por_id, moneda, desde, hasta, fx)
-    filas = calculo.filas_del_resumen(org_resumen) if org_resumen is not None else calculo.filas_en_vivo()
-    calculo.clasificar(filas)
-    calculo.sumar()
-    return calculo.coste, {pid: len(calculo.personas.get(pid, ())) for pid in calculo.ids}
-
-
-class _CostePersonal:
-    """El cálculo de `_coste_de_personal`, por pasos: filas (resumen o en vivo), clasificación y suma."""
-
-    def __init__(self, db: Session, por_id: dict, moneda: dict, desde: Optional[date], hasta: Optional[date],
-                 fx: dict):
-        self.db, self.por_id, self.moneda, self.desde, self.hasta, self.fx = db, por_id, moneda, desde, hasta, fx
-        self.ids = list(por_id)
-        self.divisa: dict = {}
-        self.coste = dict.fromkeys(self.ids, 0.0)
-        self.personas: dict = defaultdict(set)
-        self.por_dia: list = []          # lo vivo que se convierte por día
-        self.entero: set = set()         # parejas que se convierten enteras, en vivo
-        self.convertido: dict = defaultdict(float)
-
-    def _acotar(self, q):
-        from app.models.imputation import Imputation
-        return _filtrar_periodo(q, Imputation.date, self.desde, self.hasta)
-
-    def filas_del_resumen(self, org_resumen: str) -> list:
-        from app.services.resumen_de_imputaciones import coste_y_personas
-        filas = coste_y_personas(self.db, self.ids, org_resumen)
-        frontera = None
-        for f in filas:
-            self.divisa[f[1]] = f[9]
-            frontera = f[10]
-        _acotar_tipos(self.db, frontera)
-        return filas
-
-    def filas_en_vivo(self) -> list:
-        from sqlalchemy import func
-        from app.models.imputation import Imputation
-        from app.models.user import User
-        q = self.db.query(Imputation.project_id, Imputation.user_id, func.sum(_coste_bruto_sql())).filter(
-            Imputation.project_id.in_(self.ids), Imputation.is_active.is_(True))
-        filas = [(pid, uid, None, None, None, None, suma, None, 1)
-                 for pid, uid, suma in self._acotar(q).group_by(Imputation.project_id, Imputation.user_id).all()]
-        uids = {f[1] for f in filas if f[1]}
-        if uids:
-            self.divisa = dict(self.db.query(User.id, User.currency).filter(User.id.in_(uids)).all())
-        return filas
-
-    def efectiva(self, pid, uid) -> str:
-        """La moneda de la que se convierte (la misma que `coste_de_imputacion_en_moneda`)."""
-        from app.services.resumen_de_imputaciones import moneda_de_origen
-        return moneda_de_origen(self.moneda[pid], self.divisa.get(uid), getattr(self.por_id[pid], "currency", None))
-
-    def convertir(self, pid, uid, fecha, suma) -> float:
-        from app.services.profitability_service import coste_de_imputacion_en_moneda
-        pr = self.por_id[pid]
-        return coste_de_imputacion_en_moneda(self.db, suma, self.divisa.get(uid),
-                                             getattr(pr, "currency", None) or self.moneda[pid], self.moneda[pid],
-                                             fecha, self.fx)
-
-    def clasificar(self, filas) -> None:
-        for pid, uid, origen, destino, conv, dia, bruto, suma_convertida, n, *_ in filas:
-            if uid and n:
-                self.personas[pid].add(uid)
-            self._clasificar_fila(pid, uid, (origen, destino), conv, dia, bruto, suma_convertida)
-
-    def _clasificar_fila(self, pid, uid, pareja, conv, dia, bruto, suma_convertida) -> None:
-        if self.efectiva(pid, uid) == self.moneda[pid]:
-            self.coste[pid] += float(bruto or 0.0)
-        elif conv is None and dia is not None:
-            # La unión con el resumen pierde el tipo en SQLite (la fecha llega como texto).
-            self.por_dia.append((pid, uid, date.fromisoformat(dia) if isinstance(dia, str) else dia, bruto))
-        elif conv and pareja == (self.efectiva(pid, uid), self.moneda[pid]):
-            self.convertido[(pid, uid)] += float(suma_convertida or 0.0)
-        else:
-            self.entero.add((pid, uid))      # sin resumen, o acumulado con otras monedas: por día y entero
-
-    def sumar(self) -> None:
-        for (pid, uid), importe in self.convertido.items():
-            if (pid, uid) not in self.entero:
-                self.coste[pid] += importe
-        for pid, uid, dia, suma in self.por_dia:
-            if (pid, uid) not in self.entero:
-                self.coste[pid] += self.convertir(pid, uid, dia, suma)
-        if self.entero:
-            self._sumar_enteras()
-
-    def _sumar_enteras(self) -> None:
-        from sqlalchemy import func
-        from app.models.imputation import Imputation
-        pids = sorted({p for p, _ in self.entero})
-        usuarios = sorted({u for _, u in self.entero if u})
-        q = self.db.query(Imputation.project_id, Imputation.user_id, Imputation.date,
-                          func.sum(_coste_bruto_sql())).filter(
-            Imputation.project_id.in_(pids), Imputation.user_id.in_(usuarios), Imputation.is_active.is_(True))
-        for pid, uid, fecha, suma in self._acotar(q).group_by(Imputation.project_id, Imputation.user_id,
-                                                               Imputation.date).all():
-            if (pid, uid) in self.entero:
-                self.coste[pid] += self.convertir(pid, uid, fecha, suma)
+    PENDIENTE 78 y 79 (13-12-2026): sin traer imputaciones a Python; con `org_resumen` (toda la historia de una
+    empresa), lo anterior a su frontera sale del acumulado del resumen mensual (`resumen_de_imputaciones`)."""
+    from sqlalchemy import func, literal
+    from app.models.imputation import Imputation
+    from app.services.resumen_de_imputaciones import coste_y_personas, frontera
+    if org_resumen is not None:
+        filas = coste_y_personas(db, ids, org_resumen)
+        _acotar_tipos(db, frontera(db, org_resumen))
+    else:
+        q = db.query(Imputation.project_id, Imputation.user_id, func.sum(_coste_bruto_sql()), literal(1)).filter(
+            Imputation.project_id.in_(ids), Imputation.is_active.is_(True))
+        filas = _filtrar_periodo(q, Imputation.date, desde, hasta).group_by(
+            Imputation.project_id, Imputation.user_id).all()
+    coste = dict.fromkeys(ids, 0.0)
+    personas: dict = defaultdict(set)
+    for pid, uid, suma, n in filas:
+        coste[pid] += float(suma or 0.0)
+        if uid and n:
+            personas[pid].add(uid)
+    return coste, {pid: len(personas.get(pid, ())) for pid in ids}
 
 
 def _acotar_tipos(db: Session, desde: Optional[date]) -> None:
@@ -405,7 +320,7 @@ def costes_y_equipos_en_bloque(db: Session, proyectos: list, desde: Optional[dat
                    if desde is None and hasta is None else None)
     with TablaDeTipos(db, desde):
         fx: dict = {}
-        personal, personas = _coste_de_personal(db, por_id, moneda, desde, hasta, fx, org_resumen)
+        personal, personas = _coste_de_personal(db, ids, desde, hasta, org_resumen)
         for pid, importe in personal.items():
             datos[pid]["total"]["internal_cost"] += importe
         _sumar_externos(db, ids, moneda, desde, hasta, total, dentro, datos)

@@ -23,16 +23,13 @@ from sqlalchemy.orm import Session
 
 from app.core.dinero import a_float
 from app.db.buscar_texto import contiene
-from app.models.project import Project, ProjectRisk, ProjectStatus
+from app.models.project import TERMINADOS, Project, ProjectRisk, ProjectStatus
 from app.core.umbrales import cortes, tono_con
 from app.models.imputation import Imputation
 from app.models.user import User
 from app.services.project_service import compute_budget_used_pct
 from app.services.resumen_de_imputaciones import empresa_de_la_sesion, totales_de_proyectos
 from sqlalchemy import select
-
-#: Estados en los que un proyecto ya no cuenta como «en riesgo» ni «sobre presupuesto» (PENDIENTE 109).
-TERMINADOS = (ProjectStatus.completed, ProjectStatus.closed, ProjectStatus.cancelled, ProjectStatus.archived)
 
 #: Riesgos que cuentan como «en riesgo».
 RIESGOS_ALTOS = (ProjectRisk.high, ProjectRisk.critical)

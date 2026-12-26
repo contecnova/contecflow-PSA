@@ -11,6 +11,7 @@ from app.models.billing_reports import ApprovalRequest
 from app.models.billing_reports import ApprovalWorkflow
 from app.models.billing_reports import ApprovalDecision
 from app.core.errores import ErrorDeDominio
+from app.db.session import is_postgres
 
 
 from app.services.approval_engine._base import _apply_entity_final_decision, _is_authorized, _notify_requester_approved, _record_sod_violation, log_financial_approval_event, logger, notify_approver, scope_request_query
@@ -222,16 +223,25 @@ def _abrir_primera_etapa(db: Session, req, wf, politicas: Optional[dict], curren
         notify_approver(req, first_step, db)
 
 
+def _bloquear_solicitud(request_id: str, db: Session) -> None:
+    """Bloquea la fila de la solicitud: quien decide después espera y ve el estado ya decidido.
+
+    PENDIENTE 174 (25-12-2026): dos decisiones a la vez se aceptaban las dos (solicitud rechazada y factura emitida).
+    Va en una consulta aparte, antes de leer los votos: leídos en la misma, serían los de antes de la espera."""
+    if is_postgres():
+        db.query(ApprovalRequest.id).filter(ApprovalRequest.id == request_id).with_for_update().first()
+
 def _load_request_and_workflow_for_decision(
     request_id: str, db: Session, current_user: User
 ):
     """Load request, workflow and current step for a decision, raising HTTPException on errors."""
+    _bloquear_solicitud(request_id, db)
     req = db.query(ApprovalRequest).options(
         joinedload(ApprovalRequest.decisions)
     )
     req = scope_request_query(req, db, current_user).filter(
         ApprovalRequest.id == request_id
-    ).first()
+    ).populate_existing().first()
     if not req:
         raise ErrorDeDominio(404)
     if req.status != "pending":
@@ -508,13 +518,16 @@ def list_approval_requests(
     return q.order_by(ApprovalRequest.created_at.desc()).limit(100).all()
 
 def cancel_approval_request(db: Session, request_id: str, current_user: User):
+    _bloquear_solicitud(request_id, db)
     req = scope_request_query(
         db.query(ApprovalRequest), db, current_user
-    ).filter(ApprovalRequest.id == request_id).first()
+    ).filter(ApprovalRequest.id == request_id).populate_existing().first()
     if not req:
         raise ErrorDeDominio(404)
     if req.requested_by != current_user.id and current_user.role not in (UserRole.admin, UserRole.pm):
         raise ErrorDeDominio(403)
+    if req.status != "pending":   # PENDIENTE 217: una ya decidida es evidencia; no se cancela
+        raise error(400, "solicitud_ya_en_estado", estado=req.status)
     req.status = "cancelled"
     req.completed_at = datetime.now(timezone.utc)
     log_financial_approval_event(

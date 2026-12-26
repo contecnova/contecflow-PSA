@@ -375,9 +375,10 @@ def process_voice_command(
 
 @router.post("/revenue-forecast", summary="Previsión de ingresos con regresión lineal")
 def revenue_forecast(
-    months_ahead: int = 3,
+    # PENDIENTE 167 (25-12-2026): con tope (agotaba la memoria) y solo para quien ve finanzas (son los ingresos de la empresa).
+    months_ahead: int = Query(3, ge=1, le=36),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(requiere_capacidad("finanzas.ver")),
     _rol: User = Depends(requiere_capacidad("ia.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
 ):
     return APIResponse.ok(data=_svc.revenue_forecast(db, months_ahead=months_ahead))

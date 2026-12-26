@@ -1,6 +1,7 @@
 """PENDIENTE 79, pieza 2 (13-12-2026): el resumen mensual de imputaciones da las MISMAS cifras que el cálculo en
-vivo (coste de personal con varias monedas, personas, horas y coste de la lista de proyectos) y sigue dándolas
-tras tocar una imputación de un mes cerrado o un tipo de cambio antiguo, sin rehacer a mano.
+vivo (coste de personal, personas, horas y coste de la lista de proyectos) y sigue dándolas
+tras tocar una imputación de un mes cerrado, sin rehacer a mano. Los tipos de cambio no cuentan: el coste está ya en la
+moneda de la empresa (PENDIENTE 172).
 """
 from __future__ import annotations
 
@@ -71,8 +72,8 @@ def _cifras(db, monkeypatch, activo: bool):
 def test_resumen_igual_que_en_vivo_y_se_mantiene_al_tocar_meses_cerrados(db, proyecto, monkeypatch):
     marzo = _datos(db)
     vivo = _cifras(db, monkeypatch, False)
-    # 500×0,9 + 200×0,8 + 100×(tipo de hoy 0,8) = 690 € · 8×30 + 1×30 = 270.
-    assert vivo[0] == {"p-b1": 690.0, "p-b2": 270.0}
+    # 500 + 200 + 100, aunque pm cobre en USD · 8×30 + 1×30 = 270.
+    assert vivo[0] == {"p-b1": 800.0, "p-b2": 270.0}
 
     r = resumen.actualizar_empresa(db, "1")
     db.commit()
@@ -86,18 +87,15 @@ def test_resumen_igual_que_en_vivo_y_se_mantiene_al_tocar_meses_cerrados(db, pro
     marzo.cost_amount = 1000
     db.commit()
     vivo = _cifras(db, monkeypatch, False)
-    assert vivo[0]["p-b1"] == 1140.0
+    assert vivo[0]["p-b1"] == 1300.0
     assert _cifras(db, monkeypatch, True) == vivo
 
-    # Un tipo de cambio antiguo nuevo: la conversión guardada deja de valer y se calcula en vivo hasta reconvertir.
+    # Un tipo de cambio antiguo nuevo no cambia un coste ya guardado.
     db.add(ExchangeRate(from_currency="USD", to_currency="EUR", rate=0.5, effective_date=date(2026, 3, 1)))
     db.commit()
-    vivo = _cifras(db, monkeypatch, False)
-    assert vivo[0]["p-b1"] == 1000 * 0.5 + 200 * 0.8 + 100 * 0.8
-    assert _cifras(db, monkeypatch, True) == vivo
+    assert _cifras(db, monkeypatch, False) == vivo
     resumen.actualizar_empresa(db, "1")
     db.commit()
-    assert db.query(ResumenImputacionMes).filter(ResumenImputacionMes.convertido.is_(False)).count() == 0
     assert _cifras(db, monkeypatch, True) == vivo
 
 

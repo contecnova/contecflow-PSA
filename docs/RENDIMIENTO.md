@@ -658,8 +658,7 @@ mismo o menos); el resto es Python de la petición y la parte en vivo del mes.
 Qué se hizo:
 
 - **Tablas** (migración `371_resumen_mensual_de_imputaciones`): `resumen_imputaciones_mes` (empresa, proyecto, persona,
-  tarea y mes: horas, coste bruto, nº de imputaciones, también de las inactivas para la lista, y el coste ya
-  convertido a la moneda de la empresa con su pareja de monedas), `resumen_imputaciones_total` (el acumulado de todos
+  tarea y mes: horas, coste en la moneda de la empresa y nº de imputaciones, también de las inactivas para la lista), `resumen_imputaciones_total` (el acumulado de todos
   los meses cerrados por proyecto, persona y tarea: lo que se lee, unas 16 000 filas a ×10 en lugar de 400 000) y
   `resumen_imputaciones_estado` (la **frontera** de cada empresa: el primer mes que no está en el resumen). Índice
   `ix_imputaciones_proyecto_fecha (project_id, date)` para la parte en vivo (43 → 3 ms).
@@ -667,11 +666,8 @@ Qué se hizo:
   consulta. La frontera se lee una vez por petición y se pasa como **valor**, no como subconsulta: con subconsulta
   PostgreSQL no estima las filas del mes y elegía planes de 375 ms (con valor, 20 ms).
 - **Mantenimiento**: (1) al guardar (`app/db/resumen_de_imputaciones.py`, `after_flush`): una imputación de un mes
-  cerrado rehace su mes y el acumulado de su proyecto y persona; las del mes en curso no cuestan nada. Un tipo de
-  cambio con fecha anterior al mes en curso marca para reconvertir lo que convierte con esas monedas desde esa fecha
-  (también la carga en bloque del histórico del BCE, `cargar_historico_bce`); lo no convertido se calcula en vivo hasta
-  que se reconvierte, así la cifra nunca cambia. (2) Tarea `resumen_imputaciones_actualizar` del worker (02:45):
-  avanza la frontera hasta el mes en curso y reconvierte lo marcado (a ×10: 2,8 s si está al día). (3)
+  cerrado rehace su mes y el acumulado de su proyecto y persona; las del mes en curso no cuestan nada. (2) Tarea `resumen_imputaciones_actualizar` del worker (02:45):
+  avanza la frontera hasta el mes en curso (a ×10: 2,8 s si está al día). (3)
   `python -m app.services.resumen_de_imputaciones actualizar|reconstruir [--empresa ID]`: `setup` lo lanza tras sembrar
   la demo y el servicio `migrate` tras migrar (si falla, avisa y sigue); `reconstruir` rehace todo (×10: ~40 s;
   ×1: 7 s).
@@ -686,12 +682,15 @@ Qué se hizo:
 - **Tipos de cambio** (`TablaDeTipos(desde=...)`): con resumen solo hace falta convertir desde la frontera, así que se
   cargan los tipos desde ahí más el último anterior de cada par (`LATERAL ... LIMIT 1` por par en PostgreSQL), no la
   serie entera (1,6 M filas a ×10); si luego se pide una fecha anterior, la tabla se amplía sola.
+- **Sin conversión de moneda** (PENDIENTE 172, migración `387_resumen_de_imputaciones_sin_conversion`, 25-12-2026): el
+  coste se guarda ya en la moneda de la empresa y aquí se convertía otra vez por la moneda de la persona o del proyecto. Se
+  quitan `coste_convertido`, `convertido`, `moneda_origen` y `moneda_destino`, y los tipos de cambio ya no tocan el resumen.
 - **Menos consultas**: los KPIs (personas, sobrecargadas, horas de la semana, tareas abiertas/bloqueadas/vencidas y
   eficiencia) en una sola consulta; tareas, tareas hechas y alertas de la salud en una; los gastos conciliados con ALM
   como subconsulta de los gastos; el coste de ALM del margen sin buscar cliente, departamento ni centro de coste
   (`alm_costes.lineas(solo_importes=True)`), que no cambian el importe.
 - Interruptor `RESUMEN_IMPUTACIONES_ACTIVO` (False = todo en vivo, como antes). Tests:
-  `tests/test_resumen_de_imputaciones.py` (en vivo = resumen, también tras tocar un mes cerrado y un tipo antiguo;
+  `tests/test_resumen_de_imputaciones.py` (en vivo = resumen, también tras tocar un mes cerrado;
   reconstruir idempotente; la orden de setup dos veces).
 
 Lo que **sigue creciendo** con los años en estas peticiones (no multiplicado por la prueba de volumen): gastos,
@@ -989,8 +988,8 @@ estaba incompleto (ver «Comprobación» arriba). Pruebas: `tests/test_listas_si
 `test_la_evolucion_no_crece_con_el_numero_de_meses`.
 
 **Margen e ingreso sin recorrer imputaciones (16-12-2026).** `cifras_por_tramo` traía a Python cada imputación. Ahora la
-base suma por proyecto, persona, facturable y mes, y baja a día solo donde el valor depende de él: conversión de moneda
-y meses en los que una tarifa empieza o acaba a mitad (`TarifasPrecargadas.meses_partidos`). Comparado con el código
+base suma por proyecto, persona, facturable y mes, y baja a día solo donde el valor depende de él: el ingreso de
+los proyectos en otra moneda y los meses en los que una tarifa empieza o acaba a mitad (`TarifasPrecargadas.meses_partidos`). Comparado con el código
 anterior sobre la base de la demo (342 proyectos, 328.000 imputaciones): ninguna cifra difiere en más de 0,005.
 
 | Cálculo | Antes | Ahora |
@@ -1038,7 +1037,7 @@ Python repartido en muchos pasos pequeños, sin ninguno que quitar. El Gantt de 
 
 En el mismo punto, el resumen mensual guarda `horas_facturables` y `horas_sin_tarifa` (migración 376): el margen ya no
 vuelve a sumar lo no facturable y los presupuestos leen de él los meses cerrados (`imputaciones_de_presupuestos.py`). En vivo
-quedan el mes en curso, los meses que un presupuesto empieza a medias y quien cobra en otra moneda. Respuestas comparadas
+quedan el mes en curso, los meses que un presupuesto empieza a medias y los presupuestos en otra moneda. Respuestas comparadas
 enteras antes y después: las mismas cifras. Prueba: `tests/test_rendimiento_87.py`.
 
 ### Barrido de todas las lecturas (PENDIENTE 89, 17-12-2026)

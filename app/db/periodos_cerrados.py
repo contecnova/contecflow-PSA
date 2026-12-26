@@ -4,7 +4,7 @@ Docs: docs/CIERRE_DE_PERIODOS.md. Enganche de `before_flush` que mira las filas 
 imputaciones (`imputations.date`), gastos (`expenses.expense_date`), facturas (`invoices.issue_date`) y líneas de
 factura (la fecha de su factura). Si el mes (el de antes o el de después del cambio) está cerrado en
 `periodos_cerrados` para su ámbito, corta con 409 `periodo_cerrado`. En una factura de periodo cerrado se dejan los
-campos de `CIERRE_FACTURAS_CAMPOS_LIBRES` (el cobro: estado y fecha de pago) y los que mantiene el propio programa
+campos de `CIERRE_FACTURAS_CAMPOS_LIBRES` (el cobro: fecha de pago y estado, solo entre emitida, vencida y cobrada) y los que mantiene el propio programa
 (`MANTENIDOS_POR_EL_PROGRAMA`: lo cobrado, lo rectificado, la pasarela y las notas internas).
 
 Lo que no ve (un `UPDATE` masivo con `query().update()`, SQL a mano) queda fuera, como en la guarda de formularios
@@ -69,7 +69,31 @@ def _campos_libres(session: Session, org) -> set[str]:
     return {c.strip() for c in (valor or "").split(",") if c.strip()}
 
 
+#: Estados de una factura emitida: entre ellos solo la mueve el cobro. PENDIENTE 170 (25-12-2026): emitirla o anularla
+#: en un mes cerrado cambia lo facturado de ese mes, aunque `status` sea un campo libre.
+_EMITIDA = frozenset({"sent", "overdue", "paid"})
+
+
+def _cambio_de_estado_libre(obj) -> bool:
+    """¿El cambio de estado, si lo hay, es solo del cobro? Anular un borrador también vale: nunca se facturó."""
+    historia = inspect(obj).attrs["status"].history
+    if not historia.has_changes():
+        return True
+    if not historia.deleted:   # el valor anterior no estaba cargado: no se puede dar por bueno
+        return False
+    antes, ahora = (getattr(v, "value", v) for v in (historia.deleted[0], obj.status))
+    return (antes in _EMITIDA and ahora in _EMITIDA) or (antes == "draft" and ahora == "cancelled")
+
+
+def exigir_factura_en_periodo_abierto(session: Session, factura) -> None:
+    """409 `periodo_cerrado` si el mes de la factura está cerrado (para avisar antes de aprobarla en la bandeja)."""
+    session.info.pop(_CACHE, None)
+    _comprobar(session, factura.organization_id, "facturas", [factura.issue_date] if factura.issue_date else [])
+
+
 def _solo_libres(session: Session, obj) -> bool:
+    if not _cambio_de_estado_libre(obj):
+        return False
     cambiados = {a.key for a in inspect(obj).attrs if a.history.has_changes()}
     libres = _campos_libres(session, getattr(obj, "organization_id", None)) | MANTENIDOS_POR_EL_PROGRAMA
     return bool(cambiados) and cambiados <= libres

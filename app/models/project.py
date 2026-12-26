@@ -13,6 +13,8 @@ from app.models.fichas import Ficha
 #: `billing_type` de los proyectos con cuota mensual (ronda 2 auditoria 2026-11-22:
 #: antes la cadena escrita en `trabajos_de_fondo`).
 FACTURACION_RETAINER = "recurring_retainer"
+#: `billing_type` de los proyectos con un importe cerrado: su ingreso sale del contrato, no de las horas (PENDIENTE 173).
+FACTURACION_PRECIO_CERRADO = "fixed_price"
 
 class ProjectType(str, enum.Enum):
     development = "development"
@@ -31,6 +33,10 @@ class ProjectStatus(str, enum.Enum):
     closed     = "closed"
     cancelled  = "cancelled"
     archived   = "archived"
+
+
+#: Estados en los que un proyecto ya no cuenta como «en riesgo» ni «sobre presupuesto» (PENDIENTE 109), ni se factura.
+TERMINADOS = (ProjectStatus.completed, ProjectStatus.closed, ProjectStatus.cancelled, ProjectStatus.archived)
 
 
 class ProjectRisk(str, enum.Enum):

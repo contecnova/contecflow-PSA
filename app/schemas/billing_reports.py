@@ -61,7 +61,7 @@ class InvoiceOut(BaseModel):
     rectifica_id: Optional[str] = Field(default=None, description="Factura a la que rectifica (vacío: no es rectificativa)")
     rectifica_numero: Optional[str] = Field(default=None, description="Número de la factura a la que rectifica")
     motivo_rectificacion: Optional[str] = Field(default=None, description="Clave del motivo de la rectificación")
-    volver_a_facturar: bool = Field(default=False, description="Al emitirla, horas e hitos de la original vuelven a estar por facturar")
+    volver_a_facturar: bool = Field(default=False, description="Al emitirla, horas e hitos de las líneas rectificadas enteras vuelven a estar por facturar")
     importe_rectificado: Optional[Dinero] = Field(default=None, description="Lo ya rectificado de esta factura")
     rectificable: bool = Field(default=False, description="Se puede rectificar (emitida y con importe por rectificar)")
     rectificativas: List[RectificativaOut] = Field(default=[], description="Sus rectificativas (solo en la ficha)")

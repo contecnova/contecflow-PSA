@@ -23,7 +23,7 @@ Ejemplo: las horas de Luis de este mes para Acme Industries.
 1. Pulsa el número de la factura y después {{invoices.ficha_editar}}.
 2. Corrige los conceptos, las cantidades o los precios. Puedes quitar líneas o usar {{invoices.ficha_anadir_linea}}.
 3. Pulsa {{invoices.ficha_guardar}}.
-4. Pulsa {{invoices.send}}. Pasa a {{invoices.status_sent}} y desde ese momento no se puede modificar.
+4. Pulsa {{invoices.send}}. Pasa a {{invoices.status_sent}} y desde ese momento no se puede modificar. Si en tu empresa otra persona aprueba las facturas, tampoco se puede cambiar mientras espera su aprobación.
 5. Pulsa {{invoices.download_pdf}} y hazle llegar el documento al cliente.
 
 > [!importante] El botón {{invoices.send}} da la factura por emitida, pero no manda ningún correo.
@@ -73,7 +73,7 @@ Sirve para corregir una factura ya enviada, esté cobrada o no. La original no s
 1. Abre la factura y pulsa {{rectificativas.rectificar}}.
 2. Elige el {{rectificativas.motivo}}. Si vas a hacer la factura de nuevo, marca {{rectificativas.volver_a_facturar}}.
 3. Pulsa {{rectificativas.crear}}. Se abre un borrador con todo en negativo.
-4. Si solo corriges una parte, pulsa {{invoices.ficha_editar}}, quita las líneas que estaban bien y baja las cantidades. Deja el signo menos.
+4. Si solo corriges una parte, pulsa {{invoices.ficha_editar}}, quita las líneas que estaban bien y baja las cantidades. Deja el signo menos. Con {{rectificativas.volver_a_facturar}} solo quedan libres las horas y los hitos de las líneas que rectifiques enteras.
 5. Pulsa {{invoices.send}}. Ya no se podrá cambiar ni anular.
 
 Ejemplo: a Acme Industries le facturaste 10 horas y eran 8. Rectifica la factura y deja la línea en **-2** horas.
@@ -84,7 +84,7 @@ Lo que el cliente aún no había pagado se descuenta solo. Si ya había pagado, 
 
 ## Emitir la misma factura cada cierto tiempo
 
-Sirve para cuotas fijas, como un mantenimiento mensual. La pestaña solo sale a quien tiene el permiso de facturación.
+Sirve para cuotas fijas, como un mantenimiento mensual. Si el proyecto ya es de cuota mensual, su factura se crea sola en borrador cada mes, con su impuesto y su vencimiento, hasta que el proyecto se cierra. La pestaña solo sale a quien tiene el permiso de facturación.
 
 1. Abre [{{nav.invoices}}](app:/invoices) y pulsa la pestaña {{facturas_recurrentes.titulo}}. Sale cada una con su cliente, proyecto, importe, cada cuánto y próxima emisión.
 2. Pulsa {{facturas_recurrentes.nueva}}.
@@ -101,5 +101,5 @@ En cada fila, el lápiz la edita. El botón de pausa deja de emitir sin borrarla
 |---|---|
 | No salen horas al generar las líneas | No están aprobadas, no son facturables, ya están facturadas o caen fuera del periodo |
 | El cobro no se guarda | Supera lo pendiente, es cero o la fecha es futura o anterior a la factura |
-| Avisa de que el periodo está cerrado | El mes de esa factura ya se cerró: solo puedes apuntar cobros. Para lo demás, pide su [reapertura](app:/settings/cierre-de-periodos) |
+| Avisa de que el periodo está cerrado | El mes de esa factura ya se cerró: solo puedes apuntar cobros y rectificarla. Para lo demás, como anularla o enviar un borrador de ese mes, pide su [reapertura](app:/settings/cierre-de-periodos) |
 | No encuentras el botón para anular | La factura tiene cobros |

@@ -299,6 +299,7 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("CURRENCY_SYMBOLS", "str", "Currency symbols on documents (CODE:symbol, CSV); a currency without one shows its code"),
         ("DEFAULT_TAX_RATE", "float", "Default tax rate (%)"),
         ("TAX_NAME", "str", "Tax name on invoices (VAT, IVA, GST...); empty = the usual one for the invoice language"),
+        ("INVOICE_PAYMENT_TERMS_DAYS", "int", "Payment term (days) of the retainer invoices created automatically"),
         ("INVOICE_ISSUER_NAME", "str", "Invoice issuer — legal name printed on invoices"),
         ("INVOICE_ISSUER_TAX_ID", "str", "Invoice issuer — tax ID (NIF/VAT) printed on invoices"),
         ("INVOICE_ISSUER_ADDRESS", "str", "Invoice issuer — registered address printed on invoices"),

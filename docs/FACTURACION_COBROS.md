@@ -27,13 +27,29 @@ cobro (o pago) por el total de cada factura pagada, con su `paid_date`, para que
 - Un cobro conciliado no se quita (primero se deshace la conciliación). Una factura con cobros no se anula
   (`factura_con_cobros_no_se_anula`): se rectifica (abajo).
 - Con el mes de la factura cerrado se puede cobrar y rectificar: los campos que mantiene el programa
-  (`MANTENIDOS_POR_EL_PROGRAMA` en `app/db/periodos_cerrados.py`) quedan fuera del candado; el contenido fiscal, no.
+  (`MANTENIDOS_POR_EL_PROGRAMA` en `app/db/periodos_cerrados.py`) quedan fuera del candado; el contenido fiscal, no. Tampoco se puede
+  emitir un borrador de ese mes ni anular una factura suya: se rectifica (PENDIENTE 170).
 - Marcar la factura como cobrada sin detalle registra un cobro automático por el saldo (medio `otro`); el webhook de
   Stripe registra un cobro con medio `pasarela` y la referencia del intento de pago.
-- Pagos a proveedores: solo facturas aprobadas o pagadas; quien aprobó la factura no registra su pago
-  (segregación de funciones, `factura_subcontrata_misma_persona`). Marcar como pagada registra el pago por lo pendiente.
+- Pagos a proveedores: solo facturas aprobadas o pagadas; ni quien la registró ni quien la aprobó la paga
+  (segregación de funciones: `factura_subcontrata_misma_persona`, `factura_subcontrata_aprobador_no_paga`), tampoco con «Marcar pagada». Marcar como pagada registra el pago por lo pendiente.
 - El resumen de facturación (`total_paid`, `total_pending`, `overdue_amount`) sale de `importe_cobrado`, así que los
   parciales cuentan.
+
+## Aprobación (PENDIENTE 169, 25-12-2026)
+
+Con un flujo de aprobación de facturas, «Enviar» abre la solicitud y la factura se emite al aprobarla.
+
+- Mientras la solicitud está pendiente, el borrador no se edita (409 `factura_en_aprobacion_no_editable`).
+- La aprobación vale para el importe con el que se pidió. Si ya no coincide, no se aprueba (409
+  `factura_cambiada_tras_pedir_aprobacion`), y una aprobación anterior no sirve para emitir otro importe: se pide otra.
+- Dos personas que deciden a la vez: la segunda espera y ve la solicitud ya decidida (PENDIENTE 174).
+
+## Facturas de cuota (PENDIENTE 171, 25-12-2026)
+
+Los proyectos `recurring_retainer` crean su factura en borrador el día fijado (`generar_facturas_de_retainer`). La cuota es
+la base: lleva una línea, el impuesto de la empresa y el vencimiento a `INVOICE_PAYMENT_TERMS_DAYS` días (30). No se factura
+a proyectos completados, cerrados, cancelados o archivados.
 
 ## Rectificativas (PENDIENTE 85, migración 377)
 
@@ -44,7 +60,7 @@ todo lo que suma facturas da el neto sin conocerla.
 |---|---|
 | `invoices.rectifica_id` | La factura original |
 | `invoices.motivo_rectificacion` | `datos_erroneos`, `importe_erroneo`, `devolucion`, `descuento_posterior`, `operacion_anulada`, `impagada`, `otro` |
-| `invoices.rectificacion_libera` | Al emitirla, horas e hitos de la original vuelven a estar por facturar |
+| `invoices.rectificacion_libera` | Al emitirla, vuelven a estar por facturar las horas e hitos de las líneas rectificadas enteras (todas, si la original queda rectificada del todo); lo rectificado a medias sigue facturado (PENDIENTE 168) |
 | `invoices.importe_rectificado` | En la original: lo ya rectificado, en positivo |
 | `cobros.factura_relacionada_id` | La otra factura de una compensación |
 

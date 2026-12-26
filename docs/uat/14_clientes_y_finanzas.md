@@ -963,9 +963,9 @@ Total de casos: 151.
 - **Ruta:** `/invoices` · **Rol:** pm · **Tipo:** seguridad
 - **Precondición:** mes de emisión de una factura cerrado en el ámbito «Facturas» (ver Cierre de periodos).
 - **Pasos:**
-  1. Intentar editar o borrar esa factura y registrar un cobro.
+  1. Intentar editar, borrar y anular esa factura, enviar un borrador de ese mes y registrar un cobro.
 - **Esperado:**
-  - Editar o borrar es rechazado con «periodo cerrado»; el cobro sí se permite (solo se dejan libres estado y fecha de pago).
+  - Editar, borrar, anular o enviar el borrador es rechazado con «periodo cerrado»; el cobro sí se permite.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-086 · Acceso denegado a facturas
@@ -1052,6 +1052,7 @@ Total de casos: 151.
   1. En un proyecto pulsar «Detalle».
   2. Revisar «Ingresos», «Coste», «Margen bruto», «% margen», el indicador («En control», «Atención», «Riesgo alto»), EAC, ETC, VAC, «Margen final est.», CPI, SPI, CV y SV, el bloque de horas y el detalle por persona.
 - **Esperado:**
+  - El ingreso de un proyecto a precio cerrado es el contrato × el avance y nunca lo supera; el de uno con cuota, la cuota × los meses transcurridos.
   - Los valores son coherentes (margen = ingresos − coste); los negativos se marcan en rojo; sin imputaciones: «Sin detalle por persona».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -1637,7 +1638,7 @@ Total de casos: 151.
   - El importe no se edita: «El importe es el del documento del proveedor: si está mal, rechaza la factura y registra la correcta».
   - Con medio pago, la ficha enseña lo pagado y lo pendiente; completa, pasa a pagada.
   - La rechazada vuelve a recibida al reabrirla.
-  - Quien aprobó no puede pagarla.
+  - Quien aprobó no puede pagarla, ni con «Registrar pago» ni con «Marcar pagada».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-144 · Proveedor: asignación, parte, tarifa, paquete y consumo
@@ -1742,6 +1743,7 @@ Total de casos: 151.
 - **Esperado:**
   - Queda «Pendiente de devolver» el importe de la rectificativa. Pasarse da un mensaje claro. Con la devolución queda «Saldada».
   - La segunda rectificativa propone solo lo que falta por rectificar.
+  - Con «Volver a facturar» marcado en una factura de horas, solo vuelven a salir como facturables las horas de las líneas rectificadas enteras.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-151 · Lo que no se puede hacer con una rectificativa

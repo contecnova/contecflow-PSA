@@ -7,9 +7,8 @@ Datos DERIVADOS de `imputations`: se pueden borrar y rehacer en cualquier moment
 - `resumen_imputaciones_mes`: una fila por empresa, proyecto, persona, tarea y mes con las horas y el coste.
   Las columnas «activas» (`horas`, `coste`, `imputaciones`) cuentan solo las imputaciones activas, como el coste de
   personal y el panel; las «todas» (`horas_todas`, `importe_todas`, `imputaciones_todas`), también las borradas,
-  como la lista de proyectos. `coste` es el bruto (`cost_amount` o horas × tarifa de la foto) en la moneda de
-  origen; `coste_convertido`, el mismo coste en `moneda_destino` (la de la empresa) con el tipo de cada día, y
-  `convertido` dice si está al día (un cambio de tipos o de imputación lo pone a falso hasta la tarea). Ambos en
+  como la lista de proyectos. `coste` es `cost_amount` o horas × tarifa de la foto, en la moneda de la
+  empresa (la migración 387 quitó las columnas de conversión: PENDIENTE 172). En
   `Rate` (NUMERIC(18, 6)) desde la migración 375 (antes `Float`): son sumas intermedias que el panel vuelve a sumar;
   con 2 decimales (`Money`) cada fila redondeaba y, medido con la demo de 10 años, 15 de 366 proyectos se iban
   hasta 0,03 € de la cifra en vivo. Con 6 decimales, iguales al céntimo.
@@ -19,7 +18,7 @@ Datos DERIVADOS de `imputations`: se pueden borrar y rehacer en cualquier moment
 - `resumen_imputaciones_estado`: por empresa, `hasta` = primer día del primer mes que NO está en el resumen
   (desde ahí se suma en vivo). Sin fila, la empresa se calcula entera en vivo, como antes.
 """
-from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, PrimaryKeyConstraint, String
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Index, Integer, PrimaryKeyConstraint, String
 from sqlalchemy.sql import func
 
 from app.db.base import Base
@@ -46,10 +45,6 @@ class _Cifras:
     importe_todas = Column(Money, nullable=True)
     imputaciones_todas = Column(Integer, nullable=False, default=0, server_default="0")
 
-    moneda_origen = Column(String(3), nullable=True)
-    moneda_destino = Column(String(3), nullable=True)
-    coste_convertido = Column(Rate, nullable=True)
-    convertido = Column(Boolean, nullable=False, default=False, server_default="0")
     actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), nullable=True)
 
 

@@ -180,14 +180,40 @@ def al_emitir(db: Session, inv: Invoice, user) -> None:
     compensar(db, original, user)
     recalcular_factura(db, inv)
     if inv.rectificacion_libera:
-        # import tardío: ciclo con app.services.billing_reports_service.facturas
-        from app.services.billing_reports_service.facturas import liberar_lo_facturado
-        liberar_lo_facturado(db, original)
+        _liberar(db, original, inv)
     audit_log(db, user, "UPDATE", "invoices", original.id, original.number,
               new_values={"rectificada_por": inv.number, "motivo": inv.motivo_rectificacion,
                           "importe_rectificado": _dinero.a_float(original.importe_rectificado),
                           "estado": _estado(original)},
               organization_id=original.organization_id)
+
+
+def _liberar(db: Session, original: Invoice, inv: Invoice) -> None:
+    """Devuelve a «por facturar» lo rectificado: todo si la original queda rectificada entera; si no, solo el trabajo
+    de las líneas de esta rectificativa que ya lo están.
+
+    PENDIENTE 168 (25-12-2026): se liberaba siempre todo. Rectificar una hora dejaba facturar otra vez las demás, que la
+    original seguía cobrando."""
+    # import tardío: ciclo con app.services.billing_reports_service.facturas
+    from app.services.billing_reports_service.facturas import liberar_lineas, liberar_lo_facturado
+    if por_rectificar(original) <= REDONDEO:
+        liberar_lo_facturado(db, original)
+        return
+    rectificado: dict = {}
+    for r in {r.id: r for r in [*de_la_factura(db, original), inv]}.values():
+        if r.id != inv.id and _estado(r) not in EMITIDAS:
+            continue
+        for linea in r.lines:
+            for origen in _origenes(linea):
+                rectificado[origen] = rectificado.get(origen, Decimal(0)) - dinero(linea.amount)
+    de_esta = {origen for linea in inv.lines for origen in _origenes(linea)}
+    liberar_lineas(db, original, [linea for linea in original.lines if linea.id in de_esta
+                                  and rectificado[linea.id] >= dinero(linea.amount)])
+
+
+def _origenes(linea: InvoiceLine) -> list:
+    """Las líneas de la original que rectifica esta (ninguna si se escribió a mano)."""
+    return json.loads(linea.source_ids or "[]") if linea.source_type == ORIGEN_DE_LINEA else []
 
 
 def compensar(db: Session, original: Invoice, user=None) -> None:

@@ -30,14 +30,15 @@ from typing import Any, Callable, Iterable, Optional
 from sqlalchemy.orm import Session
 import calendar
 import uuid
+from app.core import dinero
 from app.core.timeutil import resolve_zone, today_in, using_zone, zone_for_client, zone_for_user
 from app.db import session as _sesion
 from app.db.session import sin_filtro_de_tenant
-from app.models.billing_reports import Invoice, InvoiceStatus
+from app.models.billing_reports import Invoice, InvoiceLine, InvoiceStatus
 from app.models.clients import Client
 from app.models.imputation import Imputation
 from app.models.mfa import Organization
-from app.models.project import FACTURACION_RETAINER, Project
+from app.models.project import FACTURACION_RETAINER, Project, TERMINADOS
 from app.models.service_desk import ITSMChangeRequest, Ticket
 from app.models.user import User, UserRole, UserStatus
 from app.services.bi_intelligence_service import ml_detect_anomalies_multivariate
@@ -52,8 +53,9 @@ from app.services.service_desk.change_impact_service import ESTADOS_PENDIENTES_D
 from app.services.service_desk.change_service import _maybe_auto_approve
 from app.services.service_desk.incident_intelligence_service import detect_recurring_incidents
 from app.services.service_desk.problem_service import create_problem_from_correlation
-from app.services.settings_service.por_empresa import iva_de_empresa, moneda_de_empresa
-from datetime import date
+from app.services.settings_service.por_empresa import ajuste_de_empresa, iva_de_empresa, moneda_de_empresa
+from app.services.textos_de_salida import texto_para
+from datetime import date, timedelta
 from sqlalchemy import func
 from zoneinfo import ZoneInfo
 
@@ -277,6 +279,7 @@ def generar_facturas_de_retainer(db: Session, org_id: str) -> dict:
         Project.retainer_amount.isnot(None),
         Project.retainer_day.isnot(None),
         Project.is_billable.is_(True),
+        Project.status.notin_(TERMINADOS),   # PENDIENTE 171: se seguía facturando a proyectos terminados o cancelados
     ).all()
     clientes: dict = {}
 
@@ -323,15 +326,25 @@ def generar_facturas_de_retainer(db: Session, org_id: str) -> dict:
                 nombre = nombre or getattr(cliente, "name", None)
                 correo = correo or getattr(cliente, "email", None)
                 direccion = direccion or getattr(cliente, "address", None)
-            db.add(Invoice(
+            # PENDIENTE 171 (25-12-2026): con su línea y su impuesto; antes solo llevaba el total, y al editarla quedaba a 0.
+            iva = iva_de_empresa(db, org_id)  # 18-11-2026: el de la empresa, no el del entorno
+            base, cuota, total = dinero.totales([proj.retainer_amount], iva or 0)
+            plazo = int(ajuste_de_empresa(db, "INVOICE_PAYMENT_TERMS_DAYS", org_id))
+            concepto = texto_para(db, "retainer.concepto", org_id=org_id, periodo=hoy.strftime("%m/%Y"))
+            factura = Invoice(
                 id=str(uuid.uuid4()), number=numero, project_id=proj.id, client_id=proj.client_id,
                 organization_id=org_id, internal_notes=marca,
                 client_name=nombre, client_email=correo, client_address=direccion,
-                total=proj.retainer_amount, currency=proj.currency or moneda_de_empresa(db, org_id),
-                tax_rate=iva_de_empresa(db, org_id),  # 18-11-2026: el de la empresa, no el del entorno
-                issue_date=hoy, period_from=inicio_de_mes, period_to=hoy, status=InvoiceStatus.draft,
+                subtotal=base, tax_rate=iva, tax_amount=cuota, total=total,
+                currency=proj.currency or moneda_de_empresa(db, org_id),
+                issue_date=hoy, due_date=hoy + timedelta(days=plazo), period_from=inicio_de_mes,
+                period_to=hoy, status=InvoiceStatus.draft,
                 notes=f"Retainer mensual automático — {hoy.strftime('%m/%Y')}",
-            ))
+            )
+            db.add(factura)
+            db.flush()
+            db.add(InvoiceLine(invoice_id=factura.id, organization_id=org_id, order=0, description=concepto, quantity=1,
+                               unit="ud", unit_price=base, discount_pct=0, amount=base, source_type="recurring"))
             db.commit()
             generadas.append(proj.code)
         except Exception as exc:

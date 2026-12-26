@@ -1896,7 +1896,11 @@ Valores comunes a todo el módulo:
 
 1. Filtra la cartera por estado y abre un proyecto.
 2. Lee las cifras y las personas del proyecto; **Abrir el proyecto** lleva a su ficha:
-   - **Ingresos** = tarifa × horas facturables (con tablas de tarifas, la tarifa de cada imputación). En precio cerrado sin tarifa, la suma de los hitos facturados.
+   - **Ingresos**, según el tipo de facturación (PENDIENTE 173, 25-12-2026; `app/services/ingreso_por_contrato.py`):
+     - Por horas (tiempo y materiales, bolsa de horas): tarifa × horas facturables (con tablas de tarifas, la tarifa de cada imputación).
+     - Precio cerrado: importe del contrato × avance de las tareas (completado o cerrado, el contrato entero), repartido por las horas imputadas. Sin importe o sin tareas, la suma de los hitos facturados.
+     - Cuota mensual: la cuota de cada mes desde el inicio hasta hoy o hasta el fin, facturada o no.
+     - Convertidos de la moneda del proyecto a la de la empresa. La evolución del margen, los ingresos por cliente y la previsión del BI usan el mismo cálculo.
    - **Coste** = personal (coste de las imputaciones) + gastos del proyecto (aprobados o reembolsados, su parte del reparto) + horas de subcontratistas, todo en la moneda de la empresa. La ficha enseña las tres partes.
    - CPI, SPI, EAC, margen al terminar y bandera de riesgo (crítico, aviso, bien).
 3. Gestiona hitos desde el detalle; para facturarlos, **Facturar en Hitos** abre [Facturación por hito](#323-facturación-por-hito-milestone-billing).

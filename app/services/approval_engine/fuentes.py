@@ -21,12 +21,15 @@ cierra como rechazada).
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
+from app.core.codigos_de_error import error
 from app.core.errores import ErrorDeDominio
+from app.db.session import is_postgres
 import importlib
 from app.models.billing_reports import ApprovalRequest, ApprovalWorkflow, Invoice, InvoiceStatus
 from app.models.expenses import Expense, ExpenseStatus
@@ -242,8 +245,22 @@ def _aplicar_paso_bpmn(req, decision, aprobado, nota, actor, db) -> None:
     aplicar_paso_bpmn(req, decision, actor, db)
 
 
+def factura_como_se_pidio(db: Session, inv: Invoice, req=None) -> bool:
+    """¿La factura tiene el importe con el que se pidió su aprobación? (sin signo: también las rectificativas)."""
+    req = req or _ultima(db, "invoice", inv.id)
+    pedido = json.loads(req.contexto or "{}").get("amount") if req else None
+    return pedido is None or abs(abs(float(inv.total or 0)) - float(pedido)) < 0.005
+
+
+def _factura_de(req, db: Session) -> Optional[Invoice]:
+    q = db.query(Invoice).filter(Invoice.id == req.entity_id)
+    return (q.with_for_update() if is_postgres() else q).populate_existing().first()
+
+
 def _aplicar_factura(req, decision, aprobado, nota, actor, db) -> None:
-    inv = db.query(Invoice).filter(Invoice.id == req.entity_id).first()
+    inv = _factura_de(req, db)
+    if aprobado and inv and not factura_como_se_pidio(db, inv, req):
+        raise error(409, "factura_cambiada_tras_pedir_aprobacion")
     if aprobado and inv and getattr(inv.status, "value", inv.status) == "draft":
         inv.status = InvoiceStatus.sent
         from app.services import rectificativas_service as rectificativas
@@ -333,6 +350,15 @@ def comprobar_antes(req, decision: str, db: Session, actor=None) -> None:
         # Clientes internos (rev. 193): no decide quien generó ni quien emitió el cargo.
         segregacion_del_cargo(req, actor, db, decision)
         return
+    if decision == "approved" and req.entity_type == "invoice":
+        # PENDIENTE 169 y 170 (25-12-2026): no se aprueba un importe que ya no es el de la factura, ni en un mes cerrado.
+        from app.db.periodos_cerrados import exigir_factura_en_periodo_abierto  # import tardío: ídem
+        inv = _factura_de(req, db)
+        if inv is not None and getattr(inv.status, "value", inv.status) == "draft":
+            if not factura_como_se_pidio(db, inv, req):
+                raise error(409, "factura_cambiada_tras_pedir_aprobacion")
+            exigir_factura_en_periodo_abierto(db, inv)
+        return
     if decision != "approved" or req.entity_type != "expense":
         return
     gasto = db.query(Expense).filter(Expense.id == req.entity_id).first()
@@ -355,11 +381,15 @@ def cerrar(db: Session, tipo: str, entidad_id: str, estado: str, nota: str) -> N
         req.completed_at = datetime.now(timezone.utc)
 
 
-def estado(db: Session, tipo: str, entidad_id: str) -> Optional[str]:
-    """Estado de la ultima solicitud de esa entidad (pending, approved…), o None."""
-    req = db.query(ApprovalRequest).filter(
+def _ultima(db: Session, tipo: str, entidad_id: str) -> Optional[ApprovalRequest]:
+    return db.query(ApprovalRequest).filter(
         ApprovalRequest.entity_type == tipo, ApprovalRequest.entity_id == entidad_id,
     ).order_by(ApprovalRequest.created_at.desc()).first()
+
+
+def estado(db: Session, tipo: str, entidad_id: str) -> Optional[str]:
+    """Estado de la ultima solicitud de esa entidad (pending, approved…), o None."""
+    req = _ultima(db, tipo, entidad_id)
     return req.status if req else None
 
 

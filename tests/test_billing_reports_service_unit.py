@@ -11,6 +11,10 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+# Cargado antes de los `patch`: importado por primera vez con `recalcular_factura` sustituida, se quedaba con el simulacro
+# y fallaban después las pruebas de rectificativas del mismo proceso.
+import app.services.rectificativas_service  # noqa: F401
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.exc import OperationalError

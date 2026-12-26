@@ -23,7 +23,7 @@ resumen: 按工时或里程碑开票，发送发票，并在款项到账时登�
 1. 点击发票编号，然后点击 {{invoices.ficha_editar}}。
 2. 更正项目名称、数量或价格。可以删除行，或使用 {{invoices.ficha_anadir_linea}}。
 3. 点击 {{invoices.ficha_guardar}}。
-4. 点击 {{invoices.send}}。状态变为 {{invoices.status_sent}}，此后不能再修改。
+4. 点击 {{invoices.send}}。状态变为 {{invoices.status_sent}}，此后不能再修改。如果贵公司的发票需要他人审批，在等待审批期间也不能修改。
 5. 点击 {{invoices.download_pdf}}，并把文件交给客户。
 
 > [!importante] {{invoices.send}} 按钮只是把发票标记为已开具，并不会发送任何邮件。
@@ -73,7 +73,7 @@ resumen: 按工时或里程碑开票，发送发票，并在款项到账时登�
 1. 打开发票，点击 {{rectificativas.rectificar}}。
 2. 选择{{rectificativas.motivo}}。如果要重新开票，请勾选 {{rectificativas.volver_a_facturar}}。
 3. 点击 {{rectificativas.crear}}。系统会打开一张草稿，所有金额均为负数。
-4. 如果只更正一部分，点击 {{invoices.ficha_editar}}，删除正确的明细行，并减少数量。请保留负号。
+4. 如果只更正一部分，点击 {{invoices.ficha_editar}}，删除正确的明细行，并减少数量。请保留负号。勾选 {{rectificativas.volver_a_facturar}} 时，只有整行更正的工时和里程碑才会重新变为可开票。
 5. 点击 {{invoices.send}}。之后不能再修改或作废。
 
 示例：您给 Acme Industries 开了 10 小时，实际是 8 小时。更正该发票，将明细行保留为 **-2** 小时。
@@ -84,7 +84,7 @@ resumen: 按工时或里程碑开票，发送发票，并在款项到账时登�
 
 ## 定期开具同一张发票
 
-适用于固定费用，例如每月的维护费。只有拥有开票权限的人才能看到这个标签页。
+适用于固定费用，例如每月的维护费。如果项目本身就是每月固定费用，系统每月会自动生成其发票草稿，包含税额和到期日，直到项目关闭。只有拥有开票权限的人才能看到这个标签页。
 
 1. 打开[{{nav.invoices}}](app:/invoices)，点击标签页{{facturas_recurrentes.titulo}}。每一条都显示客户、项目、金额、开具周期和下次开具日期。
 2. 点击{{facturas_recurrentes.nueva}}。
@@ -101,5 +101,5 @@ resumen: 按工时或里程碑开票，发送发票，并在款项到账时登�
 |---|---|
 | 生成明细行时没有工时 | 工时未审批、不可计费、已开过票，或不在该期间内 |
 | 收款保存不了 | 超过了待收金额、为零，或日期晚于今天或早于发票日期 |
-| 提示期间已关闭 | 该发票所在月份已结账：只能登记收款。其他操作请申请[重新开启](app:/settings/cierre-de-periodos) |
+| 提示期间已关闭 | 该发票所在月份已结账：只能登记收款或开具红字发票。其他操作（例如作废，或发送该月的草稿）请申请[重新开启](app:/settings/cierre-de-periodos) |
 | 找不到作废按钮 | 该发票有收款 |

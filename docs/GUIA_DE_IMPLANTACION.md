@@ -490,7 +490,7 @@ contecflow se configura en dos capas: el fichero `.env`, que se lee al arrancar,
 cambian desde la aplicación sin reiniciar. Las credenciales de las integraciones van aparte, cifradas y por empresa.
 
 Esta sección explica cómo funcionan las capas y lista lo que hay que tocar sí o sí para implantar. La lista
-completa (1121 campos de `Settings` y 590 claves en vivo, medidos el 22-12-2026, con su defecto y su significado) está en
+completa (1122 campos de `Settings` y 591 claves en vivo, medidos el 25-12-2026, con su defecto y su significado) está en
 [`docs/REFERENCIA_DE_AJUSTES.md`](REFERENCIA_DE_AJUSTES.md). El mapa de la pantalla de Configuración está en
 [§41](MANUAL_FUNCIONAL.md#41-configuración-mapa-de-secciones) y en [`docs/CONFIGURACION.md`](CONFIGURACION.md).
 
@@ -515,7 +515,7 @@ rechazan `localhost` en `ALLOWED_ORIGINS`, `FRONTEND_URL`, `BACKEND_URL`, `BASE_
 `WEBAUTHN_RP_ID`. `app/core/comprobacion_de_produccion.py` añade otras comprobaciones de arranque: `APP_PUBLIC_URL`
 en localhost, un remitente `.local` sin `SMTP_FROM`, `DOCUSIGN_DEMO=true` en producción o Adobe Sign sin región.
 
-**Ajustes en vivo.** El catálogo es `RUNTIME_FLAG_GROUPS` (`app/services/settings_service/_catalogo.py`): 590 claves
+**Ajustes en vivo.** El catálogo es `RUNTIME_FLAG_GROUPS` (`app/services/settings_service/_catalogo.py`): 591 claves
 en 32 grupos (`sla`, `service_desk`, `tenants`, `audit`, `password_policy`, `account_security`, `locale`, `tokens`,
 `ai`, `storage`, `security_network`…). Se editan en **Configuración → Sistema → Config. dinámica**
 (`/settings/runtime-flags`, capacidad `org.administrar`). Algunos grupos tienen pantalla propia y no salen allí:

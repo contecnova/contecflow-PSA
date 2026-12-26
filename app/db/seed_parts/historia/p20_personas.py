@@ -21,7 +21,7 @@ from datetime import date, time, timedelta
 
 from sqlalchemy import func, select
 
-from app.db.seed_parts.historia._util_b import M, Recuento, festivos_nacionales, js, plantilla, utc
+from app.db.seed_parts.historia._util_b import M, Recuento, en_euros, festivos_nacionales, js, plantilla, utc
 from app.db.seed_parts.historia._util_b import pascua
 
 ORDEN = 30
@@ -277,8 +277,9 @@ class _Imputaciones:
     def _costes(self) -> dict:
         C = M("user_cost_profiles")
         coste = {}
-        for f in self.db.execute(select(C.user_id, C.valid_from, C.cost_per_hour).where(C.organization_id == self.ctx.org_id)):
-            coste[(f.user_id, f.valid_from.year)] = float(f.cost_per_hour)
+        for f in self.db.execute(select(C.user_id, C.valid_from, C.cost_per_hour, C.currency)
+                                 .where(C.organization_id == self.ctx.org_id)):
+            coste[(f.user_id, f.valid_from.year)] = en_euros(f.cost_per_hour, f.currency)
         return coste
 
     def _tarea(self, proyecto: str, usuario: str, d: date):

@@ -23,6 +23,16 @@ Lo usan dirección y los jefes de proyecto. Los costes salen de las horas regist
 
 ![Rentabilidad de los proyectos](captura:presupuestos-y-rentabilidad-margen)
 
+El ingreso depende de cómo se cobra el proyecto:
+
+| Cómo se cobra | Qué ingreso cuenta |
+|---|---|
+| Por horas | Las horas facturables por su tarifa |
+| A precio cerrado | El importe del contrato según el avance de las tareas. Si está completado, entero |
+| Con cuota mensual | La cuota de cada mes, esté facturada o no |
+
+> [!consejo] En los proyectos a precio cerrado, ten las tareas al día: si el avance está atrasado, parecerá que pierden dinero.
+
 Para encontrar al cliente menos rentable, elige {{rentabilidad_ui.evo_por_cliente}} en {{rentabilidad_ui.evo_desglose}}.
 
 El nombre de cada proyecto es un enlace a su ficha. En el [{{nav.finance_dashboard}}](app:/finance-dashboard), las barras llevan al cliente o a las oportunidades.

@@ -12,6 +12,7 @@ from app.core.invalidacion_por_tablas import vigilar
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services import profitability_service
+from app.services.ingreso_por_contrato import va_por_contrato
 from app.schemas.milestones import MilestoneIn, MilestoneUpdate
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
@@ -157,12 +158,15 @@ def get_project_profitability(
 
     milestones = profitability_service.list_milestones(db, project_id)
 
+    por_hora = (base["billing_revenue"] / base["total_hours"] if base["total_hours"] else 0.0) \
+        if va_por_contrato(project) else float(project.billing_rate or 0)
     base["by_person"] = [{
         "user_id": r.user_id,
         "user_name": r.full_name,
         "hours": round(r.hours or 0, 1),
         "cost": round(r.cost or 0, 2),
-        "billing": round((r.hours or 0) * (project.billing_rate or 0), 2),
+        # PENDIENTE 173: a precio cerrado o con cuota, su parte del ingreso según sus horas.
+        "billing": round((r.hours or 0) * por_hora, 2),
     } for r in by_person]
 
     base["by_week"] = sorted(weekly.values(), key=lambda x: x["week"])

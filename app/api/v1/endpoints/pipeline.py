@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -260,7 +260,7 @@ def delete_template(
 
 @router.get("/forecast", summary="Previsión de ingresos ponderada por mes")
 def get_weighted_forecast(
-    months: int = 6,
+    months: int = Query(6, ge=1, le=36),  # PENDIENTE 167: con tope; sin él agotaba la memoria
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("comercial.gestionar")),  # segunda auditoria 2026-11: lectura financiera, como sus hermanas (la matriz GRC `pipeline/ver` ya cuelga del router)

@@ -20,10 +20,12 @@ Solo se cierran meses ya empezados (422 `cierre_periodo_futuro`); un mes ya cerr
 `app/db/periodos_cerrados.py` es un enganche `before_flush` de la sesión: cualquier alta, cambio o baja por el ORM de
 esos modelos con fecha (la de antes o la de después del cambio) en un mes cerrado corta con **409 `periodo_cerrado`**
 (ámbito y periodo). En una factura de mes cerrado se dejan los campos de `CIERRE_FACTURAS_CAMPOS_LIBRES`
-(`status,paid_date,updated_at`: registrar el cobro) y los que mantiene el programa (lo cobrado, lo rectificado, la
+(`status,paid_date,updated_at`: registrar el cobro; el estado, solo entre emitida, vencida y cobrada: ni emitir un borrador
+ni anular una emitida, PENDIENTE 170, 25-12-2026; anular un borrador sí se puede, nunca se facturó) y los que mantiene el programa (lo cobrado, lo rectificado, la
 pasarela, la decisión del cliente y las notas internas; `MANTENIDOS_POR_EL_PROGRAMA`, 17-12-2026). Los ingresos los sigue bloqueando su servicio
 (`asiento_periodo_cerrado`). Límite: un `UPDATE` masivo o SQL a mano no pasa por el enganche (como la guarda de
-formularios congelados); los servicios de estos módulos escriben por el ORM.
+formularios congelados); los servicios de estos módulos escriben por el ORM. Rectificar o anular en un mes abierto marca como «por facturar» horas de
+un mes cerrado: es a propósito, porque cambia la marca de facturada y no la imputación.
 
 ## 3. Reapertura con SoD
 

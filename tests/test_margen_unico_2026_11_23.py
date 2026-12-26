@@ -21,8 +21,8 @@ DIA = date(2026, 3, 2)
 
 
 def _datos(db):
-    """p-b1 (EUR, 100 €/h facturable): 10 h de una persona en USD (500 USD de
-    coste), un gasto de 100 GBP y un parte de subcontrata de 200 USD.
+    """p-b1 (EUR, 100 €/h facturable): 10 h de una persona que cobra en USD (500 € de
+    coste, ya en la moneda de la empresa), un gasto de 100 GBP y un parte de subcontrata de 200 USD.
     Tipos: USD→EUR 0,9 directo; GBP solo como EUR→GBP 0,8 (inverso)."""
     pm = db.query(User).filter(User.username == "pm_test").one()
     pm.currency = "USD"
@@ -56,19 +56,19 @@ def test_las_cinco_pantallas_dan_el_mismo_margen_con_varias_monedas(db, proyecto
     _datos(db)
     proj = db.get(Project, "p-b1")
     c = margen_en_bloque(db, [proj])["p-b1"]
-    # 500 USD × 0,9 = 450 € · 100 GBP / 0,8 = 125 € · 200 USD × 0,9 = 180 € · la borrada no cuenta.
-    assert (c["internal_cost"], c["expenses_cost"], c["subcontract_cost"]) == (450.0, 125.0, 180.0)
-    assert c["total_cost"] == 755.0 and c["revenue"] == 1000.0 and c["margin"] == 245.0
+    # 500 € (PENDIENTE 172: no se convierte otra vez) · 100 GBP / 0,8 = 125 € · 200 USD × 0,9 = 180 € · la borrada no cuenta.
+    assert (c["internal_cost"], c["expenses_cost"], c["subcontract_cost"]) == (500.0, 125.0, 180.0)
+    assert c["total_cost"] == 805.0 and c["revenue"] == 1000.0 and c["margin"] == 195.0
     assert c["fx_warnings"] == []
 
     pl = calc_project_profitability(proj, db)
-    assert (pl["billing_revenue"], pl["total_cost"], pl["gross_margin"]) == (1000.0, 755.0, 245.0)
+    assert (pl["billing_revenue"], pl["total_cost"], pl["gross_margin"]) == (1000.0, 805.0, 195.0)
 
     panel = {r["project_id"]: r for r in get_profitability(None, None, db)}["p-b1"]
     assert (panel["revenue"], panel["total_cost"], panel["margin"], panel["margin_pct"]) == (
-        1000.0, 755.0, 245.0, pl["margin_pct"])
+        1000.0, 805.0, 195.0, pl["margin_pct"])
 
-    assert coste_real(db, "p-b1") == 755.0                                   # AC del EVM
+    assert coste_real(db, "p-b1") == 805.0                                   # AC del EVM
 
     filas, _ = metric_margin_by_project(db, date(2026, 1, 1), date(2026, 12, 31), 10, project_ids=["p-b1"])
     assert filas[0]["margin"] == pl["margin_pct"]                           # BI
@@ -76,14 +76,15 @@ def test_las_cinco_pantallas_dan_el_mismo_margen_con_varias_monedas(db, proyecto
     periodo = resolver_periodo(desde="2026-03-01", hasta="2026-03-31", granularidad="month",
                                ahora=__import__("datetime").datetime(2026, 4, 1, tzinfo=__import__("datetime").timezone.utc))
     fila = evolucion_del_margen.desglose(db, "1", periodo, "proyecto", proyecto_id="p-b1")[0]
-    assert (fila["revenue"], fila["total_cost"], fila["margin"]) == (1000.0, 755.0, 245.0)
+    assert (fila["revenue"], fila["total_cost"], fila["margin"]) == (1000.0, 805.0, 195.0)
 
 
 def test_sin_tipo_se_avisa_y_no_se_esconde(db, proyecto):
     from app.services.margen_de_proyectos import margen_en_bloque
     pm = db.query(User).filter(User.username == "pm_test").one()
-    pm.currency = "JPY"
-    db.add(Imputation(id=str(uuid.uuid4()), user_id=pm.id, project_id="p-b1", date=DIA, hours=1,
+    p = db.get(Project, "p-b1")
+    p.currency, p.billing_rate = "JPY", 100.0      # se convierte el ingreso, que está en la moneda del proyecto
+    db.add(Imputation(id=str(uuid.uuid4()), user_id=pm.id, project_id="p-b1", date=DIA, hours=1, is_billable=True,
                       cost_amount=1000, organization_id="1", description="horas"))
     db.commit()
     c = margen_en_bloque(db, [db.get(Project, "p-b1")])["p-b1"]
@@ -156,7 +157,7 @@ def test_la_evolucion_no_crece_con_el_numero_de_meses(db, proyecto):
 
 def test_sumar_por_mes_da_lo_mismo_que_dia_a_dia(db, proyecto):
     """16-12-2026: la base suma por mes, salvo donde el valor depende del día: una tarifa que cambia a mitad de mes y
-    una persona que cobra en otra moneda con el tipo de cada fecha."""
+    un proyecto en otra moneda, cuyo ingreso se convierte con el tipo de cada fecha."""
     from app.models.advanced_config import RateEntry, RateTable
     from app.services.margen_de_proyectos import cifras_por_tramo
     pm = db.query(User).filter(User.username == "pm_test").one()
@@ -184,5 +185,10 @@ def test_sumar_por_mes_da_lo_mismo_que_dia_a_dia(db, proyecto):
     por_mes, por_dia = cifras(True), cifras(False)
     assert por_mes == por_dia
     marzo, abril = por_mes[0][3], por_mes[0][4]
-    assert (marzo["revenue"], marzo["internal_cost"], marzo["hours"]) == (600.0, 38.0, 4.0)   # 2×100 + 2×200; 20 + 20×0,9
-    assert (abril["revenue"], abril["internal_cost"]) == (800.0, 34.0)                        # 4×200; 20 + 9 + 5
+    assert (marzo["revenue"], marzo["internal_cost"], marzo["hours"]) == (600.0, 40.0, 4.0)   # 2×100 + 2×200; el coste, tal cual
+    assert (abril["revenue"], abril["internal_cost"]) == (800.0, 40.0)                        # 4×200
+    p.currency = "USD"
+    por_mes = cifras(True)
+    assert por_mes == cifras(False)
+    assert (por_mes[0][3]["revenue"], por_mes[0][4]["revenue"]) == (540.0, 560.0)   # 600×0,9; 400×0,9 + 400×0,5
+    assert por_mes[0][3]["internal_cost"] == 40.0

@@ -306,12 +306,19 @@ def listar_pagos(db: Session, sub_id: str, inv_id: str) -> dict:
     return r
 
 
+def exigir_que_no_pague_quien_aprobo(inv: SubcontractorInvoice, user) -> None:
+    """Segregación: quien aprobó la factura del proveedor no la paga (PENDIENTE 175, 25-12-2026)."""
+    if user is not None and inv.approved_by and inv.approved_by == getattr(user, "id", None):
+        raise error(403, "factura_subcontrata_aprobador_no_paga")
+
+
 def registrar_pago(db: Session, user, sub_id: str, inv_id: str, datos: dict) -> dict:
     inv = _factura_proveedor(db, sub_id, inv_id, bloquear=True)
     if (inv.status or "received") not in PAGABLES:
         raise error(409, "pago_factura_no_pagable", estado=inv.status or "received")
     if user is not None and inv.created_by and inv.created_by == getattr(user, "id", None):
         raise error(403, "factura_subcontrata_misma_persona")
+    exigir_que_no_pague_quien_aprobo(inv, user)
     pagado = dinero(db.query(func.coalesce(func.sum(Pago.importe), 0))
                     .filter(Pago.subcontractor_invoice_id == inv.id).scalar())
     importe, fecha, medio = _validar(datos, dinero(inv.total) - pagado, inv.issue_date, "pago_supera_saldo")

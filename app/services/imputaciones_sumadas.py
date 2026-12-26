@@ -3,21 +3,21 @@
 Docs: docs/RENDIMIENTO.md. Lo usa `margen_de_proyectos.cifras_por_tramo`.
 
 Tarifa, cambio e ingreso son proporcionales a las horas del día, así que se suma por proyecto, persona, facturable y
-**mes**; se baja a **día** solo donde el valor depende de él: lo que hay que convertir de moneda (con el tipo de su
-fecha) y los meses partidos (una tarifa empieza o acaba a mitad).
+**mes**; se baja a **día** solo donde el valor depende de él: los proyectos en otra moneda (su ingreso se convierte
+con el tipo de cada fecha) y los meses partidos (una tarifa empieza o acaba a mitad). El coste no se convierte: se
+guarda ya en la moneda de la empresa (PENDIENTE 172).
 
 Con el resumen mensual (`resumen_de_imputaciones`), los meses cerrados salen de él y solo se suman en vivo:
 
 - desde la frontera del resumen, los meses partidos y los que el periodo corta a medias;
-- las parejas proyecto y persona cuyo coste no está convertido con sus monedas de hoy, enteras.
+- los proyectos en otra moneda, enteros.
 """
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import date, timedelta
 from typing import NamedTuple, Optional
 
-from sqlalchemy import and_, case, extract, func, literal, not_, or_
+from sqlalchemy import and_, case, extract, false, func, literal, not_, or_
 from sqlalchemy.orm import Session
 
 from app.db.resumen_de_imputaciones import coste_bruto_sql, mes_de, mes_siguiente
@@ -29,14 +29,13 @@ _MAX_CORTES = 40
 
 
 class Fila(NamedTuple):
-    """Una suma; `fecha` es una suya (la primera) y `convertido`, si el coste ya está en la moneda de la empresa."""
+    """Una suma; `fecha` es una suya (la primera)."""
     project_id: str
     user_id: str
     facturable: bool
     fecha: date
     horas: float
     coste: float
-    convertido: bool = False
 
 
 class Persona:
@@ -68,9 +67,10 @@ def sumadas(db: Session, proyectos: list, moneda: dict, desde: Optional[date], h
 class _Suma:
     def __init__(self, db: Session, proyectos: list, moneda: dict, desde: Optional[date], hasta: Optional[date],
                  cambios: Optional[dict]):
-        self.db, self.proyectos, self.moneda, self.desde, self.hasta = db, proyectos, moneda, desde, hasta
+        self.db, self.proyectos, self.desde, self.hasta = db, proyectos, desde, hasta
         self.ids = [pr.id for pr in proyectos]
-        self._de_proyecto = {pr.id: pr.currency for pr in proyectos}
+        #: Proyectos en otra moneda que su empresa: siempre por día.
+        self.en_divisa = sorted(pr.id for pr in proyectos if (pr.currency or moneda[pr.id]) != moneda[pr.id])
         self.cambios = cambios
         #: {mes: ids de proyectos, o None si todos} donde la tarifa cambia a mitad de mes.
         self.partidos: dict = {}
@@ -100,24 +100,15 @@ class _Suma:
         """Condición «esta imputación se suma por día»."""
         if self.cambios is None:
             return literal(True)
-        de_moneda: dict = defaultdict(list)
-        for pid in self.ids:
-            de_moneda[self.moneda[pid]].append(pid)
-        # Cada condición se evalúa en todas las imputaciones: solo las que hacen falta (una empresa, una moneda).
-        en_divisa = [pr.id for pr in self.proyectos if (pr.currency or self.moneda[pr.id]) != self.moneda[pr.id]]
-        convierte = [Imputation.project_id.in_(en_divisa)] if en_divisa else []
-        convierte += [and_(User.currency.isnot(None), User.currency != mon,
-                           *([Imputation.project_id.in_(pids)] if len(de_moneda) > 1 else []))
-                      for mon, pids in de_moneda.items()]
-        return or_(*convierte, *[and_(anio == m.year, mes == m.month, *self._de(pids, Imputation.project_id))
+        en_divisa = [Imputation.project_id.in_(self.en_divisa)] if self.en_divisa else []
+        return or_(false(), *en_divisa, *[and_(anio == m.year, mes == m.month, *self._de(pids, Imputation.project_id))
                                 for m, pids in sorted(self.partidos.items())])
 
     def en_vivo(self, *condiciones) -> list[Fila]:
         anio, mes, dia = (extract(parte, Imputation.date) for parte in ("year", "month", "day"))
         q = self.db.query(
             Imputation.project_id, Imputation.user_id, Imputation.is_billable, func.min(Imputation.date),
-            func.sum(Imputation.hours), func.sum(coste_bruto_sql())).outerjoin(
-            User, User.id == Imputation.user_id).filter(
+            func.sum(Imputation.hours), func.sum(coste_bruto_sql())).filter(
             Imputation.project_id.in_(self.ids), Imputation.is_active.is_(True), *condiciones)
         return [Fila(*f) for f in self._del_periodo(q, Imputation.date).group_by(
             Imputation.project_id, Imputation.user_id, Imputation.is_billable, anio, mes,
@@ -161,60 +152,35 @@ class _Suma:
 
     def con_resumen(self, frontera: date, por_meses: bool) -> tuple[list[Fila], dict[str, Persona]]:
         from app.models.resumen_de_imputaciones import ResumenImputacionMes as R
+        from app.services.margen_de_proyectos import _acotar_tipos  # import tardío: ciclo con margen_de_proyectos
         en_vivo = self._en_vivo(frontera)
         del_vivo = or_(Imputation.date >= frontera, *(
             and_(Imputation.date >= m, Imputation.date < mes_siguiente(m), *self._de(pids, Imputation.project_id))
-            for m, pids in en_vivo.items()))
+            for m, pids in en_vivo.items()), *([Imputation.project_id.in_(self.en_divisa)] if self.en_divisa else []))
         filas = self.en_vivo(del_vivo)
-        q = self.db.query(R).filter(R.project_id.in_(self.ids), R.mes < frontera, R.imputaciones > 0)
+        cerrados = sorted(set(self.ids) - set(self.en_divisa))
+        q = self.db.query(R).filter(R.project_id.in_(cerrados), R.mes < frontera, R.imputaciones > 0)
         if en_vivo:
             q = q.filter(not_(or_(*(and_(R.mes == m, *self._de(pids, R.project_id)) for m, pids in en_vivo.items()))))
         tramo = self._tramo(R.project_id, R.mes, por_meses)
         cerradas = self._del_periodo(q, R.mes).with_entities(
-            R.project_id, R.user_id, R.moneda_origen, R.moneda_destino, R.convertido, func.min(R.mes),
-            func.sum(R.horas), func.sum(R.horas_facturables), func.sum(R.coste), func.sum(R.coste_convertido), *tramo).group_by(
-            R.project_id, R.user_id, R.moneda_origen, R.moneda_destino, R.convertido, *tramo).all()
-        autores = personas(self.db, {f.user_id for f in filas} | {f[1] for f in cerradas})
-        sin_convertir = self._sin_convertir(cerradas, autores)
-        filas += self._repartir(cerradas, sin_convertir, autores)
-        if sin_convertir:
-            pids, uids = ({p[i] for p in sin_convertir} for i in (0, 1))
-            filas += [f for f in self.en_vivo(not_(del_vivo), Imputation.project_id.in_(pids),
-                                              Imputation.user_id.in_(uids)) if f[:2] in sin_convertir]
-        self._acotar_tipos(filas, autores, frontera)
-        return filas, autores
-
-    def _acotar_tipos(self, filas: list[Fila], autores: dict, frontera: date) -> None:
-        """Sin periodo, la tabla de tipos de cambio carga desde la primera fecha que de verdad se convierte."""
-        from app.services.margen_de_proyectos import _acotar_tipos
+            R.project_id, R.user_id, func.min(R.mes), func.sum(R.horas), func.sum(R.horas_facturables),
+            func.sum(R.coste), *tramo).group_by(R.project_id, R.user_id, *tramo).all()
+        filas += self._repartir(cerradas)
         if self.desde is None:
-            _acotar_tipos(self.db, min((f.fecha for f in filas if not f.convertido and self._origen(
-                f.project_id, f.user_id, autores) != self.moneda[f.project_id]), default=frontera))
+            # Sin periodo, la tabla de tipos de cambio carga desde la primera fecha que de verdad se convierte.
+            de_fuera = set(self.en_divisa)
+            _acotar_tipos(self.db, min((f.fecha for f in filas if f.project_id in de_fuera), default=frontera))
+        return filas, personas(self.db, {f.user_id for f in filas})
 
-    def _origen(self, pid: str, uid: str, autores: dict) -> str:
-        from app.services.resumen_de_imputaciones import moneda_de_origen
-        persona = autores.get(uid)
-        return moneda_de_origen(self.moneda[pid], persona.currency if persona else None, self._de_proyecto[pid])
-
-    def _sin_convertir(self, cerradas: list, autores: dict) -> set:
-        """Las parejas (proyecto, persona) cuyo coste resumido no está en la moneda de hoy."""
-        salida = set()
-        for pid, uid, origen, destino, convertido, *_ in cerradas:
-            de = self._origen(pid, uid, autores)
-            if de != self.moneda[pid] and not (convertido and (origen, destino) == (de, self.moneda[pid])):
-                salida.add((pid, uid))
-        return salida
-
-    def _repartir(self, cerradas: list, sin_convertir: set, autores: dict) -> list[Fila]:
+    @staticmethod
+    def _repartir(cerradas: list) -> list[Fila]:
         """Lo facturable y lo que no, en filas aparte; el coste va entero en la primera."""
         filas = []
-        for pid, uid, _, _, _, fecha, horas, facturables, bruto, convertido, *_ in cerradas:
-            if (pid, uid) in sin_convertir:
-                continue
-            coste = bruto if self._origen(pid, uid, autores) == self.moneda[pid] else convertido
+        for pid, uid, fecha, horas, facturables, coste, *_ in cerradas:
             resto = round(horas - facturables, 6)
             if facturables:
-                filas.append(Fila(pid, uid, True, fecha, facturables, coste, True))
+                filas.append(Fila(pid, uid, True, fecha, facturables, coste))
             if resto or not facturables:
-                filas.append(Fila(pid, uid, False, fecha, resto, 0.0 if facturables else coste, True))
+                filas.append(Fila(pid, uid, False, fecha, resto, 0.0 if facturables else coste))
         return filas

@@ -23,7 +23,7 @@ Example: Luis's hours this month for Acme Industries.
 1. Press the invoice number and then {{invoices.ficha_editar}}.
 2. Correct the descriptions, quantities or prices. You can remove lines or use {{invoices.ficha_anadir_linea}}.
 3. Press {{invoices.ficha_guardar}}.
-4. Press {{invoices.send}}. It changes to {{invoices.status_sent}} and from then on it cannot be modified.
+4. Press {{invoices.send}}. It changes to {{invoices.status_sent}} and from then on it cannot be modified. If someone else approves invoices in your company, it cannot be changed while it is waiting for approval either.
 5. Press {{invoices.download_pdf}} and get the document to the client.
 
 > [!importante] The {{invoices.send}} button marks the invoice as issued, but it does not send any email.
@@ -73,7 +73,7 @@ Use this to correct an invoice that has already been sent, whether or not it has
 1. Open the invoice and press {{rectificativas.rectificar}}.
 2. Choose the {{rectificativas.motivo}}. If you are going to invoice it again, tick {{rectificativas.volver_a_facturar}}.
 3. Press {{rectificativas.crear}}. A draft opens with every amount negative.
-4. If you are only correcting part of it, press {{invoices.ficha_editar}}, remove the lines that were right and lower the quantities. Keep the minus sign.
+4. If you are only correcting part of it, press {{invoices.ficha_editar}}, remove the lines that were right and lower the quantities. Keep the minus sign. With {{rectificativas.volver_a_facturar}}, only the hours and milestones of the lines you correct in full become available again.
 5. Press {{invoices.send}}. After that it cannot be changed or cancelled.
 
 Example: you invoiced Acme Industries for 10 hours and it was 8. Correct the invoice and leave the line at **-2** hours.
@@ -84,7 +84,7 @@ Anything the client had not paid yet is taken off automatically. If they had alr
 
 ## Issuing the same invoice at regular intervals
 
-Use it for fixed fees, such as a monthly maintenance charge. The tab only appears for people with the invoicing permission.
+Use it for fixed fees, such as a monthly maintenance charge. If the project already has a monthly retainer, its invoice is created as a draft every month, with its tax and due date, until the project is closed. The tab only appears for people with the invoicing permission.
 
 1. Open [{{nav.invoices}}](app:/invoices) and click the {{facturas_recurrentes.titulo}} tab. Each one shows its client, project, amount, how often it is issued and its next issue date.
 2. Click {{facturas_recurrentes.nueva}}.
@@ -101,5 +101,5 @@ In each row, the pencil edits it. The pause button stops issuing without deletin
 |---|---|
 | No hours appear when generating the lines | They are not approved, not billable, already invoiced or outside the period |
 | The payment is not saved | It exceeds what is outstanding, it is zero, or the date is in the future or before the invoice |
-| It warns that the period is closed | That invoice's month has already been closed: you can only record payments. For anything else, ask for it to be [reopened](app:/settings/cierre-de-periodos) |
+| It warns that the period is closed | That invoice's month has already been closed: you can only record payments and correct it with a credit note. For anything else, such as cancelling it or sending a draft from that month, ask for it to be [reopened](app:/settings/cierre-de-periodos) |
 | You cannot find the cancel button | The invoice has payments |

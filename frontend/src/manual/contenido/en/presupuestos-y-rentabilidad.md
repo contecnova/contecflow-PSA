@@ -23,6 +23,16 @@ Used by management and project managers. Costs come from logged hours and expens
 
 ![Project profitability](captura:presupuestos-y-rentabilidad-margen)
 
+The revenue depends on how the project is charged:
+
+| How it is charged | What revenue counts |
+|---|---|
+| By the hour | The billable hours at their rate |
+| Fixed price | The contract amount according to the progress of the tasks. If it is completed, all of it |
+| Monthly retainer | Each month's fee, whether or not it has been invoiced |
+
+> [!consejo] In fixed-price projects, keep the tasks up to date: if progress lags behind, they will seem to be losing money.
+
 To find the least profitable client, choose {{rentabilidad_ui.evo_por_cliente}} in {{rentabilidad_ui.evo_desglose}}.
 
 The name of each project is a link to its details. In the [{{nav.finance_dashboard}}](app:/finance-dashboard), the bars take you to the client or to the opportunities.

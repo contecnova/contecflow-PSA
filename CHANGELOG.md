@@ -4,6 +4,36 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMPLANTACION.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 25-12-2026 — Dinero y aprobaciones: los críticos de la auditoría (PENDIENTE 167 a 175 y 217; migración 387)
+
+- **Coste de quien cobra en otra moneda (172).** Se convertía dos veces: rentabilidad, valor ganado, panel y presupuestos
+  daban un coste falso. El coste se guarda ya en la moneda de la empresa y no se vuelve a convertir. En los proyectos en
+  otra moneda, lo que se convierte ahora es el ingreso, que antes se sumaba sin convertir.
+- **Ingreso según el contrato (173).** A precio cerrado y con cuota se contaba horas × tarifa. Ahora:
+  - a precio cerrado, el contrato × el avance de las tareas, sin pasar nunca del contrato;
+  - con cuota mensual, la cuota de cada mes, esté facturada o no.
+  - La evolución del margen, los ingresos por cliente y la previsión del BI usan ese mismo cálculo.
+- **Rectificar una parte (168).** «Volver a facturar» dejaba libres todas las horas e hitos de la factura, y se podían
+  cobrar dos veces. Ahora solo los de las líneas rectificadas enteras.
+- **Facturas con aprobación (169).** Mientras espera, no se puede cambiar. Solo se emite el importe que se aprobó.
+- **Mes cerrado (170).** Ya no se puede anular una factura emitida ni enviar un borrador de ese mes. Cobrar y rectificar, sí.
+- **Facturas de cuota (171).** Salen con su línea, su impuesto y su vencimiento (`INVOICE_PAYMENT_TERMS_DAYS`, 30 días), y
+  no se crean para proyectos terminados.
+- **Decidir a la vez (174, 217).** Dos responsables que deciden a la vez ya no dejan la solicitud rechazada y la factura
+  emitida. Una solicitud ya decidida no se puede cancelar.
+- **Quien aprueba no paga (175).** En las facturas de proveedor, ni con un pago ni con «Marcar pagada».
+- **Previsiones (167).** Pedir una previsión con un número enorme de meses agotaba la memoria de la API: ahora tiene tope. El
+  panel y la previsión de ingresos piden el permiso de ver finanzas.
+
+**Avisos al actualizar:**
+
+- Las cifras de coste y margen cambian en las empresas con personas o proyectos en otra moneda. Las nuevas son las buenas.
+- El ingreso y el margen de los proyectos a precio cerrado y con cuota también cambian. A precio cerrado, unas tareas sin
+  actualizar bajan el ingreso.
+- La cuota mensual de un proyecto es ahora la base, y el impuesto se suma. Si la habías escrito con impuestos, corrígela.
+- Los borradores de cuota creados antes siguen sin línea ni impuesto: bórralos o complétalos antes de enviarlos.
+- La demo guardaba el coste de México y Reino Unido en su moneda. Para ver cifras correctas, vuelve a cargarla.
+
 ## 24-12-2026 — Listas de tareas y proyectos legibles y logotipo roto (PENDIENTE 166; sin migración)
 
 - **Tareas y proyectos, vista «Lista».** Los títulos largos se montaban sobre la fila siguiente. Ahora ocupan dos líneas

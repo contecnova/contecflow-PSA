@@ -14,7 +14,9 @@ por fecha, así que la suma de los tramos es la rentabilidad del periodo:
 - **Coste e ingreso**: los del cálculo único (``margen_de_proyectos``,
   auditoría 22-11-2026 §7.2), repartidos por tramo: personal convertido a la
   moneda de la empresa, gastos y subcontrata en su fecha, licencias y equipos
-  (ALM) de cada tramo; ingreso por tarifas → ``billing_rate`` → hitos.
+  (ALM) de cada tramo; ingreso por tarifas → ``billing_rate`` → hitos en los
+  proyectos por horas, y por contrato × avance o por cuota mensual en los demás
+  (``ingreso_por_contrato``).
 - **Margen** = ingreso − coste; ``margin_pct`` es ``None`` sin ingreso (un
   margen sin ingreso no es 0 %, es que no hay dato).
 - **Proyectos activos** = proyectos con alguna imputación en el tramo (lo que

@@ -26,7 +26,7 @@ from app.core.errores import ErrorDeDominio
 from app.models.cobros import Pago
 from app.models.project import ProjectMember
 from app.models.resources import SkillLevel, UserSkill
-from app.services.cobros_service import dinero as _a_centimos
+from app.services.cobros_service import dinero as _a_centimos, exigir_que_no_pague_quien_aprobo
 from app.services.externos import ciclo
 from app.services.externos.ciclo import arrancar_proceso
 from app.services.externos.conciliacion import conciliar
@@ -776,6 +776,8 @@ def _cambiar_estado_de_factura(inv, nuevo: str, payload: dict, current_user) -> 
     if nuevo in ("approved", "paid") and current_user is not None and inv.created_by \
             and inv.created_by == getattr(current_user, "id", None):
         raise error(403, "factura_subcontrata_misma_persona")
+    if nuevo == "paid":
+        exigir_que_no_pague_quien_aprobo(inv, current_user)
     if nuevo == "paid" and not (payload.get("paid_date") or inv.paid_date):
         raise error(422, "campo_obligatorio", campo="paid_date")
     if nuevo == "approved":

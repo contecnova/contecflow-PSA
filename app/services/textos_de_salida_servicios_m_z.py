@@ -31,6 +31,7 @@ _bloque({
     "presupuestos.alerta.excedido": {"es": "Presupuesto al {pct} %: {nombre}", "en": "Budget at {pct} %: {nombre}", "zh": "预算已达 {pct} %：{nombre}"},
     "presupuestos.alerta.prevision": {"es": "La previsión al cierre llega al {pct} % del plan: {nombre}", "en": "The forecast at close reaches {pct} % of plan: {nombre}", "zh": "结账时预测达到计划的 {pct} %：{nombre}"},
     "presupuestos.alerta.detalle": {"es": "Plan {plan}, real {real}, comprometido {comprometido}, previsión {prevision}", "en": "Plan {plan}, actual {real}, committed {comprometido}, forecast {prevision}", "zh": "计划 {plan}，实际 {real}，已承诺 {comprometido}，预测 {prevision}"},
+    "retainer.concepto": {"es": "Cuota mensual {periodo}", "en": "Monthly retainer {periodo}", "zh": "每月固定费用 {periodo}"},
     "milestone.nota_factura": {"es": "Factura por milestone: {nombre}", "en": "Invoice for milestone: {nombre}", "zh": "里程碑发票：{nombre}"},
     "milestone.aprobacion.titulo": {"es": "Aprobación solicitada: {nombre}", "en": "Approval requested: {nombre}", "zh": "已请求审批：{nombre}"},
     "milestone.aprobacion.cuerpo": {"es": "{quien} solicita aprobar el milestone '{nombre}' del proyecto {proyecto}.{nota}", "en": "{quien} asks for approval of milestone '{nombre}' of project {proyecto}.{nota}", "zh": "{quien} 请求审批项目 {proyecto} 的里程碑「{nombre}」。{nota}"},

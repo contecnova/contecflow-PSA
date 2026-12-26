@@ -140,7 +140,7 @@ def test_aprobada_en_la_bandeja_tambien_compensa(db, api, factura):
     from app.models.billing_reports import Invoice
     from app.services.approval_engine.fuentes import _aplicar_factura
     r = _rectificar(api, factura)
-    _aplicar_factura(SimpleNamespace(entity_id=r["id"]), "approve", True, None, None, db)
+    _aplicar_factura(SimpleNamespace(entity_id=r["id"], contexto='{"amount": 1210}'), "approve", True, None, None, db)
     db.expire_all()
     assert db.get(Invoice, r["id"]).status.value == "paid" and float(db.get(Invoice, factura.id).importe_rectificado) == 1210
 
